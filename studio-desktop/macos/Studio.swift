@@ -344,7 +344,10 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         """
         scroll.documentView = filmLog
         panel.contentView?.addSubview(scroll)
-        filmStatus.frame = NSRect(x: 20, y: 17, width: 600, height: 22)
+        let tickets = NSButton(title: "Trouble tickets", target: self, action: #selector(reviewFilmTickets))
+        tickets.frame = NSRect(x: 457, y: 10, width: 166, height: 32)
+        panel.contentView?.addSubview(tickets)
+        filmStatus.frame = NSRect(x: 20, y: 17, width: 425, height: 22)
         panel.contentView?.addSubview(filmStatus)
         filmPanel = panel
         panel.center()
@@ -374,8 +377,67 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         runFilmTask(operation: operation, selected: selected, title: sender.title)
     }
 
-    private func runFilmTask(operation: String, selected: String?, title: String) {
-        guard filmTask == nil, nevaeh.allows(.diagnose) else { return }
+    @objc private func reviewFilmTickets() {
+        guard filmTask == nil, nevaeh.allows(.repair) else { return }
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".lightek-studio/film-managed/maintenance.json")
+        let alert = NSAlert()
+        alert.messageText = "Nevaeh · Local trouble tickets"
+        guard let data = try? Data(contentsOf: file),
+              let desk = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tickets = desk["tickets"] as? [String: [String: Any]] else {
+            alert.informativeText = "No readable maintenance history. Run Diagnose first."
+            alert.runModal()
+            return
+        }
+        let rows = tickets.values.filter { $0["status"] as? String == "open" }.sorted {
+            ($0["updated"] as? Double ?? 0) > ($1["updated"] as? Double ?? 0)
+        }
+        guard !rows.isEmpty else {
+            alert.informativeText = "No open tickets on this Mac."
+            alert.runModal()
+            return
+        }
+        let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 400, height: 30), pullsDown: false)
+        for row in rows {
+            let name = row["engine"] as? String ?? "Unknown"
+            let code = String((row["id"] as? String ?? "").prefix(12))
+            picker.addItem(withTitle: name + " · " + code)
+        }
+        alert.accessoryView = picker
+        alert.addButton(withTitle: "Review")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn, rows.indices.contains(picker.indexOfSelectedItem) else { return }
+        let ticket = rows[picker.indexOfSelectedItem]
+        guard let engine = ticket["engine"] as? String, let id = ticket["id"] as? String else { return }
+        let review = NSAlert()
+        review.messageText = engine + " · Resolve and verify"
+        review.informativeText = "Only verified procedures can be reused. Manual fixes stay as guidance. Shared components may affect other engines."
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 440, height: 218))
+        let scroll = NSScrollView(frame: NSRect(x: 0, y: 80, width: 440, height: 138))
+        scroll.hasVerticalScroller = true
+        let evidence = NSTextView(frame: scroll.contentView.bounds)
+        evidence.isEditable = false
+        evidence.isVerticallyResizable = true
+        evidence.string = ["guidance", "detail", "reason"].compactMap { ticket[$0] as? String }.joined(separator: "\n")
+        scroll.documentView = evidence
+        box.addSubview(scroll)
+        let strategy = NSPopUpButton(frame: NSRect(x: 0, y: 40, width: 440, height: 30), pullsDown: false)
+        strategy.addItems(withTitles: ["I fixed it · Verify only", "Retry registered repair", "Restore verified component"])
+        box.addSubview(strategy)
+        let note = NSTextField(frame: NSRect(x: 0, y: 0, width: 440, height: 28))
+        note.placeholderString = "What fixed it? Local notes only. Leave out secrets."
+        box.addSubview(note)
+        review.accessoryView = box
+        review.addButton(withTitle: "Run & Verify All")
+        review.addButton(withTitle: "Cancel")
+        guard review.runModal() == .alertFirstButtonReturn else { return }
+        let action = ["manual", "registered", "checkpoint"][strategy.indexOfSelectedItem]
+        runFilmTask(operation: "repair", selected: engine, title: engine, ticket: id, strategy: action, note: note.stringValue)
+    }
+
+    private func runFilmTask(operation: String, selected: String?, title: String, ticket: String? = nil, strategy: String = "", note: String = "") {
+        let capability = NevaehLifecycle.Capability(rawValue: operation) ?? .repair
+        guard filmTask == nil, nevaeh.allows(capability) else { return }
         guard let script = Bundle.main.url(forResource: "install_intel", withExtension: "py", subdirectory: "film") else {
             transition(.filmFinished(success: false, complete: false))
             filmStatus.stringValue = "Missing bundled film installer"
@@ -390,6 +452,11 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let task = Process()
         var args = ["-I", "-B", "-u", script.path, "--operation", operation]
         if let name = selected, operation != "checkpoint" { args += ["--engine", name] }
+        let resolution = Pipe()
+        if let id = ticket {
+            args += ["--ticket", id, "--strategy", strategy]
+            task.standardInput = resolution
+        }
         task.executableURL = URL(fileURLWithPath: python.hasPrefix("/") ? python : "/usr/bin/env")
         task.arguments = python.hasPrefix("/") ? args : [python] + args
         task.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
@@ -409,6 +476,10 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             filmTask = nil
             filmBusy(false)
             return
+        }
+        if ticket != nil {
+            resolution.fileHandleForWriting.write(Data(String(note.unicodeScalars.prefix(500)).utf8))
+            resolution.fileHandleForWriting.closeFile()
         }
         DispatchQueue.global(qos: .utility).async {
             var buffer = ""
@@ -438,7 +509,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             }
             task.waitUntilExit()
             DispatchQueue.main.async {
-                self.filmStatus.stringValue = task.terminationStatus == 0 ? "Completed · " + title : "Needs attention · See details above"
+                self.filmStatus.stringValue = task.terminationStatus == 0 ? "Completed · " + title : "Needs attention · Review log or trouble tickets"
                 self.filmTask = nil
                 self.filmBusy(false)
                 let success = task.terminationStatus == 0

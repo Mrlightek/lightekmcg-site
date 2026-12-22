@@ -117,17 +117,20 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     const button=(cmd,label)=>'<button type="button" data-do="'+cmd+'">'+label+'</button>';
     root.innerHTML=`<form class="production-form">
       <div class="film-content">
-      <div class="film-head"><div><span>FILM &amp; TELEVISION</span><h2>What are we creating?</h2></div>
+      <div data-gallery><div class="film-head"><div><span>FILM &amp; TELEVISION</span><h2>What are we creating?</h2></div>
         ${edit?'':'<div class="film-nav">'+button('workflows','Back to workflows')+button('back',pack?'Back to production packs':'Browse production packs')+'</div>'}</div>
       <div class="film-types film-gallery">${Object.entries(c.formats).filter(([name])=>(!pack&&!edit)||name!=='Start from Scratch'||old?.format===name).map(([name,[,,info]])=>card(name,info)).join('')}</div>
-      <div class="film-caption" aria-live="polite"></div>
-      <section>${input('title','required maxlength="100" placeholder="Give your story a working title"')}
+      <div class="film-caption" aria-live="polite"></div></div>
+      <div class="brief" hidden>
+      <div class="brief-heading">${button('formats','← Formats')}<strong data-kind></strong></div>
+      <nav aria-label="Project setup">${['Story','Look & Cast','Script','Delivery'].map((name,i)=>'<button type="button" data-panel="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small>'+name+'</button>').join('')}</nav>
+      <section data-page="0">${input('title','required maxlength="100" placeholder="Give your story a working title"')}
       ${pack?.episodic?'<label>Starting episode<input type="number" name="episode" min="1" max="999" value="1"></label>':''}
-      <label>What's your vision?<textarea rows="4" maxlength="8000" name="vision" placeholder="Describe a story, a place or a character. Include runtime and visual direction if you know them."></textarea></label>
+      <label>What's your vision?<textarea rows="3" maxlength="8000" name="vision" placeholder="Describe a story, a place or a character. Include runtime and visual direction if you know them."></textarea></label>
       <div class="film-grid">${['genre','audience','language','setting'].map(k=>input(k)).join('')}
       ${input('seasons','required type="number" min="1" max="100"')}${input('episodes','required type="number" min="1" max="999"')}
       ${input('seconds','required type="number" min="1" max="86400"')}<small data-runtime></small></div></section>
-      <h3>Visual direction</h3><section><div class="film-grid">${select('medium')}${select('style',[])}</div>
+      <section data-page="1" hidden><div class="film-grid">${select('medium')}${select('style',[])}</div>
       <details data-looks><summary>Compare lighting and camera looks</summary>
       <small>${edit?'Current scene':pack?'Selected example':'Example scene only · no cast or story will be copied'}. These adjust environment, lighting and camera, independently of medium.</small>
       <div class="film-types">${c.looks.map(key=>'<button type="button" data-look="'+esc(key)+'" aria-pressed="false"><canvas width="288" height="162"></canvas>'+esc(key.replaceAll('_',' '))+'</button>').join('')}</div>
@@ -136,23 +139,24 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <label>Search local characters<input name="search" maxlength="200"></label>${button('find','Search library')}
       <div data-results></div><div data-added></div><div class="film-grid">${Object.entries(labels).map(([k,v])=>'<label class="film-check"><input type="checkbox" name="'+k+'">'+v+'</label>').join('')}</div>
       <small>These are review instructions. Adding a character keeps the source rig and artwork.</small></details></section>
-      <h3>Screenplay</h3><section><details data-script><summary>Import or paste a screenplay</summary>
+      <section data-page="2" hidden><details open data-script><summary>Import or paste a screenplay</summary>
       <label>Fountain or plain text<input name="file" type="file" accept=".txt,.fountain,text/plain"></label>
       <label>Screenplay<textarea name="script" rows="8" maxlength="${screenplayLimit}"></textarea></label>
       <div data-breakdown></div></details>${button('opening','Ask Nevaeh to draft an opening')}<small>Uses your local language model.</small></section>
-      <h3>Production preferences</h3><section><div class="film-grid">${select('frame')}${select('resolution')}</div>
+      <section data-page="3" hidden>
+      <div class="delivery-frame"><canvas width="432" height="243" aria-hidden="true"></canvas><span></span></div><div class="film-grid">${select('frame')}${select('resolution')}</div>
       <details><summary>Advanced settings</summary><div class="film-grid">${select('preview')}${select('quality')}</div>
-      <p>24 fps · Local CPU · Stereo</p><small>LOM autosave and version history start when you save. Master settings are targets. Export is a separate step.</small></details></section>
+      <p>24 fps · Local CPU · Stereo</p><small>LOM autosave and version history start when you save. Master settings are targets. Export is a separate step.</small></details></section></div>
       </div>
       <details open class="film-assistant"><summary><span class="nevaeh-light" aria-hidden="true"></span>Nevaeh</summary>
       <label>Operating mode<select name="mode">${options(c.choices.mode)}</select></label>
       <p data-mode></p><div data-changes></div>
       <h3>Production summary</h3><div data-summary></div>
       <h3>Readiness</h3><div data-health></div><div data-recipes></div></details>
-      <footer>${button('details','Project details ↓')}<span role="status"></span><button value="draft">Save Draft</button>
+      <footer>${button('details','Project details →')}<span role="status"></span><button value="draft">Save Draft</button>
       <button value="save">${edit?'Save changes':'Create Project'}</button>
       <button value="write" class="accent">${edit?'Save':'Create'} &amp; Continue to Write</button></footer></form>`;
-    paintGallery(root,studio).catch(error=>{
+    paintGallery(root,studio).then(framing).catch(error=>{
       root.querySelector('.film-caption').textContent='Preview unavailable · '+error.message;
     });
     const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value;
@@ -203,8 +207,61 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       names.push(format==='Social Short'?'publish_social':'publish_tv_cinema');
       return names.map(n=>'lpi.recipe.'+n);
     }
+    function page(index){
+      const gallery=index===null;
+      q('[data-gallery]').hidden=!gallery;
+      q('.brief').hidden=gallery;
+      q('[data-kind]').textContent=format;
+      q('[data-do=details]').hidden=!gallery;
+      for(const item of form.querySelectorAll('[data-page]'))item.hidden=item.dataset.page!==index;
+      for(const tab of form.querySelectorAll('[data-panel]'))tab.setAttribute('aria-pressed',String(tab.dataset.panel===index));
+      framing();
+      form.scrollIntoView({block:'start'});
+    }
+    form.addEventListener('invalid',e=>{
+      const section=e.target.closest('[data-page]');
+      if(section)page(section.dataset.page);
+    },true);
+    function choices(k){
+      const field=el(k);
+      let group=q('[data-choices='+k+']');
+      if(!group){
+        group=document.createElement('div');
+        group.dataset.choices=k;
+        group.setAttribute('role','group');
+        group.setAttribute('aria-label',fields[k]||k);
+        field.hidden=true;
+        field.parentElement.after(group);
+        group.prepend(field.parentElement);
+      }
+      if(group.dataset.list!==field.innerHTML){
+        group.dataset.list=field.innerHTML;
+        group.querySelectorAll('button').forEach(b=>b.remove());
+        for(const option of field.options){
+          const b=document.createElement('button');
+          b.type='button';b.textContent=option.text;b.value=option.value;
+          b.onclick=()=>{field.value=b.value;field.dispatchEvent(new Event('input',{bubbles:true}));};
+          group.append(b);
+        }
+      }
+      for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.value===field.value));
+    }
+    function framing(){
+      if(!form.isConnected||q('[data-page="3"]').hidden)return;
+      const preview=q('.delivery-frame'),canvas=preview.querySelector('canvas');
+      const tile=Array.from(form.querySelectorAll('[data-format]')).find(b=>b.dataset.format===format);
+      const source=tile?.querySelector('canvas'),vertical=val('frame')==='portrait';
+      canvas.width=vertical?137:432;
+      if(source){
+        canvas.getContext('2d').drawImage(source,(432-canvas.width)/2,0,canvas.width,243,0,0,canvas.width,243);
+      }
+      preview.querySelector('span').textContent=(source?'Sample framing':'Framing')+' · '+(vertical?'9:16':'16:9')+' · '+val('resolution')+' · 24 fps';
+    }
     function sync(){
+      framing();
+      ['medium','style','frame','resolution','preview','quality'].forEach(choices);
       for(const b of root.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(format===b.dataset.format));
+      q('[data-kind]').textContent=format;
       q('.film-caption').textContent=c.formats[format][2];
       const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons');
       q('[data-runtime]').textContent=Math.floor(sec/60)+' min '+sec%60+' sec each';
@@ -244,7 +301,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       if(request){
         const find=document.createElement('button');
         find.type='button';find.textContent='Find '+request[1]+' in the library';
-        find.onclick=()=>{el('search').value=request[1].trim();q('[data-casting]').open=true;
+        find.onclick=()=>{page('1');el('search').value=request[1].trim();q('[data-casting]').open=true;
           q('[data-do=find]').click();q('[data-casting]').scrollIntoView({block:'center'});};
         box.append(find);
       }
@@ -295,7 +352,10 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     form.onclick=e=>{
       const b=e.target.closest('button');if(!b||pending)return;
       const cmd=b.dataset.do;
-      if(cmd==='details'){
+      if(b.hasAttribute('data-panel'))page(b.dataset.panel);
+      else if(cmd==='formats')page(null);
+      else if(cmd==='details'){
+        page('0');
         const title=el('title');
         title.scrollIntoView({block:'center'});
         title.focus({preventScroll:true});

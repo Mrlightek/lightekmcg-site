@@ -73,7 +73,7 @@ with (
             "(f)=>f.scrollWidth<=f.clientWidth"
         )
         root.locator('[data-format="Start from Scratch"]').click()
-        click("Project details ↓")
+        click("Project details →")
         assert root.get_by_label("Project name").evaluate("(el)=>el===document.activeElement")
         root.get_by_label("Project name").fill("First Feature")
         click("Create Project")
@@ -153,6 +153,7 @@ with (
         form.get_by_text("Repair details",exact=True).click()
         assert "Test SDK diagnostic" in form.locator("[data-health]").inner_text()
         assert field("mode").input_value() == "Assisted"
+        click("Project details →")
         field("mode").select_option("Manual")
         field("vision").fill(
             "An animated series set in Tobago, ten episodes, 22 minutes of fantasy in cinematic parallax. UHD 4K."
@@ -175,7 +176,15 @@ with (
         click("Undo automatic changes")
         assert field("audience").input_value() == ""
         field("mode").select_option("Autonomous")
-        form.locator("[data-script] summary").click()
+        click("Delivery")
+        form.locator("[data-choices=frame] button",has_text="portrait").click()
+        assert "9:16" in form.locator(".delivery-frame").inner_text()
+        form.locator("[data-choices=frame] button",has_text="landscape").click()
+        assert "16:9" in form.locator(".delivery-frame").inner_text()
+        choice=form.locator("[data-choices=resolution] button").last
+        choice.click()
+        assert field("resolution").input_value()==choice.get_attribute("value")
+        click("Script")
         field("file").set_input_files(
             {
                 "name": "pilot.fountain",
@@ -185,6 +194,7 @@ with (
         )
         form.get_by_text("Imported into draft.").wait_for()
         assert "GRANNY" in form.locator("[data-breakdown]").inner_text()
+        click("Look & Cast")
         form.get_by_text("Compare lighting and camera looks").click()
         form.locator("[data-look=blue_hour]").click()
         click("Find Granny in the library")

@@ -454,3 +454,29 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
  .film-setup .film-head {margin-bottom:12px}
  .film-setup .film-gallery {gap:9px}
 }
+
+.film-setup .production-form [hidden] {display:none!important}
+.film-setup .brief {max-width:880px;margin:auto}
+.brief-heading,.brief nav,.brief [data-choices] {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.brief-heading {justify-content:space-between;margin-bottom:16px;color:#ade5ff}
+.film-setup .brief nav button {flex:1 1 auto;background:transparent;border:0;border-radius:0;border-bottom:2px solid #283953;padding:12px 6px}
+.brief nav small {margin-right:8px;font-variant-numeric:tabular-nums}
+.film-setup .brief section {padding:clamp(14px,2vw,26px);border-radius:16px;background:radial-gradient(ellipse at top right,#173552,transparent 65%),#101e30;border:1px solid #28425c;gap:13px}
+.brief .film-grid {gap:12px;align-items:start}
+.brief [data-choices] {gap:6px}
+.brief [data-choices] label {flex-basis:100%}
+.film-setup .brief [data-choices] button {padding:8px 12px;border-radius:10px;background:#091829;border:1px solid #36516c;font-size:13px;white-space:normal}
+.film-setup .brief button[aria-pressed=true] {color:#caf6ff;background:linear-gradient(125deg,#174c71,#153459);border-color:#6adfff;box-shadow:inset 0 -2px #55d7ff}
+.film-setup .brief button:hover {color:white;background-color:#224766}
+.film-setup .brief :is(input,textarea):focus {outline:2px solid #67d4ff}
+.brief [data-runtime] {align-self:end;padding:10px;color:#8adfff}
+@media(min-width:980px){.brief [data-page="0"] .film-grid {grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.brief .film-grid {grid-template-columns:1fr}}
+.brief .delivery-frame {display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap;background:#081625;border-radius:12px;padding:12px;color:#a4d9fa;font-size:13px}
+.brief .delivery-frame canvas {height:108px;width:auto;max-width:100%;background:linear-gradient(135deg,#173f62,#102539);outline:1px solid #6995b4}
+@media(max-height:740px){
+  .film-setup .brief section {padding:12px;gap:9px;margin-top:8px}
+  .brief-heading {margin-bottom:4px}
+  .film-setup .brief [name=vision] {min-height:56px;height:64px}
+  .brief .film-grid {gap:8px}
+}

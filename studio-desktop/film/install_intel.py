@@ -17,7 +17,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from build_geometry import download
 from managed import ROOT, CURRENT, HOST, configure
 from verify_runtime import ENGINES, verify
-from film import checkpoints
+from film import checkpoints, maintenance
 from film.managed import acquire_runtime
 from film.engine_registry import REGISTRY, COMPONENTS, ORDER, TOOLS, plan
 
@@ -508,6 +508,7 @@ def main(args):
         os.environ.pop(key,None)
     os.environ.update(PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
     key = runtime_key()
+    desk = maintenance.Desk(ROOT,key)
     old = CURRENT.resolve()
     if CURRENT.is_symlink() and old.parent.parent == ROOT.resolve() and old.name == "runtime":
         restore(old)
@@ -540,6 +541,7 @@ def main(args):
     if operation == "diagnose":
         print("Running functional checks…", flush=True)
         checks = verify(prefix/"bin/python",selected)
+        desk.diagnose(checks)
         failures = [n for n in selected if not checks[n]["verified"]]
         steps = plan(failures)
         for step in steps:
@@ -563,6 +565,7 @@ def main(args):
         print("STUDIO_PHASE checking",flush=True)
         print("Checking all registered engines…",flush=True)
         checks = verify(prefix/"bin/python")
+        desk.diagnose(checks)
         failed = {n for n in ENGINES if not checks[n]["verified"]}
         if operation == "checkpoint" and failed:
             raise SystemExit("Checkpoint unchanged. Repair failed engines first.")
@@ -570,6 +573,8 @@ def main(args):
             failed.intersection_update(selected)
             if not failed and not all(c["verified"] for c in checks.values()):
                 raise SystemExit("Selected engine passed. Choose All engines to repair remaining failures.")
+    if operation != "rollback":
+        requests = desk.propose(checks,failed,args)
     rollback = bool(failed and not new)
     if rollback:
         snapshot(prefix)
@@ -582,7 +587,8 @@ def main(args):
             else:
                 print("STUDIO_PHASE repairing",flush=True)
                 print("Repairing:",", ".join(sorted(failed)),flush=True)
-                steps = repair(prefix,failed)
+                guard = maintenance.Gatekeeper(prefix,key,checks,repair,checkpoints.apply)
+                steps = guard.execute(requests)
             print("STUDIO_PHASE verifying", flush=True)
             print("Verifying all engines after maintenance…",flush=True)
             configure(prefix)
@@ -607,12 +613,15 @@ def main(args):
             link.unlink(missing_ok=True)
             link.symlink_to(prefix)
             link.replace(CURRENT)
-    except BaseException:
+    except BaseException as exc:
         if rollback:
             print("STUDIO_PHASE rollingBack",flush=True)
             restore(prefix)
             print("Changes reverted. The pre-maintenance runtime is back in place.", flush=True)
+        if checks is not None:
+            desk.finish(checks,steps,False,str(exc))
         raise
+    desk.finish(checks,steps,True)
     if rollback:
         backup = prefix.parent/"runtime.rollback"
         retired = backup.with_name("retired-"+str(time.time_ns()))
@@ -628,7 +637,13 @@ if __name__ == "__main__":
     modes.add_argument("--repair",action="store_true")
     modes.add_argument("--operation",choices=("startup","diagnose","repair","rollback","checkpoint"),default="build")
     parser.add_argument("--engine",choices=ENGINES)
+    parser.add_argument("--ticket")
+    parser.add_argument("--strategy",choices=maintenance.ACTIONS)
     args = parser.parse_args()
+    if args.ticket:
+        if not args.engine or args.operation!="repair" or not args.strategy:
+            parser.error("A resolution needs an engine and repair strategy")
+        args.note=sys.stdin.read(501)
     if args.engine and args.operation in ("build","startup","checkpoint"):
         parser.error("This operation requires all engines")
     try:

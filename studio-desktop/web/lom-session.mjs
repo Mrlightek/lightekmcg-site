@@ -183,11 +183,12 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     const portrait=btn('Direct Artistry portrait',()=>composition(true,null,'lpi.portrait'));
     const portraitRecipe=study.portraitBrief?(await execute('lpi.plan',{recipe:'auto'})).result.recipe:null;
     if(portraitRecipe)recipe.value=portraitRecipe;
-    portrait.hidden=true;
+    const checkFace=btn('Compare 2.5D and 3D',()=>composition(true,null,'lpi.identityReview'));
+    checkFace.hidden=portrait.hidden=true;
     const refresh=async()=>{
       const {result:p}=await execute('lpi.plan',{recipe:recipe.value});
       if(p.recipe!==recipe.value)return;
-      portrait.hidden=p.recipe!==portraitRecipe;
+      checkFace.hidden=portrait.hidden=p.recipe!==portraitRecipe;
       summary.textContent=p.hardware.profile+' · '+p.hardware.freeMiB+' MiB free · '+p.stages.length+' stages · review only';
       rows.replaceChildren();
       for(const key of p.stages){
@@ -215,7 +216,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       const saved=await send({action:'import',document});
       await list(saved.project.id);
     }));
-    if(study.portraitBrief&&study.artistrySource)panel.append(portrait);
+    if(study.portraitBrief&&study.artistrySource)panel.append(checkFace,portrait);
     if(study.filmScene?.stageBinding)panel.append(btn('UHD 4K review',()=>composition(true,null,'lpi.uhdReview')));
     panel.append(rows);
     detail.replaceChildren(panel);
@@ -722,29 +723,51 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       grant.type='password';grant.autocomplete='off';grant.placeholder='LCI grant (never saved)';
       grant.setAttribute('aria-label','One-use LCI review grant');
       const outputs=el('div');
-      function showFilm(result){
+      async function showFilm(result){
         outputs.replaceChildren();
         out.textContent=JSON.stringify(result,null,2);
         if(result.status==='rendering'){
           outputs.append(btn('Refresh Nevaeh job',async()=>{
             const next=await send({action:'intelligenceRun',project,revision,
               selector:'nevaeh.filmResult',arguments:{job:result.job}});
-            showFilm(next.result);
+            await showFilm(next.result);
           }),btn('Cancel job',async()=>send({action:'filmCancel',job:result.job})));
         }
         if(['failed','interrupted'].includes(result.status)&&result.task?.portrait){
           outputs.append(btn('Resume interrupted portrait',async()=>{
             const next=await send({action:'intelligenceRun',project,revision,
               selector:'nevaeh.refinePortrait',arguments:{job:result.job}});
-            showFilm(next.result);
+            await showFilm(next.result);
           }));
         }
         if(result.status==='completed'){
+          if(result.receipt.identityReview){
+            const report=result.receipt.identityReview;
+            const compare=el('section'),pair=el('div');
+            pair.style.cssText='display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:8px';
+            compare.append(el('h4','Artistry source and 3D study'),pair,
+              el('p','Compare the silhouette, eyes, age and expression before directing the performance.'));
+            for(const [key,value] of Object.entries(report.relativeErrors)){
+              compare.append(el('div',key+' width deviation · '+(value*100).toFixed(1)+'%'));
+            }
+            outputs.append(compare);
+            {
+              const [{referenceCanvas},{data:source},{data:plate}]=await Promise.all([
+                import('./artistry-workshop.mjs'),
+                send({action:'filmArtifact',job:result.job,file:'portrait.ltkstudio'}),
+                send({action:'filmArtifact',job:result.job,file:'preview.png'})]);
+              const doc=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(source),x=>x.charCodeAt(0))));
+              const canvas=referenceCanvas(JSON.parse(doc.artistrySource)),img=el('img');
+              img.alt='Rendered 3D identity review';img.src='data:image/png;base64,'+plate;
+              canvas.style.width=img.style.width='100%';
+              pair.append(canvas,img);
+            }
+          }
           if(result.receipt.portrait&&!result.receipt.surfaceDetail&&result.receipt.performance?.fps===24){
             outputs.append(btn('Resolve skin and eye detail',async()=>{
               const next=await send({action:'intelligenceRun',project,revision,
                 selector:'nevaeh.refinePortrait',arguments:{job:result.job}});
-              showFilm(next.result);
+              await showFilm(next.result);
             }));
           }
           if(result.receipt.lpi)outputs.append(btn('Inspect quality gates',async()=>{
@@ -804,7 +827,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
           outputs.replaceChildren();
-          if((item?.engine||['lpi.execute','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
+          if((item?.engine||['lpi.execute','lpi.identityReview','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
             throw Error(window.lightekAppState.summary);
           }
           const credential=grant.hidden?undefined:grant.value;grant.value='';
@@ -820,7 +843,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
             out.textContent='Clip rendered. Open Render history for review.';
             return;
           }
-          if(r.result?.provider==='nevaeh')showFilm(r.result);
+          if(r.result?.provider==='nevaeh')await showFilm(r.result);
           else out.textContent=JSON.stringify(r.result,null,2);
         }),btn('Execution history',async()=>{
           const {runs}=await send({action:'intelligenceHistory',project,revision});
@@ -828,7 +851,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           for(const row of runs.filter(r=>r.job&&r.revision===revision)){
             outputs.append(btn('View '+row.selector+' · '+row.job.slice(0,8),async()=>{
               const response=await send({action:'intelligenceRun',project,revision,selector:'nevaeh.filmResult',arguments:{job:row.job}});
-              showFilm(response.result);
+              await showFilm(response.result);
             }));
           }
           out.textContent=runs.map(r=>r.created+' UTC · r'+r.revision+' · '+r.selector+' · '+r.result_digest.slice(0,12)).join('\n')||'No saved runs.';

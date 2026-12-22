@@ -5,6 +5,7 @@ Open a saved LOM project, choose **Production intelligence**, then **New · Gran
 ```swift
 Nevaeh.lpi.verify()
 Nevaeh.lpi.plan(recipe: "auto")
+Nevaeh.lpi.identityReview()
 Nevaeh.lpi.portrait()
 Nevaeh.filmResult(job: "JOB_ID")
 Nevaeh.lpi.assess(job: "JOB_ID")
@@ -29,4 +30,12 @@ Run test/lpi-cache.py for corruption and version-change coverage, test/lpi-dispa
 
 ## Remaining integration work
 
-Automatic planning covers the full registry. Recipe-specific execution covers the Artistry portrait and the bound UHD review. Other stages may require authored input, independent operation dispatch or new providers. Named reviewers, quality calibration, publication grants and automated artistic correction are still outside these review paths. No stage can authorize external distribution.
+Automatic planning covers the full registry. Recipe-specific execution covers the Artistry portrait and the bound UHD review. Other stages may require authored input, independent operation dispatch or new providers. Named reviewers, quality calibration, publication grants and artistic correction beyond the Artistry fit are still outside these review paths. No stage can authorize external distribution.
+
+## Source-based likeness review
+
+Choose **Compare 2.5D and 3D** on an Artistry portrait brief. This runs the same saved operation as Nevaeh.lpi.identityReview(). The correspondence and landmark fitting stages also route to this job with the active brief as their target. Review and full portrait jobs share the same fit. Both require the original vector surfaces and the compatible Studio adult rig. Reimport edited source artwork before fitting again.
+
+The study renders at 864 × 1536. Refresh the job to compare the source and render. Width errors describe the rest mesh relative to the source eye spacing. They cannot establish recognition, facial depth, age or performance quality. Review the result before committing to a full render. The study does not publish a new revision.
+
+Run test/lpi-identity.py with the study's portrait.ltkstudio. Set LPI_UI_RENDER=1 for test/lpi-compare-ui.py to exercise the live worker and set LPI_TEST_SCRATCH to a writable volume with at least 6 GiB free. Extra verification uses the local C++ compiler, SDK headers and libraries, Rhubarb CLI and an Alembic-enabled bpy interpreter (optionally selected via LIGHTEK_ALEMBIC_PYTHON). Missing dependencies remain visible in probe results.

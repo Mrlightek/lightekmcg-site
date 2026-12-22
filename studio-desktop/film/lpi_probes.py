@@ -233,7 +233,101 @@ print('LPI_MODEL',bpy.app.version_string,len(cube.data.uv_layers))
     return line.split()[1], line.encode()
 
 
+def compiled(root, flag, lib):
+    source = HERE.with_name("lpi_native_probe.cpp")
+    exe = root / "exercise"
+    subprocess.run(
+        ["c++", "-std=c++17", str(source), "-DLPI_" + flag, "-l" + lib, "-o", str(exe)],
+        check=True,
+        timeout=35,
+        cwd=root,
+    )
+    result = subprocess.check_output([str(exe)], timeout=15, cwd=root)
+    version = result.split()[0].decode()
+    if flag == "AUDIO":
+        version = subprocess.check_output(
+            ["pkg-config", "--modversion", "spatialaudio"], text=True, timeout=5
+        ).strip()
+    return version, source.read_bytes() + result
+
+
+def intersection(root):
+    return compiled(root, "EMBREE", "embree4")
+
+
+def parallel(root):
+    return compiled(root, "TBB", "tbb")
+
+
+def spatial(root):
+    return compiled(root, "AUDIO", "spatialaudio")
+
+
+def lip_sync(root):
+    import wave, shutil
+
+    binary = shutil.which("rhubarb")
+    if not binary:
+        raise RuntimeError("Rhubarb CLI is not installed")
+    _, samples = voice(root)
+    track = root / "speech.wav"
+    with wave.open(str(track), "wb") as f:
+        f.setparams((1, 2, 24000, 0, "NONE", ""))
+        f.writeframes(samples)
+    raw = subprocess.check_output(
+        [binary, "-r", "phonetic", "-f", "json", "--threads", "1", str(track)], timeout=25
+    )
+    cues = json.loads(raw)["mouthCues"]
+    require(any(c["value"] != "X" for c in cues) and all(c["end"] > c["start"] >= 0 for c in cues))
+    return subprocess.check_output([binary, "--version"], text=True).strip(), json.dumps(cues).encode()
+
+
+def exchange_cache(root):
+    from film.cycles_runtime import host
+
+    code = """
+import bpy
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.mesh.primitive_cube_add()
+cube=bpy.context.object
+cube.keyframe_insert(data_path="location",frame=1)
+cube.location.x=2
+cube.keyframe_insert(data_path="location",frame=2)
+import os
+path=os.path.abspath("model.abc")
+bpy.ops.wm.alembic_export(filepath=path,start=1,end=2,as_background_job=False)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.wm.alembic_import(filepath=path,as_background_job=False)
+mesh=next(o for o in bpy.context.scene.objects if o.type=="MESH")
+if len(mesh.data.vertices)!=8:raise ValueError("Alembic mismatch")
+print("LPI_ABC",bpy.app.version_string)
+"""
+    interpreter = os.environ.get("LIGHTEK_ALEMBIC_PYTHON")
+    command = (
+        [interpreter, "-c", code]
+        if interpreter
+        else [
+            host(),
+            "-b",
+            "--factory-startup",
+            "--disable-autoexec",
+            "--python-exit-code",
+            "1",
+            "--python-expr",
+            code,
+        ]
+    )
+    text = subprocess.check_output(command, cwd=root, text=True, timeout=45)
+    version = next(line for line in text.splitlines() if line.startswith("LPI_ABC "))
+    return "Blender Alembic adapter " + version.split()[1], (root / "model.abc").read_bytes()
+
+
 PROBES = {
+    "Rhubarb Lip Sync": lip_sync,
+    "oneTBB": parallel,
+    "Embree": intersection,
+    "libspatialaudio": spatial,
+    "Alembic": exchange_cache,
     "FreeType": raster_glyph,
     "HarfBuzz": text_shape,
     "Blender": model,

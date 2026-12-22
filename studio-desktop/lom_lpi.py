@@ -252,7 +252,15 @@ def plan(ctx, recipe="auto"):
     )
 
 
+def identity_review(ctx):
+    return portrait_job(ctx,True)
+
+
 def portrait(ctx):
+    return portrait_job(ctx,False)
+
+
+def portrait_job(ctx,preview):
     import film_jobs, lom_lbi
     from film.portrait_landmarks import from_bytes
 
@@ -276,13 +284,19 @@ def portrait(ctx):
         durationPolicy="fitDialogue",
         delivery=dict(still=[2160, 3840], clip=[1920, 1080], fps=[24, 1]),
     )
-    source.update(lpi=p, artistrySource=raw)
+    source.update(lpi=p, artistrySource=raw,identityReview=preview)
+    if preview:
+        p.update(jobClass="identityReview",delivery=dict(still=[864,1536]))
+        return film_jobs.direct(ctx["engine"],ctx["row"],source,dict(mode="still",identityReview=True,lpi=True))
     return film_jobs.direct(
         ctx["engine"], ctx["row"], source, dict(mode="clip", portrait=True, lpi=True)
     )
 
 
 def bind(capability, definitions):
+    capability("lpi.identityReview","Fit the original character and render an editable likeness study.",
+               requires=("lbi.buildContextPack",),schemas=(VERSION,))(identity_review)
+    definitions["lpi.identityReview"]["scope"]="savedOperation"
     capability(
         "lpi.uhdReview",
         "Render a 24 fps UHD HEVC 10-bit review from a bound Cycles shot.",
@@ -673,7 +687,7 @@ def record_job(db, run, result):
     info = result.get("receipt", {}).get("lpi")
     seq = db.execute(
         "INSERT INTO lpi_journal(run,kind,committed,payload) VALUES(?,?,1,?)",
-        (run, result["status"], encode(dict(job=job, review=info))),
+        (run, result["status"], encode(dict(job=job, review=info, identityReview=result.get("receipt", {}).get("identityReview")))),
     ).lastrowid
     if not info:
         return
@@ -1101,7 +1115,19 @@ def assess(ctx, job):
         raise ValueError("Rebind changed source measurements")
     correspondence = compare_rest_mesh(doc, art)
     if correspondence:
-        metrics["lpi.std.identity_consistency"] = correspondence["maxRelativeError"]
+        if doc.get("artistryFit"):
+            # NumPy is installed in the managed film interpreter, not necessarily Studio's host.
+            worker = subprocess.run(
+                [film_jobs.command()[0], "-m", "film.artistry_fit"],
+                input=encode(doc), capture_output=True, text=True,
+                cwd=Path(__file__).resolve().parent, timeout=90,
+            )
+            if worker.returncode:
+                raise ValueError("Unable to verify the fitted mesh in the film runtime")
+            contour = json.loads(worker.stdout)
+            correspondence["contours"]=contour
+            correspondence["maxRelativeError"]=max(contour["maxRelativeError"],correspondence["maxRelativeError"])
+            metrics["lpi.std.identity_consistency"] = correspondence["maxRelativeError"]
     return dict(
         job=job,
         correspondence=correspondence,
@@ -1138,6 +1164,8 @@ OPERATIONS = {
 
 
 def adapter(cid):
+    if cid in {"lpi.cap.identity.correspond", "lpi.cap.anatomy.fit_landmarks"}:
+        return "lpi.identityReview"
     from film.direction import TASKS
     from film.engine_registry import TOOLS
 
@@ -1253,6 +1281,10 @@ def execute(ctx, operation, target):
     if cap is None:
         raise ValueError("Unknown production operation")
     key = adapter(cap["id"])
+    if key == "lpi.identityReview":
+        if target != "auto":
+            raise ValueError("Fit uses the active portrait brief. Select auto.")
+        return identity_review(ctx)
     if not key:
         raise ValueError("No independent film adapter for this operation")
     args = {"target": target} if "target" in li.ACTIVE[key]["parameters"] else {}

@@ -266,10 +266,10 @@ if __name__=="__main__":
                 from lom_lpi import review
                 result['lpi']=review(folder,plan)
         production=True
-    elif meta["task"].get("portrait"):
+    elif meta["task"].get("portrait") or meta["task"].get("identityReview"):
         from film.portrait_human import produce
         result=produce(source,folder)
-        production=True
+        production=not meta['task'].get('identityReview')
     elif meta['task'].get('uhdReview'):
         from lom_lpi import render_uhd
         result=render_uhd(source,folder)

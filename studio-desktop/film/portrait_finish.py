@@ -84,6 +84,10 @@ class Detail:
         self.control=next(c for c in actor['realism']['components'] if c['component']=='SkinMaterial')
         self.shot=doc['shots'][0]
         self.age=actor['characterDesign']['age']
+        self.relief=None
+        if doc.get('artistryFit'):
+            from film.artistry_fit import Relief
+            self.relief=Relief(doc)
         rng=np.random.default_rng(seed(actor['name']))
         self.noise=rng.standard_normal((512,512)).astype(np.float32)
 
@@ -114,6 +118,9 @@ class Detail:
             texture=(fibers*4.2+np.sin(21*r)*1.8)*self.eye['iris_detail']
             limb=np.exp(-((r-R+.22)/self.eye['limbal_ring_width'])**2)
             shade=1-.34*limb-.16*np.clip((v+1)/5,0,1)
+            if self.relief:
+                iris=(r<R+.28)&(inverse>face_depth[y,x])&(red<204)
+                shade*=.60
             pixels[iris]*=shade[iris,None]
             stromal=iris&(r>pupil)&(r<R-.2)
             pixels[stromal]+=texture[stromal,None]*[1,.81,.54]
@@ -153,7 +160,7 @@ class Detail:
             mottling=noise(1.3,81)
             broad=noise(3.9,22)
             cheek=region(45,697,22,25)
-            orbit=region(30,718,19,7)
+            orbit=region(30,self.relief.y*1000 if self.relief else 718,19,7)
             lip=region(0,659,22,8)
             # Local pigment and pore contrast are attenuated at the eyes,
             # mouth, and as the projected sampling density decreases.
@@ -166,6 +173,12 @@ class Detail:
             pigment=(flecks*32+marks*35)*c['age_spots']*(.45+cheek)
             pigment+=np.maximum(0,-fine-.69)**2*4*resolution
             delta=relief+mottling*2.6+broad*2.4-pigment
+            if self.relief:
+                delta+=self.relief.apply(x,y,z,self.age)
+                pixels+=weight[:,None]*[1,5,0]
+                seam=self.relief.mouth
+                lips=region(0,seam,23,7)*np.clip((z-146)/23,0,1)
+                pixels+=lips[:,None]*[-10,-12,4]
             pixels+=weight[:,None]*(delta[:,None]*[1,.89,.79]+broad[:,None]*[1,-.25,-.55])
             rgb[iy,ix]=pixels
         for (_,part),vertices in zip(self.eyes,eyes):

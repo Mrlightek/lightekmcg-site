@@ -4,6 +4,45 @@ import json
 import re
 
 
+def world_layers(raw):
+    """Use the Workshop's pivot, scale, rotation, offset and parent order."""
+    import math
+    layers = {s["id"]: s for s in json.loads(raw)["surfaces"]}
+    matrices = {"root": (1, 0, 0, 1, 0, 0)}
+
+    def matrix(key, seen):
+        if key in matrices:
+            return matrices[key]
+        if key in seen or key not in layers or len(seen) >= 128:
+            raise ValueError("Invalid Artistry surface hierarchy")
+        layer = layers[key]
+        a,b,c,d,e,f = matrix(layer.get("parent","root"), seen | {key})
+        x,y = layer["pivot"]
+        sx,sy = layer.get("scale",[1,1])
+        tx,ty = layer.get("offset",[0,0])
+        angle = math.radians(layer.get("rotation",0))
+        u,v = math.cos(angle), math.sin(angle)
+        A,B,C,D = (a*u+c*v)*sx,(b*u+d*v)*sx,(c*u-a*v)*sy,(d*u-b*v)*sy
+        E,F = a*(x+tx)+c*(y+ty)+e-A*x-C*y, b*(x+tx)+d*(y+ty)+f-B*x-D*y
+        matrices[key] = A,B,C,D,E,F
+        return matrices[key]
+
+    for key in layers:
+        matrix(key,set())
+    for key,layer in layers.items():
+        a,b,c,d,e,f = matrices[key]
+        if (a,b,c,d,e,f) == matrices["root"]:
+            continue
+        def point(x,y):
+            return [a*x+c*y+e,b*x+d*y+f]
+        layer["pivot"] = point(*layer["pivot"])
+        for shape in layer["shapes"]:
+            def transform(match):
+                return " ".join("%.9f" % z for z in point(*map(float, match.groups())))
+            shape["d"] = re.sub(r"([-+]?[0-9]*\.?[0-9]+)[,\s]+([-+]?[0-9]*\.?[0-9]+)", transform, shape["d"])
+    return layers
+
+
 def measure(path):
     return from_bytes(path.read_bytes())
 
@@ -11,7 +50,7 @@ def measure(path):
 def from_bytes(raw):
     if len(raw)>4000000 or json.loads(raw).get('format')!='lightek.character-artistry':
         raise ValueError('Choose a Studio Artistry character under 4 MB.')
-    parts={s['id']:s for s in json.loads(raw)['surfaces']}
+    parts=world_layers(raw)
     def contour(part,*ids):
         points=[]
         for shape in parts[part]['shapes']:
@@ -24,6 +63,7 @@ def from_bytes(raw):
         return list(zip(*points))
     left,right=[parts['eye_'+side]['pivot'] for side in 'lr']
     span=right[0]-left[0]
+    if span <= 0: raise ValueError("Expected ordered eye pivots")
     eye=(left[1]+right[1])/2
     nose,ala=contour('nose','near-ala','far-ala')
     lips,seam=contour('mouth','seam')

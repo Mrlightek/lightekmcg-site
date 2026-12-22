@@ -228,3 +228,25 @@ export async function openArtistryWorkshop({send,source,commit,download,setup}){
  root.append(head,E('div',{class:'artistry-layout'},sidebar,E('main',{},row,view),properties),status,load);document.body.append(root);renderPanel();draw();msg('Directly edit a contour or select a surface. Render local review for the exact pigment finish.');name.focus();
  return root;
 }
+
+// The comparison view uses the workshop's original paths and parent transforms.
+export function referenceCanvas(d){
+  const canvas=E('canvas',{width:d.canvas[0],height:d.canvas[1]});
+  const c=canvas.getContext('2d'),world=matrices(d);
+  c.fillStyle='#192f32';c.fillRect(0,0,...d.canvas);
+  const head=d.surfaces.find(s=>s.id==='head');
+  if(head){
+    const [x,y]=at(world.get('head'),...head.pivot);
+    c.translate(canvas.width/2,canvas.height*.60);
+    c.scale(1.75,1.75);
+    c.translate(-x,-y);
+  }
+  for(const layer of [...d.surfaces].sort((a,b)=>a.z-b.z)){
+    c.save();c.transform(...world.get(layer.id));
+    if(layer.clipBase&&layer.shapes.length)c.clip(new Path2D(layer.shapes[0].d));
+    for(const s of layer.shapes)paint(c,s);
+    c.restore();
+  }
+  canvas.setAttribute('aria-label','Source Artistry character');
+  return canvas;
+}

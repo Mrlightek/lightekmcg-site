@@ -229,13 +229,23 @@ def produce(source,out):
     if 'lpi' in source:
         doc['lpi']=source['lpi']
         doc['artistrySource']=source['artistrySource']
+        from film.artistry_fit import apply
+        apply(doc)
     validate(doc['filmScene'],doc['shots'],doc['duration'])
     film_binding.validate(doc)
     (out/'portrait.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))
+    if source.get('identityReview'):
+        from film.portrait_finish import resolve
+        from lom_lpi import compare_rest_mesh
+        still=native_worker.render(doc,out/'still',864,1536,10,'still',publish=False)
+        resolve(doc,out/'still',out/'resolved',1)
+        (out/'resolved'/'frame-0000.png').replace(out/'preview.png')
+        return dict(identityReview=doc['artistryFit'],correspondence=compare_rest_mesh(doc,brief['artistry']),
+                    render=still,finalApproved=False)
     still=native_worker.render(doc,out/'still',2160,3840,12,'still',publish=False)
     (out/'still'/'preview.png').replace(out/'portrait.png')
     shot=doc['shots'][0]
-    shot['camera3d'].update(distance=1.74,targetY=1.522,travelZ=-.055,azimuth=-10 if brief.get('artistry') else -3)
+    shot['camera3d'].update(distance=1.74,targetY=1.522,travelZ=-.055,azimuth=shot['camera3d']['azimuth'] if doc.get('artistryFit') else -10 if brief.get('artistry') else -3)
     doc['deliveryFrame']='landscape'
     validate(doc['filmScene'],doc['shots'],doc['duration'])
     (out/'take.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))

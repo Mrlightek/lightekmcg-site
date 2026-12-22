@@ -22,6 +22,10 @@ def check(folder):
         out=Path(tmp)
         d,n=compose(brief,out,voice)
         fresh=style(d,brief)
+        if original.get("artistryFit"):
+            from film.artistry_fit import apply
+            fresh["artistrySource"]=original["artistrySource"]
+            apply(fresh)
         assert n==round(original['duration']*24)
         assert fresh['stage3d']==original['stage3d']
         assert (out/'mix.wav').read_bytes()==(folder/'mix.wav').read_bytes()

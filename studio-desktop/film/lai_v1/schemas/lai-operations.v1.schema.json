@@ -1,0 +1,4737 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-operations.v1.schema.json",
+ "title": "lai-operations",
+ "$defs": {
+  "discover_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "discover"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "query": {
+       "type": "string",
+       "maxLength": 200
+      },
+      "limit": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 200
+      },
+      "types": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "material",
+         "character",
+         "garment",
+         "environment",
+         "texture",
+         "vector2d",
+         "brush",
+         "layeredArtwork",
+         "plane25d",
+         "object3d",
+         "decal",
+         "camera",
+         "lightingRig",
+         "animation",
+         "mocap",
+         "facialPerformance",
+         "effect",
+         "transition",
+         "sound",
+         "foley",
+         "instrument",
+         "stem",
+         "voiceProfile",
+         "hdri",
+         "collection"
+        ]
+       },
+       "minItems": 1,
+       "maxItems": 32
+      },
+      "cursor": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "facets": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+       }
+      }
+     },
+     "required": [
+      "query",
+      "limit"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "discover_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "items": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 0,
+       "maxItems": 200
+      },
+      "nextCursor": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "inspect_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "inspect"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "closure": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "target"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "inspect_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "record": {
+       "type": "object"
+      },
+      "state": {
+       "$ref": "lai-evidence.v1.schema.json#/$defs/state"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "import_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "import"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "packagePath": {
+       "$ref": "lai-common.v1.schema.json#/$defs/path"
+      },
+      "maxBytes": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "resumeJob": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      }
+     },
+     "required": [
+      "packagePath",
+      "maxBytes"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "import_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "created": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 0,
+       "maxItems": 100000
+      },
+      "blocked": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "minItems": 0,
+       "maxItems": 1000
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "capture_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "capture"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "enum": [
+        "camera",
+        "microphone",
+        "mocap",
+        "scan"
+       ]
+      },
+      "consentRef": {
+       "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+      }
+     },
+     "required": [
+      "source",
+      "consentRef"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "capture_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "created": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 0,
+       "maxItems": 64
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "author_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "author"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "type": {
+       "enum": [
+        "material",
+        "character",
+        "garment",
+        "environment",
+        "texture",
+        "vector2d",
+        "brush",
+        "layeredArtwork",
+        "plane25d",
+        "object3d",
+        "decal",
+        "camera",
+        "lightingRig",
+        "animation",
+        "mocap",
+        "facialPerformance",
+        "effect",
+        "transition",
+        "sound",
+        "foley",
+        "instrument",
+        "stem",
+        "voiceProfile",
+        "hdri",
+        "collection"
+       ]
+      },
+      "payload": {
+       "type": "object"
+      },
+      "assetId": {
+       "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+      }
+     },
+     "required": [
+      "type",
+      "payload"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "author_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "revision": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "derive_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "derive"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "base": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "overrides": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-asset.v1.schema.json#/$defs/override"
+       },
+       "minItems": 0,
+       "maxItems": 512
+      },
+      "newAssetId": {
+       "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+      }
+     },
+     "required": [
+      "base",
+      "overrides"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "derive_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "revision": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "compare_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "compare"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "a": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "b": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "lightingProfile": {
+       "enum": [
+        "neutral",
+        "warm",
+        "cool",
+        "grazing",
+        "back"
+       ]
+      }
+     },
+     "required": [
+      "a",
+      "b"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "compare_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "differences": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "minItems": 0,
+       "maxItems": 4096
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "preview_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "preview"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "maxEdgePx": {
+       "type": "integer",
+       "minimum": 64,
+       "maximum": 8192
+      },
+      "lightingProfile": {
+       "enum": [
+        "neutral",
+        "warm",
+        "cool",
+        "grazing",
+        "back"
+       ]
+      }
+     },
+     "required": [
+      "target",
+      "maxEdgePx"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "preview_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "artifact": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "approximations": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "minItems": 0,
+       "maxItems": 256
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "bind_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "bind"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "instance": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      },
+      "slot": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "material": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "instance",
+      "slot",
+      "material"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "bind_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "unsupported": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "minItems": 0,
+       "maxItems": 256
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "retarget_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "retarget"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "character": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "motion": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "map": {
+       "type": "object",
+       "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+       }
+      }
+     },
+     "required": [
+      "character",
+      "motion"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "retarget_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "revision": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "unmapped": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+       },
+       "minItems": 0,
+       "maxItems": 512
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "simulate_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "simulate"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "frames": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 86400
+      },
+      "rate": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rational"
+      },
+      "seed": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "target",
+      "frames",
+      "rate",
+      "seed"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "simulate_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "cache": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "validate_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "validate"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "profile": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      }
+     },
+     "required": [
+      "target",
+      "profile"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "validate_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "metrics": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "minItems": 0,
+       "maxItems": 256
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "approve_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "approve"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "decision": {
+       "enum": [
+        "approved",
+        "rejected"
+       ]
+      },
+      "visualSignoff": {
+       "type": "boolean"
+      },
+      "note": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      }
+     },
+     "required": [
+      "target",
+      "decision",
+      "visualSignoff"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "approve_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "state": {
+       "$ref": "lai-evidence.v1.schema.json#/$defs/state"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "publish_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "publish"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "channel": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      },
+      "territory": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 16
+      }
+     },
+     "required": [
+      "target",
+      "channel",
+      "territory"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "publish_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "grantId": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "pin_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "pin"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "project": {
+       "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+      },
+      "shot": {
+       "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+      },
+      "roots": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 1,
+       "maxItems": 1024
+      },
+      "fps": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rational"
+      }
+     },
+     "required": [
+      "project",
+      "shot",
+      "roots",
+      "fps"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "pin_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "closure": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 1,
+       "maxItems": 100000
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "update_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "update"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "assetId": {
+       "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+      },
+      "payload": {
+       "type": "object"
+      }
+     },
+     "required": [
+      "assetId",
+      "payload"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "update_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "revision": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "revert_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "revert"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "assetId": {
+       "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+      },
+      "toRevision": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "required": [
+      "assetId",
+      "toRevision"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "revert_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "revision": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "export_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "export"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "roots": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 1,
+       "maxItems": 1024
+      },
+      "format": {
+       "enum": [
+        "lai_package",
+        "materialx",
+        "gltf",
+        "usd"
+       ]
+      },
+      "allowLoss": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120
+       },
+       "minItems": 0,
+       "maxItems": 256
+      }
+     },
+     "required": [
+      "roots",
+      "format"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "export_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "artifact": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "losses": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+       },
+       "minItems": 0,
+       "maxItems": 4096
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "quarantine_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "quarantine"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lai-common.v1.schema.json#/$defs/pin"
+      },
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      }
+     },
+     "required": [
+      "target",
+      "reason"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "quarantine_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "affected": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 0,
+       "maxItems": 100000
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "retire_request": {
+   "type": "object",
+   "properties": {
+    "operation": {
+     "const": "retire"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "assetId": {
+       "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+      },
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      }
+     },
+     "required": [
+      "assetId",
+      "reason"
+     ],
+     "additionalProperties": false
+    },
+    "budget": {
+     "type": "object",
+     "properties": {
+      "maxMiB": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxSeconds": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "maxOutputBytes": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "maxMiB",
+      "maxSeconds",
+      "maxOutputBytes"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "additionalProperties": false
+  },
+  "retire_response": {
+   "type": "object",
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "auditId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "result": {
+     "type": "object",
+     "properties": {
+      "affected": {
+       "type": "array",
+       "items": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "minItems": 0,
+       "maxItems": 100000
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    },
+    "error": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "#/$defs/errorCode"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 1000
+      },
+      "recoverable": {
+       "type": "boolean"
+      },
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300
+      }
+     },
+     "required": [
+      "code",
+      "message",
+      "recoverable"
+     ],
+     "additionalProperties": false
+    },
+    "progress": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "jobId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "estimate": {
+     "type": "object",
+     "properties": {
+      "MiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "anyOf": [
+        {
+         "type": "number",
+         "minimum": 0
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "required": [
+      "MiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "undo": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "operation": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 32
+        },
+        "args": {
+         "type": "object"
+        }
+       },
+       "required": [
+        "operation",
+        "args"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "requestId",
+    "status",
+    "auditId"
+   ],
+   "additionalProperties": false
+  },
+  "errorCode": {
+   "enum": [
+    "LAI_VALIDATION",
+    "LAI_NOT_FOUND",
+    "LAI_CONFLICT",
+    "LAI_CYCLE",
+    "LAI_MISSING_DEPENDENCY",
+    "LAI_RIGHTS_BLOCKED",
+    "LAI_PERMISSION",
+    "LAI_UNSUPPORTED",
+    "LAI_LOSSY",
+    "LAI_NO_EVIDENCE",
+    "LAI_RESOURCE",
+    "LAI_UNSAFE_INPUT",
+    "LAI_INTEGRITY",
+    "LAI_INVALID_TRANSITION",
+    "LAI_APPROVAL_REQUIRED",
+    "LAI_CANCELLED"
+   ]
+  }
+ }
+}

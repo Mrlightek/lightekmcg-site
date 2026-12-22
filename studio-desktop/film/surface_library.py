@@ -1,4 +1,4 @@
-"""Studio's offline, versioned surface recipes. No dependency on the pending LAI schema."""
+"""Studio's offline, versioned surface recipes. Local procedural base maps."""
 
 import base64, hashlib, io, re
 from film_scene import req
@@ -209,7 +209,7 @@ def add(scene, key, channels, slot=None):
         m[field] = asset(scene, url)
     mats.append(m)
     req(
-        len(mats) <= 32 and len(scene["filmAssets"]) <= 96,
+        len(mats) <= 96 and len(scene["filmAssets"]) <= 96,
         "Scene map or material capacity exceeded. Free space and retry.",
     )
     return ident

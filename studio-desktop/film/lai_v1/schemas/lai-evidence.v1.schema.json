@@ -1,0 +1,264 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-evidence.v1.schema.json",
+ "title": "lai-evidence",
+ "$defs": {
+  "receipt": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "target": {
+     "$ref": "lai-common.v1.schema.json#/$defs/pin"
+    },
+    "operation": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "outcome": {
+     "enum": [
+      "succeeded",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "startedAt": {
+     "$ref": "lai-common.v1.schema.json#/$defs/time"
+    },
+    "hardware": {
+     "type": "object",
+     "properties": {
+      "profileRef": {
+       "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+      },
+      "fingerprint": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "profileRef",
+      "fingerprint"
+     ],
+     "additionalProperties": false
+    },
+    "software": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     }
+    },
+    "implementationRevision": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "settings": {
+     "type": "object"
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/digest"
+     },
+     "minItems": 0,
+     "maxItems": 4096
+    },
+    "failureClass": {
+     "enum": [
+      "resource",
+      "unsupported",
+      "rights",
+      "integrity",
+      "input",
+      "cancelled",
+      "internal"
+     ]
+    },
+    "resources": {
+     "type": "object",
+     "properties": {
+      "peakMiB": {
+       "type": "number",
+       "minimum": 0
+      },
+      "seconds": {
+       "type": "number",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "peakMiB",
+      "seconds"
+     ],
+     "additionalProperties": false
+    },
+    "reproducibility": {
+     "enum": [
+      "bit_exact",
+      "within_tolerance",
+      "not_reproducible",
+      "untested"
+     ]
+    },
+    "observations": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "metrics": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "value": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "unit": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+       },
+       "tolerance": {
+        "type": "number",
+        "minimum": 0
+       },
+       "result": {
+        "enum": [
+         "pass",
+         "fail",
+         "not_run",
+         "needs_review"
+        ]
+       },
+       "calibrationRef": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       }
+      },
+      "required": [
+       "name",
+       "value",
+       "unit",
+       "tolerance",
+       "result"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 256
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "id",
+    "target",
+    "operation",
+    "outcome",
+    "startedAt",
+    "hardware",
+    "software",
+    "implementationRevision",
+    "settings",
+    "outputs"
+   ],
+   "additionalProperties": false
+  },
+  "event": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "target": {
+     "$ref": "lai-common.v1.schema.json#/$defs/pin"
+    },
+    "from": {
+     "$ref": "#/$defs/state"
+    },
+    "to": {
+     "$ref": "#/$defs/state"
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "actorRole": {
+     "enum": [
+      "artist",
+      "reviewer",
+      "librarian",
+      "rights_officer",
+      "nevaeh_assisted",
+      "nevaeh_autonomous"
+     ]
+    },
+    "at": {
+     "$ref": "lai-common.v1.schema.json#/$defs/time"
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1000
+    },
+    "visualSignoff": {
+     "type": "boolean"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "id",
+    "target",
+    "from",
+    "to",
+    "actor",
+    "actorRole",
+    "at"
+   ],
+   "additionalProperties": false
+  },
+  "state": {
+   "enum": [
+    "draft",
+    "tested",
+    "approved",
+    "rejected",
+    "deprecated",
+    "quarantined",
+    "retired"
+   ]
+  }
+ }
+}

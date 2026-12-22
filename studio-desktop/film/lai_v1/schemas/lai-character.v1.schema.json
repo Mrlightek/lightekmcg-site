@@ -1,0 +1,416 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-character.v1.schema.json",
+ "title": "lai-character",
+ "$defs": {
+  "payload": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "human",
+      "non_human",
+      "creature"
+     ]
+    },
+    "stylization": {
+     "enum": [
+      "photoreal",
+      "cinematic_stylized",
+      "chibi_caricature",
+      "custom"
+     ]
+    },
+    "units": {
+     "const": "m"
+    },
+    "skeleton": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+       },
+       "parent": {
+        "anyOf": [
+         {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "restTranslationM": {
+        "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+       },
+       "limitsDeg": {
+        "type": "array",
+        "items": {
+         "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+        },
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "semantic": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       }
+      },
+      "required": [
+       "name",
+       "parent",
+       "restTranslationM"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 256
+    },
+    "components": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "region": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "side": {
+        "enum": [
+         "left",
+         "right",
+         "centre",
+         "none"
+        ]
+       },
+       "visibility": {
+        "enum": [
+         "visible",
+         "inferred",
+         "unknown"
+        ]
+       },
+       "representation": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       },
+       "blendBoundary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+       },
+       "material": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "parentComponent": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       }
+      },
+      "required": [
+       "id",
+       "region",
+       "side",
+       "visibility"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 512
+    },
+    "ageYears": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1000
+    },
+    "referenceCameras": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "focalMm": {
+        "type": "number",
+        "minimum": 1,
+        "maximum": 1000
+       },
+       "view": {
+        "enum": [
+         "front",
+         "quarter",
+         "profile",
+         "back",
+         "other"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "focalMm",
+       "view"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "expressionControls": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "range": {
+        "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+       },
+       "targets": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 64
+        },
+        "minItems": 1,
+        "maxItems": 64
+       }
+      },
+      "required": [
+       "name",
+       "range",
+       "targets"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 256
+    },
+    "gaze": {
+     "type": "object",
+     "properties": {
+      "targets": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "minItems": 1,
+       "maxItems": 4
+      },
+      "yawLimitDeg": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 90
+      },
+      "pitchLimitDeg": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 90
+      }
+     },
+     "required": [
+      "targets",
+      "yawLimitDeg",
+      "pitchLimitDeg"
+     ],
+     "additionalProperties": false
+    },
+    "ik": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "root": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+       },
+       "tip": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+       }
+      },
+      "required": [
+       "root",
+       "tip"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "retargetMap": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     }
+    },
+    "speechCueRefs": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "motion": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 0,
+     "maxItems": 128
+    },
+    "identityContract": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "sculptLayers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "digest": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       },
+       "weight": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       }
+      },
+      "required": [
+       "id",
+       "digest",
+       "weight"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "topologyDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "weightsDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "grooms": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "style": {
+        "enum": [
+         "straight",
+         "wavy",
+         "curly",
+         "coils",
+         "braids",
+         "locs",
+         "crop",
+         "custom"
+        ]
+       },
+       "rootsDigest": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       },
+       "guidesDigest": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       },
+       "greyFraction": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "clumping": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "hairlineMask": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       }
+      },
+      "required": [
+       "id",
+       "style",
+       "rootsDigest",
+       "guidesDigest",
+       "greyFraction"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "pigmentation": {
+     "$ref": "#/$defs/lomParams"
+    },
+    "microstructure": {
+     "$ref": "#/$defs/lomParams"
+    },
+    "parameterMeta": {
+     "$ref": "lai-common.v1.schema.json#/$defs/metaMap"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "kind",
+    "stylization",
+    "units",
+    "skeleton",
+    "components"
+   ],
+   "additionalProperties": false
+  },
+  "lomParams": {
+   "type": "object",
+   "additionalProperties": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+     }
+    ]
+   }
+  }
+ }
+}

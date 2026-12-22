@@ -1,0 +1,680 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-media.v1.schema.json",
+ "title": "lai-media",
+ "$defs": {
+  "texture": {
+   "type": "object",
+   "properties": {
+    "binding": {
+     "$ref": "lai-material.v1.schema.json#/$defs/textureBinding"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "binding"
+   ],
+   "additionalProperties": false
+  },
+  "vector2d": {
+   "type": "object",
+   "properties": {
+    "documentDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "canvasPx": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "documentDigest",
+    "canvasPx"
+   ],
+   "additionalProperties": false
+  },
+  "brush": {
+   "type": "object",
+   "properties": {
+    "tipDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "sizePx": {
+     "type": "number",
+     "minimum": 0.1,
+     "maximum": 4096
+    },
+    "spacing": {
+     "type": "number",
+     "minimum": 0.01,
+     "maximum": 10
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "tipDigest",
+    "sizePx",
+    "spacing"
+   ],
+   "additionalProperties": false
+  },
+  "layeredArtwork": {
+   "type": "object",
+   "properties": {
+    "format": {
+     "const": "lightek.character-artistry"
+    },
+    "formatVersion": {
+     "const": 1
+    },
+    "documentDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "canvasPx": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 48
+       },
+       "parent": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 48
+       }
+      },
+      "required": [
+       "id",
+       "parent"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 30
+    },
+    "heightM": {
+     "type": "number",
+     "minimum": 0.8,
+     "maximum": 2.5
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "format",
+    "formatVersion",
+    "documentDigest",
+    "canvasPx",
+    "layers"
+   ],
+   "additionalProperties": false
+  },
+  "plane25d": {
+   "type": "object",
+   "properties": {
+    "imageDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "depthM": {
+     "type": "number",
+     "minimum": -1000,
+     "maximum": 1000
+    },
+    "sizeM": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "imageDigest",
+    "depthM",
+    "sizeM"
+   ],
+   "additionalProperties": false
+  },
+  "object3d": {
+   "type": "object",
+   "properties": {
+    "meshDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "units": {
+     "const": "m"
+    },
+    "upAxis": {
+     "enum": [
+      "Y",
+      "Z"
+     ]
+    },
+    "frontAxis": {
+     "enum": [
+      "+X",
+      "-X",
+      "+Y",
+      "-Y",
+      "+Z",
+      "-Z",
+      "unknown"
+     ]
+    },
+    "triangles": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "meshDigest",
+    "units",
+    "upAxis",
+    "frontAxis",
+    "triangles"
+   ],
+   "additionalProperties": false
+  },
+  "decal": {
+   "type": "object",
+   "properties": {
+    "imageDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "sizeM": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "imageDigest",
+    "sizeM"
+   ],
+   "additionalProperties": false
+  },
+  "camera": {
+   "type": "object",
+   "properties": {
+    "focalMm": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 2000
+    },
+    "sensorWidthMm": {
+     "type": "number",
+     "minimum": 1,
+     "maximum": 100
+    },
+    "fStop": {
+     "type": "number",
+     "minimum": 0.7,
+     "maximum": 64
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "focalMm",
+    "sensorWidthMm",
+    "fStop"
+   ],
+   "additionalProperties": false
+  },
+  "lightingRig": {
+   "type": "object",
+   "properties": {
+    "lights": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "type": {
+        "enum": [
+         "area",
+         "point",
+         "spot",
+         "sun",
+         "hdri"
+        ]
+       },
+       "power": {
+        "type": "number",
+        "minimum": 0
+       },
+       "powerUnit": {
+        "enum": [
+         "studio_relative",
+         "W"
+        ]
+       },
+       "color": {
+        "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+       }
+      },
+      "required": [
+       "id",
+       "type",
+       "power",
+       "powerUnit",
+       "color"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 64
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "lights"
+   ],
+   "additionalProperties": false
+  },
+  "animation": {
+   "type": "object",
+   "properties": {
+    "rate": {
+     "$ref": "lai-common.v1.schema.json#/$defs/rational"
+    },
+    "frames": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "clipDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "rate",
+    "frames",
+    "clipDigest"
+   ],
+   "additionalProperties": false
+  },
+  "mocap": {
+   "type": "object",
+   "properties": {
+    "rate": {
+     "$ref": "lai-common.v1.schema.json#/$defs/rational"
+    },
+    "frames": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "dataDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "jointNames": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "minItems": 1,
+     "maxItems": 512
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "rate",
+    "frames",
+    "dataDigest",
+    "jointNames"
+   ],
+   "additionalProperties": false
+  },
+  "facialPerformance": {
+   "type": "object",
+   "properties": {
+    "rate": {
+     "$ref": "lai-common.v1.schema.json#/$defs/rational"
+    },
+    "curves": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "control": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "keys": {
+        "type": "array",
+        "items": {
+         "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+        },
+        "minItems": 1,
+        "maxItems": 40000
+       }
+      },
+      "required": [
+       "control",
+       "keys"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 256
+    },
+    "speechCueRef": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "rate",
+    "curves"
+   ],
+   "additionalProperties": false
+  },
+  "effect": {
+   "type": "object",
+   "properties": {
+    "procedure": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "procedureVersion": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "durationFrames": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "rate": {
+     "$ref": "lai-common.v1.schema.json#/$defs/rational"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "procedure",
+    "procedureVersion",
+    "seed",
+    "durationFrames",
+    "rate"
+   ],
+   "additionalProperties": false
+  },
+  "transition": {
+   "type": "object",
+   "properties": {
+    "procedure": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "durationFrames": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "rate": {
+     "$ref": "lai-common.v1.schema.json#/$defs/rational"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "procedure",
+    "durationFrames",
+    "rate"
+   ],
+   "additionalProperties": false
+  },
+  "sound": {
+   "type": "object",
+   "properties": {
+    "mediaDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "sampleRate": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 768000
+    },
+    "channels": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 64
+    },
+    "samples": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "mediaDigest",
+    "sampleRate",
+    "channels",
+    "samples"
+   ],
+   "additionalProperties": false
+  },
+  "foley": {
+   "type": "object",
+   "properties": {
+    "mediaDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "sampleRate": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 768000
+    },
+    "channels": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 64
+    },
+    "samples": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "action": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "surface": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "mediaDigest",
+    "sampleRate",
+    "channels",
+    "samples",
+    "action"
+   ],
+   "additionalProperties": false
+  },
+  "instrument": {
+   "type": "object",
+   "properties": {
+    "lmmiInstrumentRef": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "sampleDigests": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/digest"
+     },
+     "minItems": 0,
+     "maxItems": 512
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "lmmiInstrumentRef"
+   ],
+   "additionalProperties": false
+  },
+  "stem": {
+   "type": "object",
+   "properties": {
+    "mediaDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "sampleRate": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 768000
+    },
+    "samples": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "startSample": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "mediaDigest",
+    "sampleRate",
+    "samples",
+    "startSample"
+   ],
+   "additionalProperties": false
+  },
+  "voiceProfile": {
+   "type": "object",
+   "properties": {
+    "lmmiIdentityRef": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "consentGrantRef": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "synthesisAllowed": {
+     "type": "boolean"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "lmmiIdentityRef",
+    "consentGrantRef",
+    "synthesisAllowed"
+   ],
+   "additionalProperties": false
+  },
+  "hdri": {
+   "type": "object",
+   "properties": {
+    "imageDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "widthPx": {
+     "type": "integer",
+     "minimum": 2
+    },
+    "heightPx": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "colorSpace": {
+     "enum": [
+      "lin_rec709",
+      "acescg",
+      "unknown"
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "imageDigest",
+    "widthPx",
+    "heightPx",
+    "colorSpace"
+   ],
+   "additionalProperties": false
+  },
+  "collection": {
+   "type": "object",
+   "properties": {
+    "members": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+     },
+     "minItems": 0,
+     "maxItems": 100000
+    },
+    "parentCollection": {
+     "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "members"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

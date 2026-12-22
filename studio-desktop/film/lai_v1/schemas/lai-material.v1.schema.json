@@ -1,0 +1,634 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-material.v1.schema.json",
+ "title": "lai-material",
+ "$defs": {
+  "textureBinding": {
+   "type": "object",
+   "properties": {
+    "role": {
+     "enum": [
+      "base_color",
+      "painted_reference",
+      "normal",
+      "roughness",
+      "metalness",
+      "opacity",
+      "displacement",
+      "bump",
+      "thickness",
+      "specular",
+      "anisotropy",
+      "transmission",
+      "scattering",
+      "absorption",
+      "fuzz",
+      "coat",
+      "thin_film",
+      "emission"
+     ]
+    },
+    "blob": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "channels": {
+     "enum": [
+      "r",
+      "g",
+      "b",
+      "a",
+      "rgb",
+      "rgba"
+     ]
+    },
+    "colorSpace": {
+     "enum": [
+      "srgb_texture",
+      "lin_rec709",
+      "acescg",
+      "raw",
+      "unknown"
+     ]
+    },
+    "uvSet": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "imageOrigin": {
+     "enum": [
+      "top_left",
+      "bottom_left"
+     ]
+    },
+    "width": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 65536
+    },
+    "height": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 65536
+    },
+    "bitDepth": {
+     "enum": [
+      8,
+      16,
+      32
+     ]
+    },
+    "alpha": {
+     "enum": [
+      "none",
+      "straight",
+      "premultiplied"
+     ]
+    },
+    "normalConvention": {
+     "enum": [
+      "opengl_y_plus",
+      "directx_y_minus"
+     ]
+    },
+    "tangentBasis": {
+     "enum": [
+      "mikktspace",
+      "unknown"
+     ]
+    },
+    "texelsPerMetre": {
+     "type": "number",
+     "minimum": 0
+    },
+    "repeat": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "udim": {
+     "type": "integer",
+     "minimum": 1001,
+     "maximum": 9999
+    },
+    "seamless": {
+     "type": "boolean"
+    },
+    "combine": {
+     "enum": [
+      "replace",
+      "multiply"
+     ]
+    },
+    "rangeM": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    }
+   },
+   "required": [
+    "role",
+    "blob",
+    "channels",
+    "colorSpace",
+    "uvSet",
+    "imageOrigin",
+    "width",
+    "height",
+    "bitDepth",
+    "alpha"
+   ],
+   "additionalProperties": false
+  },
+  "payload": {
+   "type": "object",
+   "properties": {
+    "domain": {
+     "enum": [
+      "surface",
+      "volume",
+      "strand",
+      "unlit_artwork"
+     ]
+    },
+    "family": {
+     "enum": [
+      "uniform",
+      "image",
+      "procedural",
+      "scanned",
+      "layered"
+     ]
+    },
+    "source": {
+     "oneOf": [
+      {
+       "$ref": "#/$defs/filmSource"
+      },
+      {
+       "$ref": "#/$defs/slotSource"
+      },
+      {
+       "$ref": "#/$defs/pbrSource"
+      },
+      {
+       "$ref": "#/$defs/lomSource"
+      },
+      {
+       "$ref": "#/$defs/graphSource"
+      },
+      {
+       "$ref": "#/$defs/artworkSource"
+      }
+     ]
+    },
+    "textures": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/textureBinding"
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "parameterMeta": {
+     "$ref": "lai-common.v1.schema.json#/$defs/metaMap"
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 2147483647
+    },
+    "procedureVersion": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "scannedSizeM": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "displacementBoundsM": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "material": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "mask": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       },
+       "weight": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       }
+      },
+      "required": [
+       "material",
+       "mask",
+       "weight"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "physicalSubstance": {
+     "enum": [
+      "skin",
+      "eye",
+      "teeth",
+      "hair",
+      "cloth",
+      "leather",
+      "metal",
+      "masonry",
+      "wood",
+      "soil",
+      "foliage",
+      "water",
+      "glass",
+      "emissive",
+      "other"
+     ]
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "domain",
+    "family",
+    "source"
+   ],
+   "additionalProperties": false
+  },
+  "filmSource": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "const": "lightek.film-material"
+    },
+    "values": {
+     "type": "object",
+     "properties": {
+      "color": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+      },
+      "roughness": {
+       "type": "number",
+       "minimum": 0.03,
+       "maximum": 1
+      },
+      "metalness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "repeat": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 20
+      },
+      "texture": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "roughTexture": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "normalTexture": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "cutout": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "colorSpaceOfColor": {
+       "enum": [
+        "acescg",
+        "lin_rec709",
+        "srgb_texture",
+        "unknown"
+       ]
+      }
+     },
+     "required": [
+      "color",
+      "roughness",
+      "metalness"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "model",
+    "values"
+   ],
+   "additionalProperties": false
+  },
+  "slotSource": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "const": "lightek.character-slot"
+    },
+    "values": {
+     "type": "object",
+     "properties": {
+      "base": {
+       "type": "array",
+       "items": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "minItems": 4,
+       "maxItems": 4
+      },
+      "metallic": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "roughness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "baseMap": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "traceUnlit": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "base",
+      "metallic",
+      "roughness"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "model",
+    "values"
+   ],
+   "additionalProperties": false
+  },
+  "pbrSource": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "const": "materialx.open_pbr_surface"
+    },
+    "materialxVersion": {
+     "const": "1.39.3"
+    },
+    "nodedef": {
+     "const": "ND_open_pbr_surface_surfaceshader"
+    },
+    "nodeVersion": {
+     "const": "1.1"
+    },
+    "libraryDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "values": {
+     "type": "object",
+     "properties": {
+      "base_color": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+      },
+      "base_metalness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "specular_roughness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "specular_ior": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 3
+      },
+      "coat_weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "coat_roughness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "fuzz_weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "fuzz_color": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+      },
+      "fuzz_roughness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "transmission_weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "subsurface_weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "subsurface_color": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+      },
+      "subsurface_radius": {
+       "type": "number",
+       "minimum": 0
+      },
+      "subsurface_radius_scale": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+      },
+      "specular_roughness_anisotropy": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "thin_film_weight": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "thin_film_thickness": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 100
+      },
+      "thin_film_ior": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 3
+      },
+      "emission_luminance": {
+       "type": "number",
+       "minimum": 0
+      },
+      "emission_color": {
+       "$ref": "lai-common.v1.schema.json#/$defs/rgb"
+      },
+      "geometry_opacity": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "geometry_thin_walled": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "base_color",
+      "base_metalness",
+      "specular_roughness"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "model",
+    "materialxVersion",
+    "nodedef",
+    "nodeVersion",
+    "libraryDigest",
+    "values"
+   ],
+   "additionalProperties": false
+  },
+  "lomSource": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "const": "lom.realism"
+    },
+    "schemaId": {
+     "const": "lom.realism/1.0"
+    },
+    "schemaDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "component": {
+     "enum": [
+      "SkinMaterial",
+      "HairMaterial",
+      "FabricMaterial",
+      "MetalMaterial",
+      "PrincipledSurface",
+      "PlaidSpec"
+     ]
+    },
+    "values": {
+     "type": "object"
+    }
+   },
+   "required": [
+    "model",
+    "schemaId",
+    "schemaDigest",
+    "component",
+    "values"
+   ],
+   "additionalProperties": false
+  },
+  "graphSource": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "const": "materialx.graph"
+    },
+    "materialxVersion": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 16
+    },
+    "libraryDigest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "documentBlob": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "ports": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "type": {
+        "enum": [
+         "float",
+         "color3",
+         "color4",
+         "vector2",
+         "vector3",
+         "integer",
+         "boolean"
+        ]
+       },
+       "direction": {
+        "enum": [
+         "in",
+         "out"
+        ]
+       }
+      },
+      "required": [
+       "name",
+       "type",
+       "direction"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 128
+    }
+   },
+   "required": [
+    "model",
+    "materialxVersion",
+    "libraryDigest",
+    "documentBlob",
+    "ports"
+   ],
+   "additionalProperties": false
+  },
+  "artworkSource": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "const": "lightek.unlit-artwork"
+    },
+    "artwork": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "deLit": {
+     "const": false
+    }
+   },
+   "required": [
+    "model",
+    "artwork",
+    "deLit"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

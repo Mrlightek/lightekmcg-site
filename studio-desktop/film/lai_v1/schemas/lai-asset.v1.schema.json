@@ -1,0 +1,920 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-asset.v1.schema.json",
+ "title": "lai-asset",
+ "$defs": {
+  "definition": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+    },
+    "type": {
+     "enum": [
+      "material",
+      "character",
+      "garment",
+      "environment",
+      "texture",
+      "vector2d",
+      "brush",
+      "layeredArtwork",
+      "plane25d",
+      "object3d",
+      "decal",
+      "camera",
+      "lightingRig",
+      "animation",
+      "mocap",
+      "facialPerformance",
+      "effect",
+      "transition",
+      "sound",
+      "foley",
+      "instrument",
+      "stem",
+      "voiceProfile",
+      "hdri",
+      "collection"
+     ]
+    },
+    "createdBy": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "createdAt": {
+     "$ref": "lai-common.v1.schema.json#/$defs/time"
+    },
+    "displayName": {
+     "$ref": "lai-common.v1.schema.json#/$defs/localized"
+    },
+    "description": {
+     "$ref": "lai-common.v1.schema.json#/$defs/localized"
+    },
+    "aliases": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "keywords": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "minItems": 0,
+     "maxItems": 128
+    },
+    "taxonomy": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "editorialTags": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "minItems": 0,
+     "maxItems": 128
+    },
+    "measuredAttributes": {
+     "type": "object",
+     "additionalProperties": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+       },
+       {
+        "type": "boolean"
+       }
+      ]
+     }
+    },
+    "legacyIds": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "previews": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "enum": [
+         "thumbnail",
+         "turntable",
+         "audition",
+         "image"
+        ]
+       },
+       "blob": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       },
+       "forRevision": {
+        "type": "integer",
+        "minimum": 1
+       },
+       "cacheKey": {
+        "$ref": "lai-common.v1.schema.json#/$defs/digest"
+       }
+      },
+      "required": [
+       "kind",
+       "blob",
+       "forRevision",
+       "cacheKey"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "createdBy",
+    "createdAt",
+    "displayName"
+   ],
+   "additionalProperties": false
+  },
+  "revision": {
+   "type": "object",
+   "properties": {
+    "assetId": {
+     "$ref": "lai-common.v1.schema.json#/$defs/assetId"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "type": {
+     "enum": [
+      "material",
+      "character",
+      "garment",
+      "environment",
+      "texture",
+      "vector2d",
+      "brush",
+      "layeredArtwork",
+      "plane25d",
+      "object3d",
+      "decal",
+      "camera",
+      "lightingRig",
+      "animation",
+      "mocap",
+      "facialPerformance",
+      "effect",
+      "transition",
+      "sound",
+      "foley",
+      "instrument",
+      "stem",
+      "voiceProfile",
+      "hdri",
+      "collection"
+     ]
+    },
+    "schemaVersion": {
+     "const": "1.0.0"
+    },
+    "payload": {
+     "type": "object"
+    },
+    "parents": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 0,
+     "maxItems": 2
+    },
+    "dependencies": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "pin": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "role": {
+        "enum": [
+         "material",
+         "texture",
+         "motion",
+         "module",
+         "layer",
+         "base",
+         "reference",
+         "audio"
+        ]
+       },
+       "optional": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "pin",
+       "role"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 1024
+    },
+    "representations": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/representation"
+     },
+     "minItems": 0,
+     "maxItems": 1024
+    },
+    "createdAt": {
+     "$ref": "lai-common.v1.schema.json#/$defs/time"
+    },
+    "createdBy": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "digest": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "derivation": {
+     "type": "object",
+     "properties": {
+      "kind": {
+       "enum": [
+        "original",
+        "revision",
+        "fork",
+        "variant",
+        "merge",
+        "migration"
+       ]
+      },
+      "overrides": {
+       "type": "array",
+       "items": {
+        "$ref": "#/$defs/override"
+       },
+       "minItems": 0,
+       "maxItems": 512
+      }
+     },
+     "required": [
+      "kind"
+     ],
+     "additionalProperties": false
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "assetId",
+    "revision",
+    "type",
+    "schemaVersion",
+    "payload",
+    "parents",
+    "dependencies",
+    "representations",
+    "createdAt",
+    "createdBy",
+    "digest"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "material"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-material.v1.schema.json#/$defs/payload"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "character"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-character.v1.schema.json#/$defs/payload"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "garment"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-garment.v1.schema.json#/$defs/payload"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "environment"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-environment.v1.schema.json#/$defs/payload"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "texture"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/texture"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "vector2d"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/vector2d"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "brush"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/brush"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "layeredArtwork"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/layeredArtwork"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "plane25d"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/plane25d"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "object3d"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/object3d"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "decal"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/decal"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "camera"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/camera"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "lightingRig"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/lightingRig"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "animation"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/animation"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "mocap"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/mocap"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "facialPerformance"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/facialPerformance"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "effect"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/effect"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "transition"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/transition"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "sound"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/sound"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "foley"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/foley"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "instrument"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/instrument"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "stem"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/stem"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "voiceProfile"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/voiceProfile"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "hdri"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/hdri"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "type": {
+        "const": "collection"
+       }
+      },
+      "required": [
+       "type"
+      ]
+     },
+     "then": {
+      "properties": {
+       "payload": {
+        "$ref": "lai-media.v1.schema.json#/$defs/collection"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "override": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "enum": [
+      "set",
+      "unset"
+     ]
+    },
+    "path": {
+     "type": "string",
+     "pattern": "^/"
+    },
+    "value": {}
+   },
+   "required": [
+    "op",
+    "path"
+   ],
+   "additionalProperties": false
+  },
+  "representation": {
+   "type": "object",
+   "properties": {
+    "role": {
+     "enum": [
+      "source",
+      "master",
+      "artifact",
+      "proxy",
+      "preview",
+      "interchange"
+     ]
+    },
+    "blob": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "bytes": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "mediaType": {
+     "type": "string",
+     "pattern": "^[a-z]+/[a-z0-9.+-]+$"
+    },
+    "path": {
+     "$ref": "lai-common.v1.schema.json#/$defs/path"
+    },
+    "acquisitionId": {
+     "type": "string",
+     "pattern": "^lai:acq/[a-z0-9._-]{1,96}$"
+    },
+    "compression": {
+     "enum": [
+      "none",
+      "zstd",
+      "zip",
+      "native"
+     ]
+    },
+    "lod": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 16
+    },
+    "tile": {
+     "type": "object",
+     "properties": {
+      "level": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "x": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "y": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "size": {
+       "type": "integer",
+       "minimum": 16,
+       "maximum": 8192
+      }
+     },
+     "required": [
+      "level",
+      "x",
+      "y",
+      "size"
+     ],
+     "additionalProperties": false
+    },
+    "residency": {
+     "enum": [
+      "local",
+      "external_volume",
+      "missing"
+     ]
+    },
+    "cacheKey": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "visibility": {
+     "enum": [
+      "visible",
+      "inferred",
+      "unknown"
+     ]
+    }
+   },
+   "required": [
+    "role",
+    "blob",
+    "bytes",
+    "mediaType",
+    "path",
+    "acquisitionId"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

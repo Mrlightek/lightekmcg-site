@@ -71,6 +71,15 @@ def shell(plate, step, height, front, slot):
     if plate["name"] in ("nose", "mouth", "brow_l", "brow_r", "eye_l", "eye_r"):
         relief = {"nose": 0.22, "mouth": 0.085}.get(plate["name"], 0.04)
         top = support + 1.45 + relief * bulge * np.clip(depth / 3.0, 0, 1)
+        if plate["name"] in ("nose", "mouth"):
+            # Taper toward the bridge and philtrum in local coordinates. Keep the
+            # highest curvature around the lower nose and the lip line.
+            t = np.linspace(0, 1, ny + 1)[:, None]
+            fade = np.clip((t - 0.06) / 0.57, 0, 1)
+            fade = fade * fade * (3 - 2 * fade)
+            top = (
+                support + 0.7 + fade * (0.6 + relief * bulge * np.clip(depth / 4, 0, 1))
+            )
     bottom = top - 1.45 * bulge - 1.2
     if plate["name"] in ("nose", "mouth", "brow_l", "brow_r", "eye_l", "eye_r"):
         bottom = top - 1.8
@@ -210,7 +219,13 @@ def reconstruct(character):
                     feather = alpha.filter(ImageFilter.MinFilter(5)).filter(
                         ImageFilter.GaussianBlur(2)
                     )
-                    color.putalpha(feather)
+                    y = np.linspace(0, 1, image.height)[:, None]
+                    edge = np.clip((y - 0.02) / 0.5, 0, 1)
+                    if p["name"] == "mouth":
+                        edge = np.clip((y - 0.27) / 0.25, 0, 1)
+                    color.putalpha(
+                        Image.fromarray((np.asarray(feather) * edge).astype("uint8"))
+                    )
                 else:
                     color.putalpha(alpha.point(lambda v: min(255, v * 4)))
                 texture = png(color)

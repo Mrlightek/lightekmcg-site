@@ -1,0 +1,169 @@
+{
+  "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt",
+  "licenseSHA256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+  "providerURL": "https://polyhaven.com/license",
+  "sets": {
+    "fabric_pattern_07": {
+      "source": "https://polyhaven.com/a/fabric_pattern_07",
+      "maps": {
+        "texture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_07/fabric_pattern_07_col_1_1k.jpg",
+          "sha256": "aeb7a1487b77aec55e39de662def4d371f5c7c617f62d1f291d7f9932ffebdc9",
+          "size": 788593,
+          "width": 1024,
+          "height": 1024
+        },
+        "normalTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_07/fabric_pattern_07_nor_gl_1k.jpg",
+          "sha256": "f6955bbdead9f023f2357f6f8808ed49627d10882cd2a3cb6b5a5ace155abc45",
+          "size": 828071,
+          "width": 1024,
+          "height": 1024
+        },
+        "roughTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_07/fabric_pattern_07_rough_1k.jpg",
+          "sha256": "3d90ac40b5c32a15649cc8525b7eeed133ea46b63a0e3eae5e34911d5c967e3a",
+          "size": 488744,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "preview": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDD8M3VzHJdkNIfu5xx60eHL27SS7wz5+XPHPU1qeF7+3Wa8TzXxgcAe5pfC+oWyz3m8n+EAYPqa40e7Uk1z+72+ZjeH7u9WW5CO275RjA9TUfh6+vEubjbKcllB+X3NbXhvUbRLi9JkOTjACn1NV/DeoWsV1dAyMu5gR8vHU0FSlrL3e3zMvSJb5tYv5FMpYKxOB/tVL4de6Gq3ZDSbgD68/NVrRtTt49av23MylT0X/aqXw5qltHq947bsHPQf7VApylaXu9EUvD11cpf3bI8ucc4H+1TtAvLpb672tJk9f8AvqtLw5f2iarfHc+D32/7VO8OalbR6he7nY/Rf9qmKpN+/wC72MrQry7F9dhXk3Z5wPc0vh6e5F9dDzJASM9Opya0vDeqWq6jeht4D47deTTvC+pWq6jeMxb5sYBX3NAVJP3/AHei+Zl+Grq6S9udrPg8HjnvTfDlxcrc3QVnBOCePrWt4d1O0hv7ksxweMbfc03wzqNtHe3u+RscYGD6mhBUk/f93t8xPC2kiWa8PmkYAyPxNR+G9HMt3d7JjgKDyPc1B4Z1G7hmutr9QMjaD60nhrVLuOa62lAWAP3R6mkOoqvv2fYk8N6RJPc3irJheO3ufek8PaKZNRvMS/ulIxnqRniovDup3Ud1c7WU55xt9zTfDmp3Ud3cFXXJZQcr7mgJqr79n2sSaFoyS6veB5GB56Y6bqm8O6HHNqd4rStlf/iqz9F1K5TXLvax5JBO0f3qseHdRu11a6YNy3B+X/aoHUjVtKz6Kxf8PaCJtTvQZmUg8DA55NHhrRBJqF6GmJK8H5eOpqnoWqXcWpXhRl5/2evJqTw1qlyl/dMHXk4Ix7mmiKkavv2fYm8O6MJNQvTvIx0GPc0vhnR/Mu7wCYgqBztA7mqmhatdxX93tYAk4I2+5p/h3VboXV184GcD7o55NJDqKr71n2J/D+hie7uw0nK4wMe5o8NaIJb26ZnI2kY468mqfh3UrqG7vCjDkjOVHrT/AA5qN2t1dFSOo3fL9aaCoqvv2fYueF9RtEnusk54/h9zS+GdSs1u7vkgnGBt9zVfw5owee7Hn8AAHCH1NN8M6RvuboCXBAHG3ryaRNVUvfu+1yXw1qNolxdhiwzwMj3NJ4avrRbm6y5wSvb3PtUegaPuuLvE3zKOflHv71D4X0ppJ7seYowRnjryaB1I0/fu+1yxoOoW0et6hlvl5PQj+Kl8N6jbDVbzdkA8jCn+9VTQ9ID6xfDzWAAI+7jPzVLoOjFtWvUEu0qSPu/7VAVFTtO76K5d8N6haC/vi8mB9Dycml8NXtmNSuxkgH/Z9zVXw5pJN7fKZAD06e596Xw1pZ+33pM/QY+7juaZNRU/fu+iJfDd/ai/vS74zjGV9zT/AAvqVobq73jBbbgbPc1T8OaSZbq9zKoxgjjocmn+GdJLXN2fO2lAD0+tCHVVP37vsWPDd9ZR3t2GfIOBjb7n2o8M39ol5d5cDOMDb9faqvhvTS19dDzMYx/D7mpfDOkGW5uszEKMfw9+aQVVT9/mfYo+HL+5ilu9r9cZz+NL4a1C5Sa5CyYzjjA9TWl4av7VJLzc3pgbSfWk8M6hapJd75B/CAdh96EXVfx+7fb5mf4Zv51ubtvMA6Z49zUXh/UJ47m5KMFyR1HfJrY8MXtmr3RMqHIAK7Tkdar+GryyW7uQzDkrzt9zQObXv+72+Zl6NqFymq3u18dc/L7mpPDV/cx6pePu+91GPc1a0TUbWPWL4szFSTwFPqam8NajarqV6WPUeh9aAqPSXu9vmU9C1K6S+vdrkFiP4fc0vh2/uUu7wqwJLDPy57mtLw5qNn9tvMn819zSeG9Rs0ur0s/UjHyn1NBM3pP3O3zMzw9f3K3d2VcLnHRR703QL65S4u8SHkAYwPU1reG7+yW7uwzDJ/2frTfDt/ard3pLEjA6r7n2oHUduf3O3zM3w/d3K3VztfHTjA9TS+HL64juLnEm0kg9PrWj4a1GBbu7LEjOCMA+9O8NajarJeb5MDj19TQgqyfv+52+ZU8M6Q0ouszYA2kgDOcZpPDekGX7ZmUjG0/d9zUHh6/uo47oo5BJXgKOmDSeHdQuUN55b8HbkYHvQhzVX37PtYseHNK3NdjzsYK5BXtzTPDelb7q4Hm7QpHVcdzUHh29uVe7IkwTtzlQe5pPDl9Ot1clWUcj+Ec8mgqaqe9Z9iXQtHjl1a9XzmAB4wPepfDmkK+o3YMrDH+z71n6RfXsep3oVzuzhjt9zUnh+9vEvroq5BPsPWgU41GpWfY0PDOlBr+7/e429Rt9zTdA0nde3S+cQAcn5frVXw9e3n2+62sQf4sqPU+1L4fv7pbq62uRkg4wOvPagU1V96z7WLHh/TA9zeHzQOnOPc0vh7SPNmu8zY2kfw/Wqmg312lxd7WwTj+EepqTw7eXXnXeHxyCRtHvQE1V9+z7E3h/SRLdXQ830yQPc0/w1pIklvA0o2jAxt+tVdAvbpZLnEjAnHGOOppvhy9uY2vNrkZAGMDPehDqKo+ez7WNHw1qFsv2ve7Y4xhfY0/wxf2iG9OSCQpPy/WovC+kJILzdI2QF4A+tL4Z0mNnvD5rZG0cj60Izqql7932uO8Majaq135kg+YqRlfY1H4ZvLQXF0S45K/w+5pnhzSUZ7oNKwI2kYH1qLw3pSSz3QE5GNuOPc0FS9ned32uSaNqFtHrN8WZu56f7VL4b1G3GoXrnftzkEL7mq2jaZE+tX0bSPlS2cD/AGqm8O6THJqd7H5kgGP/AGagmp7O07vorlrwxqVqL693kgN3wfU0vhvULRL68O4nJ4IU88mo/DmkQvqF6fMkAAwCO/zUvhvSo3vb1Sz8ev1NMmp7P37vtck8O6hapcXjM0nOOq+9L4c1O0ikvdzkLwOFPvVbw7piSXl8u9zwOg96PDukrLc3qtI2AMcL7mkOqqXv3fYteHNSsY5LsuzZOOdpx3qPw1qVok13vZjux/CT61F4c0ZZ5b0NI2Fxg/iaPDWkiSe8JcjGABx7+tAVFS9+77XP/9k="
+    },
+    "fabric_pattern_05": {
+      "source": "https://polyhaven.com/a/fabric_pattern_05",
+      "maps": {
+        "texture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_05/fabric_pattern_05_col_01_1k.jpg",
+          "sha256": "b9ece89a45044945ce4d1402672cfd605f1f074b313cb3cc12b7b2ea66fad7fe",
+          "size": 797220,
+          "width": 1024,
+          "height": 1024
+        },
+        "normalTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_05/fabric_pattern_05_nor_gl_1k.jpg",
+          "sha256": "caa5a948c768c7173b1d8647aa2618d39b4ec5ba4575820e02fb500dac54596d",
+          "size": 903085,
+          "width": 1024,
+          "height": 1024
+        },
+        "roughTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/fabric_pattern_05/fabric_pattern_05_rough_1k.jpg",
+          "sha256": "e48d14e87a5493bc4ef9bea61e85b4397ec41f93d1c3fd1ac17494475781610e",
+          "size": 438194,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "preview": "data:image/jpeg;base64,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"
+    },
+    "brown_leather": {
+      "source": "https://polyhaven.com/a/brown_leather",
+      "maps": {
+        "texture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_albedo_1k.jpg",
+          "sha256": "7e9e1d6566d1fd91d4ceb4966c4820361e85d53a7a828b6bab3b2a093a876cd1",
+          "size": 503348,
+          "width": 1024,
+          "height": 1024
+        },
+        "normalTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_nor_gl_1k.jpg",
+          "sha256": "506a0b7650c2dea285e247f26ed2d0d6ec38fc10dd584359f0d203e9c082236d",
+          "size": 863280,
+          "width": 1024,
+          "height": 1024
+        },
+        "roughTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_leather/brown_leather_rough_1k.jpg",
+          "sha256": "f9739ef2da2e3d17b9ec253f5042f61b10dc10f3ae28f6cf6491650d3d1b0ca3",
+          "size": 686142,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "preview": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzMDilzjrTQTnmnE15p6Qu7NHWkFKKQCEEU3pTmpOtADgOAaOh6UqfdpBQAMcimjrSkc0maAFPJpKKDyKYBQelIPSlIzQAgJpQeaDxxSDqaAFzmjpR2ooAeDgUdBmm85pw6UgEPJpO1L0pO9ACHkUmaXtSUwFHWnYpo69adu4pAJgfjTTwc0hPNL2pgHal7UmOOKXHFIAzilB4pppyjmmAnTrSDrTn6UwHmgBwHrRS000AHNGM0oHFL6UARkYNOFKcYpMdzQAo604U2gHigAPWnjGKbjvS9uKQDWpopxzSY5pgB6Umaceab3oAcOlHSg0GkAdeaTPOKADRjqaYAKU9KOlFADuwpQc5puOKFNIBe9JS03rQAUhHpTsZoxQADnrRigGlpgJjtQRS4pMHFIBOtGKXFAoAUngUgHzUppo5IpgPIzTAOakJwKj6mkAopC1KeB7000Af/9k="
+    },
+    "leather_white": {
+      "source": "https://polyhaven.com/a/leather_white",
+      "maps": {
+        "texture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leather_white/leather_white_diff_1k.jpg",
+          "sha256": "4d916dfe89c9d2b88bf52e0c70c6a9798a5c29c8c2fcb6ba1ab7b7ded9ef3ed5",
+          "size": 728363,
+          "width": 1024,
+          "height": 1024
+        },
+        "normalTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leather_white/leather_white_nor_gl_1k.jpg",
+          "sha256": "51bdac4b76da70dc54c288cffea4ecaf837ebb6ed9264664bf5c9a1fc79aa074",
+          "size": 670610,
+          "width": 1024,
+          "height": 1024
+        },
+        "roughTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/leather_white/leather_white_rough_1k.jpg",
+          "sha256": "dbae1aeb5f9a2a46f7fe758f38811beb6a109021848462032d9a3cd63f187a66",
+          "size": 675426,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "preview": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDRoozSiuYsSig0lACilpO9KaAEooooAWkoooASlFJS0AGKBSmkoAWkxRRmgAxS0maXFACUtFFACUuKMUYoAMCjApaSgApKKKACiig0AFLSUooAKKKKAFopKKACiiigAoopKACiiigAopM0tAC0UUUAFFFFABRR0pKADNFFFABRRRQAUUUUAFLSUtABSUtJQAtJRRQAGiiigAooooAKKBS0AFFFFABSUtJQAUUUUAf/2Q=="
+    },
+    "concrete_wall_004": {
+      "source": "https://polyhaven.com/a/concrete_wall_004",
+      "maps": {
+        "texture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_004/concrete_wall_004_diff_1k.jpg",
+          "sha256": "446261c8d9ae49e5ca9858fe590a71a53cbd3c3b5fcf54f6adcc5c14a649c14f",
+          "size": 531968,
+          "width": 1024,
+          "height": 1024
+        },
+        "normalTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_004/concrete_wall_004_nor_gl_1k.jpg",
+          "sha256": "91fb0da4686d6735e6091974c235c0eefd26fd27840547cbfe03b1e6fcde3544",
+          "size": 993350,
+          "width": 1024,
+          "height": 1024
+        },
+        "roughTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_wall_004/concrete_wall_004_rough_1k.jpg",
+          "sha256": "ca10ef32dd1cc81c87fbb6a711ede7fde317a4caa0b4f574cc8203b642c05d03",
+          "size": 233170,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "preview": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCjijFJg/3z+Qow3/PQ/kKwLF2gjBGQeKAPkGKTB/vn8hRg4++36UALRSc/32/Slwf75/IUAGKKTB/vmlx/tH9KAAgHggEUGgryPmNGP9pv0oABR1owf7zfpRg/3z+QoAMGiiigA7D60D7tHp9aB90UAFFFFACH0paO9FACHqv1paD1X60poASjFFFACfN/eX8qPm/vL/3z/wDXoo5oAXDH+If980fNgfMP++aTNFAB8395f++f/r0vzf3h/wB80nNHNAC/N/f/APHaPm/vj/vmkzRQAYOR8/T2pef7w/75pMmigA+b++P++aPm/vD8qBRk0ALS0mD/AHz+QpMH++fyFABSj3owf7/6UYP979KAFo7UnP8Ae/SjB/v/AKUgDGaWm4P9/wDSlwf75/IUwFpKTBx98/kKXDZ+/wD+O0AFLSYP9/8ASjB/v/pSAKKMGlxTASijFAHFIAopce1GKYDTS0YoxQAUdKXFG04oASijaaMUAJgY/i/76NG1fVv++jRRQAbR6t/30aNox1b/AL6NKPWk6AUAG0erf99GjaPVv++jS0UAJjnv+ZpcD3/76NJS0AJge/8A30aAB6t/30aOmSaB0pAGAT3/AO+jQVHq3/fRozzS0wP/2Q=="
+    },
+    "rocky_terrain_02": {
+      "source": "https://polyhaven.com/a/rocky_terrain_02",
+      "maps": {
+        "texture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain_02/rocky_terrain_02_diff_1k.jpg",
+          "sha256": "d570c10b1d5302f4fde9e0e94f4cbab0d5e112fc3fe2b3b91c38a98bd3ddaf4b",
+          "size": 843188,
+          "width": 1024,
+          "height": 1024
+        },
+        "normalTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg",
+          "sha256": "f4f9d9671c660f4e509e96d5da3091887dfd557e1353e313fa2d1dc789499ffd",
+          "size": 993692,
+          "width": 1024,
+          "height": 1024
+        },
+        "roughTexture": {
+          "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_terrain_02/rocky_terrain_02_rough_1k.jpg",
+          "sha256": "8652ee05de206888eb77f84df7c8080f6ffef27afadb7917127726570b66c45d",
+          "size": 437094,
+          "width": 1024,
+          "height": 1024
+        }
+      },
+      "preview": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABgAGADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDhSO9OUYFPcDGR0HbFODLsUBcketeTY1USD5jkgHApQ1TImFPPWoSNrkZB9waTQNWH5BB9qAcdBzTO/HNSBsY6cU09ATEOZBg8YpgBU4qQk4yT1pvXNTcQ4k4BP1qI8kmn9RjNJnrxRcQmeKduBXrTDk06JFYncfoB3p2GO25Bw4GKcrEJtIyPahAvGeBSyP8ALtHyj0Az+tNDWmpGRlCSTgUwggUu4sMcUrDcfek9Q3Gj36U9SH4HWk2hThjilAXOMj8KBAw6c5pKdtGODSDpjrSegCdDSPyc8U4Eng5/GkYYpoBu1iRjH1p4Ug8mgEDihsHHPamrjHKSBjtimMRmlkboKjzx71JNx6r82c/nUp+UZHWoFyPU1IJNx/GruWmI+4vnGaVQpbkce1TM4Zcheemai4BqbaitqK2QOBgUm3IyPxpwHpzSthMZ555X/wCvTsOw3ac8UbymcjIxg052YgZI5HIHFRAjG7bkjrzTjYEMPI+nFKoypOfwo7cU9VZdrY+8M/r/APWoEMc5NMIOaf8Al/hShTkEDPPT1qLE2ESJ2yQpwKToO4qZpNzYZePQ9qi3AjgcCqsO1hyvjjnNB5PAwPUUKxXOxiMjmpAM4z+lNLQpIb1GVOCPWjLZzx9OlIzYkwOBSjPtUXJuJvbFKqhlbB5qTaqZz8zexxioNvOe+eRmrQ1oISynaegoU4bOTn3pcY9fSkxxk1N+grhnHAH50uWA4PFIM8U88YOOetFwGOSzEk/Wk6dKPXFB4ouIQEg5qdD0GcAVCAScVIARQhpkrQDJwc96Z907SKeo4pHB3ZobXQbt0Gk8+o96hOQc81MRxUTDNFyWIr84NBNNxzRnnFFgHjp796d1479aaOtLjFJjEzxSEEmg80YJ6HmmhAu7scetTDAAPOT60xUwvJz604DGRuzjuKfoUScdAfzpw+71GD0qu4OOelNXdngn6ZqREzYzgHNRt1qYAKMk5bHr/WomJBPbnpmnYLDTgcEZNMxlxjkkU8Y70Y44ppjP/9k="
+    }
+  }
+}

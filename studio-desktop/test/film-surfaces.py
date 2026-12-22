@@ -89,6 +89,25 @@ def acceptance(out):
     assert len(saved["filmScene"]["materialBindings"]) == 26
     native_worker.render(saved, out / "granny", 160, 200, 4, "still", publish=False)
     print("PASS Granny adaptation, surface binding and frame")
+    if "--photos" in sys.argv:
+        before = engine.action(dict(action="open", project=project_id))["project"]
+        styled = engine.action(
+            dict(
+                action="filmAddMaterial",
+                project=project_id,
+                revision=before["revision"],
+                atelier=dict(mode="style", actor=actor["id"]),
+            )
+        )
+        revision = engine.action(dict(action="open", project=project_id))
+        assert revision["document"] == styled["document"]
+        scene = revision["document"]["filmScene"]
+        assert len(scene["laiDesigns"]) == 3
+        assert len(scene["laiRevisions"]) == 7
+        native_worker.render(
+            styled["document"], out / "styled", 160, 200, 4, "still", publish=False
+        )
+        print("PASS Nevaeh attachments, photographed textile and native render")
 
 
 if __name__ == "__main__":

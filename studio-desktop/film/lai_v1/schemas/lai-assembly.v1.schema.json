@@ -1,0 +1,191 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-assembly.v1.schema.json",
+ "title": "lai-assembly",
+ "$defs": {
+  "instance": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "asset": {
+     "$ref": "lai-common.v1.schema.json#/$defs/pin"
+    },
+    "position": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+    },
+    "rotationDeg": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+    },
+    "scale": {
+     "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+    },
+    "frame": {
+     "enum": [
+      "lom_yup_m",
+      "shot_zup_mm"
+     ]
+    },
+    "parentInstance": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "constraints": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "enum": [
+         "parent",
+         "aim",
+         "contact",
+         "pin"
+        ]
+       },
+       "target": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 96
+       }
+      },
+      "required": [
+       "type",
+       "target"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "materialBindings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "slot": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "material": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       }
+      },
+      "required": [
+       "slot",
+       "material"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 128
+    },
+    "shotOverrides": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "shot": {
+        "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+       },
+       "overrides": {
+        "type": "array",
+        "items": {
+         "$ref": "lai-asset.v1.schema.json#/$defs/override"
+        },
+        "minItems": 1,
+        "maxItems": 128
+       }
+      },
+      "required": [
+       "shot",
+       "overrides"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 256
+    },
+    "animation": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 0,
+     "maxItems": 32
+    },
+    "camera": {
+     "$ref": "lai-common.v1.schema.json#/$defs/pin"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "id",
+    "asset",
+    "position",
+    "rotationDeg",
+    "scale",
+    "frame"
+   ],
+   "additionalProperties": false
+  },
+  "productionPin": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "project": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "shot": {
+     "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "roots": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 1,
+     "maxItems": 1024
+    },
+    "closure": {
+     "type": "array",
+     "items": {
+      "$ref": "lai-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 1,
+     "maxItems": 100000
+    },
+    "fps": {
+     "$ref": "lai-common.v1.schema.json#/$defs/rational"
+    },
+    "createdAt": {
+     "$ref": "lai-common.v1.schema.json#/$defs/time"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "id",
+    "project",
+    "shot",
+    "roots",
+    "closure",
+    "fps",
+    "createdAt"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -1,0 +1,279 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-garment.v1.schema.json",
+ "title": "lai-garment",
+ "$defs": {
+  "payload": {
+   "type": "object",
+   "properties": {
+    "units": {
+     "const": "mm"
+    },
+    "panels": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "outlineMm": {
+        "type": "array",
+        "items": {
+         "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+        },
+        "minItems": 3,
+        "maxItems": 2048
+       },
+       "grainDeg": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
+       },
+       "material": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "lining": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "printAlignment": {
+        "enum": [
+         "grain",
+         "match_seam",
+         "free"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "outlineMm",
+       "grainDeg",
+       "material"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 256
+    },
+    "seams": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "a": {
+        "type": "object",
+        "properties": {
+         "panel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+         },
+         "edge": {
+          "type": "integer",
+          "minimum": 0
+         }
+        },
+        "required": [
+         "panel",
+         "edge"
+        ],
+        "additionalProperties": false
+       },
+       "b": {
+        "type": "object",
+        "properties": {
+         "panel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+         },
+         "edge": {
+          "type": "integer",
+          "minimum": 0
+         }
+        },
+        "required": [
+         "panel",
+         "edge"
+        ],
+        "additionalProperties": false
+       },
+       "stitch": {
+        "enum": [
+         "plain",
+         "french",
+         "flat_felled",
+         "top_stitch",
+         "none"
+        ]
+       }
+      },
+      "required": [
+       "a",
+       "b",
+       "stitch"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 1024
+    },
+    "sizes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "label": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+       },
+       "scale": {
+        "$ref": "lai-common.v1.schema.json#/$defs/vec2"
+       }
+      },
+      "required": [
+       "label",
+       "scale"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 32
+    },
+    "layerOrder": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 32
+    },
+    "fit": {
+     "enum": [
+      "close",
+      "regular",
+      "loose",
+      "wrapped"
+     ]
+    },
+    "simulation": {
+     "type": "object",
+     "properties": {
+      "massPerArea": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 3000
+      },
+      "stretch": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "shear": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "bend": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      "collisionThicknessMm": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 50
+      },
+      "pressure": {
+       "type": "number",
+       "minimum": 0
+      },
+      "pinned": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "minItems": 0,
+       "maxItems": 512
+      },
+      "cacheDigest": {
+       "$ref": "lai-common.v1.schema.json#/$defs/digest"
+      },
+      "units": {
+       "enum": [
+        "g/m2"
+       ]
+      }
+     },
+     "required": [
+      "massPerArea",
+      "stretch",
+      "shear",
+      "bend",
+      "collisionThicknessMm"
+     ],
+     "additionalProperties": false
+    },
+    "fallbackProxy": {
+     "$ref": "lai-common.v1.schema.json#/$defs/digest"
+    },
+    "trims": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "kind": {
+        "enum": [
+         "button",
+         "trim",
+         "stitching",
+         "accessory"
+        ]
+       },
+       "panel": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "asset": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       }
+      },
+      "required": [
+       "id",
+       "kind",
+       "panel"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 512
+    },
+    "parameterMeta": {
+     "$ref": "lai-common.v1.schema.json#/$defs/metaMap"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "units",
+    "panels",
+    "seams",
+    "sizes",
+    "layerOrder",
+    "fit",
+    "simulation",
+    "fallbackProxy"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

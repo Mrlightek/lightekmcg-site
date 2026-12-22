@@ -1,3 +1,4 @@
+import {assetWorkspace} from './asset-workspace.mjs';
 // Native cinema is a contextual view of the selected LOM production revision.
 const element=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e};
 const num=(value,min,max,step)=>{const e=element('input');e.type='number';e.value=value;e.min=min;e.max=max;e.step=step;return e};
@@ -161,7 +162,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     input.onchange=()=>{if(input.checkValidity()&&selected().openPBR)selected().openPBR[key]=input.valueAsNumber;};
   }
   for(const [key,el] of [['roughness',rough],['metalness',metal],...Object.entries(inputs)]){
-    el.required=true;
+    el.required=true;el.step='any';
     if(!inputs[key])el.onchange=()=>{if(el.checkValidity())selected()[key]=el.valueAsNumber;};
   }
   const encode=x=>x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055;
@@ -228,7 +229,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
   };
   material.onchange=roughState;roughState();
   button('New OpenPBR material',()=>{
-    if(s.filmMaterials.length>=32)throw Error('The film material limit is 32.');
+    if(s.filmMaterials.length>=96)throw Error('The film material limit is 96.');
     let i=1;while(s.filmMaterials.some(m=>m.id==='pbr_'+i))i++;
     const m={id:'pbr_'+i,name:'OpenPBR '+i,color:[.18,.18,.18],metalness:0,roughness:.4,openPBR:defaults()};
     s.filmMaterials.push(m);material.add(new Option(m.name,m.id));material.value=m.id;roughState();objectFields();
@@ -363,5 +364,9 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     const r=await send({action:'filmInventory'});
     message.textContent=Object.entries(r.engines).map(([k,v])=>k+': '+(v.verified?'verified at build':v.status)+(v.status==='unavailable'&&v.reason?' ('+v.reason+')':'')).join(' · ');
   });
+  const studio=element("div");shell.insertBefore(studio,fields);
+  assetWorkspace({host:studio,send,state:()=>working,download,report,commit:async atelier=>{
+    await insertSurface({atelier});
+  }});
   host.append(shell);
 }

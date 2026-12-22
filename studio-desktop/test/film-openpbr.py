@@ -213,13 +213,16 @@ def browser_test(folder):
             executable_path=os.getenv("CHROMIUM"), headless=True
         )
         page = browser.new_page()
+        page.on("console", lambda m: print(m.text[:450], flush=True))
+        page.on("pageerror", lambda e: print(str(e)[:400], flush=True))
         page.set_default_timeout(6000)
         page.expose_function("lomAction", engine.action)
         page.route(
             "https://studio.test/**",
             lambda r: (
                 r.fulfill(
-                    path=ROOT / "web/film-stage.mjs", content_type="text/javascript"
+                    path=ROOT / "web" / r.request.url.rsplit("/", 1)[-1],
+                    content_type="text/javascript",
                 )
                 if r.request.url.endswith(".mjs")
                 else r.fulfill(body="<main></main>", content_type="text/html")
@@ -285,6 +288,27 @@ def browser_test(folder):
         mount()
         label("Material").select_option("v1_sea_glass_madras")
         assert label("Name").input_value() == "Sea glass madras"
+        page.get_by_text("Asset studio", exact=True).click()
+        label("Geometry collection").select_option("hoop")
+        page.get_by_text("triangles · Drag", exact=False).wait_for(timeout=15000)
+        label("Asset name").fill("Cane hoop")
+        label("Width (m)").fill("0.09")
+        label("Y (m)").fill("0.6")
+        label("Asset material").select_option("sample")
+        page.get_by_role("button", name="Add to scene").click()
+        page.get_by_role("button", name="Vary Cane hoop").wait_for(timeout=20000)
+        saved = read()["document"]
+        assert saved["filmScene"]["laiDesigns"][0]["size"][0] == 0.09
+        assert len(saved["stage3d"]["objects"]) == 2
+        page.get_by_role("button", name="Vary Cane hoop").click()
+        assert label("Width (m)").input_value() == "0.09"
+        page.get_by_role("button", name="Photography", exact=True).click()
+        assert page.get_by_role("button", name="Leather White").count() == 1
+        if "--photos" in sys.argv:
+            page.get_by_role("button", name="Leather White").click()
+            page.get_by_text("Leather White · CC0").wait_for(timeout=90000)
+            saved = read()["document"]
+            assert len(saved["filmScene"]["laiRevisions"]) == 5
         browser.close()
     print("PASS Native cinema, texture import, assignment and LOM save/reopen")
     return saved

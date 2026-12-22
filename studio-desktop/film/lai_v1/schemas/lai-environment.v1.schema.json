@@ -1,0 +1,211 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lai/lai-environment.v1.schema.json",
+ "title": "lai-environment",
+ "$defs": {
+  "payload": {
+   "type": "object",
+   "properties": {
+    "units": {
+     "const": "m"
+    },
+    "regionalContext": {
+     "type": "object",
+     "properties": {
+      "label": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 120
+      },
+      "lbiRef": {
+       "anyOf": [
+        {
+         "$ref": "lai-common.v1.schema.json#/$defs/foreignRef"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "review": {
+       "enum": [
+        "unreviewed",
+        "reviewed"
+       ]
+      }
+     },
+     "required": [
+      "label",
+      "lbiRef",
+      "review"
+     ],
+     "additionalProperties": false
+    },
+    "modules": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "kind": {
+        "enum": [
+         "architecture",
+         "furniture",
+         "street",
+         "terrain",
+         "vegetation",
+         "shoreline",
+         "water",
+         "set_dressing",
+         "hdri",
+         "sky",
+         "particles",
+         "volume"
+        ]
+       },
+       "sizeM": {
+        "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+       },
+       "pivot": {
+        "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+       },
+       "collision": {
+        "enum": [
+         "none",
+         "box",
+         "convex",
+         "mesh"
+        ]
+       },
+       "asset": {
+        "$ref": "lai-common.v1.schema.json#/$defs/pin"
+       },
+       "connectors": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "name": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64
+          },
+          "type": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 64
+          },
+          "position": {
+           "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+          },
+          "direction": {
+           "$ref": "lai-common.v1.schema.json#/$defs/vec3"
+          }
+         },
+         "required": [
+          "name",
+          "type",
+          "position",
+          "direction"
+         ],
+         "additionalProperties": false
+        },
+        "minItems": 0,
+        "maxItems": 32
+       },
+       "instanceable": {
+        "type": "boolean"
+       },
+       "wear": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "wetness": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+       },
+       "season": {
+        "enum": [
+         "dry",
+         "wet",
+         "any"
+        ]
+       }
+      },
+      "required": [
+       "id",
+       "kind",
+       "sizeM",
+       "pivot",
+       "collision"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 512
+    },
+    "scatter": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "module": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "densityPerM2": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1000
+       },
+       "seed": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+       },
+       "minSpacingM": {
+        "type": "number",
+        "minimum": 0
+       }
+      },
+      "required": [
+       "module",
+       "densityPerM2",
+       "seed"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "weather": {
+     "enum": [
+      "clear",
+      "overcast",
+      "rain",
+      "storm"
+     ]
+    },
+    "parameterMeta": {
+     "$ref": "lai-common.v1.schema.json#/$defs/metaMap"
+    },
+    "ext": {
+     "$ref": "lai-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "units",
+    "regionalContext",
+    "modules"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -77,7 +77,10 @@ def physics(req):
 
 if __name__=="__main__":
     q=json.load(sys.stdin);op=q.get("operation")
-    if op=="surfaceCatalog":
+    if op=="atelier":
+        from film.lai_v1.library import build,operate
+        result=operate(q["doc"],q["request"]) if "doc" in q else build(q["request"])
+    elif op=="surfaceCatalog":
         from film.surface_library import catalog,maps
         result=[dict(item,preview=maps(item["id"],112)["texture"]) for item in catalog()]
     elif op=="surface":

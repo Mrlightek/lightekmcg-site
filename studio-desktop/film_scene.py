@@ -74,7 +74,10 @@ def validate(scene, shots, duration, deep=True):
             elif mime=="image/jpeg":req(data.startswith(b"\xff\xd8"),"Invalid JPEG asset.")
             elif mime=="application/x-radiance":req(data.startswith((b"#?RADIANCE",b"#?RGBE")),"Invalid HDR asset.")
     req(not scene.get("materialBindings") or scene.get("stageBinding") is True,"Surface assignments require a bound stage.")
-    mats=unique(scene.get("filmMaterials"),32,"material")
+    if 'laiRevisions' in scene:
+        from film.lai_v1.library import validate as validate_lai
+        validate_lai(scene)
+    mats=unique(scene.get("filmMaterials"),96,"material")
     for m in mats.values():
         validate_surface(m)
         for key in ("texture","roughTexture","metalTexture","normalTexture","cutout"):

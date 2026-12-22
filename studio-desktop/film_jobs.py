@@ -218,6 +218,11 @@ def _action(engine,request):
             del result["derived"]
         return result
     if name=="filmAssetCatalog":
+        if request.get("atelier") is True:
+            from film.lai_v1.library import catalog
+            return catalog()
+        if "geometryPreview" in request:
+            return run_native(dict(operation="atelier",request=request["geometryPreview"]))
         if request.get("surfaces") is True:
             return {"surfaces":run_native(dict(operation="surfaceCatalog"))}
         provenance=json.loads((ROOT/"film/asset-provenance.json").read_text())["assets"]
@@ -253,6 +258,10 @@ def _action(engine,request):
         if "filmScene" not in doc:raise ValueError("This scene has no native film stage yet.")
         film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
     if name=="filmAddMaterial":
+        if "atelier" in request:
+            doc=run_native(dict(operation="atelier",doc=doc,request=request["atelier"]))
+            saved=engine.action(dict(action="commit",project=project["id"],revision=project["revision"],document=doc))
+            return dict(project=saved["project"],document=doc)
         if "surface" in request or "actor" in request:
             from film.surface_library import RECIPES,add
             if "surface" in request:

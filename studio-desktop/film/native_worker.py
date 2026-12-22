@@ -63,6 +63,21 @@ def material_document(scene, asset_paths, out, mx):
         shader=doc.addNode(category,name,'surfaceshader')
         if not shader.getNodeDef():
             raise ValueError('The installed MaterialX libraries lack '+category+'. Repair MaterialX in Film engines.')
+        if pbr:
+            nd=shader.getNodeDef()
+            # Pin the installed implementation and materialize every declared
+            # literal default (OpenPBR thin film values are in micrometres).
+            import hashlib
+            nodedef_file=Path(nd.getSourceUri())
+            if not nodedef_file.is_file():
+                nodedef_file=Path(mx.__file__).parent/'libraries/bxdf/open_pbr_surface.mtlx'
+            shader.setAttribute('studio_library_sha256',hashlib.sha256(nodedef_file.read_bytes()).hexdigest())
+            shader.setAttribute('studio_materialx_version',mx.getVersionString())
+            shader.setNodeDefString(nd.getName())
+            shader.setVersionString(nd.getVersionString())
+            for port in nd.getActiveInputs():
+                if port.hasValueString():
+                    shader.addInput(port.getName(),port.getType()).setValueString(port.getValueString())
         metal='base_metalness' if pbr else 'metalness'
         shader.setInputValue('base_color',mx.Color3(*m['color']))
         shader.setInputValue('specular_roughness',float(m['roughness']))

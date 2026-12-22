@@ -40,6 +40,9 @@ export function dialoguePose(o,cues,takes,time){
     const mouth=mouthAt(cue,take,time);
     if(!mouth)continue;
     const expressions={...o.filmExpressions,'Jaw open':[{time:0,value:mouth.jaw}]};
+    for(const [key,value] of [['Lip round',mouth.round],['Lip spread',mouth.spread],['Lip seal',mouth.seal]]){
+      if(o.rig?.parts.some(p=>p.morphs?.some(m=>m.name===key)))expressions[key]=[{time:0,value}];
+    }
     if(cue.emotion==='warm'){
       const t=time-cue.start;
       const recognition=Math.exp(-(((t-.87)/.42)**2));

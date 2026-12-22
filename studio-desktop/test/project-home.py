@@ -365,16 +365,20 @@ with (
             assert abs(points[0][0]-.47)<.02 and abs(points[1][0]-.65)<.02
             assert all(abs(y-.24)<.03 for _,y in points[:2])
             ratio=abs(points[4][0]-points[5][0])/abs(points[0][0]-points[1][0])
-            assert design["castDesign"]["shape"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
-            assert design["castDesign"]["features"]["nose"]["depth"]==.72
-            assert design["castDesign"]["features"]["eye_l"]["top"]==.55
-            assert design["castDesign"]["palette"]["eyes"]=="#487255"
+            assert design["referenceFit"]["values"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
+            assert design["referenceImage"]==nia["castIdentity"]["reference"]
+            assert design["reconstruction"]["schema"]=="portrait-volume/1"
+            assert "castDesign" not in design
+            graph=nia["chibiRig"]["meta"]["characterComposition"]
+            params=next(n for n in graph["nodes"] if n["id"]=="face")["params"]
+            assert params["parts"]["nose"]=="broad" and params["parts"]["eye_l"]=="hooded"
+            assert params["iris"]=="#487255"
             performer=design["stage3d"]["objects"][0]
-            face_mesh=next(p for p in performer["rig"]["parts"] if p["name"].startswith("Face,"))
+            face_mesh=next(p for p in performer["rig"]["parts"] if p["name"]=="Reference surface")
             assert face_mesh["morphs"] and face_mesh["weights"]
             assert page.evaluate("""async rig=>{
                 const {poseRig}=await import('/stage3d-assets.mjs');
-                const index=rig.parts.findIndex(p=>p.name.startsWith('Face,'));
+                const index=rig.parts.findIndex(p=>p.name==='Reference surface');
                 const morph=rig.parts[index].morphs.find(m=>m.deltas.some(d=>d.some(x=>Math.abs(x)>.0001)));
                 const a=poseRig(rig,-1,0)[index].positions;
                 const b=poseRig(rig,-1,0,null,null,{[morph.name]:1})[index].positions;
@@ -385,13 +389,25 @@ with (
             study=engine.action(dict(action="open",project=link["project"]))["document"]
             pinned=engine.action(dict(action="castRevision",project=link["project"],commit=link["commit"]))["document"]
             assert pinned==study
-            correction=study["artistryFit"]["projection"]
-            for feature in ("jaw","chin","smile"):
-                goal=correction["targets"][feature]
-                assert abs(correction["trial"]["ratios"][feature]-goal)<abs(correction["before"]["ratios"][feature]-goal)
-            assert correction["accepted"] and correction["trial"]["error"]<correction["before"]["error"]
+            assert study["lmmi"]["specifications"][0]["values"]["actorId"]==study["stage3d"]["objects"][0]["id"]
+            assert study["reconstruction"]["provider"]=="LMMI"
+            rig=study["stage3d"]["objects"][0]["rig"]
+            source=json.loads(study["artistrySource"])
+            assert {p["name"] for p in rig["parts"]}=={s["id"] for s in source["surfaces"]}
+            assert len(rig["nodes"])==len(source["surfaces"])+1
+            assert {"blink","walk","greet"}<={c["name"] for c in rig["clips"]}
+            assert page.evaluate("""async rig=>{
+              const {poseRig,validateRig}=await import('/stage3d-assets.mjs');
+              validateRig(rig);
+              const rest=poseRig(rig,-1,0);
+              return rig.clips.every((clip,i)=>{
+                const posed=poseRig(rig,i,clip.channels[0].times[1]);
+                return posed.every(p=>p.positions.every(Number.isFinite))&&
+                  posed.some((p,k)=>p.positions.some((x,j)=>Math.abs(x-rest[k].positions[j])>.00001));
+              });
+            }""",rig)
             assert study["artistrySource"]==(ROOT/"examples/Granny-Artistry.ltkcharacter").read_text()
-            assert study["artistryFit"]["source"]==link["source"]
+            assert study["conceptSource"]==link["source"]
             assert study["stage3d"]["objects"][0]["rig"]["parts"]
             assert granny["castPerformance"]["take"]["audio"].startswith("data:audio/wav")
         for bad in ({"light":"Missing"},{"exposure":1000}):

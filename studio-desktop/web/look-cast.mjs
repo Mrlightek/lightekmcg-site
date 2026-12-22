@@ -1,6 +1,6 @@
 import {partProfile} from './anatomy-library.mjs';
 import {portraitExample} from './cast-example.mjs';
-import {volumeStudy} from './cast-volume.mjs';
+import {volumeStudy,castingScene,referencePreview} from './cast-volume.mjs';
 import {sketch} from './cast-sketch.mjs';
 import {castingPlate,preview} from './cast-preview.mjs';
 import {fabricateCharacter} from './character-fabrication.mjs';
@@ -370,17 +370,24 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     }
     const perf=performance();
     const request={action:'castStudy',task:independent?'concept':'adapt',...params,line:perf.line,voice:perf.voice};
+    if(independent&&a.castIdentity?.reference){
+      request.referenceImage=a.castIdentity.reference;
+      request.referenceFit=a.castIdentity.fit;
+      if(!request.referenceFit)throw Error('No usable fit yet. Try a front view or adjust the points.');
+    }
     const key=graph?JSON.stringify(request):null;
+    if(!independent||request.referenceImage)request.scene=castingScene(studio,a.name);
     const r=key&&key===trial?.key?trial.result:await send(request);
+    if(r.document?.reconstruction)Object.assign(r,await referencePreview(studio,r.document));
     if(!r.image)r.image=await image(r.preview);
     if(previewOnly){
       trial={key,result:r,inputs:trialKey()};example=false;paint();
-      label('Cycles preview · create to keep this model.');return;
+      label(r.document.reconstruction?'LMMI reference preview · create to keep this rig.':'Cycles preview · create to keep this model.');return;
     }
     trial=null;
     if(graph&&!all().includes(a))add(a);
     studies.set(a.id,r);
-    if(a===selected){screen='Compare';input('frame','Portrait');show('Identity');canvas.scrollIntoView({block:'center'});label('Native Cycles study · review required. Save the editable study to keep it.');}
+    if(a===selected){screen='Compare';input('frame','Portrait');show('Identity');canvas.scrollIntoView({block:'center'});label(r.document.reconstruction?'LMMI · source-built rig · inspect the estimated depth before approval.':'Native Cycles study · review required. Save the editable study to keep it.');}
   }
   async function openStudy(){
     actorRequired();
@@ -435,7 +442,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const i=trial.result.image;
       background(ctx,w,h,visual.light);ctx.drawImage(i,(w-h*i.width/i.height)/2,0,h*i.width/i.height,h);
       q('[data-name]').textContent=field('name').value;
-      q('[data-badge]').textContent='CYCLES   /   DRAFT';
+      q('[data-badge]').textContent=trial.result.document.reconstruction?'LMMI   /   DRAFT':'CYCLES   /   DRAFT';
       return;
     }
     if(composing()&&example&&exampleImage.naturalWidth){
@@ -490,7 +497,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(original&&!monitor)grade(canvas,visual,val('medium')==='2D'?val('style'):null);
     if(r){
       const fit=r.document.artistryFit;
-      q('[data-report]').textContent=(fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
+      const built=r.document.reconstruction;
+      q('[data-report]').textContent=(built?'LMMI · '+built.surfaces+' surfaces · '+built.joints+' joints · estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
     }else q('[data-report]').textContent=selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
   }
   function animate(){
@@ -599,7 +607,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(cmd==='native'||cmd==='previewHuman'){
       const name=field('name').value.trim();if(!name)throw Error('Name the new character.');
       const graph=human.graph(),params=id=>graph.nodes.find(n=>n.id===id).params;
-      if(params('face').age<18)throw Error('The portrait rig uses adult anatomy. Choose the rigged illustration for younger characters.');
+      if(!referenceImage&&params('face').age<18)throw Error('The portrait rig uses adult anatomy. Choose the rigged illustration for younger characters.');
       const a=buildActor(name,compileHuman(graph));identify(a).description=field('description').value;
       attach(a);
       await adapt(true,a,graph,cmd==='previewHuman');return;
@@ -647,7 +655,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     }
     if(cmd==='adapt'||cmd==='concept'){
       const graph=selected?.chibiRig?.meta?.characterComposition;
-      if(graph&&!selected.castIdentity?.raw&&graph.nodes.find(n=>n.id==='face').params.age>=18)
+      if(graph&&!selected.castIdentity?.raw&&(selected.castIdentity?.fit||graph.nodes.find(n=>n.id==='face').params.age>=18))
         return adapt(true,selected,graph);
       return adapt(cmd==='concept');
     }
@@ -717,12 +725,12 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const raw=await file.text();
       const result=await send({action:'castStudy',task:'art',raw});
       const actor=buildActor(result.name,result.character);
-      if(result.measurement){
+      {
         const design=defaultDesign(),perf=performance();
         if(JSON.parse(raw).surfaces.some(s=>s.id==='headwrap'))design.hair='wrap';
         Object.assign(identify(actor),{raw,portrait:{fictional:true,name:result.name.slice(0,48),
           text:perf.line,voice:perf.voice,context:'Imported Artistry character',focal:75,
-          design,artistry:result.measurement}});
+          design,...(result.measurement?{artistry:result.measurement}:{})}});
       }
       add(actor);
     }else add(createCharacter(studio.id(),file.name.split('.')[0].slice(0,48),await portraitFile(file)));
@@ -806,7 +814,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
           if(val('medium')==='3D'&&!actor.castStudy){
             const graph=actor.chibiRig?.meta?.characterComposition;
             if(actor.castIdentity?.raw){await adapt();await link();}
-            else if(graph?.nodes.find(n=>n.id==='face')?.params.age>=18){await adapt(true,actor,graph);await link();}
+            else if(graph&&(actor.castIdentity?.fit||graph.nodes.find(n=>n.id==='face')?.params.age>=18)){await adapt(true,actor,graph);await link();}
           }
         }
         proposals.add(name);

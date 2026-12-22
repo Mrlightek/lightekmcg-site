@@ -211,3 +211,76 @@ def apply(doc,kind,p,node,*,voice_source=None):
     else:
         raise ValueError('Unsupported Studio binding')
     return result
+
+
+def reconstruct_character(raw, scene, *, image=None, fit=None):
+    """Single Artistry-to-stage binding for manual, assisted and autonomous casting."""
+    from artistry.render import compile_character
+    from film.reference_rig import reconstruct
+
+    if image:
+        from film.reference_rig import raster_character
+
+        rig = raster_character(image, fit)
+        height = 1.7
+        raw = image
+    else:
+        character = compile_character(json.loads(raw))
+        rig = reconstruct(character)
+        height = character["height"]
+    stage = scene["stage3d"]
+    check(len(stage["objects"]) == 1, "Choose one target performer")
+    obj = stage["objects"][0]
+    obj.update(
+        rig=rig,
+        kind="character",
+        performer=True,
+        clip=0 if rig["clips"] else -1,
+        width=height,
+        height=height,
+        depth=height,
+        color="#ffffff",
+    )
+    result = apply(
+        scene,
+        "LMMI.Performance",
+        dict(bind=obj["id"], clipRate=1, clipStart=0),
+        "performance",
+    )
+    result = apply(result, "LMMI.Lens", dict(focal=70), "lens")
+    result["shots"][0]["camera3d"] = dict(
+        azimuth=0,
+        elevation=0,
+        distance=max(1, height * 3.7),
+        targetX=0,
+        targetY=height / 2,
+        targetZ=0,
+    )
+    result.setdefault("lmmi", dict(schema=VERSION, specifications=[]))
+    for row in result["lmmi"]["specifications"]:
+        if (
+            row["kind"] == "LMMI.GlottalPhonationModel"
+            and row["id"] == "dialogue"
+            and any(
+                m["name"] == "Jaw open"
+                for p in rig["parts"]
+                for m in p.get("morphs", [])
+            )
+        ):
+            row["values"]["actorId"] = obj["id"]
+    validate(result)
+    if image:
+        result.update(referenceImage=image, referenceFit=fit)
+    else:
+        result["artistrySource"] = raw
+    result.update(
+        conceptSource=hashlib.sha256(raw.encode()).hexdigest(),
+        reconstruction=dict(
+            schema="portrait-volume/1" if image else "artistry-volume/1",
+            provider="LMMI",
+            depth="estimated",
+            surfaces=len(rig["parts"]),
+            joints=len(rig["nodes"]),
+        ),
+    )
+    return result

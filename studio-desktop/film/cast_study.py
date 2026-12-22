@@ -246,18 +246,24 @@ def run(data, out):
     import lom_lpi, lom_lbi
     from artistry.render import compile_character
     from artistry.contract import validate
-    from film.portrait_landmarks import from_bytes
+    from film.portrait_landmarks import from_bytes, validate as validate_ratios
+
+    def measure(raw):
+        # Non-human and stylized artwork can use its original hierarchy without
+        # satisfying the optional human portrait ratio contract.
+        try:
+            measured = from_bytes(raw.encode())
+            validate_ratios(measured)
+            return measured
+        except (KeyError, ValueError, ZeroDivisionError):
+            return None
 
     task = data["task"]
     if task == "art":
         source = json.loads(data["raw"])
         validate(source)
         result = dict(name=source["name"], character=compile_character(source))
-        # Non-portrait artwork remains a valid character import.
-        try:
-            result["measurement"] = from_bytes(data["raw"].encode())
-        except (KeyError, ValueError, ZeroDivisionError):
-            pass
+        result["measurement"] = measure(data["raw"])
         return result
     if data.get("template"):
         doc = lom_lpi.templates(data["template"])["document"]
@@ -270,10 +276,11 @@ def run(data, out):
             raise ValueError("Choose an authored Artistry character.")
         source = json.loads(raw)
         validate(source)
-        measured = from_bytes(raw.encode())
+        measured = measure(raw)
         if brief.get("artistry") and brief["artistry"] != measured:
             raise ValueError("The portrait source changed. Rebind it first.")
-        brief["artistry"] = measured
+        if measured is not None:
+            brief["artistry"] = measured
         if task == "source":
             return dict(brief=brief, raw=raw, character=compile_character(source))
     if data.get("line"):
@@ -288,7 +295,27 @@ def run(data, out):
 
     if task == "speak":
         return human.dialogue(performance["performanceTake"], out)[2][0]["takes"][0]
-    from film import artistry_fit, portrait_finish
+    if task == "adapt" or data.get("referenceImage"):
+        import lom_multimedia as lmmi
+
+        scene = data.get("scene")
+        if not scene:
+            raise ValueError("Supply a blank casting scene for reconstruction")
+        scene.update(
+            lbi=handoff,
+            lmmi=performance["lmmi"],
+            lmmiTakes=performance["lmmiTakes"],
+            portraitBrief=brief,
+        )
+        return dict(
+            document=lmmi.reconstruct_character(
+                raw,
+                scene,
+                image=data.get("referenceImage"),
+                fit=data.get("referenceFit"),
+            )
+        )
+    from film import portrait_finish
     from film_binding import validate as validate_binding
 
     stage, _ = human.compose(brief, out, performance["performanceTake"])
@@ -296,23 +323,11 @@ def run(data, out):
     stage.update(
         lbi=handoff, lmmi=performance["lmmi"], lmmiTakes=performance["lmmiTakes"]
     )
-    if task == "adapt":
-        stage["artistrySource"] = raw
-        report = artistry_fit.apply(stage)
-        from film.cast_correction import styling
-
-        styling(stage)
-        # An identity close-up needs both eyes visible. Preserve the side of the
-        # authored turn while reducing perspective foreshortening for comparison.
-        camera = stage["shots"][0]["camera3d"]
-        camera["azimuth"] = max(-18, min(18, -100 * report["reference"]["turn"]))
-        camera["distance"] *= 0.86
-    else:
-        if data.get("palette"):
-            customize(stage, data)
-        stage["conceptSource"] = hashlib.sha256(
-            json.dumps([brief, stage.get("castDesign")], sort_keys=True).encode()
-        ).hexdigest()
+    if data.get("palette"):
+        customize(stage, data)
+    stage["conceptSource"] = hashlib.sha256(
+        json.dumps([brief, stage.get("castDesign")], sort_keys=True).encode()
+    ).hexdigest()
     stage["title"] = brief["name"] + " · 3D casting study"
 
     def render(candidate, folder):
@@ -323,10 +338,6 @@ def run(data, out):
 
     folder = out / "still"
     render(stage, folder)
-    if task == "adapt":
-        from film.cast_correction import refine
-
-        stage, folder = refine(stage, out, render)
     portrait_finish.resolve(stage, folder, out / "resolved", 1)
     image = (out / "resolved/frame-0000.png").read_bytes()
     return dict(

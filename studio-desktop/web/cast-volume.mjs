@@ -118,3 +118,21 @@ export async function volumeStudy({studio,name,file,image,color,depth}){
   studio.thumbnail(canvas,0,doc);
   return {document:doc,preview:canvas.toDataURL(),image:canvas};
 }
+
+export function castingScene(studio,name){
+  const doc=blankProject({title:name+' · Reference reconstruction'});
+  doc.stage3d=blankStage3D();
+  doc.stage3d.objects.push(newObject3D('character',studio.id(),name));
+  doc.use3D=true;
+  return doc;
+}
+
+export async function referencePreview(studio,doc){
+  validateStage3D(doc.stage3d);
+  await loadStageTextures(doc.stage3d);
+  const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;
+  studio.thumbnail(canvas,0,doc);
+  const portrait=document.createElement('canvas');portrait.width=720;portrait.height=1080;
+  portrait.getContext('2d').drawImage(canvas,-600,0);
+  return {document:doc,image:portrait,preview:portrait.toDataURL()};
+}

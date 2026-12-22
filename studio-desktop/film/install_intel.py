@@ -75,11 +75,133 @@ def prepare_link_libraries(libs):
     return str(directory)
 
 
+def renderer_diagnosis(log):
+    """Read the saved build, including the symbol lines after Darwin ld's banner."""
+    import re
+    if not log.is_file() or log.is_symlink():
+        return None
+    first = None
+    target = None
+    linking = False
+    symbols = []
+    with log.open(errors="replace") as lines:
+        for line in lines:
+            line = line.strip()
+            if "Linking CXX executable " in line:
+                target = line.split("Linking CXX executable ")[-1].split("/")[-1][:100]
+            if line.startswith("Undefined symbols for architecture "):
+                linking = True
+                first = line[:160]
+            elif linking:
+                match = re.match(r'"([^"]+)", referenced from:', line)
+                if match and len(symbols)<8:
+                    symbols.append(match[1][:240])
+                if line.startswith(("ld:", "clang:", "clang++:")):
+                    linking = False
+            elif not first and any(s in line.lower() for s in (
+                    "error:", "cmake error", "ld: ", "command not found",
+                    "no such file or directory", "dyld:", "no space left", "killed:")):
+                first = line[:320]
+    if not first:
+        return None
+    summary = " ".join(filter(None,[target,first,", ".join(symbols)]))[:540]
+    return dict(summary=summary, symbols=symbols, target=target)
+
+
+# Only reviewed ABI probes can be selected by a diagnostic. Never build a
+# compiler argument, source fragment or shell command from build output.
+ABI_PROBES = {
+    "std::__1::__vector_base_common<true>::__throw_length_error() const":
+        "__ZNKSt3__120__vector_base_commonILb1EE20__throw_length_errorEv",
+    "std::__1::__vector_base_common<true>::__throw_out_of_range() const":
+        "__ZNKSt3__120__vector_base_commonILb1EE20__throw_out_of_rangeEv",
+}
+
+
+def apple_link_probe(env, dirs, symbols, dest):
+    cmd = ["/usr/bin/xcrun","--sdk","macosx","clang++","-arch","x86_64",
+           "-mmacosx-version-min=11.0","-stdlib=libc++","-Wl,-t"]
+    cmd.extend("-L"+str(path) for path in dirs)
+    # Generate real references so the linker cannot drop an unused library.
+    # This tiny binary is linked only, never run.
+    source = "".join(f'extern "C" void probe{i}() asm("{ABI_PROBES[name]}");\n'
+                     for i,name in enumerate(symbols))
+    source += "int main(){" + "".join(f"probe{i}();" for i in range(len(symbols))) + "}\n"
+    result = subprocess.run([*cmd,"-x","c++","-","-o",str(dest)],input=source,
+                            env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=45)
+    trace = [line.strip() for line in result.stdout.splitlines() if "libc++" in line]
+    print("C++ link probe:", "PASS" if not result.returncode else "FAIL", *trace[:4], flush=True)
+    return result.returncode==0, result.stdout
+
+
+def apple_link_repair(root,env,diagnosis):
+    symbols = [s for s in diagnosis["symbols"] if s in ABI_PROBES]
+    if not symbols or sys.platform!="darwin" or platform.machine()!="x86_64":
+        return None
+    sdk = Path(subprocess.check_output(
+        ["/usr/bin/xcrun","--sdk","macosx","--show-sdk-path"],env=env,text=True,timeout=20).strip())
+    apple = sdk/"usr/lib"
+    if not sdk.is_absolute() or not (apple/"libc++.tbd").is_file():
+        raise RuntimeError("No Apple libc++ link stub in the selected macOS SDK.")
+    # Only shadow libc++. Keep the managed SDK's zstd, OpenVDB, etc. intact.
+    overlay = root/"cycles-build"/"apple-cxx"
+    overlay.mkdir(parents=True,exist_ok=True)
+    if overlay.is_symlink() or overlay.parent.is_symlink():
+        raise RuntimeError("Unsafe Cycles link directory.")
+    managed = root/"cycles-sdk/lib"
+    with tempfile.TemporaryDirectory(dir=root) as tmp:
+        dest = Path(tmp)/"probe"
+        passed,trace = apple_link_probe(env,[managed],symbols,dest)
+        if passed or not any(s in trace or ABI_PROBES[s].lstrip("_") in trace for s in symbols):
+            print("Managed link probe did not reproduce the missing C++ symbol.",flush=True)
+            return None
+        stub = overlay/"libc++.tbd"
+        if stub.is_symlink():
+            stub.unlink()
+        stub.symlink_to(apple/"libc++.tbd")
+        passed,_ = apple_link_probe(env,[overlay,managed],symbols,dest)
+        if not passed:
+            raise RuntimeError("Apple SDK failed the same C++ ABI probe. No link flags changed.")
+    print("Confirmed C++ runtime mismatch. Relinking with Apple's libc++ stub.",flush=True)
+    return overlay
+
+
+def resume_renderer(cmd,env,root):
+    log = root/"cycles-build.log"
+    tried = False
+    recovery = None
+    diagnosis = renderer_diagnosis(log)
+    while True:
+        if diagnosis and not tried:
+            print("Nevaeh build diagnosis:",diagnosis["summary"],flush=True)
+            if any(s in ABI_PROBES for s in diagnosis["symbols"]):
+                tried = True
+                try:
+                    overlay = apple_link_repair(root,env,diagnosis)
+                except (OSError,RuntimeError,subprocess.SubprocessError) as exc:
+                    raise RuntimeError(diagnosis["summary"]+" · "+str(exc)) from exc
+                if overlay:
+                    # Clang searches the Apple stub before the Conda runtime.
+                    # Changing linker flags does not discard compiled objects.
+                    import shlex
+                    flags = "-L"+shlex.quote(str(overlay))
+                    cmd = [*cmd,"-DCMAKE_EXE_LINKER_FLAGS:STRING="+flags]
+                    env = dict(env,LIBRARY_PATH=str(overlay)+os.pathsep+env["LIBRARY_PATH"])
+                    recovery = dict(action="apple-libcxx",diagnosis=diagnosis["summary"])
+                    shutil.copyfile(log,root/"cycles-build.before-repair.log")
+        try:
+            build_renderer(cmd,env,log)
+            return recovery
+        except RuntimeError:
+            diagnosis = renderer_diagnosis(log)
+            if tried or not diagnosis or not any(s in ABI_PROBES for s in diagnosis["symbols"]):
+                raise
+
+
 def build_renderer(cmd, env, log):
     """Keep the first actionable diagnostic even when make prints follow-up errors."""
     import collections
     tail = collections.deque(maxlen=8)
-    diagnostic = None
     with log.open("w", encoding="utf8") as output, subprocess.Popen(
             list(map(str, cmd)), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, errors="replace") as process:
@@ -88,14 +210,11 @@ def build_renderer(cmd, env, log):
             print(line, end="", flush=True)
             if line.strip():
                 tail.append(line.strip())
-            if not diagnostic and any(s in line.lower() for s in (
-                    "error:", "cmake error", "undefined symbols", "ld: ", "command not found",
-                    "no such file or directory", "dyld:", "no space left", "killed:")):
-                diagnostic = line.strip()
         code = process.wait()
     if code:
-        detail = diagnostic or " / ".join(tail) or f"exit {code}"
-        raise RuntimeError(f"{detail[:320]} · Log: {log}")
+        fail = renderer_diagnosis(log)
+        detail = (fail and fail["summary"]) or " / ".join(tail) or f"exit {code}"
+        raise RuntimeError(f"{detail[:540]} · Log: {log}")
 
 
 def standalone(prefix, reuse=False):
@@ -111,11 +230,12 @@ def standalone(prefix, reuse=False):
                CMAKE_PREFIX_PATH=str(libs), PKG_CONFIG_PATH=str(libs/"lib/pkgconfig"),
                CPATH=str(libs/"include"), MACOSX_DEPLOYMENT_TARGET="11.0")
     env["PATH"] = os.pathsep.join([str(prefix/"bin"), str(libs/"bin"),env["PATH"]])
-    build_renderer(["bash", HERE/"install-cycles.sh", "-DCMAKE_INSTALL_RPATH="+search,
+    recovery = resume_renderer(["bash", HERE/"install-cycles.sh", "-DCMAKE_INSTALL_RPATH="+search,
                     "-DCMAKE_BUILD_RPATH="+search, "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"],
-                   env, prefix.parent/"cycles-build.log")
+                   env, prefix.parent)
     if not os.access(prefix/"cycles/cycles", os.X_OK):
         raise RuntimeError("Cycles install did not produce an executable. Check cycles-build.log.")
+    return recovery
 
 
 def install(prefix):
@@ -215,7 +335,7 @@ def geometry(prefix, retry):
 
 def renderer(prefix, retry):
     sdk = prefix.parent/"cycles-sdk"
-    standalone(prefix, reuse=(sdk/"conda-meta").is_dir() or (sdk/"include/OpenImageIO/paramlist.h").is_file())
+    return standalone(prefix, reuse=(sdk/"conda-meta").is_dir() or (sdk/"include/OpenImageIO/paramlist.h").is_file())
 
 
 BUILDERS = {"geometry":geometry, "host":hosted, "standalone":renderer}
@@ -339,7 +459,9 @@ def repair(prefix, failed):
             elif adapter == "wheelFallback":
                 retry_wheel(prefix/"bin/python",step["failed"][0],recipe)
             else:
-                BUILDERS[adapter](prefix,True)
+                result = BUILDERS[adapter](prefix,True)
+                if result and adapter=="standalone":
+                    step["recovery"] = result
         except Exception as exc:
             step["error"] = str(exc)[:800]
             print(key,"repair failed:",exc,file=sys.stderr,flush=True)
@@ -419,9 +541,15 @@ def main(args):
         print("Running functional checks…", flush=True)
         checks = verify(prefix/"bin/python",selected)
         failures = [n for n in selected if not checks[n]["verified"]]
-        for step in plan(failures):
+        steps = plan(failures)
+        for step in steps:
+            if step["adapter"]=="standalone":
+                detail=renderer_diagnosis(prefix.parent/"cycles-build.log")
+                if detail:
+                    step["diagnosis"]=detail
+                    print("Last build:",detail["summary"],flush=True)
             print("Repair", step["component"], "· recheck", ", ".join(step["recheck"]))
-        save_report(ROOT/"diagnosis.json",dict(engines=checks,time=time.time(),plan=plan(failures),
+        save_report(ROOT/"diagnosis.json",dict(engines=checks,time=time.time(),plan=steps,
                                                  operation=operation))
         if failures:
             raise SystemExit("Failed checks: "+", ".join(failures))

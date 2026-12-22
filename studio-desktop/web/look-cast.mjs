@@ -1,5 +1,8 @@
+import {sketch} from './cast-sketch.mjs';
+import {castingPlate,preview} from './cast-preview.mjs';
+import {fabricateCharacter} from './character-fabrication.mjs';
 import {parseScreenplay} from './screenplay.mjs';
-import {composer} from './cast-composer.mjs';
+import {composer,generateHuman} from './cast-composer.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {createCharacter,openCharacterFile,portraitFile} from './characters.mjs';
 import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
@@ -43,7 +46,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <small role="note" data-message></small><div class="lc-bar" data-offers></div>
     <div data-shelf></div>
     <div data-pane="Direction">
-      <div class="lc-swatches"></div>
+      <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
       <details><summary>Grade & lighting</summary><div class="lc-grid">
       ${['exposure','contrast','saturation'].map(k=>slider(k,k,40,160)).join('')}
       ${btn('reset','Reset grade')}${btn('save-style','Save preset')}${btn('load-style','Load preset')}
@@ -58,6 +61,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <div data-pane="Create">
       <label>Character name<input data-field="name" maxlength="48" placeholder="Name"></label>
       <label>Character description<textarea rows="2" maxlength="240" data-field="description" placeholder="Silver curls, green eyes, teal jacket…"></textarea></label>
+      <details data-sketch></details><details><summary>Mechanical character</summary><div class="lc-grid">
+      ${select('shellShape','Shell',['rounded','angular'])}${select('attachment','Attachment',['receiver','utility'])}
+      <label>Alloy<input type="color" data-field="alloy" value="#416c91"></label><label>Enamel<input type="color" data-field="enamel" value="#c98947"></label></div>
+      ${btn('mechanical','Build mechanical character')}</details>
+      <small>Fine-tune with face.iris=#68401e, part.jaw=round or body.height=1.72. In your vision, use a line like “Create human Imani: green eyes, silver curls”.</small>
       <details data-composer></details>
       <details data-kai><summary>Stylized character kit</summary>
       <div class="lc-bar">${btn('new','From scratch')}${btn('kai','Kai template')}${btn('import','From artwork')}</div>
@@ -94,6 +102,15 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   q('[data-pane=Identity]').prepend(policy);
   const actorsArea=q('[data-pane="My cast"]');
   actorsArea.append(casting);
+  const loadSketch=sketch(q('[data-sketch]'),(art,shapes)=>{
+    try{
+      const name=field('name').value.trim();
+      if(!art||!name)throw Error('Name the character and draw a filled shape.');
+      const actor=createCharacter(studio.id(),name,art);
+      identify(actor).sketch={schema:'cast-sketch/1',shapes};
+      add(actor);show('My cast');
+    }catch(e){label(e.message);}
+  });
   const human=composer(q('[data-composer]'),{
     notify:label,description:()=>field('description').value||val('vision'),
     commit:(result,update)=>{
@@ -125,6 +142,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(tab==='My cast')casting.open=true;
     if(tab==='Create'&&selected?.castIdentity?.design){design(selected.castIdentity.design);input('name',selected.name);}
     if(tab==='Create'){
+      if(selected?.castIdentity?.sketch){input('name',selected.name);q('[data-sketch]').open=true;}
       const graph=selected?.chibiRig?.meta?.characterComposition;
       if(graph){
         input('name',selected.name);input('description',selected.castIdentity?.description||'');human.load(graph);
@@ -132,7 +150,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       q('[data-composer]').open=!selected?.castIdentity?.design;
       q('[data-kai]').open=!!selected?.castIdentity?.design;
     }
-    if(tab==='Audition')screen='Original';
+    if(tab==='Audition'||tab==='Direction')screen='Original';if(tab==='Direction')swatches();
     paint();
   }
   function stop(){
@@ -142,6 +160,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     root.classList.remove('lc-large');
     q('[data-task=expand]').textContent='Expand';
   }
+  const plate=castingPlate(q('[data-plate]'),()=>{if(root.isConnected){paint();swatches();}},label);
   const current=()=>studies.get(selected?.id);
   function actorRequired(){if(!selected)throw Error('Choose a cast member first.');}
   function identify(a){
@@ -153,11 +172,13 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   async function preload(actor){
     if(!actor)return;
-    const urls=[actor.art,...chibiArtSources(actor.chibiRig)].filter(Boolean);
+    const urls=[actor.art,actor.castStudy?.preview,...Object.values(actor.layers||{}).map(l=>l.art),...chibiArtSources(actor.chibiRig)].filter(Boolean);
     await Promise.all([...new Set(urls)].map(async url=>{if(!pics.has(url))pics.set(url,await image(url));}));
   }
   function selectActor(a){
-    stop();selected=a;screen='Original';input('orbit',0);
+    stop();selected=a;screen='Original';
+    loadSketch(a?.castIdentity?.sketch?.shapes);
+    input('orbit',0);
     input('role',a?.castIdentity?.role||'Supporting');
     for(const k of locks)form.elements.namedItem(k).checked=a?.castIdentity?.locks?.includes(k)??project.productionBrief?.identity?.[k]??(k!=='maturity');
     take=a?.castPerformance?.take||null;takeOwner=take?a:null;
@@ -272,6 +293,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const speech=cue&&cue.value!=='X'?(cue.value==='D'?.95:.4):0;
       drawChibi(c,active,pics,dw,dh,t,{headAngle:a.rig.headAngle,parallax:val('medium')==='2.5D'?Math.sin(t*1.6)*16:0,
         reaction:{smile,brow,lookDown,inner:brow},speech,speechShape:[0,1,speech,0,0]});
+    }else if(Object.keys(a.layers||{}).length){
+      for(const l of Object.values(a.layers)){const layer=pics.get(l.art);if(layer)c.drawImage(layer,0,0,dw,dh);}
     }else c.drawImage(art,0,0,dw,dh);
     c.restore();
   }
@@ -289,7 +312,15 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     q('[data-name]').textContent=selected?.name||'Example scene';
     q('[data-badge]').textContent=original?(selected?.chibiRig?'RIG PREVIEW':selected?'ARTWORK':'SCENE'):(split?'SOURCE   /   CYCLES':r.mesh?'3D VIEWPORT':'CYCLES');
     ctx.save();background(ctx,w,h,visual.light);
-    if(!selected||field('frame').value==='Scene'&&original){
+    const medium=val('medium'),direction=!q('[data-pane=Direction]').hidden&&screen==='Original';
+    const monitor=direction&&['3D','Live Action','Hybrid'].includes(medium);
+    q('[data-plate]').hidden=!['Live Action','Hybrid'].includes(medium);
+    q('[data-direction]').textContent='';
+    if(monitor){
+      const message=preview(canvas,medium,val('style'),plate(),r?.image||pics.get(selected?.castStudy?.preview),()=>draw(selected,ctx,0,w,h,t),visual);
+      q('[data-direction]').textContent=message||'Look preview · '+val('style')+' · draft only';
+      q('[data-badge]').textContent=message?'INPUT NEEDED':medium.toUpperCase()+' DRAFT';
+    }else if(!selected||field('frame').value==='Scene'&&original){
       if(sample){
         const actors=all();
         const scene=actors.length?{...sample,actors,shots:sample.shots.map(s=>({...s,target:'both'})),lines:[],visualProfile:null}:sample;
@@ -310,7 +341,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       }
     }
     ctx.restore();
-    if(original)grade(canvas,visual,val('medium')==='2D'?val('style'):null);
+    if(original&&!monitor)grade(canvas,visual,val('medium')==='2D'?val('style'):null);
     if(r){
       const fit=r.document.artistryFit;
       q('[data-report]').textContent=(fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
@@ -336,7 +367,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       else if(val('medium')==='2.5D'&&selected?.chibiRig){
         background(g,c.width,c.height,visual.light);
         draw(selected,g,0,c.width,c.height,button.value==='Multiplane'?.4:button.value==='Cinematic parallax'?1.4:2.5);
-      }else{c.remove();continue;}
+       }else if(val('medium')!=='2.5D'){
+        background(g,c.width,c.height,visual.light);
+        const msg=preview(c,val('medium'),button.value,plate(),current()?.image||pics.get(selected?.castStudy?.preview),()=>draw(selected,g,0,c.width,c.height,0),visual);
+        if(msg){c.remove();continue;}
+      }
       button.onpointerenter=()=>{if(val('medium')==='2.5D')animate();};
       button.onpointerleave=()=>{cancelAnimationFrame(frame);paint();};
     }
@@ -405,6 +440,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(cmd==='expand'){const big=root.classList.toggle('lc-large');q('[data-task=expand]').textContent=big?'Collapse':'Expand';return;}
     if(['Study','Compare','Split','Original'].includes(cmd)){
       if(cmd!=='Original')await openStudy();screen=cmd;paint();return;
+    }
+    if(cmd==='mechanical'){
+      add(fabricateCharacter({id:studio.id(),name:field('name').value,shell:field('alloy').value,coat:field('enamel').value,design:field('shellShape').value,accessory:field('attachment').value}));
+      show('My cast');return;
     }
     if(cmd==='library'){casting.open=true;form.elements.namedItem('search').focus();return;}
     if(cmd==='import'){field('file').click();return;}
@@ -529,13 +568,27 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const name=t.title.split(' · ')[0].toLowerCase();
       if(text.toLowerCase().includes(name))requested.add(name);
     }
+    const designs=new Map();
+    for(const [,kind,name,brief] of text.matchAll(/^\s*create (human|robot) ([^:\n]{1,48}):[ \t]*([^\n]{1,240})/gim)){
+      const id=name.trim().toLowerCase();
+      designs.set(id,{name:name.trim(),kind:kind.toLowerCase(),brief});
+      requested.add(id);
+    }
     const operations=[];
     for(const name of [...requested].slice(0,8)){
       if(!name||all().some(a=>a.name.toLowerCase()===name)||proposals.has(name))continue;
       const match=templates.filter(t=>t.title.split(' · ')[0].toLowerCase()===name);
       async function prepare(){
         if(all().length>=8||all().some(a=>a.name.toLowerCase()===name))return;
-        if(match.length===1){
+        if(designs.has(name)){
+          const spec=designs.get(name);
+          const [shell='#416c91',coat='#c98947']=spec.brief.match(/#[a-f0-9]{6}/ig)||[];
+          const actor=spec.kind==='robot'?fabricateCharacter({id:studio.id(),name:spec.name,shell,coat,
+            design:/angular/i.test(spec.brief)?'angular':'rounded',accessory:/utility/i.test(spec.brief)?'utility':'receiver'}):
+            buildActor(spec.name,generateHuman(spec.brief));
+          identify(actor).description=spec.brief;
+          add(actor);
+        }else if(match.length===1){
           await source(match[0].id,{template:match[0].id});
           if(val('medium')==='3D')await adapt();
         }else{

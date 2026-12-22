@@ -70,20 +70,50 @@ export function composer(root,{commit,description,notify}){
     graph=JSON.parse(JSON.stringify(source));foundation.value=graph.template;style.value=graph.appearance||'painted';
     populate();paint();
   }
-  function suggest(){
-    const text=description().toLowerCase();
-    const age=text.match(/\b(\d{1,2})[ -]years?[ -]old/);
-    graph=newHumanGraph(/elder|grandmother/.test(text)?'granny':/child/.test(text)?'child':/\bman\b/.test(text)?'man':'adult');
-    if(age)graph=humanEdit(graph,'face','age',Math.max(6,Math.min(90,+age[1])));
-    if(/silver|grey hair/.test(text))graph=humanEdit(graph,'hair','hair','#c2c2bf');
-    if(/teal/.test(text))graph=humanEdit(graph,'wardrobe','dress','#0c787b');
-    if(/headwrap/.test(text))graph=humanEdit(graph,'hair','style','wrap');
-    if(/cinematic/.test(text))graph=humanAppearance(graph,'cinematic');
-    load(graph);
-  }
+  function suggest(){load(describeHuman(description()));}
   button('Interpret description',suggest);
   button('Add rigged human',()=>commit(compileHuman(graph),false));
   button('Update human',()=>commit(compileHuman(graph),true));
   root.ontoggle=()=>{if(root.open){populate();paint();}};
   return {load,suggest};
 }
+
+// Resolve free prose and explicit overrides against the same editable graph.
+export function describeHuman(description){
+  const text=description.toLowerCase();
+  const age=text.match(/\b(\d{1,2})[ -]years?[ -]old/);
+  let graph=newHumanGraph(/elder|grandmother/.test(text)?'granny':/child/.test(text)?'child':/\bman\b/.test(text)?'man':'adult');
+  const change=(group,key,v)=>{graph=humanEdit(graph,group,key,v);};
+  if(age)change('face','age',Math.max(6,Math.min(90,+age[1])));
+  const palette={silver:'#c2c2bf',grey:'#979695',teal:'#0c787b',blue:'#305f92',green:'#487255',brown:'#643f30',black:'#231c20',gold:'#dca851',red:'#ad3733',white:'#f0eee5'};
+  for(const [color,value] of Object.entries(palette)){
+    for(const [word,group,key] of [['hair','hair','hair'],['curls','hair','hair'],['eyes','face','iris'],['headwrap','hair','wrap'],['skin','skin','tone']]){
+      if(text.includes(color+' '+word))change(group,key,value);
+    }
+    if(['in ','wearing '].some(t=>text.includes(t+color))||['dress','shirt','tunic','coat'].some(t=>text.includes(color+' '+t)))change('wardrobe','dress',value);
+  }
+  for(const [group,component] of Object.entries(humanComponents)){
+    for(const [key,f] of Object.entries(component.fields)){
+      if(f.kind!=='select')continue;
+      const found=f.values.find(([id,label])=>label.length>4&&text.includes(label.toLowerCase())||['curls','locs','bald','goatee','tunic','shorts','madras'].includes(id)&&text.includes(id));
+      if(found)change(group,key,found[0]);
+    }
+  }
+  if(/headwrap/.test(text))change('hair','style','wrap');
+  if(/cinematic/.test(text))graph=humanAppearance(graph,'cinematic');
+  for(const {id} of anatomyRegions){
+    for(const [profile,{label}] of Object.entries(partOptions(id))){
+      if(label.length>=6&&text.includes(label.toLowerCase())&&['jaw','eye_l','eye_r','brow_l','brow_r','nose','mouth','ear'].includes(id))
+        graph=humanSetPart(graph,id,profile);
+    }
+  }
+  for(const [,group,k,v] of text.matchAll(/\b(\w+)\.(\w+)\s*=\s*([#\w.-]+)/g)){
+    if(group==='part'){graph=humanSetPart(graph,k,v);continue;}
+    const fields=Object.entries(humanComponents).find(([id])=>id===group)?.[1].fields;
+    const key=Object.keys(fields||{}).find(id=>id.toLowerCase()===k);
+    if(!key)throw Error('Unknown component '+group+'.'+k);
+    change(group,key,fields[key].kind==='range'?Number(v):v);
+  }
+  return graph;
+}
+export function generateHuman(text){return compileHuman(describeHuman(text));}

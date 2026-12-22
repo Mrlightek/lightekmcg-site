@@ -198,7 +198,7 @@ with (
         field("genre").select_option("Folklore")
         field("mode").select_option("Autonomous")
         field("vision").fill(
-            "A fantasy series for children, spoken in English. Vertical 4K. Use Granny from my character library."
+            "A fantasy series for children, spoken in English. Vertical 4K. Use Granny from my character library.\nCreate human Sora: silver curls, green eyes, body.height=1.77\nCreate robot Ion: angular utility #395534 #e4aa44"
         )
         assert field("audience").input_value() == "Children"
         assert field("genre").input_value() == "Folklore"
@@ -232,6 +232,8 @@ with (
         form.locator("[data-shelf]").get_by_text("Granny",exact=True).wait_for(timeout=150000)
         assert form.locator("[data-field=role]").input_value()=="Supporting"
         if os.getenv("LS_TEST_NATIVE")=="1":
+            form.locator("[data-shelf]").get_by_text("Ion",exact=True).wait_for()
+            form.locator("[data-shelf]").get_by_text("Granny",exact=True).click()
             click("Audition")
             click("Speak")
             form.locator("[data-message]").filter(has_text=" s").wait_for(timeout=60000)
@@ -249,15 +251,48 @@ with (
             form.locator("[data-badge]").filter(has_text="3D VIEWPORT").wait_for(timeout=25000)
             click("Original")
             click("Direction")
+            def medium(name, count):
+                form.locator(f'[data-choices=medium] button[value="{name}"]').click()
+                cards=form.locator("[data-choices=style] canvas")
+                assert cards.count()==count,(name,cards.count())
+                assert len(set(cards.evaluate_all("cs => cs.map(c=>c.toDataURL())")))==count
+            medium("3D",4)
+            medium("Live Action",0)
+            form.locator("[data-plate] input[type=file]").set_input_files(dict(name="plate.png",mimeType="image/png",buffer=page.locator("[data-workshop] canvas").first.screenshot()))
+            form.locator("[data-choices=style] canvas").first.wait_for()
+            medium("Live Action",3)
+            medium("Hybrid",1)
+            medium("2D",4)
+            medium("2.5D",3)
         form.get_by_text("Compare lighting and camera looks").click()
         form.locator("[data-look=blue_hour]").click()
         form.locator('[data-task=Create]').click()
+        form.get_by_text("Freehand character",exact=True).click()
+        form.locator('[data-field=name]').fill("Kite")
+        area=form.locator("[data-sketch] canvas")
+        area.scroll_into_view_if_needed()
+        box=area.bounding_box()
+        page.mouse.move(box["x"]+90,box["y"]+90)
+        page.mouse.down()
+        page.mouse.move(box["x"]+150,box["y"]+30)
+        page.mouse.move(box["x"]+230,box["y"]+100)
+        page.mouse.move(box["x"]+160,box["y"]+180)
+        page.mouse.up()
+        click("Add drawing")
+        form.locator("[data-shelf]").get_by_text("Kite",exact=True).wait_for()
+        form.locator('[data-task=Create]').click()
+        form.get_by_text("Mechanical character",exact=True).click()
+        form.locator('[data-field=name]').fill("Beacon")
+        click("Build mechanical character")
+        form.locator("[data-shelf]").get_by_text("Beacon",exact=True).wait_for()
+        form.locator('[data-task=Create]').click()
         form.locator('[data-field=name]').fill("Imani")
-        form.locator('[data-field=description]').fill("A 38-year-old woman in teal")
+        form.locator('[data-field=description]').fill("A 38-year-old woman in teal, part.jaw=round face.iris=#68401e")
         click("Interpret description")
         click("Add rigged human")
         form.locator("[data-shelf]").get_by_text("Imani",exact=True).wait_for(timeout=30000)
         form.locator("[data-field=role]").select_option("Lead")
+        click("Remove Beacon")
         click("Find Granny in the library")
         form.locator("[data-results] button").first.click()
         form.get_by_text("Portrait reference linked.", exact=False).wait_for()
@@ -274,9 +309,14 @@ with (
         saved = engine.action(dict(action="open", project=record["id"]))["document"]
         granny=next(a for a in saved["actors"] if a["name"]=="Granny")
         imani=next(a for a in saved["actors"] if a["name"]=="Imani")
+        assert next(a for a in saved["actors"] if a["name"]=="Kite")["castIdentity"]["sketch"]["shapes"]
         assert imani["castIdentity"]["role"]=="Lead"
+        assert next(a for a in saved["actors"] if a["name"]=="Ion")["layers"]
+        assert next(a for a in saved["actors"] if a["name"]=="Sora")["chibiRig"]
         graph=imani["chibiRig"]["meta"]["characterComposition"]
         assert next(n for n in graph["nodes"] if n["id"]=="face")["params"]["age"]==38
+        face=next(n for n in graph["nodes"] if n["id"]=="face")["params"]
+        assert face["parts"]["jaw"]=="round" and face["iris"]=="#68401e"
         assert granny["chibiRig"]["meta"]["artistry"]["surfaces"]
         if os.getenv("LS_TEST_NATIVE")=="1":
             link=granny["castStudy"]
@@ -284,6 +324,8 @@ with (
             study=engine.action(dict(action="open",project=link["project"]))["document"]
             pinned=engine.action(dict(action="castRevision",project=link["project"],commit=link["commit"]))["document"]
             assert pinned==study
+            correction=study["artistryFit"]["projection"]
+            assert correction["accepted"] and correction["trial"]["error"]<correction["before"]["error"]
             assert study["artistrySource"]==(ROOT/"examples/Granny-Artistry.ltkcharacter").read_text()
             assert study["artistryFit"]["source"]==link["source"]
             assert study["stage3d"]["objects"][0]["rig"]["parts"]

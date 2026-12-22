@@ -1,4 +1,5 @@
 """Editable portrait and performance from an LMMI art direction brief."""
+from pathlib import Path
 import base64
 import json
 import subprocess
@@ -230,7 +231,22 @@ def produce(source,out):
         doc['lpi']=source['lpi']
         doc['artistrySource']=source['artistrySource']
         from film.artistry_fit import apply
-        apply(doc)
+        report=apply(doc)
+        from film.cast_correction import refine, styling
+        from tempfile import TemporaryDirectory
+        styling(doc)
+        camera=doc['shots'][0]['camera3d']
+        original=camera.copy()
+        camera['azimuth']=max(-18,min(18,-100*report['reference']['turn']))
+        camera['distance']*=.86
+        # Evaluate the same casting pose before committing to delivery frames.
+        def probe(candidate,folder):
+            film_binding.validate(candidate)
+            native_worker.render(candidate,folder,432,648,1,'still',publish=False)
+        with TemporaryDirectory(dir=out) as tmp:
+            probe(doc,Path(tmp)/'still')
+            doc,_=refine(doc,Path(tmp),probe)
+        doc['shots'][0]['camera3d']=original
     validate(doc['filmScene'],doc['shots'],doc['duration'])
     film_binding.validate(doc)
     (out/'portrait.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))

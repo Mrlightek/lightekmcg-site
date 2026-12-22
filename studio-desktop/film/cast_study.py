@@ -92,6 +92,9 @@ def run(data, out):
     if task == "adapt":
         stage["artistrySource"] = raw
         report = artistry_fit.apply(stage)
+        from film.cast_correction import styling
+
+        styling(stage)
         # An identity close-up needs both eyes visible. Preserve the side of the
         # authored turn while reducing perspective foreshortening for comparison.
         camera = stage["shots"][0]["camera3d"]
@@ -102,11 +105,20 @@ def run(data, out):
             json.dumps(brief, sort_keys=True).encode()
         ).hexdigest()
     stage["title"] = brief["name"] + " · 3D casting study"
-    validate_binding(stage)
-    human.native_worker.render(
-        stage, out / "still", 432, 648, 6, "still", publish=False
-    )
-    portrait_finish.resolve(stage, out / "still", out / "resolved", 1)
+
+    def render(candidate, folder):
+        validate_binding(candidate)
+        human.native_worker.render(
+            candidate, folder, 432, 648, 6, "still", publish=False
+        )
+
+    folder = out / "still"
+    render(stage, folder)
+    if task == "adapt":
+        from film.cast_correction import refine
+
+        stage, folder = refine(stage, out, render)
+    portrait_finish.resolve(stage, folder, out / "resolved", 1)
     image = (out / "resolved/frame-0000.png").read_bytes()
     return dict(
         document=stage,

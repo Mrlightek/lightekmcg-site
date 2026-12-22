@@ -411,7 +411,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         guard let engine = ticket["engine"] as? String, let id = ticket["id"] as? String else { return }
         let review = NSAlert()
         review.messageText = engine + " · Resolve and verify"
-        review.informativeText = "Only verified procedures can be reused. Manual fixes stay as guidance. Shared components may affect other engines."
+        review.informativeText = "Learn my fix saves the repaired engine files after all checks pass. Gatekeeper tests restoring them for the same failure. Choose verify only for changes outside Studio. Shared components may affect other engines."
         let box = NSView(frame: NSRect(x: 0, y: 0, width: 440, height: 218))
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 80, width: 440, height: 138))
         scroll.hasVerticalScroller = true
@@ -422,7 +422,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         scroll.documentView = evidence
         box.addSubview(scroll)
         let strategy = NSPopUpButton(frame: NSRect(x: 0, y: 40, width: 440, height: 30), pullsDown: false)
-        strategy.addItems(withTitles: ["I fixed it · Verify only", "Retry registered repair", "Restore verified component"])
+        strategy.addItems(withTitles: ["I fixed it · Learn my fix", "Verify only · External fix", "Retry registered repair", "Restore verified component"])
         box.addSubview(strategy)
         let note = NSTextField(frame: NSRect(x: 0, y: 0, width: 440, height: 28))
         note.placeholderString = "What fixed it? Local notes only. Leave out secrets."
@@ -431,7 +431,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         review.addButton(withTitle: "Run & Verify All")
         review.addButton(withTitle: "Cancel")
         guard review.runModal() == .alertFirstButtonReturn else { return }
-        let action = ["manual", "registered", "checkpoint"][strategy.indexOfSelectedItem]
+        let action = ["learn", "manual", "registered", "checkpoint"][strategy.indexOfSelectedItem]
         runFilmTask(operation: "repair", selected: engine, title: engine, ticket: id, strategy: action, note: note.stringValue)
     }
 

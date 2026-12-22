@@ -72,8 +72,20 @@ with (
         assert root.locator(".production-form").evaluate(
             "(f)=>f.scrollWidth<=f.clientWidth"
         )
+        assert root.get_by_role("button",name="Next",exact=True).is_disabled()
+        root.locator('[data-format="Feature Film"]').click()
+        click("Next")
+        assert root.locator('[name=seasons]').is_hidden()
+        assert root.locator('[name=episodes]').is_hidden()
+        root.locator('[name=genre]').select_option("__custom")
+        root.locator("[data-other=genre]").fill("Mystery drama")
+        click("← Formats")
         root.locator('[data-format="Start from Scratch"]').click()
-        click("Project details →")
+        assert not root.locator(".film-assistant").is_visible()
+        assert not root.locator('button[value="save"]').is_visible()
+        click("Next")
+        assert root.locator(".film-gallery").is_hidden()
+        assert root.locator(".brief input[type=number]").count()==0
         assert root.get_by_label("Project name").evaluate("(el)=>el===document.activeElement")
         root.get_by_label("Project name").fill("First Feature")
         click("Create Project")
@@ -124,6 +136,7 @@ with (
         click("Film & Television")
         click("Browse production packs")
         click("Use Harbour Light")
+        click("Next")
         click("Create Project")
         rail.wait_for()
         page.reload()
@@ -153,7 +166,14 @@ with (
         form.get_by_text("Repair details",exact=True).click()
         assert "Test SDK diagnostic" in form.locator("[data-health]").inner_text()
         assert field("mode").input_value() == "Assisted"
-        click("Project details →")
+        field("language").select_option("Trinidadian English Creole")
+        field("duration").fill("00:00:00")
+        assert not field("duration").evaluate("x=>x.checkValidity()")
+        field("duration").fill("00:03:15")
+        assert field("seconds").input_value()=="195"
+        click("← Formats")
+        click("Next")
+        assert field("language").input_value()=="Trinidadian English Creole"
         field("mode").select_option("Manual")
         field("vision").fill(
             "An animated series set in Tobago, ten episodes, 22 minutes of fantasy in cinematic parallax. UHD 4K."
@@ -164,9 +184,9 @@ with (
         click("Apply recommendations")
         assert field("genre").input_value() == ""
         assert field("episodes").input_value() == "10"
-        assert field("seconds").input_value() == "1320"
+        assert field("seconds").input_value() == "195"
         assert field("style").input_value() == "Cinematic parallax"
-        field("genre").fill("Folklore")
+        field("genre").select_option("Folklore")
         field("mode").select_option("Autonomous")
         field("vision").fill(
             "A fantasy series for children, spoken in English. Vertical 4K. Use Granny from my character library."

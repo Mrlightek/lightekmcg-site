@@ -480,3 +480,16 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
   .film-setup .brief [name=vision] {min-height:56px;height:64px}
   .brief .film-grid {gap:8px}
 }
+.film-setup .choosing-format footer {justify-content:flex-end}
+.film-setup .choosing-format footer [role=status] {order:-1}
+.film-setup .choosing-format footer [data-do=details] {min-width:138px;color:#071e32;background:linear-gradient(115deg,#a7efff,#66caff);padding:10px 22px}
+.choosing-format [data-format-intro] {position:sticky;top:16px;border:1px solid #325573;border-radius:16px;padding:20px;background:linear-gradient(155deg,#1a3857,#101d31)}
+.choosing-format [data-format-intro] small {font-size:10px;letter-spacing:.13em;color:#90ddff}
+.choosing-format [data-format-intro] h3 {font-size:22px;margin:16px 0 8px}
+.choosing-format [data-format-intro] span {font-size:13px;color:#90ddff}
+.brief .story-length {border-top:1px solid #2f4861;padding-top:12px}
+.brief .story-length input {font-variant-numeric:tabular-nums}
+.brief .story-meta select {width:100%;min-width:0;text-overflow:ellipsis}
+.brief .story-meta label {min-width:0}
+.brief .story-length [data-runtime] {padding:2px 0}
+@media(max-width:820px){.choosing-format [data-format-intro]{position:static}}

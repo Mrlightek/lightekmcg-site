@@ -50,6 +50,56 @@ class Maintenance(unittest.TestCase):
             with self.assertRaises(ValueError):
                 desk.finish(checks, [], True)
 
+    @unittest.skipUnless(os.getenv("LS_TEST_NATIVE") == "1", "requires native runtime")
+    def test_learn_manual_renderer(self):
+        n = "Cycles Standalone"
+        original = os.environ["LIGHTEK_CYCLES_BINARY"]
+        binary = self.prefix / "cycles/cycles"
+        binary.parent.mkdir()
+        with patch.dict(os.environ, LIGHTEK_CYCLES_BINARY=str(binary)):
+            broken = verify(engines=(n,))
+            self.assertFalse(broken[n]["verified"])
+            desk = self.desk()
+            ticket = desk.ticket(n, broken[n]["reason"])
+            desk.save()
+            args = SimpleNamespace(
+                operation="repair",
+                engine=n,
+                ticket=ticket,
+                strategy="learn",
+                note="replaced renderer",
+            )
+            with self.assertRaises(ValueError):
+                desk.propose(broken, {n}, args)
+            shutil.copy2(original, binary)
+            good = verify()
+            self.assertFalse(desk.propose(good, set(), args))
+            with self.assertRaises(ValueError):
+                desk.learn(self.prefix, broken)
+            desk.learn(self.prefix, good)
+            self.assertNotIn(ticket, self.desk().kb)
+            desk.finish(good, [], True)
+            binary.unlink()
+            checks = verify(engines=(n,))
+            desk = self.desk()
+            request = desk.propose(checks, {n}, self.start)
+            self.assertEqual(request, {n: "replay"})
+            guard = maintenance.Gatekeeper(
+                self.prefix, "test", checks, None, None, desk
+            )
+            steps = guard.execute(request)
+            desk.finish(verify(), steps, True)
+            self.assertTrue(binary.is_file())
+            self.assertFalse((self.root / "runtime.verified").exists())
+            binary.unlink()
+            archive = self.root / ("fix-" + desk.kb[ticket]["digest"])
+            (archive / "cycles/cycles").write_bytes(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                guard.execute(request)
+            self.assertFalse(binary.exists())
+            desk.finish(checks, [], False, "checksum")
+            self.assertEqual(self.desk().kb[ticket]["status"], "rolled_back")
+
     def test_manual(self):
         n = next(iter(TOOLS))
         checks = {**self.ok, n: dict(verified=False, reason="bad")}

@@ -587,7 +587,7 @@ def main(args):
             else:
                 print("STUDIO_PHASE repairing",flush=True)
                 print("Repairing:",", ".join(sorted(failed)),flush=True)
-                guard = maintenance.Gatekeeper(prefix,key,checks,repair,checkpoints.apply)
+                guard = maintenance.Gatekeeper(prefix,key,checks,repair,checkpoints.apply,desk)
                 steps = guard.execute(requests)
             print("STUDIO_PHASE verifying", flush=True)
             print("Verifying all engines after maintenance…",flush=True)
@@ -607,6 +607,7 @@ def main(args):
                     print("Repair diagnosis:",step["component"],step["error"],flush=True)
             raise SystemExit("Strict film setup failed. No new runtime activated.")
         media(prefix)
+        desk.learn(prefix,checks)
         checkpoints.save(prefix, replace=operation=="checkpoint")
         if new:
             link = ROOT/"current.pending"

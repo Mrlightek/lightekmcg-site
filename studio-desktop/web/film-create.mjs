@@ -55,7 +55,16 @@ const options=values=>values.map(x=>'<option>'+esc(x)+'</option>').join('');
 const labels={features:'Preserve facial proportions',wardrobe:'Keep wardrobe and accessories',pigment:'Preserve pigmentation',
   maturity:'Allow age adjustments',materials:'Adapt materials and light',comparison:'Require comparison before approval'};
 const fields={format:'Production type',medium:'Medium',style:'Visual direction',episodes:'Episodes per season',seasons:'Seasons',
-  seconds:'Runtime in seconds',frame:'Framing',resolution:'Master',preview:'Working preview',genre:'Genre',audience:'Audience',language:'Language',setting:'Cultural setting',title:'Project name'};
+  seconds:'Runtime in seconds',frame:'Framing',resolution:'Master',preview:'Working preview',genre:'Genre',audience:'Intended viewers',language:'Dialogue language',setting:'Place & community',title:'Project name'};
+
+const menus={
+  genre:['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Fantasy','Folklore','Horror','Musical','Mystery','Romance','Science fiction','Thriller','Western'],
+  language:['English','Trinidadian English Creole','Tobagonian English Creole','Jamaican Patois','Haitian Creole','Spanish','French','Portuguese','Dutch','Arabic','Hindi','Mandarin','Japanese','Korean','German','Italian','Swahili','Yoruba','Multilingual','No dialogue'],
+  audience:['Family','Children','Teens','Adults','All ages']
+};
+function clock(total){
+  return [Math.floor(total/3600),Math.floor(total/60)%60,total%60].map(x=>String(x).padStart(2,'0')).join(':');
+}
 
 // Pure local inference. Only propose fields supported by the production contract.
 export function recommend(text,config){
@@ -114,8 +123,10 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       frame:edit?project.deliveryFrame||old?.frame||'landscape':'landscape'};
     const input=(k,extra='maxlength="160"')=>'<label>'+fields[k]+'<input name="'+k+'" '+extra+'></label>';
     const select=(k,values=c.choices[k])=>'<label>'+fields[k]+'<select name="'+k+'">'+options(values)+'</select></label>';
+    const menu=k=>'<label>'+fields[k]+'<select name="'+k+'"><option value="">'+(k==='audience'?'Optional':'Choose…')+'</option>'+options(menus[k])+'<option value="__custom">Other…</option></select><input hidden data-other="'+k+'" maxlength="160" aria-label="Custom '+fields[k]+'" placeholder="Enter your own"></label>';
+    const count=k=>input(k,'required inputmode="numeric" maxlength="3" pattern="'+(k==='seasons'?'[1-9][0-9]?|100':'[1-9][0-9]{0,2}')+'"');
     const button=(cmd,label)=>'<button type="button" data-do="'+cmd+'">'+label+'</button>';
-    root.innerHTML=`<form class="production-form">
+    root.innerHTML=`<form class="production-form choosing-format">
       <div class="film-content">
       <div data-gallery><div class="film-head"><div><span>FILM &amp; TELEVISION</span><h2>What are we creating?</h2></div>
         ${edit?'':'<div class="film-nav">'+button('workflows','Back to workflows')+button('back',pack?'Back to production packs':'Browse production packs')+'</div>'}</div>
@@ -123,13 +134,14 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <div class="film-caption" aria-live="polite"></div></div>
       <div class="brief" hidden>
       <div class="brief-heading">${button('formats','← Formats')}<strong data-kind></strong></div>
-      <nav aria-label="Project setup">${['Story','Look & Cast','Script','Delivery'].map((name,i)=>'<button type="button" data-panel="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small>'+name+'</button>').join('')}</nav>
+      <nav aria-label="Project setup">${['Project details','Look & Cast','Script','Delivery'].map((name,i)=>'<button type="button" data-panel="'+i+'"><small aria-hidden="true">0'+(i+1)+'</small>'+name+'</button>').join('')}</nav>
       <section data-page="0">${input('title','required maxlength="100" placeholder="Give your story a working title"')}
-      ${pack?.episodic?'<label>Starting episode<input type="number" name="episode" min="1" max="999" value="1"></label>':''}
+      ${pack?.episodic?'<label>Starting episode<input inputmode="numeric" name="episode" pattern="[1-9][0-9]{0,2}" maxlength="3" value="1"></label>':''}
       <label>What's your vision?<textarea rows="3" maxlength="8000" name="vision" placeholder="Describe a story, a place or a character. Include runtime and visual direction if you know them."></textarea></label>
-      <div class="film-grid">${['genre','audience','language','setting'].map(k=>input(k)).join('')}
-      ${input('seasons','required type="number" min="1" max="100"')}${input('episodes','required type="number" min="1" max="999"')}
-      ${input('seconds','required type="number" min="1" max="86400"')}<small data-runtime></small></div></section>
+      <div class="film-grid story-meta">${menu('genre')}${menu('language')}${menu('audience')}${input('setting','maxlength="160" placeholder="e.g. Tobago, 1980s"')}</div>
+      <div class="film-grid story-length">${count('seasons')}${count('episodes')}
+      <label><span data-duration-label>Runtime</span><input name="duration" required maxlength="8" placeholder="HH:MM:SS" aria-describedby="runtime-help"></label>
+      <input type="hidden" name="seconds"><small id="runtime-help" data-runtime></small></div></section>
       <section data-page="1" hidden><div class="film-grid">${select('medium')}${select('style',[])}</div>
       <details data-looks><summary>Compare lighting and camera looks</summary>
       <small>${edit?'Current scene':pack?'Selected example':'Example scene only · no cast or story will be copied'}. These adjust environment, lighting and camera, independently of medium.</small>
@@ -148,22 +160,34 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <details><summary>Advanced settings</summary><div class="film-grid">${select('preview')}${select('quality')}</div>
       <p>24 fps · Local CPU · Stereo</p><small>LOM autosave and version history start when you save. Master settings are targets. Export is a separate step.</small></details></section></div>
       </div>
-      <details open class="film-assistant"><summary><span class="nevaeh-light" aria-hidden="true"></span>Nevaeh</summary>
+      <aside data-format-intro><small>FILM &amp; TELEVISION</small><h3></h3><p></p><span>Next · Project details</span></aside>
+      <details hidden open class="film-assistant"><summary><span class="nevaeh-light" aria-hidden="true"></span>Nevaeh</summary>
       <label>Operating mode<select name="mode">${options(c.choices.mode)}</select></label>
       <p data-mode></p><div data-changes></div>
       <h3>Production summary</h3><div data-summary></div>
       <h3>Readiness</h3><div data-health></div><div data-recipes></div></details>
-      <footer>${button('details','Project details →')}<span role="status"></span><button value="draft">Save Draft</button>
-      <button value="save">${edit?'Save changes':'Create Project'}</button>
-      <button value="write" class="accent">${edit?'Save':'Create'} &amp; Continue to Write</button></footer></form>`;
+      <footer><button type="button" class="accent" data-do="details">Next</button><span role="status"></span><button hidden value="draft">Save Draft</button>
+      <button hidden value="save">${edit?'Save changes':'Create Project'}</button>
+      <button hidden value="write" class="accent">${edit?'Save':'Create'} &amp; Continue to Write</button></footer></form>`;
     paintGallery(root,studio).then(framing).catch(error=>{
       root.querySelector('.film-caption').textContent='Preview unavailable · '+error.message;
     });
-    const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value;
+    const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value==='__custom'&&menus[k]?q('[data-other='+k+']').value.trim():el(k).value;
     const status=text=>q('[role=status]').textContent=text;
-    let format=initial.format;
+    let format=initial.format,chosen=!!(pack||edit);
+    const savedCounts={};
     const styles=()=>el('style').innerHTML=options(Object.keys(c.styles[val('medium')]));
-    for(const [k,v] of Object.entries(initial))if(el(k)&&k!=='style')el(k).value=v;
+    function assign(k,v){
+      const field=el(k);
+      if(menus[k]&&v&&!Array.from(field.options).some(o=>o.value===v))field.add(new Option(v,v),field.options.length-1);
+      field.value=v;
+      if(menus[k]){
+        const other=q('[data-other='+k+']');
+        other.hidden=true;other.required=false;other.setCustomValidity('');
+      }
+      if(k==='seconds'){el('duration').value=clock(v);el('duration').setCustomValidity('');}
+    }
+    for(const [k,v] of Object.entries(initial))if(el(k)&&k!=='style')assign(k,v);
     styles();el('style').value=initial.style;
     for(const k in labels)el(k).checked=old?.identity?.[k]??(k!=='maturity');
     el('script').value=project.planning?.script||'';
@@ -209,6 +233,10 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     }
     function page(index){
       const gallery=index===null;
+      form.classList.toggle('choosing-format',gallery);
+      q('[data-format-intro]').hidden=!gallery;
+      q('.film-assistant').hidden=gallery;
+      for(const b of form.querySelectorAll('footer button[value]'))b.hidden=gallery;
       q('[data-gallery]').hidden=!gallery;
       q('.brief').hidden=gallery;
       q('[data-kind]').textContent=format;
@@ -220,7 +248,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     }
     form.addEventListener('invalid',e=>{
       const section=e.target.closest('[data-page]');
-      if(section)page(section.dataset.page);
+      if(section&&chosen)page(section.dataset.page);
     },true);
     function choices(k){
       const field=el(k);
@@ -260,18 +288,32 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     function sync(){
       framing();
       ['medium','style','frame','resolution','preview','quality'].forEach(choices);
-      for(const b of root.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(format===b.dataset.format));
+      for(const b of root.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(chosen&&format===b.dataset.format));
       q('[data-kind]').textContent=format;
-      q('.film-caption').textContent=c.formats[format][2];
-      const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons');
-      q('[data-runtime]').textContent=Math.floor(sec/60)+' min '+sec%60+' sec each';
+      q('[data-do=details]').disabled=!chosen;
+      q('[data-format-intro] h3').textContent=chosen?format:'Choose a format';
+      q('[data-format-intro] p').textContent=chosen?c.formats[format][2]:'Select a card to see what it includes.';
+      const series=/Series/.test(format)||['Custom Production','Start from Scratch'].includes(format);
+      for(const k of ['episodes','seasons']){
+        el(k).parentElement.hidden=!series;
+        el(k).required=series;
+        if(!series){
+          if(manual.has(k)&&!(k in savedCounts))savedCounts[k]=el(k).value;
+          el(k).value='1';
+        }else if(k in savedCounts){
+          el(k).value=savedCounts[k];delete savedCounts[k];
+        }
+      }
+      q('[data-duration-label]').textContent=series?'Runtime per episode':'Runtime';
+      const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons')||0;
+      q('[data-runtime]').textContent=frames?'HH:MM:SS · '+clock(frames/24)+' total':'HH:MM:SS';
       q('[data-summary]').innerHTML='<strong>'+esc(val('title')||'Untitled')+'</strong><p>'+[format,val('medium')+' · '+val('style'),val('seasons')==='1'&&val('episodes')==='1'?'Single production':val('seasons')+' seasons × '+val('episodes')+' episodes',val('resolution')+' · '+val('frame'),frames.toLocaleString()+' frames at 24 fps',val('preview')+' preview · '+val('quality')].map(esc).join('<br>')+'</p>';
       q('[data-recipes]').innerHTML=recipes().map(id=>'<p>'+esc(c.recipes[id].title)+'<br><small>'+(c.recipes[id].missing?c.recipes[id].missing+' stages need checks':'Providers probed')+'</small></p>').join('');
       q('[data-do=opening]').disabled=!!val('script').trim();
     }
     function set(k,v){
       if(k==='format')format=v;
-      else {el(k).value=v;if(k==='medium')styles();}
+      else {assign(k,v);if(k==='medium')styles();}
     }
     function suggest(){
       const mode=val('mode'),auto=mode==='Autonomous',box=q('[data-changes]');
@@ -308,8 +350,22 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       sync();
     }
     if(old?.mode==='Autonomous'){sync();q('[data-mode]').textContent='Saved setup. Edit the vision to update unlocked fields.';}else suggest();
+    if(edit)page('0');
     form.oninput=e=>{
-      const k=e.target.name;
+      let k=e.target.name;
+      if(k==='duration'){
+        const m=/^(\d{1,2}):([0-5]\d):([0-5]\d)$/.exec(val(k));
+        const seconds=m?3600*Number(m[1])+60*Number(m[2])+Number(m[3]):0;
+        el(k).setCustomValidity(seconds>0&&seconds<=86400?'':'Use HH:MM:SS from 00:00:01 through 24:00:00.');
+        el('seconds').value=seconds;k='seconds';
+      }
+      if(e.target.dataset.other)k=e.target.dataset.other;
+      if(menus[k]){
+        const other=q('[data-other='+k+']'),custom=el(k).value==='__custom';
+        other.hidden=!custom;other.required=custom;
+        other.setCustomValidity(custom&&!other.value.trim()?'Enter a value.':'');
+        if(custom&&e.target===el(k))other.focus();
+      }
       if(e.target.dataset.change){if(!e.target.checked)manual.add(e.target.dataset.change);else manual.delete(e.target.dataset.change);return;}
       if(!k||['search','file'].includes(k))return;
       dirty=true;
@@ -364,7 +420,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
         for(const t of root.querySelectorAll('[data-look]'))t.setAttribute('aria-pressed',String(t.dataset.look===look));
         q('[data-selection]').textContent=look?'Apply '+look.replaceAll('_',' ')+' on save. Select again to clear.':'Keep current look';
       }else if(b.dataset.format){
-        format=b.dataset.format;manual.add('format');automatic.delete('format');dirty=true;
+        chosen=true;format=b.dataset.format;manual.add('format');automatic.delete('format');dirty=true;
         const [minutes,count]=c.formats[format];
         for(const [k,v] of Object.entries({seconds:minutes*60,episodes:count,frame:format==='Social Short'?'portrait':'landscape'})){
           if(!manual.has(k)){set(k,v);automatic.delete(k);}
@@ -420,8 +476,9 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     };
     form.onsubmit=e=>{
       e.preventDefault();e.stopPropagation();
+      if(!q('[data-gallery]').hidden){if(chosen)page('0');return;}
       const action=e.submitter?.value||'save',title=val('title').trim();
-      if(!title){status('Enter a working title.');return;}
+      if(!title){page('0');el('title').focus();status('Enter a working title.');return;}
       const brief={schema:'production-brief/1',format,state:action==='draft'?'draft':'created',fps:24,renderer:'Local CPU',audio:'Stereo',
         overrides:[...manual],identity:Object.fromEntries(Object.keys(labels).map(k=>[k,el(k).checked])),recipes:recipes()};
       for(const k of ['mode','genre','audience','language','setting','vision','medium','style','resolution','frame','quality','preview'])brief[k]=val(k);

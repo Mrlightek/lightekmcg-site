@@ -189,10 +189,13 @@ def production_options(engine):
     try:
         path = Path.home()/".lightek-studio/film-managed/last-attempt.json"
         if path.stat().st_size < 4000000:
-            checks = json.loads(path.read_text())["engines"]
+            attempt = json.loads(path.read_text())
+            checks = attempt["engines"]
             if isinstance(checks,dict) and checks:
                 failed = [name for name,v in checks.items() if v.get("verified") is not True]
-                report = dict(total=len(checks),failed=failed)
+                errors = [str(step["error"])[:800] for step in attempt.get("repairs",[])
+                          if isinstance(step,dict) and step.get("error")]
+                report = dict(total=len(checks),failed=failed,diagnosis=" · ".join(errors) if failed else "")
     except (OSError,ValueError,TypeError,AttributeError,KeyError):
         pass
     with engine.connect() as db:

@@ -62,11 +62,19 @@ with (
 
         root.locator('[data-format="Start from Scratch"]').wait_for()
         assert root.locator("[data-format]").count() == 9
+        gallery = root.locator(".film-gallery")
+        gallery.locator("[data-ready=true]").nth(7).wait_for()
+        assert gallery.evaluate("""g => {
+          const frames = [...g.querySelectorAll('canvas')].map(c=>c.toDataURL());
+          return new Set(frames).size === 8 && frames.every(f=>f.length>5000);
+        }""")
         page.set_viewport_size({"width": 1024, "height": 640})
         assert root.locator(".production-form").evaluate(
             "(f)=>f.scrollWidth<=f.clientWidth"
         )
         root.locator('[data-format="Start from Scratch"]').click()
+        click("Project details ↓")
+        assert root.get_by_label("Project name").evaluate("(el)=>el===document.activeElement")
         root.get_by_label("Project name").fill("First Feature")
         click("Create Project")
         rail = root.locator('nav[aria-label="Film & Television"]')
@@ -127,6 +135,7 @@ with (
         report.write_text(
             json.dumps(
                 {
+                    "repairs": [{"error":"Test SDK diagnostic"}],
                     "engines": {
                         "Cycles": {"verified": True},
                         "Cycles Standalone": {"verified": False},
@@ -141,6 +150,8 @@ with (
             return form.locator('[name="' + name + '"]')
 
         field("mode").wait_for()
+        form.get_by_text("Repair details",exact=True).click()
+        assert "Test SDK diagnostic" in form.locator("[data-health]").inner_text()
         assert field("mode").input_value() == "Assisted"
         field("mode").select_option("Manual")
         field("vision").fill(

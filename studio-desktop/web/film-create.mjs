@@ -1,3 +1,50 @@
+import {productionStarters,composeStarter} from './lmmi-starters.mjs';
+
+// Camera times are in seconds on the bundled Studio examples. The projection
+// omits subtitles so the format name remains readable even on small screens.
+const covers={
+  'Feature Film':['last-mile',23,26],
+  'Television Series':['harbour-light',5,9],
+  'Short Film':['look-up',10,13],
+  'Animated Series':['last-lantern',9,13],
+  'Limited Series':['last-lantern',4,7],
+  'Web Series':['last-lantern',16.5,19],
+  'Social Short':['kite-for-morning',5,8],
+  'Custom Production':['kite-for-morning',10,14]
+};
+function card(name,info){
+  return '<button type="button" data-format="'+esc(name)+'" aria-label="'+esc(name)+'" title="'+esc(info)+'">'+
+    (covers[name]?'<canvas width="432" height="243" aria-hidden="true"></canvas>':
+    '<span class="blank-mark" aria-hidden="true">＋</span>')+
+    '<strong>'+esc(name)+'</strong><i aria-hidden="true">✓</i></button>';
+}
+async function paintGallery(root,studio){
+  const scenes=new Map();
+  for(const pack of productionStarters('animation')){
+    if(!Object.values(covers).some(([key])=>key===pack.key))continue;
+    const scene=composeStarter({pack:pack.key},studio.id);
+    const shots=scene.shots.map(shot=>shot.target==='both'?shot:
+      {...shot,canvasLinks:{...shot.canvasLinks,cast:[shot.target]}});
+    scenes.set(pack.key,{...scene,shots,titles:[],captions:[]});
+  }
+  await studio.loadStarterArt(...scenes.values());
+  for(const tile of root.querySelectorAll('[data-format]')){
+    const cover=covers[tile.dataset.format];
+    if(!cover||!root.isConnected)continue;
+    const [key,start,end]=cover,scene=scenes.get(key),canvas=tile.querySelector('canvas');
+    const draw=t=>studio.thumbnail(canvas,Math.round(t*24),scene);
+    draw(start);
+    tile.dataset.ready='true';
+    let queued=0;
+    tile.onpointermove=e=>{
+      if(e.pointerType!=='mouse'||queued||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+      const box=tile.getBoundingClientRect(),ratio=Math.min(1,Math.max(0,(e.clientX-box.left)/box.width));
+      queued=requestAnimationFrame(()=>{queued=0;draw(start+(end-start)*ratio);});
+    };
+    tile.onpointerleave=()=>{cancelAnimationFrame(queued);queued=0;draw(start);};
+  }
+}
+
 import {blankBible} from './production-format.mjs';
 import {newBible,newBibleCharacter} from './series-bible.mjs';
 import {parseScreenplay,screenplayLimit,emptyPlanning} from './screenplay.mjs';
@@ -70,9 +117,10 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     const button=(cmd,label)=>'<button type="button" data-do="'+cmd+'">'+label+'</button>';
     root.innerHTML=`<form class="production-form">
       <div class="film-content">
-      <div class="film-head">${edit?'':button('workflows','Back to workflows')+button('back',pack?'Back to production packs':'Browse production packs')}<span>FILM &amp; TELEVISION &nbsp; / &nbsp; 01</span></div>
-      <h2>What are we creating?</h2>
-      <div class="film-types">${Object.entries(c.formats).filter(([name])=>(!pack&&!edit)||name!=='Start from Scratch'||old?.format===name).map(([name,[,,info]])=>'<button type="button" data-format="'+esc(name)+'"><strong>'+esc(name)+'</strong><small>'+esc(info)+'</small></button>').join('')}</div>
+      <div class="film-head"><div><span>FILM &amp; TELEVISION</span><h2>What are we creating?</h2></div>
+        ${edit?'':'<div class="film-nav">'+button('workflows','Back to workflows')+button('back',pack?'Back to production packs':'Browse production packs')+'</div>'}</div>
+      <div class="film-types film-gallery">${Object.entries(c.formats).filter(([name])=>(!pack&&!edit)||name!=='Start from Scratch'||old?.format===name).map(([name,[,,info]])=>card(name,info)).join('')}</div>
+      <div class="film-caption" aria-live="polite"></div>
       <section>${input('title','required maxlength="100" placeholder="Give your story a working title"')}
       ${pack?.episodic?'<label>Starting episode<input type="number" name="episode" min="1" max="999" value="1"></label>':''}
       <label>What's your vision?<textarea rows="4" maxlength="8000" name="vision" placeholder="Describe a story, a place or a character. Include runtime and visual direction if you know them."></textarea></label>
@@ -96,14 +144,17 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <details><summary>Advanced settings</summary><div class="film-grid">${select('preview')}${select('quality')}</div>
       <p>24 fps · Local CPU · Stereo</p><small>LOM autosave and version history start when you save. Master settings are targets. Export is a separate step.</small></details></section>
       </div>
-      <details open class="film-assistant"><summary>Nevaeh</summary>
+      <details open class="film-assistant"><summary><span class="nevaeh-light" aria-hidden="true"></span>Nevaeh</summary>
       <label>Operating mode<select name="mode">${options(c.choices.mode)}</select></label>
       <p data-mode></p><div data-changes></div>
       <h3>Production summary</h3><div data-summary></div>
       <h3>Readiness</h3><div data-health></div><div data-recipes></div></details>
-      <footer><span role="status"></span><button value="draft">Save Draft</button>
+      <footer>${button('details','Project details ↓')}<span role="status"></span><button value="draft">Save Draft</button>
       <button value="save">${edit?'Save changes':'Create Project'}</button>
       <button value="write" class="accent">${edit?'Save':'Create'} &amp; Continue to Write</button></footer></form>`;
+    paintGallery(root,studio).catch(error=>{
+      root.querySelector('.film-caption').textContent='Preview unavailable · '+error.message;
+    });
     const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value;
     const status=text=>q('[role=status]').textContent=text;
     let format=initial.format;
@@ -139,6 +190,12 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     const report=c.report;
     q('[data-health]').textContent='Writing available. '+(!report?'No local film report. Check Nevaeh’s Film Engine Maintenance before rendering.':
       'Last check · '+(report.total-report.failed.length)+'/'+report.total+' engines verified. '+(report.failed.length?'Needs attention — '+report.failed.join(', ')+'. Open Film Engine Maintenance.':''));
+    if(report?.diagnosis){
+      const detail=document.createElement('details'),summary=document.createElement('summary');
+      summary.textContent='Repair details';
+      detail.append(summary,document.createTextNode(report.diagnosis));
+      q('[data-health]').append(detail);
+    }
     function recipes(){
       const names=[c.styles[val('medium')][val('style')]];
       if(+val('episodes')>1||+val('seasons')>1)names.push('episodic');
@@ -148,6 +205,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     }
     function sync(){
       for(const b of root.querySelectorAll('[data-format]'))b.setAttribute('aria-pressed',String(format===b.dataset.format));
+      q('.film-caption').textContent=c.formats[format][2];
       const sec=+val('seconds'),frames=24*sec*val('episodes')*val('seasons');
       q('[data-runtime]').textContent=Math.floor(sec/60)+' min '+sec%60+' sec each';
       q('[data-summary]').innerHTML='<strong>'+esc(val('title')||'Untitled')+'</strong><p>'+[format,val('medium')+' · '+val('style'),val('seasons')==='1'&&val('episodes')==='1'?'Single production':val('seasons')+' seasons × '+val('episodes')+' episodes',val('resolution')+' · '+val('frame'),frames.toLocaleString()+' frames at 24 fps',val('preview')+' preview · '+val('quality')].map(esc).join('<br>')+'</p>';
@@ -237,7 +295,11 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
     form.onclick=e=>{
       const b=e.target.closest('button');if(!b||pending)return;
       const cmd=b.dataset.do;
-      if(b.dataset.look){
+      if(cmd==='details'){
+        const title=el('title');
+        title.scrollIntoView({block:'center'});
+        title.focus({preventScroll:true});
+      }else if(b.dataset.look){
         look=look===b.dataset.look?'':b.dataset.look;dirty=true;
         for(const t of root.querySelectorAll('[data-look]'))t.setAttribute('aria-pressed',String(t.dataset.look===look));
         q('[data-selection]').textContent=look?'Apply '+look.replaceAll('_',' ')+' on save. Select again to clear.':'Keep current look';

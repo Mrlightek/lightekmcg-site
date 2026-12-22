@@ -1,6 +1,5 @@
 """Per-user, locked Intel Studio setup. Never modify a system Python."""
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -76,18 +75,47 @@ def prepare_link_libraries(libs):
     return str(directory)
 
 
+def build_renderer(cmd, env, log):
+    """Keep the first actionable diagnostic even when make prints follow-up errors."""
+    import collections
+    tail = collections.deque(maxlen=8)
+    diagnostic = None
+    with log.open("w", encoding="utf8") as output, subprocess.Popen(
+            list(map(str, cmd)), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, errors="replace") as process:
+        for line in process.stdout:
+            output.write(line)
+            print(line, end="", flush=True)
+            if line.strip():
+                tail.append(line.strip())
+            if not diagnostic and any(s in line.lower() for s in (
+                    "error:", "cmake error", "undefined symbols", "ld: ", "command not found",
+                    "no such file or directory", "dyld:", "no space left", "killed:")):
+                diagnostic = line.strip()
+        code = process.wait()
+    if code:
+        detail = diagnostic or " / ".join(tail) or f"exit {code}"
+        raise RuntimeError(f"{detail[:320]} · Log: {log}")
+
+
 def standalone(prefix, reuse=False):
     libs = prefix.parent/"cycles-sdk"
     if not reuse:
         environment(libs, "cycles-intel.lock")
-    if not (libs/"include/fmt/format.h").is_file():
-        raise RuntimeError("Cycles SDK missing fmt/format.h after installation")
+    repair_sdk(prefix)
     search = prepare_link_libraries(libs)
+    # The app launches without a shell profile. Keep runtime Python first while
+    # making the pinned SDK CMake and the external OpenImageIO headers visible.
     env = dict(os.environ, LIBRARY_PATH=search, LIGHTEK_CYCLES_BUILD_DIR=str(prefix.parent/"cycles-build"),
                LIGHTEK_CYCLES_PREFIX=str(prefix/"cycles"), LIGHTEK_CYCLES_BUILD_JOBS="2", LIGHTEK_CYCLES_OIIO32="1",
-               CMAKE_PREFIX_PATH=str(libs), PKG_CONFIG_PATH=str(libs/"lib/pkgconfig"))
-    run("bash",HERE/"install-cycles.sh","-DCMAKE_INSTALL_RPATH="+str(libs/"lib"),
-        "-DCMAKE_BUILD_RPATH="+str(libs/"lib"),env=env)
+               CMAKE_PREFIX_PATH=str(libs), PKG_CONFIG_PATH=str(libs/"lib/pkgconfig"),
+               CPATH=str(libs/"include"), MACOSX_DEPLOYMENT_TARGET="11.0")
+    env["PATH"] = os.pathsep.join([str(prefix/"bin"), str(libs/"bin"),env["PATH"]])
+    build_renderer(["bash", HERE/"install-cycles.sh", "-DCMAKE_INSTALL_RPATH="+search,
+                    "-DCMAKE_BUILD_RPATH="+search, "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"],
+                   env, prefix.parent/"cycles-build.log")
+    if not os.access(prefix/"cycles/cycles", os.X_OK):
+        raise RuntimeError("Cycles install did not produce an executable. Check cycles-build.log.")
 
 
 def install(prefix):
@@ -158,15 +186,25 @@ def resume_candidate(key, active):
 
 def repair_sdk(prefix):
     sdk = prefix.parent/"cycles-sdk"
-    if not (sdk/"include/OpenImageIO/paramlist.h").is_file():
-        raise RuntimeError("Incomplete Cycles SDK. Use --repair-film for a clean build.")
-    # Both locks pin the same fmt package. Only install its headers into this SDK.
-    if not (sdk/"include/fmt/format.h").is_file():
-        source = prefix/"include/fmt"
-        if not (source/"format.h").is_file():
-            raise RuntimeError("Missing runtime fmt headers. Use --repair-film for a clean build.")
+    required = {"libopenimageio":"include/OpenImageIO/paramlist.h",
+                "fmt":"include/fmt/format.h","cmake":"bin/cmake"}
+    source = prefix/"include/fmt"
+    if not (sdk/required["fmt"]).is_file() and (source/"format.h").is_file():
         shutil.copytree(source, sdk/"include/fmt", dirs_exist_ok=True)
         print("Reused local fmt headers in the Cycles SDK.", flush=True)
+    missing = [name for name,path in required.items() if not (sdk/path).is_file()]
+    if missing:
+        urls = {line.split("/")[-1].rsplit("-",2)[0]:line
+                for line in (HERE/"cycles-intel.lock").read_text().splitlines()[1:]}
+        print("Restoring pinned Cycles SDK packages:", ", ".join(missing), flush=True)
+        with tempfile.TemporaryDirectory() as folder:
+            lock = Path(folder)/"sdk-repair.lock"
+            lock.write_text("@EXPLICIT\n"+"\n".join(urls[name] for name in missing)+"\n")
+            run(package_tool(),"install","--no-rc","--yes","--force-reinstall","--no-deps",
+                "--root-prefix",CACHE/"packages","--prefix",sdk,"--file",lock)
+        for name in missing:
+            if not (sdk/required[name]).is_file():
+                raise RuntimeError("Cycles SDK still missing "+required[name])
 
 
 def geometry(prefix, retry):
@@ -177,10 +215,7 @@ def geometry(prefix, retry):
 
 def renderer(prefix, retry):
     sdk = prefix.parent/"cycles-sdk"
-    reuse = (sdk/"include/OpenImageIO/paramlist.h").is_file()
-    if reuse:
-        repair_sdk(prefix)
-    standalone(prefix, reuse=reuse)
+    standalone(prefix, reuse=(sdk/"conda-meta").is_dir() or (sdk/"include/OpenImageIO/paramlist.h").is_file())
 
 
 BUILDERS = {"geometry":geometry, "host":hosted, "standalone":renderer}
@@ -269,6 +304,19 @@ def component_versions(prefix):
     return result
 
 
+def retry_checkpoint(prefix, step):
+    if not (prefix.parent/"runtime.verified/verification.json").is_file():
+        return False
+    try:
+        print("Trying verified local renderer before compiling…",flush=True)
+        checkpoints.apply(prefix,step["failed"][0],runtime_key())
+        configure(prefix)
+        return all(r["verified"] for r in verify(prefix/"bin/python",step["failed"]).values())
+    except (OSError,ValueError,KeyError,TypeError,subprocess.SubprocessError) as exc:
+        print("Checkpoint unavailable, resuming build:",exc,flush=True)
+        return False
+
+
 def repair(prefix, failed):
     steps = plan(failed)
     attempted = list(shared_dependencies(prefix))
@@ -283,6 +331,9 @@ def repair(prefix, failed):
                 if all(r["verified"] for r in verify(prefix/"bin/python",step["failed"]).values()):
                     continue
             attempted.append(step)
+            if adapter == "standalone" and retry_checkpoint(prefix,step):
+                step["recovery"] = "verified checkpoint"
+                continue
             if adapter == "packages":
                 packages(prefix,recipe)
             elif adapter == "wheelFallback":
@@ -290,7 +341,7 @@ def repair(prefix, failed):
             else:
                 BUILDERS[adapter](prefix,True)
         except Exception as exc:
-            step["error"] = str(exc)[-500:]
+            step["error"] = str(exc)[:800]
             print(key,"repair failed:",exc,file=sys.stderr,flush=True)
     return attempted
 
@@ -339,12 +390,15 @@ def main(args):
     if CURRENT.is_symlink() and old.parent.parent == ROOT.resolve() and old.name == "runtime":
         restore(old)
     prefix, failed = (None, set()) if args.repair else resume_candidate(key, old)
-    if operation != "build":
-        if prefix != old and (operation not in ("repair","startup") or engine):
-            raise SystemExit("No compatible active runtime. Run Repair with All engines.")
+    if operation != "build" and prefix != old:
+        if operation not in ("repair","startup","diagnose") or (
+                prefix is None and (engine or operation == "diagnose")):
+            raise SystemExit("No compatible runtime. Run Repair with All engines.")
         if prefix is None and CURRENT.is_symlink() and operation != "startup":
             raise SystemExit("Incompatible active runtime. Check the installed Studio version.")
-        if prefix != old:
+        if prefix is not None:
+            print("Resuming the incomplete candidate without switching the active runtime.",flush=True)
+        else:
             print("Provisioning the managed runtime from the bundled recipe.",flush=True)
     fresh = prefix is None
     if fresh:
@@ -355,6 +409,9 @@ def main(args):
         print("STUDIO_PHASE provisioning", flush=True)
         install(prefix)
     configure(prefix)
+    # A missing managed renderer must fail its own probe, never fall back
+    # to an unrelated legacy install in ~/.lightek-studio/film-runtime.
+    os.environ["LIGHTEK_CYCLES_BINARY"] = str(prefix/"cycles/cycles")
     steps = []
     checks = None
     selected = (engine,) if engine else ENGINES
@@ -374,7 +431,7 @@ def main(args):
         if not (prefix.parent/"runtime.verified/verification.json").is_file():
             raise SystemExit("No saved checkpoint. Use Repair & Verify to create a verified baseline.")
         failed = set(selected)
-    elif not failed:
+    else:
         print("STUDIO_PHASE checking",flush=True)
         print("Checking all registered engines…",flush=True)
         checks = verify(prefix/"bin/python")
@@ -411,6 +468,9 @@ def main(args):
         save_report(ROOT/"last-attempt.json",data)
         print(f"{len(passed)}/{len(ENGINES)} verified. Report at {ROOT/'last-attempt.json'}",flush=True)
         if passed != set(ENGINES):
+            for step in steps:
+                if step.get("error"):
+                    print("Repair diagnosis:",step["component"],step["error"],flush=True)
             raise SystemExit("Strict film setup failed. No new runtime activated.")
         media(prefix)
         checkpoints.save(prefix, replace=operation=="checkpoint")

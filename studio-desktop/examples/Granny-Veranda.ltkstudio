@@ -33,12 +33,12 @@
     "fictional": true,
     "context": "An elderly Black Trinidadian woman inviting her grandchild closer on the veranda. Teal madras, silver curls and gold hoops.",
     "name": "Granny",
-    "text": "Come nah, darling. Listen.",
+    "text": "Come nah, darling.",
     "voice": {
-      "accent": "trinidadEnglish",
+      "accent": "trinidadElder",
       "emotion": "warm",
-      "pace": 146,
-      "f0Hz": 159
+      "pace": 156,
+      "f0Hz": 151
     },
     "design": {
       "age": 0.95,

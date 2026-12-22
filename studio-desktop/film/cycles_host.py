@@ -32,8 +32,35 @@ def material(style):
         if style.get(field):
             t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style[field],check_existing=True);t.image.colorspace_settings.name='Non-Color'
             if field=='normalImage':
-                nm=n.new('ShaderNodeNormalMap');links.new(t.outputs['Color'],nm.inputs['Color']);links.new(nm.outputs['Normal'],bs.inputs[socket])
+                nm=n.new('ShaderNodeNormalMap');nm.inputs['Strength'].default_value=.48 if style.get('skin') else 1;links.new(t.outputs['Color'],nm.inputs['Color']);links.new(nm.outputs['Normal'],bs.inputs[socket])
             else:links.new(t.outputs['Color'],bs.inputs[socket])
+    if style.get('eye'):
+        eye=style['eye']
+        bs.inputs['IOR'].default_value=eye['cornea_ior']
+        bs.inputs['Coat Weight' if bpy.app.version >= (4,0,0) else 'Clearcoat'].default_value=eye['wetness']*.34
+    if style.get('skin'):
+        skin=style['skin']
+        bs.inputs['IOR'].default_value=skin['spec_ior']
+        bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=skin['sss_weight']
+        scale=.001*skin['sss_scale']
+        if 'Subsurface Scale' in bs.inputs:
+            bs.inputs['Subsurface Scale'].default_value=scale
+            scale=1
+        bs.inputs['Subsurface Radius'].default_value=tuple(scale*v for v in skin['sss_radius'])
+        if 'Specular IOR Level' in bs.inputs:bs.inputs['Specular IOR Level'].default_value=.34
+        # UV anchoring keeps pores attached to the deforming face.
+        coord=n.new('ShaderNodeTexCoord')
+        pores=n.new('ShaderNodeTexNoise')
+        pores.inputs['Scale'].default_value=1250*math.sqrt(skin['pore_density']/220)
+        pores.inputs['Detail'].default_value=2
+        links.new(coord.outputs['UV'],pores.inputs['Vector'])
+        bump=n.new('ShaderNodeBump')
+        bump.inputs['Distance'].default_value=skin['pore_depth']*.001
+        bump.inputs['Strength'].default_value=skin['micro_normal_strength']
+        links.new(pores.outputs['Fac'],bump.inputs['Height'])
+        if bs.inputs['Normal'].is_linked:
+            links.new(bs.inputs['Normal'].links[0].from_socket,bump.inputs['Normal'])
+        links.new(bump.outputs['Normal'],bs.inputs['Normal'])
     return m
 def mesh(id,verts,indices,style,uv=None):
     data=bpy.data.meshes.new(id);data.from_pydata([xyz(v) for v in verts],[],[tuple(indices[i:i+3]) for i in range(0,len(indices),3)]);data.update()
@@ -84,6 +111,7 @@ if sc:
 else:target=np.array(c['target']);start=np.array(c['start']);end=np.array(c['end']);cam.dof.aperture_fstop=c['fstop']
 clock=time.monotonic()
 for frame in range(p['frames']):
+    if frame in p.get('restored',[]):continue
     t=frame/max(1,p['frames']-1) if p['mode']=='clip' else .5;e=t*t*(3-2*t)
     location=start+(end-start)*e;camera.location=xyz(location);camera.rotation_euler=(Vector(xyz(target))-camera.location).to_track_quat('-Z','Y').to_euler();cam.dof.focus_distance=(Vector(xyz(target))-camera.location).length
     for id,ob in objects.items():

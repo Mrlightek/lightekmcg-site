@@ -1,5 +1,6 @@
 """Open the completed test/portrait-human.py fixture in Studio through Kaiso history."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -27,13 +28,19 @@ def check(root):
             dialog.get_by_text('Vary portrait brief',exact=True).click()
             dialog.get_by_label('Character name',exact=True).fill('Amara')
             dialog.get_by_label('Spoken line',exact=True).fill('Good morning.')
+            dialog.get_by_text('Skin, hair, eyes and expression',exact=True).click()
+            for field,value in [('Melanin','0.68'),('Silver fraction','0.7'),('Eye moisture','0.92'),('Smile','0.55')]:
+                dialog.get_by_label(field,exact=True).fill(value)
             dialog.get_by_text('Save new portrait brief',exact=True).click()
             dialog.get_by_role('heading',name='Amara · Portrait brief').wait_for()
+            dialog.get_by_text('Vary portrait brief',exact=True).click()
+            assert dialog.get_by_label('Melanin',exact=True).input_value()=='0.68'
+            assert dialog.get_by_label('Smile',exact=True).input_value()=='0.55'
             dialog.locator('button').filter(has_text='Studio.Project · revision').last.click()
             dialog.get_by_text('Nevaeh · Speaking portrait',exact=True).click()
             assert dialog.get_by_label('Kaiso intelligence expression').input_value()=='Nevaeh.createHuman()'
             dialog.get_by_text('Execution history',exact=True).click()
-            dialog.get_by_text('View nevaeh.createHuman',exact=False).first.click()
+            dialog.get_by_text(re.compile(r'View nevaeh\.(createHuman|refinePortrait)')).first.click()
             dialog.get_by_text('Open speaking portrait',exact=True).click()
             dialog.wait_for(state='hidden')
             assert dialog.is_hidden()

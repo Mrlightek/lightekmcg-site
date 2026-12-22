@@ -35,7 +35,12 @@ def check(folder):
     other=copy.deepcopy(doc)
     other['portraitBrief']['name']='Amara'
     assert context(other)['pack']['id']!=pack['id']
-    for patch in [dict(fictional=False),dict(voice={'clone':'person'}),dict(focal=999),
+    other['portraitBrief']['realism']={'SkinMaterial':{'melanin':.66},'Eye':{'wetness':.74}}
+    embedded=context(other)['pack']['ext']['studio.lightek:agent']['ext']['studio.lightek:portraitBrief']
+    assert embedded==other['portraitBrief']
+    for patch in [dict(realism={'Eye':{'wetness':2}}),dict(realism={'HairGroom':{'children_per_guide':501}}),
+                  dict(realism={'SkinMaterial':{'age_spots':-.1}}),dict(realism={'Unknown':{}}),
+                  dict(fictional=False),dict(voice={'clone':'person'}),dict(focal=999),
                   dict(voice=dict(doc['portraitBrief']['voice'],recordedLine='recording')),dict(text='')]:
         bad=copy.deepcopy(doc)
         bad['portraitBrief'].update(patch)

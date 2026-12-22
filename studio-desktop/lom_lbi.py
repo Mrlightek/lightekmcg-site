@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import lom_multimedia as lmmi
-from lom_realism import check
+from lom_realism import check, component
 
 RAW=(Path(__file__).parent/'schemas/lbi_schema_v1.0.0.json').read_bytes()
 SHA=hashlib.sha256(RAW).hexdigest()
@@ -17,11 +17,26 @@ def register(db):
     check(db.execute('SELECT digest FROM lom_schemas WHERE schema_id=?',(VERSION,)).fetchone()[0]==SHA,
           'LBI schema version conflict')
 
+CONTROLS={
+    'SkinMaterial':{'melanin','hemoglobin','age_spots','micro_normal_strength','periorbital_darkening'},
+    'HairMaterial':{'grey_fraction','strand_radius'},
+    'HairGroom':{'frizz'},
+    'Eye':{'pupil_diameter','arcus_senilis','wetness'},
+    'ExpressionModel':{'smile_au12','smile_au6_coupling'},
+}
+
+def validate_controls(values):
+    check(type(values)==dict and values.keys()<=CONTROLS.keys(),'Invalid portrait controls.')
+    for kind,fields in values.items():
+        check(type(fields)==dict and fields.keys()<=CONTROLS[kind],'Unsupported portrait control.')
+        component(kind,fields,[])
+
 def context(ctx):
     doc=ctx['engine'].materialize(ctx['db'],ctx['row'])
     b=doc.get('portraitBrief')
-    check(type(b)==dict and set(b)=={'name','text','design','context','voice','focal','fictional'}
+    check(type(b)==dict and set(b)-{'realism'}=={'name','text','design','context','voice','focal','fictional'}
           and b['fictional'] is True,'Supply a fictional portrait brief.')
+    validate_controls(b.get('realism',{}))
     for k,n in [('name',48),('text',180),('context',240)]:
         check(type(b[k])==str and 0<len(b[k].strip())<=n,'Invalid '+k)
     d=b['design']

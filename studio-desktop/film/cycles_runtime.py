@@ -21,7 +21,7 @@ def inventory():
         return {'status':'available','version':result.stdout.splitlines()[0],'provider':'optional hosted Cycles; not standalone'}
     except (OSError,RuntimeError,subprocess.TimeoutExpired) as e:return {'status':'unavailable','reason':str(e)}
 
-def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
+def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None):
     if step not in (1,2,3,4,6) or (step!=1 and (publish or mode!='clip')):
         raise ValueError('Held frames require an episode clip.')
     standalone=doc.get("filmScene",{}).get("renderer")=="cycles"
@@ -41,14 +41,19 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
     import MaterialX as mx
     common.material_document(s,{k:Path(p) for k,p in assets.items()},out,mx)
     frames=math.ceil(round(doc['duration']*24)/step) if mode=='clip' else 1
-    payload={'portrait':'portraitBrief' in doc,'linearPass':not publish and (width>=1920 or 'portraitBrief' in doc),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
-    cloths=[];dyn=[]
+    payload={'portrait':'portraitBrief' in doc,'linearPass':(not publish and width>=1920) or ('portraitBrief' in doc and not standalone),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
+    cloths=[];dyn=[];grooms={}
     try:
         for oi,o in enumerate(doc['stage3d']['objects']):
             w=world_poses(o,0);cl=None
             if o.get('filmCloth'):
                 cl=Cloth(o,o['filmCloth']['part'],w,out);cloths.append(cl)
             slot=[]
+            controls={}
+            if payload['portrait'] and not standalone and 'realism' in o:
+                import lom_realism
+                lom_realism.validate(o['realism'],o.get('characterType'))
+                controls={c['component']:c for c in o['realism']['components']}
             for j,p in enumerate(o['rig']['parts']):
                 m=o['rig']['materials'][p.get('material',0)];mat={'name':m.get('name','Surface'),'color':m['base'][:3],'roughness':m['roughness'],'metalness':m['metallic']}
                 if 'skin' in m.get('name','').lower():mat['subsurface']=m.get('subsurface',.12)
@@ -56,6 +61,15 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                 mat.update(export_maps(m,o,out,f'rig-{oi}-{j}'))
                 if mat.get('image'):mat['color']=[1,1,1]
                 ident=f'rig-{oi}-{j}';slot.append(ident)
+                if 'subsurface' in mat and 'SkinMaterial' in controls:
+                    mat['skin']=controls['SkinMaterial']
+                if mat['name'].startswith('Eye ·') and 'Eye' in controls:
+                    mat['eye']=controls['Eye']
+                if (p.get('name')=='Temple curls' and 0<len(p['points'])<=128*44 and len(p['points'])%44==0 and
+                        'HairGroom' in controls and 'HairMaterial' in controls):
+                    hair=controls['HairMaterial']
+                    mat.update(color=[.033+.41*hair['grey_fraction']]*3,roughness=hair['roughness'],metalness=0)
+                    grooms[ident]=(controls['HairGroom'],hair)
                 payload['parts'].append({'id':ident,'indices':p['indices'],'uv':p.get('uv'),'material':mat})
             dyn.append((o,cl,slot))
         # Per-frame positions are evaluated by the exact native rig and cloth worker.
@@ -70,13 +84,21 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                     j=o['filmCloth']['part'];verts[j]=cl.step(pose,t,w,verts[j])
                 if mode=='clip' or i==steps[-1]:
                     for j,v in enumerate(verts):positions[j].append(np.asarray(v,dtype=np.float32))
-            for ident,vs in zip(slot,positions):arrays[ident]=np.stack(vs)
+            for ident,vs in zip(slot,positions):
+                arrays[ident]=np.stack(vs)
+                if ident in grooms:
+                    from film.portrait_realism import fibers
+                    part=next(p for p in payload['parts'] if p['id']==ident)
+                    arrays[ident],part['indices']=fibers(arrays[ident],*grooms[ident])
         np.savez(out/'cycles-poses.npz',**arrays)
     finally:
         for cl in cloths:cl.close()
     atmosphere=s.get('filmAtmosphere');volume=None
     if atmosphere and atmosphere.get('density',0)>0 and atmosphere.get('field'):
         volume=vdb(out,atmosphere['field']);payload['vdb']=str((out/'atmosphere.vdb').resolve())
+    if resume_from is not None:
+        from film.portrait_finish import restore_frames
+        payload['restored']=restore_frames(resume_from,out,payload,arrays)
     (out/'cycles-scene.json').write_text(json.dumps(payload))
     # Host executable and script paths are trusted installation paths, not project payload.
     if standalone:cycles_standalone.render(payload,out)
@@ -86,6 +108,13 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
         if payload['linearPass']:
             import OpenImageIO as oiio
             from film.character_materials import write
+            # Manual re-renders should use the same finishing math as the director.
+            detail=None
+            if publish and payload['portrait'] and len(dyn)==1 and 'Eye' in controls and 'SkinMaterial' in controls:
+                from film.portrait_finish import Detail
+                actor=dyn[0][0]
+                if any(part.get('name')=='Face, ears and neck' for part in actor['rig']['parts']):
+                    detail=Detail(doc)
             dn=common.denoiser(np)
             req(dn,'OIDN is required for the HD master.')
             try:
@@ -97,7 +126,11 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                     a=a/(1+a)
                     rgb=np.where(a<.0031308,12.92*a,1.055*a**(1/2.4)-.055)
                     image=out/('frame-%04d.png'%i)
-                    write(oiio,image,np.clip(rgb*255+.5,0,255))
+                    pixels=np.uint8(np.clip(rgb*255+.5,0,255))
+                    if detail:
+                        pixels=detail.finish(pixels,arrays['rig-0-'+str(detail.slot)][i],
+                            i/max(1,frames-1),[arrays['rig-0-'+str(k)][i] for k,_ in detail.eyes])
+                    write(oiio,image,pixels)
                     if i==frames//2:
                         import shutil
                         shutil.copyfile(image,out/'preview.png')
@@ -105,11 +138,12 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
             finally:
                 dn[1]()
     if not (out/'preview.png').is_file():raise RuntimeError('Cycles renderer produced no preview.')
-    if mode=='clip' and step==1:common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
+    if mode=='clip' and step==1 and (publish or not payload['portrait']):common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
     timeline=otio.schema.Timeline(name=doc['title']);track=otio.schema.Track(name='Picture',kind=otio.schema.TrackKind.Video)
     clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24//step)))
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
     receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
+    if resume_from is not None:receipt['restoredFrames']=payload['restored']
     if publish:
         (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')
     return receipt

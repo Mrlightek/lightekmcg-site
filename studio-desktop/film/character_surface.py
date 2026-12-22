@@ -18,12 +18,7 @@ def png_map(pixels):
     return 'data:image/png;base64,'+base64.b64encode(enc).decode()
 
 
-def skin_detail(vertices, faces, texcoords, age, size=768):
-    """Rasterize the source face UVs, then sculpt microroughness and age lines.
-
-    The tensor is a texture-space relief map, not paint lines on the render.
-    UV seam neighborhoods are dilated by edge values before differentiation.
-    """
+def anatomical_uv(vertices, faces, texcoords, size):
     pos=np.zeros((size,size,3),np.float32);mask=np.zeros((size,size),bool)
     for face in faces:
         for i in range(1,len(face)-1):
@@ -38,6 +33,16 @@ def skin_detail(vertices, faces, texcoords, age, size=768):
             good=(u>=-.001)&(v>=-.001)&(u+v<=1.001)
             if good.any():
                 yy=yy[good];xx=xx[good];pos[yy,xx]=p[0]+u[good,None]*(p[1]-p[0])+v[good,None]*(p[2]-p[0]);mask[yy,xx]=True
+    return pos,mask
+
+
+def skin_detail(vertices, faces, texcoords, age, size=768):
+    """Rasterize the source face UVs, then sculpt microroughness and age lines.
+
+    The tensor is a texture-space relief map, not paint lines on the render.
+    UV seam neighborhoods are dilated by edge values before differentiation.
+    """
+    pos,mask=anatomical_uv(vertices,faces,texcoords,size)
     x,y,z=np.moveaxis(pos,-1,0);ax=np.abs(x)
     face=np.clip((z-.10)/.045,0,1)*mask
     def line(distance,width):return np.exp(-(distance/width)**2)

@@ -31,6 +31,8 @@ def compose(brief, out, take):
             keys.append(dict(time=.12+(last+end)/(2*take['rate']),value=amount if phone in phones else 0))
             last=end
         exp[shape]=keys+[dict(time=doc['duration'],value=0)]
+    from film.portrait_realism import configure
+    configure(obj,doc['duration'],take,brief.get('realism',{}))
     pigment(obj,brief,out)
     return doc,frames
 
@@ -38,9 +40,9 @@ def style(doc,brief):
     doc.update(title=brief['name']+' · Veranda',portraitBrief=brief)
     film=doc['filmScene']
     for light,(pos,col,power,size) in zip(film['filmLights'],[
-        ([-.58,2.04,.86],[1,.82,.68],.95,.72),
-        ([.68,1.64,.72],[.62,.81,1],.32,.68),
-        ([.45,1.92,-.36],[1,.72,.39],1.3,.38)]):
+        ([-.72,1.94,.95],[1,.87,.74],1.15,.98),
+        ([.66,1.74,.88],[.68,.82,1],.24,.90),
+        ([.55,1.92,-.46],[1,.75,.48],.86,.56)]):
         light.update(position=pos,color=col,power=power,size=size)
     film['filmLights'].append(dict(id='catch',name='Eye light',position=[-.17,1.69,1.07],
             target=[0,1.54,.15],color=[1,.94,.82],power=.064,size=.14))
@@ -53,8 +55,6 @@ def style(doc,brief):
     dress(obj)
     film['filmObjects']=[p for p in film['filmObjects'] if p['name']=='Back wall']
     next(m for m in film['filmMaterials'] if m['id']=='paint')['color']=[.018,.089,.097]
-    for key,val in zip(obj['filmExpressions']['mouth-corner-puller'],[.62,.27,.74]):
-        key['value']=val
     return json.loads(json.dumps(doc,allow_nan=False))
 
 def textiles(plaid,terracotta=False):
@@ -124,7 +124,7 @@ def dress(obj):
         add('Fold '+str(layer),3,v,f,uv)
     rng=np.random.default_rng(49)
     lashes(r,rng)
-    mats[8]['roughness']=.065
+
     for s in ((-1,1) if wrapped else ()):
         ear=next(p for p in parts if p.get('name')=='Stud' and p['points'][0][0]*s>0)
         center=np.mean(ear['points'],axis=0)
@@ -136,11 +136,11 @@ def dress(obj):
         paths=[]
         for i in range(106):
             t=np.linspace(0,1,11)
-            phase=t*13+rng.uniform(0,6.28)
-            a=.69+i/158+.16*t
-            paths.append(np.stack([s*(.080*np.sin(a)+.004*np.sin(phase)),
-                .774-.038*t-.024*(a-.69)+rng.uniform(-.006,.006)+.002*np.cos(phase),
-                .08+.107*np.cos(a)+.004*np.cos(phase)],1))
+            phase=t*rng.uniform(14,23)+rng.uniform(0,6.28)
+            a=.76+i/170+.16*t
+            paths.append(np.stack([s*(.080*np.sin(a)+.0023*np.sin(phase)),
+                .773-.035*t-.024*(a-.69)+rng.uniform(-.006,.006)+.002*np.cos(phase),
+                .08+.107*np.cos(a)+.0023*np.cos(phase)],1))
         strands('Temple curls',silver,paths,.00049,sides=3)
     brow=next(p for p in parts if p.get('name')=='Expressive brows')
     # Preserve the original facial weights and expression deltas on individual hairs.
@@ -208,15 +208,20 @@ def produce(source,out):
     for key in ('lbi','lmmi','lmmiTakes'):doc[key]=source[key]
     validate(doc['filmScene'],doc['shots'],doc['duration'])
     film_binding.validate(doc)
-    (out/'take.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))
+    (out/'portrait.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))
     still=native_worker.render(doc,out/'still',2160,3840,12,'still',publish=False)
     (out/'still'/'preview.png').replace(out/'portrait.png')
-    clip=native_worker.render(doc,out,432,768,4,'clip',publish=False,step=2)
-    subprocess.run(['ffmpeg','-v','error','-y','-framerate','12','-i',str(out/'frame-%04d.png'),
-        '-i',str(out/'mix.wav'),'-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac',
-        '-movflags','+faststart',str(out/'master.mp4')],check=True)
-    return dict(title=doc['title'],portrait=still,performance=clip,voice=source['lmmiTakes']['dialogue']['provider'],
-                handoff=source['lbi']['pack']['id'])
+    shot=doc['shots'][0]
+    shot['camera3d'].update(distance=1.74,targetY=1.522,travelZ=-.055,azimuth=-3)
+    doc['deliveryFrame']='landscape'
+    validate(doc['filmScene'],doc['shots'],doc['duration'])
+    (out/'take.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))
+    clip=native_worker.render(doc,out,1920,1080,4,'clip',publish=False)
+    from film.portrait_finish import finish
+    receipt=dict(title=doc['title'],portrait=still,performance=clip,voice=source['lmmiTakes']['dialogue']['provider'],
+                 handoff=source['lbi']['pack']['id'])
+    return finish(out,out,receipt)
+
 
 def pigment(obj,brief,out):
     """Layer individual pigmentation over the anatomical UV atlas in Studio."""
@@ -227,6 +232,8 @@ def pigment(obj,brief,out):
     atlas=out/'skin.jpg'
     atlas.write_bytes(base64.b64decode(material['baseMap'].split(',')[1]))
     image=oiio.ImageBuf(str(atlas)).get_pixels(oiio.UINT8)[:,:,:3].astype(np.float32)
+    from film.portrait_realism import regional_color
+    spec=regional_color(obj,image)
     rng=np.random.default_rng(seed(brief['name']))
     h,w=image.shape[:2]
     y,x=np.mgrid[:h,:w].astype(np.float32)
@@ -234,7 +241,7 @@ def pigment(obj,brief,out):
     for scale,strength in [(61,.033),(17,.027),(5,.018),(2,.014)]:
         variation+=strength*np.sin(x/scale+rng.uniform(0,6))*np.cos(y/scale+rng.uniform(0,6))
     # Faint localized pigment spots. Keep the source skin landmarks intact.
-    for _ in range(int(1800*brief['design']['age'])):
+    for _ in range(int(6300*spec['age_spots'])):
         i,j=rng.integers(6,h-6),rng.integers(6,w-6)
         area=np.s_[i-5:i+6,j-5:j+6]
         variation[area]-=rng.uniform(.06,.23)*np.exp(-((x[area]-j)**2+(y[area]-i)**2)/rng.uniform(1,7))

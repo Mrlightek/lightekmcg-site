@@ -87,7 +87,17 @@ def register(capability, definitions):
             (row["id"],row["revision"],row["head"]), "Unrelated film job.")
         return film_jobs.state(folder)
 
-    for key in ("nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D","nevaeh.createHuman"):
+    @capability("nevaeh.refinePortrait","Recover interrupted portrait frames or refine a completed portrait on this revision.",examples=dict(job="JOB_ID"))
+    def refine(ctx,job):
+        state=result(ctx,job)
+        req(state['status'] in ('completed','failed') and state['task'].get('portrait'),
+            "Choose a completed or interrupted portrait.")
+        directory=film_jobs.folder_for(ctx["engine"],dict(job=job))
+        req((directory/'portrait.ltkstudio').is_file() and (directory/'cycles-poses.npz').is_file(),
+            "This earlier portrait needs a new 1080p render.")
+        return film_jobs.direct(ctx["engine"],ctx["row"],dict(job=job),dict(mode="clip",portrait=True,refine=True))
+
+    for key in ("nevaeh.refinePortrait","nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D","nevaeh.createHuman"):
         definitions[key]["scope"]="savedOperation"
 
 
@@ -235,7 +245,21 @@ if __name__=="__main__":
     meta=json.loads((folder/"job.json").read_text())
     source=json.loads((folder/"input.json").read_text())
     production=meta["task"].get("production3D")
-    if meta["task"].get("portrait"):
+    if meta['task'].get('refine'):
+        import re
+        from film.portrait_finish import finish
+        req(re.fullmatch('[0-9a-f]{32}',source['job']),"Invalid portrait job.")
+        original=folder.parent/source['job']
+        if (original/'failure.json').is_file():
+            from film.portrait_finish import recover
+            result=recover(original,folder)
+        else:
+            receipt=json.loads((original/'receipt.json').read_text())
+            receipt.pop('project',None)
+            receipt['sourceJob']=source['job']
+            result=finish(original,folder,receipt)
+        production=True
+    elif meta["task"].get("portrait"):
         from film.portrait_human import produce
         result=produce(source,folder)
         production=True

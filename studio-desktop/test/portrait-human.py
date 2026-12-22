@@ -34,11 +34,24 @@ def exercise(root):
     assert take['lines'][0]['text']==doc['portraitBrief']['text']
     assert engine.action(dict(action='open',project=p['id']))['document']==doc
     assert receipt['portrait']['height']==3840 and receipt['portrait']['width']==2160
+    check_delivery(folder,take,receipt)
+
+def check_delivery(folder,take,receipt):
+    still=json.loads((folder/'portrait.ltkstudio').read_text())
+    assert still['deliveryFrame']=='portrait' and take['deliveryFrame']=='landscape'
+    assert still['stage3d']==take['stage3d'] and still['shots']!=take['shots']
+    actor=take['stage3d']['objects'][0]
+    components={v['component'] for v in actor['realism']['components']}
+    assert {'SkinMaterial','HairGroom','Eye','ExpressionModel','BlinkModel'}<=components
+    assert take['lmmiTakes']['dialogue']['accent']=='trinidadElder'
+    assert take['lmmiTakes']['dialogue']['cadence']['phrases']>0
+    assert any(m['name']=='eye-left-slit' for p in actor['rig']['parts'] for m in p.get('morphs',[]))
     streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',
                                                 str(folder/'master.mp4')]))['streams']
     video=next(s for s in streams if s['codec_type']=='video')
     audio=next(s for s in streams if s['codec_type']=='audio')
-    assert (video['width'],video['height'])==(432,768)
+    assert (video['width'],video['height'])==(1920,1080)
+    assert video['r_frame_rate']=='24/1'
     assert int(video['nb_frames'])==receipt['performance']['frames']
     assert abs(float(audio['duration'])-float(video['duration']))<1/12
     import array
@@ -51,7 +64,9 @@ def exercise(root):
     motion=take['stage3d']['objects'][0]['filmExpressions']
     assert max(k['value'] for k in motion['mouth-open'])>.2
     assert max(k['value'] for k in motion['eye-left-closure'])>.9
-    assert len(set(p.read_bytes() for p in folder.glob('frame-*.png')))==int(video['nb_frames'])
+    import hashlib
+    images=folder/'resolved' if (folder/'resolved').exists() else folder
+    assert len(set(hashlib.sha256(p.read_bytes()).digest() for p in images.glob('frame-*.png')))==int(video['nb_frames'])
     print('PASS',flush=True)
 
 if __name__=='__main__':

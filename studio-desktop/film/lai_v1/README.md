@@ -10,12 +10,26 @@ Nevaeh's styling operation targets named, textured Artistry head and hoop rigs. 
 
 Studio stores content-addressed object3d, texture and material source revisions in filmScene.laiRevisions within the LOM store. Film overrides and placement remain editable instance state. Derived geometry gets its own content identity. There is no second write path through the proposed SQL tables. LAI schemas and the subset validator are from the supplied lai-1.0.0 package. The digest follows its canonical JSON rules. The mesh digest addresses the generated local mesh before rig placement.
 
-The renderer writes the installed OpenPBR nodedef name, version, source file SHA-256 and MaterialX version, with declared literal defaults explicitly populated. The native adapters translate a subset to Principled shading. A film material pin describes its acquisition source. Changes to the instance do not modify that source. The photo catalogue includes a hash of the CC0 text and provider links. Evidence of download is separate from publication approval. No Gatekeeper approval, general operation dispatcher, shot-space conversion or rights workflow is introduced here.
+The renderer writes the installed OpenPBR nodedef name, version, source file SHA-256 and MaterialX version, with declared literal defaults explicitly populated. The native adapters translate a subset to Principled shading. A film material pin describes its acquisition source. Changes to the instance do not modify that source. The photo catalogue includes a hash of the CC0 text and provider links. Evidence of download is separate from publication approval. The local artist cannot mint review or publication authority.
+
+## Look & Cast
+
+Select a performer, open Asset Studio and use Nevaeh → Detail anatomy on an adapted Artistry study. Save the editable 3D study from Identity. The worker fits contours, cheek controls, lashes, waterlines and brow fibres to the rest pose. Depth is estimated. Additional geometry recipes are placed separately. The castAssets action edits a copy until the artist saves it.
+
+## Operations
+
+Use laiCatalog for the 25 type names and 20 operation names. Send laiOperation to LOM with project, revision and a request matching the operation schema. Use actor studio.local for interactive calls. Supply a base64 package alongside the request for imports. Read artifacts with laiArtifact using the project ID and digest. See test/lai-operations.py for executable requests.
+
+LOM commits laiHistory, laiBlobs and laiShots with the document. Opening or editing a snapshot validates ancestry, dependencies and byte digests. Quality, request receipts and output bytes live in the local SQLite store. Host authority is a Python interface supplied by a trusted caller. Browser requests cannot assign roles. Capture, rights checks and publication grants require that host. The test host supplies fixtures only. A grant does not upload content.
+
+Type coverage means schema validation and revision storage. Local preview supports raster inputs and Studio triangle meshes. Simulation samples facial curves. Retargeting maps motion tracks to named joints. Interchange uses LAI packages. Unsupported providers and formats return blocked responses. No shot-space conversion is implied by pinning assets.
 
 ## Verification
 
 Run in the managed film environment with the CPU renderer. The browser suite additionally needs Playwright and Chromium. Photo tests download missing verified maps.
 
+    python3 test/lai-operations.py
+    LS_TEST_NATIVE=1 python3 test/project-home.py
     python3 test/film-atelier.py --photos --render
     python3 test/film-openpbr.py --browser --photos --render
     python3 test/film-surfaces.py --granny --photos

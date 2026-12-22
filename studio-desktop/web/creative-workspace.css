@@ -597,3 +597,10 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
 .film-setup [data-workshop] .lc-prime {border-top:1px solid #2a455b;padding-top:10px}
 .film-setup [data-workshop] .lc-prime [data-task=native]{order:1;width:100%;padding:9px}
 .film-setup [data-workshop] [data-pane] details>summary {padding:4px 0}
+
+.film-setup [data-workshop]>[data-assets]:not([hidden]) {
+  min-width:0;max-height:65vh;overflow:auto;overscroll-behavior:contain;
+}
+@media (min-width:1000px) {
+  .film-setup [data-workshop]>[data-assets]:not([hidden]) {grid-column:2;grid-row:2/span 6}
+}

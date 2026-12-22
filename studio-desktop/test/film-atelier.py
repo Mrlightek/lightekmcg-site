@@ -131,7 +131,7 @@ def gallery(photos):
             key=k,
             size=size,
             position=[(i % 6 - 2.5) * 0.45, 1.59 - 0.59 * (i // 6), 0],
-            material=swatches[i] if photos else "sample",
+            material=swatches[i % len(swatches)] if photos else "sample",
             detail=2,
         )
         pin = lai.install(d, q)
@@ -182,7 +182,7 @@ def run(out):
     if "--render" in sys.argv:
         native_worker.render(saved, out / "render", 768, 480, 8, "still", publish=False)
         assert (out / "render/preview.png").stat().st_size > 10000
-    print("PASS 12 geometry recipes, LAI integrity, LOM round trip and invalid edits")
+    print(f"PASS {len(lai.SHAPES)} geometry recipes, LAI integrity, LOM round trip and invalid edits")
 
 
 if __name__ == "__main__":

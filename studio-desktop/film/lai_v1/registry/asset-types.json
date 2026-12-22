@@ -1,0 +1,152 @@
+[
+ {
+  "type": "material",
+  "payload": "lai-material#payload",
+  "exampleDepth": "deep",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "character",
+  "payload": "lai-character#payload",
+  "exampleDepth": "deep",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "garment",
+  "payload": "lai-garment#payload",
+  "exampleDepth": "deep",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "environment",
+  "payload": "lai-environment#payload",
+  "exampleDepth": "deep",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "texture",
+  "payload": "lai-media#texture",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "vector2d",
+  "payload": "lai-media#vector2d",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "brush",
+  "payload": "lai-media#brush",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "layeredArtwork",
+  "payload": "lai-media#layeredArtwork",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "plane25d",
+  "payload": "lai-media#plane25d",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "object3d",
+  "payload": "lai-media#object3d",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "decal",
+  "payload": "lai-media#decal",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "camera",
+  "payload": "lai-media#camera",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "lightingRig",
+  "payload": "lai-media#lightingRig",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "animation",
+  "payload": "lai-media#animation",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "mocap",
+  "payload": "lai-media#mocap",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "facialPerformance",
+  "payload": "lai-media#facialPerformance",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "effect",
+  "payload": "lai-media#effect",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "transition",
+  "payload": "lai-media#transition",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "sound",
+  "payload": "lai-media#sound",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "foley",
+  "payload": "lai-media#foley",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "instrument",
+  "payload": "lai-media#instrument",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "stem",
+  "payload": "lai-media#stem",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "voiceProfile",
+  "payload": "lai-media#voiceProfile",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "hdri",
+  "payload": "lai-media#hdri",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ },
+ {
+  "type": "collection",
+  "payload": "lai-media#collection",
+  "exampleDepth": "minimal",
+  "verification": "schema_fixtures_only"
+ }
+]

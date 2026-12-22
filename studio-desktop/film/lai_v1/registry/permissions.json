@@ -1,0 +1,76 @@
+{
+ "rules": [
+  "No permission implies another.",
+  "Rights evaluation applies after permission.",
+  "Assisted mode: every write is dry_run until a person accepts.",
+  "Autonomous mode: scoped project, budget and checkpoints; cannot approve, publish, export, quarantine or retire.",
+  "training has no operation in v1; it is reserved and denied."
+ ],
+ "permissions": {
+  "read": [
+   "discover",
+   "inspect",
+   "compare",
+   "preview",
+   "validate"
+  ],
+  "local_edit": [
+   "import",
+   "capture",
+   "author",
+   "derive",
+   "bind",
+   "retarget",
+   "simulate",
+   "pin",
+   "update",
+   "revert"
+  ],
+  "review": [
+   "approve"
+  ],
+  "publish_external": [
+   "publish"
+  ],
+  "data_export": [
+   "export"
+  ],
+  "curate": [
+   "quarantine",
+   "retire"
+  ],
+  "training": []
+ },
+ "roles": {
+  "artist": [
+   "read",
+   "local_edit"
+  ],
+  "reviewer": [
+   "read",
+   "review"
+  ],
+  "librarian": [
+   "read",
+   "local_edit",
+   "curate",
+   "data_export",
+   "publish_external"
+  ],
+  "rights_officer": [
+   "read",
+   "curate",
+   "publish_external",
+   "training"
+  ],
+  "nevaeh_assisted": [
+   "read",
+   "local_edit"
+  ],
+  "nevaeh_autonomous": [
+   "read",
+   "local_edit"
+  ]
+ },
+ "actionClass": "LCI AuthorizationScope applies only to publish and distributed or external actions (per LPI)"
+}

@@ -173,7 +173,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       root.querySelector('.film-caption').textContent='Preview unavailable · '+error.message;
     });
     const form=root.querySelector('form'),q=s=>root.querySelector(s),el=k=>form.elements.namedItem(k),val=k=>el(k).value==='__custom'&&menus[k]?q('[data-other='+k+']').value.trim():el(k).value;
-    const status=text=>q('[role=status]').textContent=text;
+    const status=text=>q('footer [role=status]').textContent=text;
     let format=initial.format,chosen=!!(pack||edit);
 
     const styles=()=>el('style').innerHTML=options(Object.keys(c.styles[val('medium')]));

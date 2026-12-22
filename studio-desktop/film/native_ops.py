@@ -77,7 +77,10 @@ def physics(req):
 
 if __name__=="__main__":
     q=json.load(sys.stdin);op=q.get("operation")
-    if op=="atelier":
+    if op in ("laiImage","laiMesh","laiCurves"):
+        from film.lai_v1.preview import run
+        result=run(q)
+    elif op=="atelier":
         from film.lai_v1.library import build,operate
         result=operate(q["doc"],q["request"]) if "doc" in q else build(q["request"])
     elif op=="surfaceCatalog":

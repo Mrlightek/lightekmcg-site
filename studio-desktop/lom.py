@@ -4,6 +4,7 @@ All document shapes are losslessly projected from immutable, individually
 versioned objects and typed relationships. No full project JSON is stored.
 """
 import argparse
+import copy
 import base64
 import binascii
 from contextlib import contextmanager
@@ -254,6 +255,9 @@ def check_document(doc):
     if isinstance(doc.get("stage3d"),dict) and "frameLinks" in doc["stage3d"]:
         from film.frame_links import compile_links
         compile_links(doc["stage3d"])
+    if any(k in doc for k in ("laiHistory","laiShots","laiBlobs")):
+        from film.lai_v1.operations import validate_document
+        validate_document(doc)
     if "productionBrief" in doc:validate_brief(doc["productionBrief"])
     if "lciReview" in doc:lci_service.validate_plan(doc["lciReview"])
     if "lci" in doc:lci.validate(doc["lci"])
@@ -780,6 +784,22 @@ class Engine:
                 stage=self.materialize(db,row,revision)
                 require(stage.get("artistryFit",{}).get("source") or stage.get("conceptSource"),"Choose a casting study.")
                 return dict(document=stage)
+        if action in ("laiOperation","laiArtifact","laiCatalog"):
+            from film.lai_v1 import operations as lai
+            if action=="laiCatalog":return dict(types=lai.TYPES,operations=list(lai.OPS))
+            try:return (lai.action if action=="laiOperation" else lai.read_artifact)(self,request)
+            except lai.c.LAIError as exc:raise ValueError(str(exc)) from exc
+        if action=="castAssets":
+            from film.lai_v1.library import prepare_cast
+            from film_jobs import run_native
+            doc=copy.deepcopy(request["document"])
+            require(doc.get("stage3d",{}).get("objects"),"Choose a 3D study.")
+            prepare_cast(doc)
+            check_document(doc)
+            if request.get("atelier"):
+                doc=run_native(dict(operation="atelier",doc=doc,request=request["atelier"]))
+                check_document(doc)
+            return dict(document=doc)
         if action=="castStudy":
             from film.cast_study import request as study
             return study(request)

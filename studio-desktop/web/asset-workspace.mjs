@@ -1,5 +1,5 @@
 // A view over the same editable film scene. Preview and install use the same mesh compiler.
-export function assetWorkspace({host, send, state, commit, download, report}) {
+export function assetWorkspace({host, send, state, commit, download, report, cast=false}) {
   const el=(tag,text,css)=>{
     const item=document.createElement(tag);
     if(text!==undefined)item.textContent=text;
@@ -37,7 +37,7 @@ export function assetWorkspace({host, send, state, commit, download, report}) {
       note.textContent='Preparing assets and validating the revision…';
       await commit(q);
       show('Saved designs');
-      note.textContent='Saved to this scene. Render a frame to check lighting and materials.';
+      note.textContent=cast?'Study updated. Choose Identity to save the editable 3D study.':'Saved to this scene. Render a frame to check lighting and materials.';
     }finally{busy=false;}
   }
   function show(tab,recipe){
@@ -70,6 +70,7 @@ export function assetWorkspace({host, send, state, commit, download, report}) {
     if(tab==='Nevaeh'){
       pane.append(el('p','Fit a new hoop to an Artistry earring, add temple curls and beads where supported, and use measured fabric detail on a matched headwrap. This uses a Poly Haven download on first use.'));
       for(const o of doc.stage3d?.objects||[]){
+        if(o.rig?.parts.some(p=>p.name==='head'&&o.rig.materials[p.material]?.traceUnlit)&&!o.rig.anatomyVersion)button(pane,'Detail anatomy · '+o.name,()=>save({mode:'anatomy',actor:o.id}));
         if(o.rig?.parts.some(p=>p.name==='earring')&&o.rig.parts.some(p=>p.name==='head'&&o.rig.materials[p.material]?.traceUnlit))button(pane,'Style '+o.name,()=>save({mode:'style',actor:o.id}));
       }
       if(!pane.querySelector('button'))note.textContent='Requires a rig with a named head and earring. Use Geometry for individual attachments.';

@@ -1,3 +1,4 @@
+import {assetWorkspace} from './asset-workspace.mjs';
 import {partProfile} from './anatomy-library.mjs';
 import {portraitExample} from './cast-example.mjs';
 import {volumeStudy,castingScene,referencePreview} from './cast-volume.mjs';
@@ -40,7 +41,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   let selected=all()[0],templates=[],loaded=false,screen='Original',motion='Idle',audio=null,frame=0,last=0;
   const label=t=>{q('[data-message]').textContent=t;};
   root.innerHTML=`
-    <div class="lc-bar">${modes.map(k=>btn(k,k)).join('')}${btn('expand','Expand')}</div>
+    <div class="lc-bar">${modes.map(k=>btn(k,k)).join('')}${btn('assets','Asset Studio')}${btn('expand','Expand')}</div>
     <div class="lc-stage"><canvas width="832" height="460" aria-label="Casting monitor"></canvas>
       <span data-badge></span><b data-name></b></div>
     <div class="lc-bar">${btn('Original','Original')}${btn('Study','3D study')}${btn('Compare','Compare')}${btn('Split','Wipe')}
@@ -49,6 +50,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <input hidden type="range" aria-label="3D orbit" data-field="orbit" min="-80" max="80" value="0"></div>
     <small role="note" data-message></small><div class="lc-bar" data-offers></div>
     <div data-shelf></div>
+    <div data-assets hidden></div>
     <aside data-reference hidden><div data-fit-image style="position:relative;width:42%;flex:none"><img style="display:block;width:100%;max-width:100%;max-height:none;height:auto" alt="Character reference"></div><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
     ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<small data-guide></small></div></aside>
     <div data-pane="Direction">
@@ -227,6 +229,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     return run(async()=>{label(text);try{await fn();}catch(e){label(e.message);throw e;}});
   }
   function show(tab){
+    q("[data-assets]").hidden=true;
 
     for(const x of root.querySelectorAll('[data-pane]'))x.hidden=x.dataset.pane!==tab;
     for(const b of root.querySelectorAll('.lc-bar [data-task]'))if(modes.includes(b.dataset.task))b.setAttribute('aria-pressed',String(tab===b.dataset.task));
@@ -270,6 +273,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     await Promise.all([...new Set(urls)].map(async url=>{if(!pics.has(url))pics.set(url,await image(url));}));
   }
   function selectActor(a){
+    q('[data-assets]').hidden=true;
     stop();selected=a;screen='Original';
     pin(a?.castIdentity?.reference,a?.castIdentity?.fit);
     loadSketch(a?.castIdentity?.sketch?.shapes);
@@ -388,6 +392,39 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(graph&&!all().includes(a))add(a);
     studies.set(a.id,r);
     if(a===selected){screen='Compare';input('frame','Portrait');show('Identity');canvas.scrollIntoView({block:'center'});label(r.document.reconstruction?'LMMI · source-built rig · inspect the estimated depth before approval.':'Native Cycles study · review required. Save the editable study to keep it.');}
+  }
+  async function editAssets(){
+    actorRequired();
+    if(!current()){
+      if(selected.castStudy)await openStudy();
+      else if(selected.castIdentity?.raw)await adapt();
+      else throw Error('Select a 3D study or adapt an Artistry character first.');
+    }
+    const actor=selected, initial=current();
+    const prepared=await send({action:'castAssets',document:initial.document});
+    if(actor!==selected||current()!==initial)return;
+    const host=q('[data-assets]');
+    host.replaceChildren();host.hidden=false;
+    for(const pane of root.querySelectorAll("[data-pane]"))pane.hidden=true;
+    root.classList.remove("lc-building");
+    let draft=prepared.document;
+    assetWorkspace({host,send,state:()=>draft,report:e=>label(e.message),
+      download:(name,blob)=>{
+        const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+        a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+      },
+      commit:async atelier=>{
+        if(actor!==selected)throw Error('Reopen Asset Studio for this character.');
+        const previous=current();
+        const {document:next}=await send({action:'castAssets',document:draft,atelier});
+        const study=await referencePreview(studio,next);
+        if(selected!==actor||current()!==previous)throw Error('The selected study changed. Reopen Asset Studio.');
+        draft=next;studies.set(actor.id,study);trial=null;screen='Compare';
+        input('frame','Portrait');paint();
+        label('Updated study · compare with the original, then save the editable study.');
+      },cast:true});
+    host.querySelector('details').open=true;
+    host.scrollIntoView({block:'nearest'});
   }
   async function openStudy(){
     actorRequired();
@@ -659,6 +696,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
         return adapt(true,selected,graph);
       return adapt(cmd==='concept');
     }
+    if(cmd==='assets')return editAssets();
     if(cmd==='link')return link();
     if(cmd==='accept'||cmd==='revise'){
       if(!current()?.linked)throw Error('Save the editable 3D study first.');
@@ -669,7 +707,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const b=e.target.closest('[data-task]');if(!b)return;
     e.stopPropagation();
     const task=b.dataset.task;
-    if(['previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
+    if(['assets','previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
       job(task==='adapt'?'Fitting the mesh and rendering a Cycles study…':'Preparing '+task+'…',()=>activate(task));
     }else activate(task).catch(e=>label(e.message));
   });

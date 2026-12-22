@@ -1,0 +1,438 @@
+{
+  "material": {
+    "domain": "surface",
+    "family": "uniform",
+    "physicalSubstance": "skin",
+    "source": {
+      "model": "lom.realism",
+      "schemaId": "lom.realism/1.0",
+      "schemaDigest": "9986129ed1b3b71c0a75dea072121b3d645def1a9ab7d7bfed16167cff7d77fb",
+      "component": "SkinMaterial",
+      "values": {
+        "melanin": 0.5,
+        "hemoglobin": 0.4,
+        "roughness": 0.42
+      }
+    }
+  },
+  "character": {
+    "kind": "non_human",
+    "stylization": "custom",
+    "units": "m",
+    "skeleton": [
+      {
+        "name": "carapace",
+        "parent": null,
+        "restTranslationM": [
+          0.13,
+          0.4,
+          -0.07
+        ]
+      },
+      {
+        "name": "lantern_stalk",
+        "parent": "carapace",
+        "restTranslationM": [
+          0.21,
+          0.3,
+          0
+        ]
+      },
+      {
+        "name": "leg_1",
+        "parent": "carapace",
+        "restTranslationM": [
+          -0.4,
+          -0.1,
+          0.2
+        ]
+      },
+      {
+        "name": "leg_5",
+        "parent": "carapace",
+        "restTranslationM": [
+          0.47,
+          -0.1,
+          -0.22
+        ]
+      }
+    ],
+    "components": [
+      {
+        "id": "shell",
+        "region": "carapace",
+        "side": "none",
+        "visibility": "visible"
+      },
+      {
+        "id": "underside",
+        "region": "carapace",
+        "side": "none",
+        "visibility": "inferred"
+      }
+    ],
+    "expressionControls": [
+      {
+        "name": "lantern_dim",
+        "range": [
+          0,
+          1
+        ],
+        "targets": [
+          "shell"
+        ]
+      }
+    ]
+  },
+  "garment": {
+    "units": "mm",
+    "panels": [
+      {
+        "id": "wrap",
+        "outlineMm": [
+          [
+            0,
+            0
+          ],
+          [
+            1400,
+            0
+          ],
+          [
+            1400,
+            600
+          ],
+          [
+            0,
+            600
+          ]
+        ],
+        "grainDeg": 45,
+        "material": {
+          "assetId": "lai:asset/material.madras-plaid",
+          "revision": 1,
+          "digest": "b2eea6bf7b2041843975edba49f627a9648088aeb1004d5043ae05f615b716d5"
+        },
+        "printAlignment": "grain"
+      }
+    ],
+    "seams": [],
+    "sizes": [
+      {
+        "label": "one",
+        "scale": [
+          1,
+          1
+        ]
+      }
+    ],
+    "layerOrder": 2,
+    "fit": "wrapped",
+    "simulation": {
+      "massPerArea": 140,
+      "stretch": 0.95,
+      "shear": 0.6,
+      "bend": 0.05,
+      "collisionThicknessMm": 1.5
+    },
+    "fallbackProxy": "2617c1cc280c62a80a17031f05b0f267a90a4682ec92be43fae90727c87cd997"
+  },
+  "environment": {
+    "units": "m",
+    "regionalContext": {
+      "label": "Trinidad veranda study; options, not a single house style",
+      "lbiRef": null,
+      "review": "unreviewed"
+    },
+    "modules": [
+      {
+        "id": "deck-board",
+        "kind": "architecture",
+        "sizeM": [
+          2.4,
+          0.03,
+          0.15
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "collision": "box",
+        "instanceable": true,
+        "asset": {
+          "assetId": "lai:asset/material.timber-dry",
+          "revision": 1,
+          "digest": "2e786dc32719b35f4c6ad248116c4d14b537760e89b870b259a59528c8e4e6fc"
+        },
+        "connectors": [
+          {
+            "name": "end",
+            "type": "board",
+            "position": [
+              1.2,
+              0,
+              0
+            ],
+            "direction": [
+              1,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      {
+        "id": "post",
+        "kind": "architecture",
+        "sizeM": [
+          0.1,
+          2.6,
+          0.1
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "collision": "box",
+        "instanceable": true
+      },
+      {
+        "id": "rail",
+        "kind": "architecture",
+        "sizeM": [
+          1.8,
+          0.9,
+          0.08
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "collision": "box",
+        "instanceable": true
+      },
+      {
+        "id": "fascia-fretwork",
+        "kind": "architecture",
+        "sizeM": [
+          1.8,
+          0.25,
+          0.025
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "collision": "box",
+        "instanceable": true
+      },
+      {
+        "id": "louvre-window",
+        "kind": "architecture",
+        "sizeM": [
+          1.0,
+          1.2,
+          0.12
+        ],
+        "pivot": [
+          0,
+          0,
+          0
+        ],
+        "collision": "box",
+        "instanceable": true
+      }
+    ],
+    "scatter": [
+      {
+        "module": "deck-board",
+        "densityPerM2": 6.6,
+        "seed": 7
+      }
+    ],
+    "weather": "clear"
+  },
+  "texture": {
+    "binding": {
+      "role": "roughness",
+      "blob": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+      "channels": "g",
+      "colorSpace": "raw",
+      "uvSet": "uv0",
+      "imageOrigin": "top_left",
+      "width": 2048,
+      "height": 2048,
+      "bitDepth": 8,
+      "alpha": "none"
+    }
+  },
+  "vector2d": {
+    "documentDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "canvasPx": [
+      100,
+      100
+    ]
+  },
+  "brush": {
+    "tipDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "sizePx": 12,
+    "spacing": 0.2
+  },
+  "layeredArtwork": {
+    "format": "lightek.character-artistry",
+    "formatVersion": 1,
+    "documentDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "canvasPx": [
+      512,
+      512
+    ],
+    "layers": [
+      {
+        "id": "body",
+        "parent": "root"
+      }
+    ]
+  },
+  "plane25d": {
+    "imageDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "depthM": 1,
+    "sizeM": [
+      1,
+      1
+    ]
+  },
+  "object3d": {
+    "meshDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "units": "m",
+    "upAxis": "Y",
+    "frontAxis": "unknown",
+    "triangles": 12
+  },
+  "decal": {
+    "imageDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "sizeM": [
+      0.1,
+      0.1
+    ]
+  },
+  "camera": {
+    "focalMm": 85,
+    "sensorWidthMm": 36,
+    "fStop": 2
+  },
+  "lightingRig": {
+    "lights": [
+      {
+        "id": "key",
+        "type": "area",
+        "power": 5,
+        "powerUnit": "studio_relative",
+        "color": [
+          1,
+          1,
+          1
+        ]
+      }
+    ]
+  },
+  "animation": {
+    "rate": {
+      "num": 24,
+      "den": 1
+    },
+    "frames": 24,
+    "clipDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+  },
+  "mocap": {
+    "rate": {
+      "num": 24,
+      "den": 1
+    },
+    "frames": 24,
+    "dataDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "jointNames": [
+      "Hips"
+    ]
+  },
+  "facialPerformance": {
+    "rate": {
+      "num": 24,
+      "den": 1
+    },
+    "curves": [
+      {
+        "control": "Blink L",
+        "keys": [
+          [
+            0,
+            0
+          ],
+          [
+            0.1,
+            1
+          ]
+        ]
+      }
+    ]
+  },
+  "effect": {
+    "procedure": "rain",
+    "procedureVersion": "1",
+    "seed": 1,
+    "durationFrames": 48,
+    "rate": {
+      "num": 24,
+      "den": 1
+    }
+  },
+  "transition": {
+    "procedure": "dissolve",
+    "durationFrames": 12,
+    "rate": {
+      "num": 24,
+      "den": 1
+    }
+  },
+  "sound": {
+    "mediaDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "sampleRate": 48000,
+    "channels": 2,
+    "samples": 48000
+  },
+  "foley": {
+    "mediaDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "sampleRate": 48000,
+    "channels": 1,
+    "samples": 4800,
+    "action": "footstep"
+  },
+  "instrument": {
+    "lmmiInstrumentRef": "lmmi:Instrument/steelpan"
+  },
+  "stem": {
+    "mediaDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "sampleRate": 48000,
+    "samples": 48000,
+    "startSample": 0
+  },
+  "voiceProfile": {
+    "lmmiIdentityRef": "lmmi:AuthorizedIdentity/fixture",
+    "consentGrantRef": "lbi:fixture/Grant-1",
+    "synthesisAllowed": false
+  },
+  "hdri": {
+    "imageDigest": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2",
+    "widthPx": 1024,
+    "heightPx": 512,
+    "colorSpace": "lin_rec709"
+  },
+  "collection": {
+    "members": [
+      "lai:asset/material.gold"
+    ]
+  }
+}

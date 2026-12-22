@@ -1,0 +1,604 @@
+[
+ {
+  "operation": "discover",
+  "request": "lai-operations#discover_request",
+  "response": "lai-operations#discover_response",
+  "permission": "read",
+  "sideEffect": "none",
+  "cost": "O(page)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiDiscover",
+  "ui": "gallery + facets",
+  "status": "proposed"
+ },
+ {
+  "operation": "inspect",
+  "request": "lai-operations#inspect_request",
+  "response": "lai-operations#inspect_response",
+  "permission": "read",
+  "sideEffect": "none",
+  "cost": "O(closure)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiInspect",
+  "ui": "detail panel",
+  "status": "proposed"
+ },
+ {
+  "operation": "import",
+  "request": "lai-operations#import_request",
+  "response": "lai-operations#import_response",
+  "permission": "local_edit",
+  "sideEffect": "writes blobs, draft revisions",
+  "cost": "O(bytes)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "resume by jobId",
+  "undo": "quarantine",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_RIGHTS_BLOCKED",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiImport",
+  "ui": "import tray",
+  "status": "proposed"
+ },
+ {
+  "operation": "capture",
+  "request": "lai-operations#capture_request",
+  "response": "lai-operations#capture_response",
+  "permission": "local_edit",
+  "sideEffect": "writes blobs, restricted",
+  "cost": "device",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": "quarantine",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiCapture",
+  "ui": "capture sheet",
+  "status": "proposed"
+ },
+ {
+  "operation": "author",
+  "request": "lai-operations#author_request",
+  "response": "lai-operations#author_response",
+  "permission": "local_edit",
+  "sideEffect": "new draft revision",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": "revert",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiAuthor",
+  "ui": "edit panel / node editor",
+  "status": "proposed"
+ },
+ {
+  "operation": "derive",
+  "request": "lai-operations#derive_request",
+  "response": "lai-operations#derive_response",
+  "permission": "local_edit",
+  "sideEffect": "new draft asset or revision",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": "retire",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiDerive",
+  "ui": "edit panel",
+  "status": "proposed"
+ },
+ {
+  "operation": "compare",
+  "request": "lai-operations#compare_request",
+  "response": "lai-operations#compare_response",
+  "permission": "read",
+  "sideEffect": "none",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiCompare",
+  "ui": "side by side",
+  "status": "proposed"
+ },
+ {
+  "operation": "preview",
+  "request": "lai-operations#preview_request",
+  "response": "lai-operations#preview_response",
+  "permission": "read",
+  "sideEffect": "cache only",
+  "cost": "render",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_NO_EVIDENCE",
+   "LAI_PERMISSION",
+   "LAI_RESOURCE",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiPreview",
+  "ui": "material ball / turntable",
+  "status": "proposed"
+ },
+ {
+  "operation": "bind",
+  "request": "lai-operations#bind_request",
+  "response": "lai-operations#bind_response",
+  "permission": "local_edit",
+  "sideEffect": "project edit via LOM commit",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": "bind",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_LOSSY",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_UNSUPPORTED",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiBind",
+  "ui": "viewport",
+  "status": "proposed"
+ },
+ {
+  "operation": "retarget",
+  "request": "lai-operations#retarget_request",
+  "response": "lai-operations#retarget_response",
+  "permission": "local_edit",
+  "sideEffect": "new draft revision",
+  "cost": "compute",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": "revert",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_LOSSY",
+   "LAI_NOT_FOUND",
+   "LAI_NO_EVIDENCE",
+   "LAI_PERMISSION",
+   "LAI_RESOURCE",
+   "LAI_UNSUPPORTED",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiRetarget",
+  "ui": "retarget map",
+  "status": "proposed"
+ },
+ {
+  "operation": "simulate",
+  "request": "lai-operations#simulate_request",
+  "response": "lai-operations#simulate_response",
+  "permission": "local_edit",
+  "sideEffect": "cache only",
+  "cost": "compute",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_NO_EVIDENCE",
+   "LAI_PERMISSION",
+   "LAI_RESOURCE",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiSimulate",
+  "ui": "timeline",
+  "status": "proposed"
+ },
+ {
+  "operation": "validate",
+  "request": "lai-operations#validate_request",
+  "response": "lai-operations#validate_response",
+  "permission": "read",
+  "sideEffect": "receipt",
+  "cost": "compute",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_NO_EVIDENCE",
+   "LAI_PERMISSION",
+   "LAI_RESOURCE",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiValidate",
+  "ui": "QA list",
+  "status": "proposed"
+ },
+ {
+  "operation": "approve",
+  "request": "lai-operations#approve_request",
+  "response": "lai-operations#approve_response",
+  "permission": "review",
+  "sideEffect": "lifecycle event",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiApprove",
+  "ui": "review",
+  "status": "proposed"
+ },
+ {
+  "operation": "publish",
+  "request": "lai-operations#publish_request",
+  "response": "lai-operations#publish_response",
+  "permission": "publish_external",
+  "sideEffect": "external",
+  "cost": "O(bytes)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_RIGHTS_BLOCKED",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiPublish",
+  "ui": "publish sheet",
+  "status": "proposed"
+ },
+ {
+  "operation": "pin",
+  "request": "lai-operations#pin_request",
+  "response": "lai-operations#pin_response",
+  "permission": "local_edit",
+  "sideEffect": "writes pin",
+  "cost": "O(closure)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiPin",
+  "ui": "history",
+  "status": "proposed"
+ },
+ {
+  "operation": "update",
+  "request": "lai-operations#update_request",
+  "response": "lai-operations#update_response",
+  "permission": "local_edit",
+  "sideEffect": "new draft revision",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": "revert",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiUpdate",
+  "ui": "edit panel",
+  "status": "proposed"
+ },
+ {
+  "operation": "revert",
+  "request": "lai-operations#revert_request",
+  "response": "lai-operations#revert_response",
+  "permission": "local_edit",
+  "sideEffect": "new revision copying an old payload",
+  "cost": "low",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": "revert",
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiRevert",
+  "ui": "history",
+  "status": "proposed"
+ },
+ {
+  "operation": "export",
+  "request": "lai-operations#export_request",
+  "response": "lai-operations#export_response",
+  "permission": "data_export",
+  "sideEffect": "writes file",
+  "cost": "O(bytes)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": true,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CANCELLED",
+   "LAI_CONFLICT",
+   "LAI_LOSSY",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_RIGHTS_BLOCKED",
+   "LAI_UNSUPPORTED",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiExport",
+  "ui": "export sheet",
+  "status": "proposed"
+ },
+ {
+  "operation": "quarantine",
+  "request": "lai-operations#quarantine_request",
+  "response": "lai-operations#quarantine_response",
+  "permission": "curate",
+  "sideEffect": "lifecycle event",
+  "cost": "O(dependents)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiQuarantine",
+  "ui": "history",
+  "status": "proposed"
+ },
+ {
+  "operation": "retire",
+  "request": "lai-operations#retire_request",
+  "response": "lai-operations#retire_response",
+  "permission": "curate",
+  "sideEffect": "lifecycle event",
+  "cost": "O(dependents)",
+  "dryRun": true,
+  "idempotent": "by idempotencyKey",
+  "cancellable": false,
+  "recoverable": "safe to retry with same key",
+  "undo": null,
+  "audit": [
+   "actor",
+   "requestId",
+   "requestDigest",
+   "resultStatus",
+   "time"
+  ],
+  "errors": [
+   "LAI_CONFLICT",
+   "LAI_NOT_FOUND",
+   "LAI_PERMISSION",
+   "LAI_VALIDATION"
+  ],
+  "kaiso": "laiRetire",
+  "ui": "history",
+  "status": "proposed"
+ }
+]

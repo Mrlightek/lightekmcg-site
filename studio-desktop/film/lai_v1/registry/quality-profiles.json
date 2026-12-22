@@ -1,0 +1,78 @@
+{
+ "status": "proposed_uncalibrated",
+ "lighting": [
+  {
+   "id": "neutral",
+   "description": "D65 studio HDR, exposure 0"
+  },
+  {
+   "id": "warm",
+   "description": "3200 K key"
+  },
+  {
+   "id": "cool",
+   "description": "8000 K key"
+  },
+  {
+   "id": "grazing",
+   "description": "key 80 degrees from normal"
+  },
+  {
+   "id": "back",
+   "description": "key behind subject"
+  }
+ ],
+ "objects": [
+  "flat swatch 100x100 mm",
+  "material ball radius 50 mm",
+  "one real object using the material"
+ ],
+ "compare": "Compare scene-linear EXR in ACEScg before any view transform. Same camera, seed, samples, resolution. Then review display-mapped images separately.",
+ "metrics": [
+  {
+   "name": "mean_relative_error_linear",
+   "unit": "ratio",
+   "maxProposed": 0.05
+  },
+  {
+   "name": "p99_relative_error_linear",
+   "unit": "ratio",
+   "maxProposed": 0.25
+  },
+  {
+   "name": "non_finite_pixels",
+   "unit": "count",
+   "maxProposed": 0
+  },
+  {
+   "name": "peak_memory",
+   "unit": "MiB",
+   "maxProposed": 5120
+  }
+ ],
+ "onMissing": "not_run",
+ "identity": "Numeric metrics can never approve likeness.",
+ "budgets": [
+  {
+   "hardware": "lpi:lpi.hardware.mbp2013_bigsur",
+   "admissionCeilingMiB": 5120,
+   "previewMaxEdgePx": 512,
+   "tilePx": 512,
+   "verified": false
+  },
+  {
+   "hardware": "lpi:lpi.hardware.apple_silicon",
+   "admissionCeilingMiB": null,
+   "previewMaxEdgePx": 1024,
+   "tilePx": 1024,
+   "verified": false
+  },
+  {
+   "hardware": "lpi:lpi.hardware.gpu_workstation",
+   "admissionCeilingMiB": null,
+   "previewMaxEdgePx": 2048,
+   "tilePx": 2048,
+   "verified": false
+  }
+ ]
+}

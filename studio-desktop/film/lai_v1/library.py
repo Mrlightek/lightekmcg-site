@@ -260,6 +260,12 @@ SHAPES = {
     "beads": ("Jewelry", "Beaded necklace", [0.25, 0.085, 0.17]),
     "palm": ("Environment", "Palm frond", [0.8, 1.15, 0.24]),
     "vase": ("Environment", "Turned vase", [0.22, 0.36, 0.22]),
+    "ear": ("Face", "Ear · helix and concha", [0.033, 0.065, 0.02]),
+    "chin": ("Face", "Chin · mental crease", [0.078, 0.044, 0.028]),
+    "cheek": ("Face", "Malar pad", [0.058, 0.046, 0.022]),
+    "cornea": ("Eyes", "Corneal dome", [0.012, 0.011, 0.003]),
+    "iris": ("Eyes", "Iris · radial folds", [0.011, 0.011, 0.0011]),
+    "dental": ("Face", "Upper dental arch", [0.061, 0.011, 0.05]),
 }
 
 
@@ -321,6 +327,77 @@ def mesh(key, dimensions, detail):
         ball([0, 0, 0], 1)
         # A planar projection on the forward hemisphere gives a centred iris.
         uv[:] = [[0.5 + 0.49 * float(v[0]), 0.5 + 0.49 * float(v[1])] for v in points]
+    elif key in ("ear", "chin", "cheek"):
+
+        def relief(u, v):
+            t, phi = 2 * pi * u, (v - 0.5) * 3.14
+            x, y, z = sin(t) * cos(phi), sin(phi), cos(t) * cos(phi)
+
+            def ridge(a, b, rx, ry):
+                return math.exp(-(((x - a) / rx) ** 2) - ((y - b) / ry) ** 2)
+
+            if key == "ear":
+                r = math.hypot(x, y)
+                h = (
+                    0.57 * math.exp(-(((r - 0.84) / 0.1) ** 2))
+                    + 0.39 * ridge(0.29, 0.18, 0.2, 0.55)
+                    - 0.64 * ridge(-0.15, 0.04, 0.42, 0.47)
+                    + 0.4 * ridge(-0.65, -0.14, 0.19, 0.17)
+                )
+                return [x * (1 + 0.23 * y) + 0.16 * y, y, z + max(z, 0) * h]
+            if key == "chin":
+                return [
+                    x,
+                    y,
+                    z
+                    - max(z, 0)
+                    * (
+                        0.21 * ridge(0, 0.57, 0.85, 0.12)
+                        + 0.09 * ridge(0, -0.08, 0.15, 0.31)
+                    ),
+                ]
+            return [
+                x,
+                y + 0.25 * x,
+                z + max(z, 0) * 0.45 * ridge(0.22, 0.12, 0.54, 0.48),
+            ]
+
+        patch(20 * detail, 32 * detail, relief)
+    elif key in ("iris", "cornea"):
+
+        def optic(u, v):
+            t = 2 * pi * u
+            r = 1 - v * (0.68 if key == "iris" else 0.999)
+            z = math.sqrt(1 - 0.65 * r * r)
+            if key == "iris":
+                z = (
+                    0.12 * sin(37 * t + 3 * r)
+                    + 0.06 * cos(71 * t - 2 * r)
+                    + 0.3 * math.exp(-(((r - 0.49) / 0.09) ** 2))
+                )
+            return [r * cos(t), r * sin(t), z]
+
+        patch(10 * detail, (160 if key == "iris" else 32) * detail, optic)
+    elif key == "dental":
+
+        def rounded(a):
+            return math.copysign(abs(a) ** 0.51, a)
+
+        for i in range(14):
+            angle = (i - 6.5) * 0.218
+
+            def crown(u, v):
+                t, phi = 2 * pi * u, (v - 0.5) * 3.14
+                x = 0.104 * rounded(sin(t) * cos(phi))
+                z = (0.1 + 0.075 * abs(angle)) * rounded(cos(t) * cos(phi))
+                y = rounded(sin(phi))
+                return [
+                    sin(angle) * (1 + z) + cos(angle) * x,
+                    0.22 * y + 0.035 * angle**2,
+                    1.56 * cos(angle) + z * cos(angle) - x * sin(angle),
+                ]
+
+            patch(6 * detail, 10 * detail, crown)
     elif key == "hoop":
         strand(
             lambda t: [sin(t * 2 * pi), cos(t * 2 * pi), 0.06 * sin(t * 2 * pi)],
@@ -702,7 +779,11 @@ def operate(doc, request):
 
     op = request["mode"]
     s = doc["filmScene"]
-    if op == "install":
+    if op == "anatomy":
+        from .anatomy import anatomy
+
+        anatomy(doc, request["actor"])
+    elif op == "install":
         install(doc, request)
     elif op == "photo":
         photo(s, request["key"])
@@ -712,4 +793,64 @@ def operate(doc, request):
         raise ValueError("Unknown asset operation")
     film_scene.validate(s, doc["shots"], doc["duration"])
     film_binding.validate(doc)
+    return doc
+
+
+def prepare_cast(doc):
+    """Supply minimal lighting and ground for an in-memory casting study."""
+    from film_scene import embedded, SCHEMA
+
+    if "filmScene" not in doc:
+        hdr = ROOT.parents[1] / "assets/film/lenong-sunrise.hdr"
+        doc["filmScene"] = dict(
+            schema=SCHEMA,
+            renderer="cycles",
+            shot=doc["shots"][0]["id"],
+            stageBinding=True,
+            filmAssets=[
+                embedded(
+                    "sky",
+                    hdr,
+                    "application/x-radiance",
+                    "https://polyhaven.com/a/lenong_2",
+                    "CC0-1.0",
+                )
+            ],
+            filmMaterials=[
+                dict(
+                    id="slate",
+                    name="Slate",
+                    color=[0.02, 0.045, 0.08],
+                    roughness=0.65,
+                    metalness=0,
+                )
+            ],
+            filmObjects=[
+                dict(
+                    id="floor",
+                    name="Studio floor",
+                    shape="cube",
+                    position=[0, -0.05, 0],
+                    rotation=[0, 0, 0],
+                    size=[5, 0.1, 5],
+                    material="slate",
+                )
+            ],
+            filmLights=[
+                dict(
+                    id="key",
+                    name="Key",
+                    position=[-1, 2, 1.8],
+                    target=[0, 1, 0],
+                    size=1.5,
+                    power=7,
+                    color=[1, 0.9, 0.82],
+                )
+            ],
+            filmCamera=dict(
+                id="camera", start=[0, 1, 4], end=[0, 1, 4], target=[0, 1, 0], fstop=8
+            ),
+            filmGrade=dict(id="grade", exposure=0),
+            filmEnvironment=dict(id="env", asset="sky", strength=0.2, rotation=15),
+        )
     return doc

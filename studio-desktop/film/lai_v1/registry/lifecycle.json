@@ -1,0 +1,121 @@
+{
+ "transitions": [
+  {
+   "from": "draft",
+   "to": "tested",
+   "roles": [
+    "artist",
+    "librarian",
+    "nevaeh_assisted",
+    "nevaeh_autonomous"
+   ]
+  },
+  {
+   "from": "tested",
+   "to": "draft",
+   "roles": [
+    "artist",
+    "reviewer",
+    "librarian"
+   ]
+  },
+  {
+   "from": "tested",
+   "to": "approved",
+   "roles": [
+    "reviewer"
+   ]
+  },
+  {
+   "from": "tested",
+   "to": "rejected",
+   "roles": [
+    "reviewer"
+   ]
+  },
+  {
+   "from": "rejected",
+   "to": "draft",
+   "roles": [
+    "artist",
+    "reviewer",
+    "librarian"
+   ]
+  },
+  {
+   "from": "approved",
+   "to": "deprecated",
+   "roles": [
+    "librarian"
+   ]
+  },
+  {
+   "from": "deprecated",
+   "to": "retired",
+   "roles": [
+    "librarian"
+   ]
+  },
+  {
+   "from": "rejected",
+   "to": "retired",
+   "roles": [
+    "librarian"
+   ]
+  },
+  {
+   "from": "draft",
+   "to": "quarantined",
+   "roles": [
+    "librarian",
+    "rights_officer"
+   ]
+  },
+  {
+   "from": "tested",
+   "to": "quarantined",
+   "roles": [
+    "librarian",
+    "rights_officer"
+   ]
+  },
+  {
+   "from": "approved",
+   "to": "quarantined",
+   "roles": [
+    "librarian",
+    "rights_officer"
+   ]
+  },
+  {
+   "from": "deprecated",
+   "to": "quarantined",
+   "roles": [
+    "librarian",
+    "rights_officer"
+   ]
+  },
+  {
+   "from": "rejected",
+   "to": "quarantined",
+   "roles": [
+    "librarian",
+    "rights_officer"
+   ]
+  },
+  {
+   "from": "quarantined",
+   "to": "draft",
+   "roles": [
+    "rights_officer"
+   ]
+  },
+  {
+   "from": "quarantined",
+   "to": "retired",
+   "roles": [
+    "rights_officer"
+   ]
+  }
+ ]
+}

@@ -241,6 +241,12 @@ with (
             click("Identity")
             click("Adapt to 3D")
             form.locator("[data-report]").filter(has_text="Unsaved study").wait_for(timeout=900000)
+            click("Asset Studio")
+            workspace=form.locator("[data-assets]")
+            workspace.get_by_role("button",name="Nevaeh",exact=True).click(timeout=60000)
+            workspace.get_by_role("button",name="Detail anatomy",exact=False).click()
+            workspace.get_by_text("Study updated.",exact=False).wait_for(timeout=120000)
+            click("Identity")
             click("Save editable 3D study")
             form.locator("[data-report]").filter(has_text="pending").wait_for(timeout=180000)
             click("Needs revision")
@@ -393,7 +399,7 @@ with (
             assert study["reconstruction"]["provider"]=="LMMI"
             rig=study["stage3d"]["objects"][0]["rig"]
             source=json.loads(study["artistrySource"])
-            assert {p["name"] for p in rig["parts"]}=={s["id"] for s in source["surfaces"]}
+            assert {p["name"] for p in rig["parts"]}=={s["id"] for s in source["surfaces"]}|{f"{part} {side}" for part in ("Upper lashes","Lower lid","Brow fibres") for side in ("l","r")}
             assert len(rig["nodes"])==len(source["surfaces"])+1
             assert {"blink","walk","greet"}<={c["name"] for c in rig["clips"]}
             assert page.evaluate("""async rig=>{

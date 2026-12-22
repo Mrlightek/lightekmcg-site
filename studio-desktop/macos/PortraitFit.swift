@@ -14,6 +14,7 @@ enum PortraitFit {
             return ["error": "Vision could not read this portrait."]
         }
         let faces = request.results ?? []
+        if forTrace && faces.count > 1 { return ["multipleFaces": true] }
         guard faces.count == 1, let face = faces.first,
               let lips = face.landmarks?.outerLips else {
             return ["error": "Use a single front-facing portrait or place the mouth guide manually."]
@@ -60,7 +61,13 @@ enum PortraitFit {
             return sourcePoint(at, (low + high) / 2)
         }
         let eyeRegions = [leftEye, rightEye].sorted { eyeCenter($0)[0] < eyeCenter($1)[0] }
+        func path(_ region: VNFaceLandmarkRegion2D?) -> [[Double]] {
+            return region?.normalizedPoints.map { sourcePoint($0.x, $0.y) } ?? []
+        }
         return ["eyes": eyeRegions.map(eyeCenter), "mouth": seam,
+                "contour": path(face.landmarks?.faceContour),
+                "nose": path(face.landmarks?.nose),
+                "outerLips": path(lips),
                 "lids": eyeRegions.map { $0.normalizedPoints.map { sourcePoint($0.x, $0.y) } }]
     }
     static func trace(from data: Data, outline: [[Double]]) -> [String: Any] {

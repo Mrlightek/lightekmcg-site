@@ -1,3 +1,4 @@
+import {partProfile} from './anatomy-library.mjs';
 import {portraitExample} from './cast-example.mjs';
 import {volumeStudy} from './cast-volume.mjs';
 import {sketch} from './cast-sketch.mjs';
@@ -48,8 +49,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <input hidden type="range" aria-label="3D orbit" data-field="orbit" min="-80" max="80" value="0"></div>
     <small role="note" data-message></small><div class="lc-bar" data-offers></div>
     <div data-shelf></div>
-    <aside data-reference hidden><img alt="Character reference"><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
-    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Fit face')}${btn('clearRef','Clear')}<small data-guide></small></div></aside>
+    <aside data-reference hidden><div data-fit-image style="position:relative;width:42%;flex:none"><img style="display:block;width:100%;max-width:100%;max-height:none;height:auto" alt="Character reference"></div><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
+    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<small data-guide></small></div></aside>
     <div data-pane="Direction">
       <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
       <details><summary>Grade & lighting</summary><div class="lc-grid">
@@ -139,15 +140,41 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     return JSON.stringify([human.graph(),field('name').value,field('description').value,performance(),field('garment').value,field('complexion').value]);
   }
   const composing=()=>!q('[data-pane=Create]').hidden&&q('[data-composer]').open;
-  let marks=null;
+  let marks=null,fit=null;
   const guide=['First pupil','Other pupil','Left cheek edge','Right cheek edge','Left jaw at mouth height','Right jaw at mouth height','Left nostril edge','Right nostril edge'];
-  function pin(url){
+  function drawFit(){
+    const plate=q('[data-fit-image]');
+    plate.querySelectorAll('i').forEach(el=>el.remove());
+    for(const [x,y] of fit?.points||[]){
+      const dot=document.createElement('i');
+      dot.style.cssText='position:absolute;pointer-events:none;border-radius:50%;width:5px;height:5px;background:#6efaff;box-shadow:0 0 2px black;transform:translate(-50%,-50%)';
+      dot.style.left=x*100+'%';dot.style.top=y*100+'%';plate.append(dot);
+    }
+  }
+  function applyFit(points,method,ratios={}){
+    const prompt=q('[data-guide]');
+    prompt.textContent='Try a clearer front view of one face or use Adjust points.';
+    if(points.length!==8||points.some(p=>p.length!==2||p.some(v=>!Number.isFinite(v)||v<0||v>1)))return;
+    const width=i=>Math.abs(points[i][0]-points[i+1][0]),span=width(0);
+    if(span<.04||width(2)<=span||width(2)>3.5*span||width(4)<=span*.7||width(4)>width(2)*1.15||width(6)<.1*span||width(6)>.85*span)return;
+    example=false;trial=null;
+    const values={};
+    for(const key of ['eyes','lips'])if(Number.isFinite(ratios[key]))values[key]=ratios[key];
+    for(const [key,i,ratio,lo,hi] of [['cheeks',2,2.16,.8,1.2],['jaw',4,1.72,.85,1.15],['nose',6,.55,.78,1.28]]){
+      values[key]=Math.max(lo,Math.min(hi,Math.round(100*width(i)/span/ratio)/100));
+    }
+    fit={method,points,values};human.fitFace(values);drawFit();
+    prompt.textContent='Cheeks, jaw and nose fitted · '+method+' · inspect the design.';
+  }
+  function pin(url,saved=null){
+    fit=Array.isArray(saved?.points)&&saved.points.length===8&&saved.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?saved:null;drawFit();
     marks=null;q('[data-guide]').textContent='';
     referenceImage=url||null;q('[data-reference]').hidden=!url;
     const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
   }
-  function attach(a){if(referenceImage)identify(a).reference=referenceImage;}
+  function attach(a){if(referenceImage)Object.assign(identify(a),{reference:referenceImage,fit});}
   const human=composer(q('[data-composer]'),{
+    measurements:()=>fit?.values,
     onPreview:c=>{draftImage=c;if(composing())paint();},notify:label,description:()=>field('description').value||val('vision'),
     commit:(result,update)=>{
       const name=field('name').value.trim();if(!name)throw Error('Enter a character name.');
@@ -156,7 +183,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       if(update){
         if(!selected?.chibiRig?.meta?.characterComposition||!additions.includes(selected))throw Error('Choose a draft human or create a variation to edit.');
         Object.assign(selected,{name,art:actor.art,chibiRig:actor.chibiRig,rig:actor.rig});
-        touch();cast();selectActor(selected);
+        attach(selected);touch();cast();selectActor(selected);
       }else add(actor);
       show('My cast');
     }
@@ -180,17 +207,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       marks.push([x,y]);
       const prompt=q('[data-guide]');
       if(marks.length<guide.length){prompt.textContent=guide[marks.length];return;}
-      const width=i=>Math.abs(marks[i][0]-marks[i+1][0]);
-      const span=width(0);
-      if(span<.04||width(2)<=span||width(4)<=span*.7||width(6)<.1*span){
-        prompt.textContent='Use a front view and mark both sides.';marks=null;return;
-      }
-      // Neutral rig proportions relative to pupil spacing. Bounds come from the human graph.
-      for(const [key,i,ratio,lo,hi] of [['cheeks',2,2.16,.8,1.2],['jaw',4,1.72,.85,1.15],['nose',6,.55,.78,1.28]]){
-        human.sample('face',key,Math.max(lo,Math.min(hi,Math.round(100*width(i)/span/ratio)/100)));
-      }
-      prompt.textContent='Cheeks, jaw and nose fitted · inspect the design.';
-      marks=null;return;
+      applyFit(marks,'manual');marks=null;return;
     }
     g.drawImage(img,Math.floor((e.clientX-b.left)*img.naturalWidth/b.width),Math.floor((e.clientY-b.top)*img.naturalHeight/b.height),1,1,0,0,1,1);
     const color='#'+Array.from(g.getImageData(0,0,1,1).data.slice(0,3),x=>x.toString(16).padStart(2,'0')).join('');
@@ -254,7 +271,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   function selectActor(a){
     stop();selected=a;screen='Original';
-    pin(a?.castIdentity?.reference);
+    pin(a?.castIdentity?.reference,a?.castIdentity?.fit);
     loadSketch(a?.castIdentity?.sketch?.shapes);
     input('orbit',0);
     input('role',a?.castIdentity?.role||'Supporting');
@@ -342,6 +359,12 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       params.brief.design.age=Math.max(0,Math.min(1,(face.age-18)/63));
       params.brief.design.hair=hair.style==='wrap'?'wrap':'coils';
       params.brief.design.face=({round:'rounded',angular:'angular'})[face.parts?.jaw]||'balanced';
+      params.features={jaw:{horizontal:face.parts?.jaw==='tapered'?-.22:0}};
+      for(const id of ['eye_l','eye_r','brow_l','brow_r','nose','mouth','ear','forehead','chin','cheek_l','cheek_r']){
+        const {label,cage,...profile}=partProfile(face,id);
+        if(cage)Object.assign(profile,{horizontal:cage.e[0],vertical:cage.s[1]});
+        params.features[id]=profile;
+      }
       params.shape=Object.fromEntries(["nose","jaw","lips","cheeks","eyes"].map(k=>[k,face[k]]));
       params.palette={skin:paramsFor('skin').tone,eyes:face.iris,cloth:paramsFor('wardrobe').dress,hair:hair.hair,wrap:hair.wrap};
     }
@@ -622,7 +645,12 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       if(!take||takeOwner!==selected)throw Error('Audition this character first.');
       selected.castPerformance={...performance(),take};touch();label('Take attached to character.');return;
     }
-    if(cmd==='adapt'||cmd==='concept')return adapt(cmd==='concept');
+    if(cmd==='adapt'||cmd==='concept'){
+      const graph=selected?.chibiRig?.meta?.characterComposition;
+      if(graph&&!selected.castIdentity?.raw&&graph.nodes.find(n=>n.id==='face').params.age>=18)
+        return adapt(true,selected,graph);
+      return adapt(cmd==='concept');
+    }
     if(cmd==='link')return link();
     if(cmd==='accept'||cmd==='revise'){
       if(!current()?.linked)throw Error('Save the editable 3D study first.');
@@ -674,7 +702,12 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const f=field('refFile').files[0];field('refFile').value='';if(!f)return;
     const url=await portraitFile(f);
     if(url.length>3000000)throw Error('Choose a smaller reference.');
-    pin(url);label('Reference pinned to the next design. Pick colours from the photo.');
+    pin(url);label('Finding facial features…');
+    const trace=await studio.traceCast(url).catch(()=>null);
+    if(referenceImage!==url||marks||fit)return;
+    const features=trace?.features;
+    applyFit(features?[...trace.eyes,...features.cheeks,...features.jaw,...features.nose]:[],features?.method,features?.ratios);
+    label('Reference pinned · pick colours from the image.');
   });
   field('file').onchange=()=>job('Reading local artwork…',async()=>{
     const file=field('file').files[0];if(!file)return;
@@ -683,7 +716,15 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     else if(file.name.endsWith('.ltkcharacter')){
       const raw=await file.text();
       const result=await send({action:'castStudy',task:'art',raw});
-      add(buildActor(result.name,result.character));
+      const actor=buildActor(result.name,result.character);
+      if(result.measurement){
+        const design=defaultDesign(),perf=performance();
+        if(JSON.parse(raw).surfaces.some(s=>s.id==='headwrap'))design.hair='wrap';
+        Object.assign(identify(actor),{raw,portrait:{fictional:true,name:result.name.slice(0,48),
+          text:perf.line,voice:perf.voice,context:'Imported Artistry character',focal:75,
+          design,artistry:result.measurement}});
+      }
+      add(actor);
     }else add(createCharacter(studio.id(),file.name.split('.')[0].slice(0,48),await portraitFile(file)));
     field('file').value='';show('My cast');
   });
@@ -762,6 +803,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
           const row=choices[0];
           const {actor}=await send({action:'productionCast',pin:{project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version}});
           add(actor);
+          if(val('medium')==='3D'&&!actor.castStudy){
+            const graph=actor.chibiRig?.meta?.characterComposition;
+            if(actor.castIdentity?.raw){await adapt();await link();}
+            else if(graph?.nodes.find(n=>n.id==='face')?.params.age>=18){await adapt(true,actor,graph);await link();}
+          }
         }
         proposals.add(name);
       }

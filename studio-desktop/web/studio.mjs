@@ -4393,7 +4393,7 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
-    production:lomSend,flush:flushObjects,
+    production:lomSend,flush:flushObjects,traceCast:art=>autotracePortrait(art,api,true),
     recent:async()=>caps.lom?(await lomSend({action:'recentProjects'})).projects:null,
     reopen:async id=>{
       await flushObjects();

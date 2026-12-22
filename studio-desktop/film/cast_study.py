@@ -89,6 +89,48 @@ def customize(stage, data):
         if not 0.7 <= shape[k] <= 1.35:
             raise ValueError("Invalid facial proportions")
 
+    features = data.get("features", {})
+    ranges = {
+        "width": (0.5, 1.6),
+        "height": (0.5, 1.6),
+        "top": (0.4, 2),
+        "bottom": (0.4, 2),
+        "arch": (0, 12),
+        "tilt": (-5, 5),
+        "thick": (0.4, 2.5),
+        "bow": (0.4, 2),
+        "depth": (0.5, 1.6),
+        "length": (0.5, 1.6),
+        "horizontal": (-0.4, 0.4),
+        "vertical": (-0.4, 0.4),
+    }
+    allowed = {
+        "eye_l",
+        "eye_r",
+        "brow_l",
+        "brow_r",
+        "nose",
+        "mouth",
+        "ear",
+        "jaw",
+        "forehead",
+        "chin",
+        "cheek_l",
+        "cheek_r",
+    }
+    if not isinstance(features, dict) or features.keys() - allowed:
+        raise ValueError("Unknown facial region")
+    for fields in features.values():
+        if not isinstance(fields, dict) or fields.keys() - ranges.keys():
+            raise ValueError("Unknown facial dimension")
+        for key, value in fields.items():
+            lo, hi = ranges[key]
+            if type(value) not in (int, float) or not lo <= value <= hi:
+                raise ValueError("Invalid facial dimension")
+
+    def offset(region, key, neutral=1):
+        return features.get(region, {}).get(key, neutral) - neutral
+
     def sculpt(v):
         x, y, z = v.T
         front = np.clip((z - 0.09) / 0.04, 0, 1)
@@ -109,22 +151,85 @@ def customize(stage, data):
         )
         width = (
             (shape["nose"] - 1) * nose
-            + (shape["jaw"] - 1) * jaw
+            + (shape["jaw"] - 1 + 0.45 * offset("jaw", "horizontal", 0)) * jaw
             + (shape["cheeks"] - 1) * cheek
         )
-        return np.column_stack(
-            [
-                x * (1 + width),
-                y
-                + (shape["eyes"] - 1) * (y - 0.718) * socket
-                + (shape["lips"] - 1) * (y - 0.663) * lips,
-                z,
-            ]
+
+        # Evaluate the same continuous deformation on the rest pose and
+        # every expression endpoint, including the separate eye surfaces.
+        def bilateral(region, key, neutral=1):
+            return np.where(
+                x < 0,
+                offset(region + "_l", key, neutral),
+                offset(region + "_r", key, neutral),
+            )
+
+        u = abs(x) - 0.033
+        brow = np.exp(-((u / 0.024) ** 4) - ((y - 0.734) / 0.006) ** 2) * front
+        ear = np.clip((abs(x) - 0.061) / 0.012, 0, 1) * np.exp(
+            -(((y - 0.703) / 0.028) ** 4) - ((z - 0.06) / 0.036) ** 4
         )
+        chin = zone(0.633, 0.03, 0.013)
+        forehead = zone(0.755, 0.06, 0.023)
+        dx = x * (
+            width
+            + 0.65 * nose * offset("nose", "width")
+            + 0.65 * lips * offset("mouth", "width")
+        )
+        dx += np.sign(x) * (
+            0.6 * u * socket * bilateral("eye", "width")
+            + 0.014 * ear * offset("ear", "width")
+            + 0.014 * cheek * bilateral("cheek", "horizontal", 0)
+        )
+        dx += (
+            x
+            * 0.35
+            * (
+                chin * offset("chin", "horizontal", 0)
+                + forehead * offset("forehead", "horizontal", 0)
+            )
+        )
+        dy = (shape["eyes"] - 1) * (y - 0.718) * socket + (shape["lips"] - 1) * (
+            y - 0.663
+        ) * lips
+        dy += socket * (
+            0.45
+            * (y - 0.718)
+            * np.where(y > 0.718, bilateral("eye", "top"), bilateral("eye", "bottom"))
+            - 0.08 * u * bilateral("eye", "tilt", 0)
+        )
+        dy += brow * (
+            0.00055 * bilateral("brow", "arch", 5)
+            + 0.4 * (y - 0.734) * bilateral("brow", "thick")
+        )
+        dy += lips * (
+            0.65 * (y - 0.663) * offset("mouth", "thick")
+            + 0.003 * np.cos(x * 220) * offset("mouth", "bow")
+        )
+        dy += ear * (y - 0.703) * offset("ear", "height") - 0.012 * nose * offset(
+            "nose", "length"
+        )
+        dy += 0.015 * (
+            forehead * offset("forehead", "vertical", 0)
+            - chin * offset("chin", "vertical", 0)
+            + cheek * bilateral("cheek", "vertical", 0)
+        )
+        dz = 0.016 * nose * offset("nose", "depth") + 0.012 * cheek * bilateral(
+            "cheek", "horizontal", 0
+        )
+        return np.column_stack([x + dx, y + dy, z + dz])
 
     for p in rig["parts"]:
         if not p["name"].startswith(
-            ("Face, ears and neck", "Eye ", "Upper lashes", "Expressive brows")
+            (
+                "Face, ears and neck",
+                "Eye ",
+                "Upper lashes",
+                "Expressive brows",
+                "Lip ",
+                "Stud",
+                "Filigree hoop",
+            )
         ):
             continue
         v = np.asarray(p["points"])
@@ -132,7 +237,9 @@ def customize(stage, data):
         for m in p.get("morphs", []):
             m["deltas"] = (sculpt(v + np.asarray(m["deltas"])) - q).round(6).tolist()
         p["points"] = q.round(6).tolist()
-    stage["castDesign"] = dict(schema="cast-design/1", palette=palette, shape=shape)
+    stage["castDesign"] = dict(
+        schema="cast-design/1", palette=palette, shape=shape, features=features
+    )
 
 
 def run(data, out):
@@ -145,7 +252,13 @@ def run(data, out):
     if task == "art":
         source = json.loads(data["raw"])
         validate(source)
-        return dict(name=source["name"], character=compile_character(source))
+        result = dict(name=source["name"], character=compile_character(source))
+        # Non-portrait artwork remains a valid character import.
+        try:
+            result["measurement"] = from_bytes(data["raw"].encode())
+        except (KeyError, ValueError, ZeroDivisionError):
+            pass
+        return result
     if data.get("template"):
         doc = lom_lpi.templates(data["template"])["document"]
     else:

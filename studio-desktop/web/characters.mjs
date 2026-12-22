@@ -88,7 +88,7 @@ export async function tracePortrait(art,outline) {
   return result.art;
 }
 
-export async function autotracePortrait(art,api) {
+export async function autotracePortrait(art,api,casting=false) {
   const source=new Image();
   source.src=art;
   await source.decode();
@@ -108,10 +108,13 @@ export async function autotracePortrait(art,api) {
     try{landmarks=await requestPortrait(art,'autotrace');}catch(_){}
   }
   const body={width:sample.width,height:sample.height,pixels:btoa(chunks.join(''))};
+  if(casting&&landmarks?.multipleFaces)return null;
+  if(casting)body.purpose="casting";
   const trace=async guide=>(await api('portrait/trace',JSON.stringify({...body,landmarks:guide}))).json();
   // Older native hosts may have only the manual mouth fitter.
   const native=Array.isArray(landmarks?.eyes)&&Array.isArray(landmarks?.mouth)?landmarks:undefined;
   let result=await trace(native);
   if(native&&!result.trace)result=await trace();
+  if(casting)return result.trace;
   return result.trace?prepareTracedTexture(source,result.trace,sample.width,sample.height):null;
 }

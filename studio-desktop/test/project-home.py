@@ -290,17 +290,15 @@ with (
         if os.getenv("LS_TEST_NATIVE")=="1":
             form.locator('[data-task=Create]').click()
             form.locator('[data-field=name]').fill("Nia")
-            form.locator('[data-field=description]').fill("A 41-year-old woman with green eyes and a teal headwrap")
+            form.locator('[data-field=description]').fill("A 74-year-old woman with green eyes and a teal headwrap part.nose=broad part.eye_l=hooded")
             click("Interpret description")
-            plate=page.locator("[data-workshop] canvas").first.screenshot()
-            form.locator("[data-field=refFile]").set_input_files(dict(name="palette.png",mimeType="image/png",buffer=plate))
-            form.locator("[data-reference] img").click()
-            click("Fit face")
-            ref=form.locator("[data-reference] img")
-            for x,y in [(.4,.3),(.6,.3),(.28,.44),(.72,.44),(.34,.63),(.66,.63),(.45,.5),(.55,.5)]:
-                box=ref.bounding_box()
-                ref.click(position=dict(x=x*box["width"],y=y*box["height"]))
-            assert "fitted" in form.locator("[data-guide]").inner_text()
+            from artistry.render import compile_character
+            import base64
+            original=json.loads((ROOT/"examples/Granny-Artistry.ltkcharacter").read_text())
+            plate=base64.b64decode(compile_character(original)["art"].split(",")[1])
+            form.locator("[data-field=refFile]").set_input_files(dict(name="granny.png",mimeType="image/png",buffer=plate))
+            form.locator("[data-guide]").filter(has_text="fitted").wait_for()
+            assert form.locator("[data-fit-image] i").count()==8
             click("Preview 3D")
             form.locator("[data-badge]").filter(has_text="DRAFT").wait_for(timeout=180000)
             assert not form.locator("[data-shelf]").get_by_text("Nia",exact=True).count()
@@ -341,8 +339,16 @@ with (
         assert next(a for a in saved["actors"] if a["name"]=="Kite")["castIdentity"]["sketch"]["shapes"]
         assert len(saved["actors"])>8 and any(a["name"]=="Beacon" for a in saved["actors"])
         model=next(a for a in saved["actors"] if a["name"]=="Kite sculpture")
-        geometry=engine.action(dict(action="open",project=model["castStudy"]["project"]))["document"]["stage3d"]["objects"][0]["geometry"]
-        assert len(geometry)>90 and min(geometry[2::3])<0<max(geometry[2::3])
+        volume=engine.action(dict(action="open",project=model["castStudy"]["project"]))["document"]["stage3d"]["objects"][0]["rig"]
+        part=volume["parts"][0]
+        depth=[v[2] for v in part["points"]]
+        assert min(depth)<0<max(depth) and volume["clips"][0]["channels"]
+        assert len(volume["nodes"])==19 and all(abs(sum(w)-1)<1e-6 for w in part["weights"])
+        assert page.evaluate("""async rig=>{
+            const {poseRig}=await import('/stage3d-assets.mjs');
+            const a=poseRig(rig,0,0)[0].positions,b=poseRig(rig,0,1)[0].positions;
+            return b.every(Number.isFinite)&&a.some((v,i)=>Math.abs(v-b[i])>.0001);
+        }""",volume)
         assert imani["castIdentity"]["role"]=="Lead"
         assert next(a for a in saved["actors"] if a["name"]=="Ion")["layers"]
         assert next(a for a in saved["actors"] if a["name"]=="Sora")["chibiRig"]
@@ -355,8 +361,25 @@ with (
             nia=next(a for a in saved["actors"] if a["name"]=="Nia")
             assert nia["castIdentity"]["reference"].startswith("data:image/")
             design=engine.action(dict(action="open",project=nia["castStudy"]["project"]))["document"]
-            assert design["castDesign"]["shape"]["jaw"]<1.04
+            points=nia["castIdentity"]["fit"]["points"]
+            assert abs(points[0][0]-.47)<.02 and abs(points[1][0]-.65)<.02
+            assert all(abs(y-.24)<.03 for _,y in points[:2])
+            ratio=abs(points[4][0]-points[5][0])/abs(points[0][0]-points[1][0])
+            assert design["castDesign"]["shape"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
+            assert design["castDesign"]["features"]["nose"]["depth"]==.72
+            assert design["castDesign"]["features"]["eye_l"]["top"]==.55
             assert design["castDesign"]["palette"]["eyes"]=="#487255"
+            performer=design["stage3d"]["objects"][0]
+            face_mesh=next(p for p in performer["rig"]["parts"] if p["name"].startswith("Face,"))
+            assert face_mesh["morphs"] and face_mesh["weights"]
+            assert page.evaluate("""async rig=>{
+                const {poseRig}=await import('/stage3d-assets.mjs');
+                const index=rig.parts.findIndex(p=>p.name.startsWith('Face,'));
+                const morph=rig.parts[index].morphs.find(m=>m.deltas.some(d=>d.some(x=>Math.abs(x)>.0001)));
+                const a=poseRig(rig,-1,0)[index].positions;
+                const b=poseRig(rig,-1,0,null,null,{[morph.name]:1})[index].positions;
+                return b.every(Number.isFinite)&&a.some((v,i)=>Math.abs(v-b[i])>.00001);
+            }""",performer["rig"])
             link=granny["castStudy"]
             assert link["review"]=="revise"
             study=engine.action(dict(action="open",project=link["project"]))["document"]

@@ -4,7 +4,7 @@ import {previewHuman,humanPreviewAnatomy,compileHuman} from './human-character-p
 import {anatomyRegions} from './human-anatomy.mjs';
 
 // Each edit changes the actual composition consumed by compileHuman.
-export function composer(root,{commit,description,notify,onPreview}){
+export function composer(root,{commit,description,notify,onPreview,measurements}){
   let graph=humanAppearance(newHumanGraph('adult'),'cinematic'),region='nose',group='face',pending=0;
   root.innerHTML='<summary>Human composer</summary><div class="lc-grid" data-picker></div><canvas width="520" height="520" aria-label="Select anatomy on character"></canvas><div class="lc-grid" data-parts></div><div class="lc-grid" data-properties></div><div class="lc-bar"></div>';
   const find=s=>root.querySelector(s),canvas=find('canvas');
@@ -54,7 +54,19 @@ export function composer(root,{commit,description,notify,onPreview}){
     const list=anatomyRegions.filter(r=>r.group===group);
     if(!list.length)return;
     if(!list.some(r=>r.id===region))region=list[0].id;
-    menu(parts,'Anatomy',list.map(r=>[r.id,r.label]),region,v=>{region=v;populate();});
+    if(group==='face'){
+      const tray=document.createElement('div');
+      tray.style.cssText='display:flex;gap:5px;flex-wrap:wrap;grid-column:1/-1';
+      for(const item of list){
+        const chip=document.createElement('button');
+        chip.type='button';chip.textContent=item.label;
+        chip.setAttribute('aria-pressed',String(item.id===region));
+        chip.style.cssText='padding:5px 9px;font-size:12px;border-radius:15px;'+(item.id===region?'background:#185282;border-color:#71dcff':'');
+        chip.onclick=()=>{region=item.id;populate();};
+        tray.append(chip);
+      }
+      parts.append(tray);
+    }else menu(parts,'Anatomy',list.map(r=>[r.id,r.label]),region,v=>{region=v;populate();});
     menu(parts,'Shape',Object.entries(partOptions(region)).map(([k,p])=>[k,p.label]),params(group).parts?.[region]||'classic',v=>{
       graph=humanSetPart(graph,region,v);paint();
     });
@@ -70,13 +82,19 @@ export function composer(root,{commit,description,notify,onPreview}){
     graph=JSON.parse(JSON.stringify(source));foundation.value=graph.template;style.value=graph.appearance||'painted';
     populate();paint();
   }
-  function suggest(){load(describeHuman(description()));}
+  function fitFace(values,source=graph){
+    for(const key of ['cheeks','jaw','nose','eyes','lips']){
+      if(Number.isFinite(values?.[key]))source=humanEdit(source,'face',key,values[key]);
+    }
+    load(source);
+  }
+  function suggest(){fitFace(measurements?.(),describeHuman(description()));}
   button('Interpret description',suggest);
   button('Add rigged human',()=>commit(compileHuman(graph),false));
   button('Update human',()=>commit(compileHuman(graph),true));
   root.ontoggle=()=>{if(root.open){populate();paint();}};
   load(graph);
-  return {load,suggest,paint,graph:()=>graph,sample:(group,k,value)=>load(humanEdit(graph,group,k,value)),
+  return {load,suggest,fitFace,paint,graph:()=>graph,sample:(group,k,value)=>load(humanEdit(graph,group,k,value)),
     pick:(x,y)=>{const b=canvas.getBoundingClientRect();canvas.onclick({clientX:b.left+x*b.width,clientY:b.top+y*b.height});}};
 }
 

@@ -1971,7 +1971,6 @@ async function startStudio() {
         actors[actors.indexOf(actor)]=updated;
         bindings.push([entry,updated]);
       }else{
-        if(actors.length>=8)throw new Error('A scene supports up to eight cast members.');
         const placed={...createCharacter(id(),entry.identity.name,art),...traced,x:openCastMark(actors)};
         actors.push(placed);bindings.push([entry,placed]);
       }
@@ -3386,7 +3385,6 @@ async function startStudio() {
   }
 
   async function installCharacter(next,workspace='Rig') {
-    if(project.actors.length>=8)throw new Error('A scene supports up to eight cast members.');
     const current=project, revision=projectRevision;
     next.x=openCastMark(visibleCast());
     const role=productionRole;
@@ -5835,7 +5833,6 @@ async function startStudio() {
     } else if(key==='add-narration') {
       if(project.lines.length>=80)throw new Error('This project already has 80 lines.');
       const existing=project.actors.find(actor=>actor.voiceOnly);
-      if(!existing&&project.actors.length>=8)throw new Error('This project already has eight performers.');
       const narrator=existing??{id:id(),name:'Narrator',voiceOnly:true,voice:'warm',x:.5,depth:1,
         rig:defaultRig(),mouth:[.5,.5]};
       const row={id:id(),actor:narrator.id,start:time(),text:'New narration',takes:[],active:null};

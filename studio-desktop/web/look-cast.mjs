@@ -1,7 +1,10 @@
+import {portraitExample} from './cast-example.mjs';
+import {volumeStudy} from './cast-volume.mjs';
 import {sketch} from './cast-sketch.mjs';
 import {castingPlate,preview} from './cast-preview.mjs';
 import {fabricateCharacter} from './character-fabrication.mjs';
 import {parseScreenplay} from './screenplay.mjs';
+import {compileHuman} from './human-character-painter.mjs';
 import {composer,generateHuman} from './cast-composer.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {createCharacter,openCharacterFile,portraitFile} from './characters.mjs';
@@ -45,6 +48,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <input hidden type="range" aria-label="3D orbit" data-field="orbit" min="-80" max="80" value="0"></div>
     <small role="note" data-message></small><div class="lc-bar" data-offers></div>
     <div data-shelf></div>
+    <aside data-reference hidden><img alt="Character reference"><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
+    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Fit face')}${btn('clearRef','Clear')}<small data-guide></small></div></aside>
     <div data-pane="Direction">
       <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
       <details><summary>Grade & lighting</summary><div class="lc-grid">
@@ -61,12 +66,17 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <div data-pane="Create">
       <label>Character name<input data-field="name" maxlength="48" placeholder="Name"></label>
       <label>Character description<textarea rows="2" maxlength="240" data-field="description" placeholder="Silver curls, green eyes, teal jacket…"></textarea></label>
+      <div class="lc-bar">${btn('ref','Add reference')}${btn('model','Import GLB / OBJ')}
+      <input type="file" hidden data-field="refFile" accept="image/png,image/jpeg,image/webp">
+      <input type="file" hidden data-field="modelFile" accept=".glb,.obj"></div>
+      <details data-composer></details>
+      <details data-volume><summary>3D from a silhouette</summary><small>Use the selected cutout or transparent reference to build a solid mesh.</small>
+      <div class="lc-bar"><input aria-label="Model colour" type="color" data-field="volumeColor" value="#458184">${slider('volumeDepth','Depth',.1,1,.05)}${btn('volume','Build volume')}</div></details>
       <details data-sketch></details><details><summary>Mechanical character</summary><div class="lc-grid">
       ${select('shellShape','Shell',['rounded','angular'])}${select('attachment','Attachment',['receiver','utility'])}
       <label>Alloy<input type="color" data-field="alloy" value="#416c91"></label><label>Enamel<input type="color" data-field="enamel" value="#c98947"></label></div>
       ${btn('mechanical','Build mechanical character')}</details>
-      <small>Fine-tune with face.iris=#68401e, part.jaw=round or body.height=1.72. In your vision, use a line like “Create human Imani: green eyes, silver curls”.</small>
-      <details data-composer></details>
+      <details><summary>Prompt tips</summary><small>Fine-tune with face.iris=#68401e, part.jaw=round or body.height=1.72. In your vision, use a line like “Create human Imani: green eyes, silver curls”.</small></details>
       <details data-kai><summary>Stylized character kit</summary>
       <div class="lc-bar">${btn('new','From scratch')}${btn('kai','Kai template')}${btn('import','From artwork')}</div>
       <div class="lc-grid">
@@ -101,7 +111,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   policy.append(casting.querySelector('.film-grid'),casting.lastElementChild);
   q('[data-pane=Identity]').prepend(policy);
   const actorsArea=q('[data-pane="My cast"]');
-  actorsArea.append(casting);
+  actorsArea.prepend(casting);
+  const management=document.createElement('details');
+  management.innerHTML='<summary>Manage draft cast</summary>';
+  management.append(casting.querySelector('[data-added]'));actorsArea.append(management);
   const loadSketch=sketch(q('[data-sketch]'),(art,shapes)=>{
     try{
       const name=field('name').value.trim();
@@ -111,8 +124,31 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       add(actor);show('My cast');
     }catch(e){label(e.message);}
   });
+  let trial=null;
+  let draftImage=null,referenceImage=null,example=true;
+  const exampleImage=new Image();
+  exampleImage.onload=()=>{if(root.isConnected&&composing())paint();};
+  exampleImage.src=portraitExample;
+  q('[data-pane=Create]').addEventListener('input',e=>{
+    if(e.target.closest('[data-composer]')){example=false;paint();}
+  });
+  q('[data-pane=Create]').addEventListener('click',e=>{
+    if(e.target.closest('[data-composer] button,.lc-prime button:not([data-task])')){example=false;paint();}
+  });
+  function trialKey(){
+    return JSON.stringify([human.graph(),field('name').value,field('description').value,performance(),field('garment').value,field('complexion').value]);
+  }
+  const composing=()=>!q('[data-pane=Create]').hidden&&q('[data-composer]').open;
+  let marks=null;
+  const guide=['First pupil','Other pupil','Left cheek edge','Right cheek edge','Left jaw at mouth height','Right jaw at mouth height','Left nostril edge','Right nostril edge'];
+  function pin(url){
+    marks=null;q('[data-guide]').textContent='';
+    referenceImage=url||null;q('[data-reference]').hidden=!url;
+    const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
+  }
+  function attach(a){if(referenceImage)identify(a).reference=referenceImage;}
   const human=composer(q('[data-composer]'),{
-    notify:label,description:()=>field('description').value||val('vision'),
+    onPreview:c=>{draftImage=c;if(composing())paint();},notify:label,description:()=>field('description').value||val('vision'),
     commit:(result,update)=>{
       const name=field('name').value.trim();if(!name)throw Error('Enter a character name.');
       const actor=buildActor(name,result);
@@ -125,6 +161,44 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       show('My cast');
     }
   });
+  q('[data-composer]').insertAdjacentHTML('beforebegin','<div class="lc-bar lc-prime">'+btn('previewHuman','Preview 3D')+btn('native','Create 3D human')+'</div>');
+  q('[data-composer] summary').textContent='Edit proportions & materials';
+  q('.lc-prime').append(q('[data-composer] .lc-bar button'));
+  q('.lc-prime').append(q('[data-composer] .lc-bar button'));
+  canvas.onclick=e=>{
+    if(!composing()||!draftImage)return;
+    if(example||trial){example=false;trial=null;paint();return;}
+    const b=canvas.getBoundingClientRect(),size=Math.min(b.width,b.height);
+    human.pick((e.clientX-b.left-b.width/2)/size+.5,(e.clientY-b.top-b.height/2)/size+.5);
+  };
+  q('[data-reference] img').onclick=e=>{
+    const img=e.currentTarget,b=img.getBoundingClientRect(),c=document.createElement('canvas');
+    const g=c.getContext('2d');
+    example=false;
+    if(marks){
+      const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+      marks.push([x,y]);
+      const prompt=q('[data-guide]');
+      if(marks.length<guide.length){prompt.textContent=guide[marks.length];return;}
+      const width=i=>Math.abs(marks[i][0]-marks[i+1][0]);
+      const span=width(0);
+      if(span<.04||width(2)<=span||width(4)<=span*.7||width(6)<.1*span){
+        prompt.textContent='Use a front view and mark both sides.';marks=null;return;
+      }
+      // Neutral rig proportions relative to pupil spacing. Bounds come from the human graph.
+      for(const [key,i,ratio,lo,hi] of [['cheeks',2,2.16,.8,1.2],['jaw',4,1.72,.85,1.15],['nose',6,.55,.78,1.28]]){
+        human.sample('face',key,Math.max(lo,Math.min(hi,Math.round(100*width(i)/span/ratio)/100)));
+      }
+      prompt.textContent='Cheeks, jaw and nose fitted · inspect the design.';
+      marks=null;return;
+    }
+    g.drawImage(img,Math.floor((e.clientX-b.left)*img.naturalWidth/b.width),Math.floor((e.clientY-b.top)*img.naturalHeight/b.height),1,1,0,0,1,1);
+    const color='#'+Array.from(g.getImageData(0,0,1,1).data.slice(0,3),x=>x.toString(16).padStart(2,'0')).join('');
+    const key=field('sampleTarget').value;
+    if(key==='Model')field('volumeColor').value=color;
+    else human.sample(...({Skin:['skin','tone'],Hair:['hair','hair'],Eyes:['face','iris'],Wardrobe:['wardrobe','dress'],Headwrap:['hair','wrap']})[key],color);
+    label(key+' · '+color);
+  };
   const input=(k,v)=>{field(k).value=v;};
   function design(values){for(const [k,v] of Object.entries(values))if(field(k))input(k,v);}
   design(kaiTemplate.style);design(visual);
@@ -139,16 +213,19 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
 
     for(const x of root.querySelectorAll('[data-pane]'))x.hidden=x.dataset.pane!==tab;
     for(const b of root.querySelectorAll('.lc-bar [data-task]'))if(modes.includes(b.dataset.task))b.setAttribute('aria-pressed',String(tab===b.dataset.task));
-    if(tab==='My cast')casting.open=true;
+    root.classList.toggle('lc-building',tab==='Create');
+    if(tab==='Create')label('');
+    if(tab==='My cast'){casting.open=true;actorsArea.scrollTop=0;}
     if(tab==='Create'&&selected?.castIdentity?.design){design(selected.castIdentity.design);input('name',selected.name);}
     if(tab==='Create'){
       if(selected?.castIdentity?.sketch){input('name',selected.name);q('[data-sketch]').open=true;}
       const graph=selected?.chibiRig?.meta?.characterComposition;
       if(graph){
-        input('name',selected.name);input('description',selected.castIdentity?.description||'');human.load(graph);
+        example=false;input('name',selected.name);input('description',selected.castIdentity?.description||'');human.load(graph);
       }
       q('[data-composer]').open=!selected?.castIdentity?.design;
       q('[data-kai]').open=!!selected?.castIdentity?.design;
+      q('[data-pane=Create]').scrollTop=0;human.paint();
     }
     if(tab==='Audition'||tab==='Direction')screen='Original';if(tab==='Direction')swatches();
     paint();
@@ -177,6 +254,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   function selectActor(a){
     stop();selected=a;screen='Original';
+    pin(a?.castIdentity?.reference);
     loadSketch(a?.castIdentity?.sketch?.shapes);
     input('orbit',0);
     input('role',a?.castIdentity?.role||'Supporting');
@@ -207,7 +285,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     for(const a of all()){
       const b=button(a.name,()=>selectActor(a));
       b.setAttribute('aria-pressed',String(a===selected));
-      if(a.art&&/^(assets\/|data:image\/)/.test(a.art)){const pic=new Image();pic.src=a.art;pic.alt='';b.prepend(pic);}
+      if(a.art&&/^(assets\/|data:image\/)/.test(a.art)){const pic=new Image();pic.src=a.castStudy?.preview||a.art;pic.alt='';b.prepend(pic);
+        if(a.layers&&!a.chibiRig&&!a.castStudy)preload(a).then(()=>{
+          const c=document.createElement('canvas');c.width=80;c.height=120;
+          draw(a,c.getContext('2d'),0,80,120,0,true);pic.src=c.toDataURL();
+        }).catch(()=>{});}
       b.title=(a.castIdentity?.role||'Unassigned')+' · '+(a.chibiRig?'Rigged':a.voiceOnly?'Voice':'Artwork');
       rail.append(b);
     }
@@ -217,7 +299,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(!all().includes(selected))selectActor(all().slice(-1)[0]);else shelf();
   }
   function add(actor){
-    if(all().length>=8)throw Error('This scene already has eight actors.');
+    if(!q('[data-pane=Create]').hidden)attach(actor);
     additions.push(actor);identify(actor);touch();cast();selectActor(actor);
     label(actor.name+' joined the draft.');
   }
@@ -243,9 +325,9 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     touch();
   });
   const studyRequest=a=>({raw:a.castIdentity?.raw,brief:a.castIdentity?.portrait});
-  async function adapt(independent=false){
-    actorRequired();
-    const a=selected,params=studyRequest(a);
+  async function adapt(independent=false,a=selected,graph=null,previewOnly=false){
+    if(!a)actorRequired();
+    const params=studyRequest(a);
     if(!independent&&!params.raw)throw Error('Choose a measured Artistry portrait in My cast, or use New 3D concept.');
     if(independent){
       params.raw=undefined;
@@ -254,9 +336,27 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
         design:{face:field('face').value,age:+field('age').value,hair:field('hair3').value,
           wardrobe:field('garment').value,complexion:field('complexion').value}};
     }
+    if(graph){
+      const paramsFor=id=>graph.nodes.find(n=>n.id===id).params;
+      const face=paramsFor('face'),hair=paramsFor('hair');
+      params.brief.design.age=Math.max(0,Math.min(1,(face.age-18)/63));
+      params.brief.design.hair=hair.style==='wrap'?'wrap':'coils';
+      params.brief.design.face=({round:'rounded',angular:'angular'})[face.parts?.jaw]||'balanced';
+      params.shape=Object.fromEntries(["nose","jaw","lips","cheeks","eyes"].map(k=>[k,face[k]]));
+      params.palette={skin:paramsFor('skin').tone,eyes:face.iris,cloth:paramsFor('wardrobe').dress,hair:hair.hair,wrap:hair.wrap};
+    }
     const perf=performance();
-    const r=await send({action:'castStudy',task:independent?'concept':'adapt',...params,line:perf.line,voice:perf.voice});
-    r.image=await image(r.preview);studies.set(a.id,r);
+    const request={action:'castStudy',task:independent?'concept':'adapt',...params,line:perf.line,voice:perf.voice};
+    const key=graph?JSON.stringify(request):null;
+    const r=key&&key===trial?.key?trial.result:await send(request);
+    if(!r.image)r.image=await image(r.preview);
+    if(previewOnly){
+      trial={key,result:r,inputs:trialKey()};example=false;paint();
+      label('Cycles preview · create to keep this model.');return;
+    }
+    trial=null;
+    if(graph&&!all().includes(a))add(a);
+    studies.set(a.id,r);
     if(a===selected){screen='Compare';input('frame','Portrait');show('Identity');canvas.scrollIntoView({block:'center'});label('Native Cycles study · review required. Save the editable study to keep it.');}
   }
   async function openStudy(){
@@ -305,12 +405,35 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   function paint(t=0){
     if(panel.hidden||!root.isConnected)return;
+    const width=composing()?Math.max(460,Math.round(460*canvas.clientWidth/Math.max(canvas.clientHeight,1))):832;
+    if(canvas.width!==width)canvas.width=width;
     const r=current(),w=canvas.width,h=canvas.height;
+    if(composing()&&trial&&trial.inputs===trialKey()){
+      const i=trial.result.image;
+      background(ctx,w,h,visual.light);ctx.drawImage(i,(w-h*i.width/i.height)/2,0,h*i.width/i.height,h);
+      q('[data-name]').textContent=field('name').value;
+      q('[data-badge]').textContent='CYCLES   /   DRAFT';
+      return;
+    }
+    if(composing()&&example&&exampleImage.naturalWidth){
+      background(ctx,w,h,visual.light);
+      const size=h*exampleImage.width/exampleImage.height;
+      ctx.drawImage(exampleImage,(w-size)/2,0,size,h);
+      q('[data-name]').textContent='Studio portrait · click to edit the design';
+      q('[data-badge]').textContent='CYCLES   /   STARTING LOOK';
+      field('wipe').hidden=field('orbit').hidden=true;return;
+    }
+    if(composing()&&draftImage){
+      background(ctx,w,h,visual.light);ctx.drawImage(draftImage,(w-h)/2,0,h,h);
+      q('[data-name]').textContent=field('name').value||'New character';
+      q('[data-badge]').textContent='DESIGN   /   SELECT A FEATURE';
+      field('wipe').hidden=field('orbit').hidden=true;return;
+    }
     const split=r&&screen==='Compare',wipe=r&&screen==='Split';
     const original=!r||screen==='Original'||screen==='Pair';
     field('wipe').hidden=!wipe;field('orbit').hidden=!r||screen!=='Study';
     q('[data-name]').textContent=selected?.name||'Example scene';
-    q('[data-badge]').textContent=original?(selected?.chibiRig?'RIG PREVIEW':selected?'ARTWORK':'SCENE'):(split?'SOURCE   /   CYCLES':r.mesh?'3D VIEWPORT':'CYCLES');
+    q('[data-badge]').textContent=original?(selected?.chibiRig?'RIG PREVIEW':selected?'ARTWORK':'SCENE'):(split?'SOURCE   /   3D':r.mesh||!r.document.filmScene?'3D VIEWPORT':'CYCLES');
     ctx.save();background(ctx,w,h,visual.light);
     const medium=val('medium'),direction=!q('[data-pane=Direction]').hidden&&screen==='Original';
     const monitor=direction&&['3D','Live Action','Hybrid'].includes(medium);
@@ -441,6 +564,23 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(['Study','Compare','Split','Original'].includes(cmd)){
       if(cmd!=='Original')await openStudy();screen=cmd;paint();return;
     }
+    if(cmd==='ref'){field('refFile').click();return;}
+    if(cmd==='measure'){
+      if(q('[data-pane=Create]').hidden)show('Create');
+      marks=marks?null:[];q('[data-guide]').textContent=marks?guide[0]:'';
+      q('[data-composer]').open=true;return;
+    }
+    if(cmd==='clearRef'){pin(null);return;}
+    if(cmd==='model'){field('modelFile').click();return;}
+    if(cmd==='volume')return generateModel();
+    if(cmd==='native'||cmd==='previewHuman'){
+      const name=field('name').value.trim();if(!name)throw Error('Name the new character.');
+      const graph=human.graph(),params=id=>graph.nodes.find(n=>n.id===id).params;
+      if(params('face').age<18)throw Error('The portrait rig uses adult anatomy. Choose the rigged illustration for younger characters.');
+      const a=buildActor(name,compileHuman(graph));identify(a).description=field('description').value;
+      attach(a);
+      await adapt(true,a,graph,cmd==='previewHuman');return;
+    }
     if(cmd==='mechanical'){
       add(fabricateCharacter({id:studio.id(),name:field('name').value,shell:field('alloy').value,coat:field('enamel').value,design:field('shellShape').value,accessory:field('attachment').value}));
       show('My cast');return;
@@ -493,7 +633,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const b=e.target.closest('[data-task]');if(!b)return;
     e.stopPropagation();
     const task=b.dataset.task;
-    if(['make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
+    if(['previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
       job(task==='adapt'?'Fitting the mesh and rendering a Cycles study…':'Preparing '+task+'…',()=>activate(task));
     }else activate(task).catch(e=>label(e.message));
   });
@@ -517,6 +657,25 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     paint();
   });
   field('orbit').onchange=()=>mesh().catch(e=>label(e.message));
+  async function generateModel(file){
+    const name=field('name').value.trim()||file?.name.split('.')[0]||selected?.name;
+    if(!name)throw Error('Name the new character.');
+    const art=referenceImage||selected?.art;
+    if(!file&&!art)throw Error('Choose a transparent reference or a cast cutout first.');
+    const r=await volumeStudy({studio,name,file,image:file?null:await image(art),color:field('volumeColor').value,depth:+field('volumeDepth').value});
+    const actor=createCharacter(studio.id(),name,file?r.preview:art);
+    add(actor);studies.set(actor.id,r);screen='Study';show('Identity');
+    label('3D viewport · orbit to inspect, then save the editable study.');
+  }
+  field('modelFile').onchange=()=>job('Opening model…',async()=>{
+    const f=field('modelFile').files[0];field('modelFile').value='';if(f)await generateModel(f);
+  });
+  field('refFile').onchange=()=>job('Reading reference…',async()=>{
+    const f=field('refFile').files[0];field('refFile').value='';if(!f)return;
+    const url=await portraitFile(f);
+    if(url.length>3000000)throw Error('Choose a smaller reference.');
+    pin(url);label('Reference pinned to the next design. Pick colours from the photo.');
+  });
   field('file').onchange=()=>job('Reading local artwork…',async()=>{
     const file=field('file').files[0];if(!file)return;
     if(file.size>12000000)throw Error('Choose a file under 12 MB.');
@@ -575,11 +734,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       requested.add(id);
     }
     const operations=[];
-    for(const name of [...requested].slice(0,8)){
+    for(const name of requested){
       if(!name||all().some(a=>a.name.toLowerCase()===name)||proposals.has(name))continue;
       const match=templates.filter(t=>t.title.split(' · ')[0].toLowerCase()===name);
       async function prepare(){
-        if(all().length>=8||all().some(a=>a.name.toLowerCase()===name))return;
+        if(all().some(a=>a.name.toLowerCase()===name))return;
         if(designs.has(name)){
           const spec=designs.get(name);
           const [shell='#416c91',coat='#c98947']=spec.brief.match(/#[a-f0-9]{6}/ig)||[];
@@ -587,10 +746,13 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
             design:/angular/i.test(spec.brief)?'angular':'rounded',accessory:/utility/i.test(spec.brief)?'utility':'receiver'}):
             buildActor(spec.name,generateHuman(spec.brief));
           identify(actor).description=spec.brief;
-          add(actor);
+          if(val('medium')==='3D'&&spec.kind==='human'&&actor.chibiRig.meta.characterComposition.nodes.find(n=>n.id==='face').params.age>=18){
+            await adapt(true,actor,actor.chibiRig.meta.characterComposition);
+            await link();
+          }else add(actor);
         }else if(match.length===1){
           await source(match[0].id,{template:match[0].id});
-          if(val('medium')==='3D')await adapt();
+          if(val('medium')==='3D'){await adapt();await link();}
         }else{
           const response=await send({action:'reusableObjects',query:name});
           const choices=response.items.filter(a=>a.type==='Character.Instance'&&a.name.toLowerCase()===name);

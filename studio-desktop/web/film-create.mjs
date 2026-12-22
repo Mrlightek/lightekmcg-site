@@ -147,9 +147,9 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
       <small>${edit?'Current scene':pack?'Selected example':'Example scene only · no cast or story will be copied'}. These adjust environment, lighting and camera, independently of medium.</small>
       <div class="film-types">${c.looks.map(key=>'<button type="button" data-look="'+esc(key)+'" aria-pressed="false"><canvas width="288" height="162"></canvas>'+esc(key.replaceAll('_',' '))+'</button>').join('')}</div>
       <small data-selection>Keep current look</small></details>
-      <details data-casting><summary>Cast &amp; identity</summary><p data-cast></p>
-      <label>Search local characters<input name="search" maxlength="200"></label>${button('find','Search library')}
-      <div data-results></div><div data-added></div><div class="film-grid">${Object.entries(labels).map(([k,v])=>'<label class="film-check"><input type="checkbox" name="'+k+'">'+v+'</label>').join('')}</div>
+      <details data-casting><summary>Local library</summary><p data-cast></p>
+      <div class="lc-search"><input type="search" name="search" placeholder="Name or project" aria-label="Search local characters" maxlength="200"><select data-kind aria-label="Library type"><option value="all">All</option><option value="Character.Instance">Cast</option><option value="Portrait.Reference">Portraits</option></select><button type="button" data-do="find" aria-label="Search library">Find</button></div>
+      <div data-results></div><div data-pages></div><div data-added></div><div class="film-grid">${Object.entries(labels).map(([k,v])=>'<label class="film-check"><input type="checkbox" name="'+k+'">'+v+'</label>').join('')}</div>
       <small>These are review instructions. Adding a character keeps the source rig and artwork.</small></details></section>
       <section data-page="2" hidden><details open data-script><summary>Import or paste a screenplay</summary>
       <label>Fountain or plain text<input name="file" type="file" accept=".txt,.fountain,text/plain"></label>
@@ -196,7 +196,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
 
     const cast=()=>{
       workshop?.refresh();
-      q('[data-cast]').textContent=[...baseCast,...additions].map(a=>a.name).join(', ')||'No cast selected yet.';
+      q('[data-cast]').textContent=(baseCast.length+additions.length)+' in cast · '+references.length+' references';
       const added=q('[data-added]');added.replaceChildren();
       references.forEach((item,i)=>{
         const remove=document.createElement('button');remove.type='button';
@@ -403,6 +403,50 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
         }
       }
     };
+    let requestNumber=0,searchDelay;
+    async function browse(offset=0){
+      clearTimeout(searchDelay);
+      const token=++requestNumber,results=q('[data-results]'),nav=q('[data-pages]');
+      const query=val('search'),kind=q('[data-kind]').value;
+      results.replaceChildren();nav.replaceChildren();nav.textContent='Finding characters…';
+      try{
+        const {items,more}=await send({action:'castGallery',query,kind,offset});
+        if(token!==requestNumber||!form.isConnected)return;
+        nav.replaceChildren();
+        const control=(name,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.onclick=fn;nav.append(b);};
+        if(offset)control('‹ Previous',()=>browse(offset-6));
+        nav.append(items.length?(offset+1)+'–'+(offset+items.length):'No matches · try another name');
+        if(more)control('Next ›',()=>browse(offset+6));
+        for(const row of items){
+          const portrait=row.type==='Portrait.Reference';
+          const add=document.createElement('button');add.type='button';
+          const title=(portrait?'Reference ':'Add ')+row.name+' · '+row.title;
+          add.title=title;add.setAttribute('aria-label',title);
+          const mark=document.createElement('span');mark.textContent=row.name.slice(0,1).toUpperCase();
+          if(row.preview){const img=new Image();img.alt='';img.onload=()=>mark.replaceChildren(img);img.src=row.preview;}
+          const info=document.createElement('div'),name=document.createElement('strong'),sub=document.createElement('small');
+          name.textContent=row.name;sub.textContent=(portrait?'Portrait':'Cast')+' · '+row.title;
+          info.append(name,sub);add.append(mark,info);
+          add.onclick=()=>run(async()=>{
+            const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
+            if(portrait){
+              if(references.some(r=>r.source.object===row.id))throw Error('Already referenced.');
+              const {reference}=await send({action:'productionReference',pin});
+              references.push(reference);dirty=true;cast();status('Portrait reference linked. A performance rig is still required.');
+            }else{
+              if([...baseCast,...additions].some(a=>a.lomInheritance?.source?.object===row.id))throw Error('Already in the cast.');
+              const {actor}=await send({action:'productionCast',pin});
+              workshop.add(actor);status('Added to draft.');
+            }
+          });
+          results.append(add);
+        }
+      }catch(error){if(token===requestNumber)nav.textContent=error.message;}
+    }
+    el('search').oninput=()=>{++requestNumber;clearTimeout(searchDelay);searchDelay=setTimeout(()=>browse(),220);};
+    el('search').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();browse();}};
+    q('[data-kind]').onchange=()=>browse();
+    q('[data-casting]').ontoggle=e=>{if(e.target.open&&!requestNumber)browse();};
     form.onclick=e=>{
       const b=e.target.closest('button');if(!b||pending)return;
       const cmd=b.dataset.do;
@@ -442,35 +486,7 @@ export function filmForm({project,pack,studio,save,edit,sample,back}){
         const {script}=await send({action:'productionOpening',vision:val('vision')});
         el('script').value=script;dirty=true;q('[data-script]').open=true;breakdown();status('Opening drafted for review.');
       });
-      else if(cmd==='find')run(async()=>{
-        const results=q('[data-results]');results.replaceChildren();
-        const query=val('search');
-        const {items:portraits}=await send({action:'productionReferences',query});
-        for(const row of portraits){
-          const add=document.createElement('button');add.type='button';
-          add.textContent='Reference '+row.name+' · '+row.title;
-          add.onclick=()=>run(async()=>{
-            if(references.some(r=>r.source.object===row.id))throw Error('Already referenced.');
-            const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
-            const {reference,raw}=await send({action:'productionReference',pin});
-            references.push(reference);dirty=true;cast();status('Portrait reference linked. A performance rig is still required.');
-          });
-          results.append(add);
-        }
-        const {items}=await send({action:'reusableObjects',query});
-        for(const row of items.filter(x=>x.type==='Character.Instance')){
-          const add=document.createElement('button');add.type='button';add.textContent='Add '+row.name+' · '+row.title;
-          add.onclick=()=>run(async()=>{
-            if([...baseCast,...additions].some(a=>a.lomInheritance?.source?.object===row.id))throw Error('Already in the cast.');
-            if(baseCast.length+additions.length>=8)throw Error('This scene already has eight actors.');
-            const pin={project:row.project,commit:row.head,object:row.id,kind:row.type,version:row.version};
-            const {actor}=await send({action:'productionCast',pin});
-            workshop.add(actor);status('Added to draft.');
-          });
-          results.append(add);
-        }
-        status(results.childElementCount?'Select a source revision.':'No matching characters. Try a different name.');
-      });
+      else if(cmd==='find')browse();
     };
     form.onsubmit=e=>{
       e.preventDefault();e.stopPropagation();

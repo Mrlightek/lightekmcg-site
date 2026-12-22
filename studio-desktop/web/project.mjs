@@ -256,7 +256,7 @@ export function readProject(p) {
   const actors = p.actors;
   if (!text(p.title) || !text(p.show) || !text(p.scene) || !number(p.duration, 1, 60)
       || !number(p.bpm, 40, 200) || typeof p.music !== 'boolean' || !number(p.musicGain, 0, 1)
-      || !Array.isArray(actors) || actors.length > 8
+      || !Array.isArray(actors)
       || (p.emptyStage!==undefined&&typeof p.emptyStage!=='boolean')
       || (p.showChair!==undefined&&typeof p.showChair!=='boolean')
       || !p.chair || !Object.prototype.hasOwnProperty.call(finishColors,p.chair.finish) || !Object.prototype.hasOwnProperty.call(chairNames,p.chair.style)

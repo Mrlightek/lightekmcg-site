@@ -4,8 +4,8 @@ import {previewHuman,humanPreviewAnatomy,compileHuman} from './human-character-p
 import {anatomyRegions} from './human-anatomy.mjs';
 
 // Each edit changes the actual composition consumed by compileHuman.
-export function composer(root,{commit,description,notify}){
-  let graph=newHumanGraph('adult'),region='nose',group='face',pending=0;
+export function composer(root,{commit,description,notify,onPreview}){
+  let graph=humanAppearance(newHumanGraph('adult'),'cinematic'),region='nose',group='face',pending=0;
   root.innerHTML='<summary>Human composer</summary><div class="lc-grid" data-picker></div><canvas width="520" height="520" aria-label="Select anatomy on character"></canvas><div class="lc-grid" data-parts></div><div class="lc-grid" data-properties></div><div class="lc-bar"></div>';
   const find=s=>root.querySelector(s),canvas=find('canvas');
   const picker=find('[data-picker]'),parts=find('[data-parts]'),props=find('[data-properties]');
@@ -22,7 +22,7 @@ export function composer(root,{commit,description,notify}){
     const b=document.createElement('button');b.type='button';b.textContent=title;
     b.onclick=()=>{try{fn();}catch(e){notify(e.message);}};find('.lc-bar').append(b);
   }
-  const foundation=menu(picker,'Foundation',Object.entries(bodies).map(([k,v])=>[k,v.label]),'adult',v=>load(newHumanGraph(v)));
+  const foundation=menu(picker,'Foundation',Object.entries(bodies).map(([k,v])=>[k,v.label]),'adult',v=>load(humanAppearance(newHumanGraph(v),style.value)));
   const style=menu(picker,'Rendering',[['painted','Painted'],['cinematic','Cinematic']],'painted',v=>{graph=humanAppearance(graph,v);paint();});
   const view=menu(picker,'Framing',[['face','Face'],['full','Full body']],'face',paint);
   const category=menu(picker,'Components',Object.entries(humanComponents).map(([k,v])=>[k,v.title]),group,v=>{
@@ -32,7 +32,7 @@ export function composer(root,{commit,description,notify}){
     cancelAnimationFrame(pending);
     pending=requestAnimationFrame(()=>{
       if(!root.open||!root.isConnected)return;
-      try{previewHuman(graph,canvas,{closeup:view.value==='face'});}catch(e){notify(e.message);}
+      try{previewHuman(graph,canvas,{closeup:view.value==='face'});onPreview(canvas);}catch(e){notify(e.message);}
     });
   }
   function params(key){return graph.nodes.find(n=>n.id===key).params;}
@@ -75,7 +75,9 @@ export function composer(root,{commit,description,notify}){
   button('Add rigged human',()=>commit(compileHuman(graph),false));
   button('Update human',()=>commit(compileHuman(graph),true));
   root.ontoggle=()=>{if(root.open){populate();paint();}};
-  return {load,suggest};
+  load(graph);
+  return {load,suggest,paint,graph:()=>graph,sample:(group,k,value)=>load(humanEdit(graph,group,k,value)),
+    pick:(x,y)=>{const b=canvas.getBoundingClientRect();canvas.onclick({clientX:b.left+x*b.width,clientY:b.top+y*b.height});}};
 }
 
 // Resolve free prose and explicit overrides against the same editable graph.
@@ -100,7 +102,7 @@ export function describeHuman(description){
     }
   }
   if(/headwrap/.test(text))change('hair','style','wrap');
-  if(/cinematic/.test(text))graph=humanAppearance(graph,'cinematic');
+  if(!/painted/.test(text))graph=humanAppearance(graph,'cinematic');
   for(const {id} of anatomyRegions){
     for(const [profile,{label}] of Object.entries(partOptions(id))){
       if(label.length>=6&&text.includes(label.toLowerCase())&&['jaw','eye_l','eye_r','brow_l','brow_r','nose','mouth','ear'].includes(id))

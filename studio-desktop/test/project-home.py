@@ -281,6 +281,35 @@ with (
         click("Add drawing")
         form.locator("[data-shelf]").get_by_text("Kite",exact=True).wait_for()
         form.locator('[data-task=Create]').click()
+        form.locator('[data-field=name]').fill("Kite sculpture")
+        form.get_by_text("3D from a silhouette",exact=True).click()
+        click("Build volume")
+        form.locator("[data-shelf]").get_by_text("Kite sculpture",exact=True).wait_for()
+        click("Save editable 3D study")
+        form.locator("[data-report]").filter(has_text="pending").wait_for()
+        if os.getenv("LS_TEST_NATIVE")=="1":
+            form.locator('[data-task=Create]').click()
+            form.locator('[data-field=name]').fill("Nia")
+            form.locator('[data-field=description]').fill("A 41-year-old woman with green eyes and a teal headwrap")
+            click("Interpret description")
+            plate=page.locator("[data-workshop] canvas").first.screenshot()
+            form.locator("[data-field=refFile]").set_input_files(dict(name="palette.png",mimeType="image/png",buffer=plate))
+            form.locator("[data-reference] img").click()
+            click("Fit face")
+            ref=form.locator("[data-reference] img")
+            for x,y in [(.4,.3),(.6,.3),(.28,.44),(.72,.44),(.34,.63),(.66,.63),(.45,.5),(.55,.5)]:
+                box=ref.bounding_box()
+                ref.click(position=dict(x=x*box["width"],y=y*box["height"]))
+            assert "fitted" in form.locator("[data-guide]").inner_text()
+            click("Preview 3D")
+            form.locator("[data-badge]").filter(has_text="DRAFT").wait_for(timeout=180000)
+            assert not form.locator("[data-shelf]").get_by_text("Nia",exact=True).count()
+            click("Create 3D human")
+            form.locator("[data-shelf]").get_by_text("Nia",exact=True).wait_for(timeout=180000)
+            click("Save editable 3D study")
+            form.locator("[data-report]").filter(has_text="pending").wait_for(timeout=60000)
+
+        form.locator('[data-task=Create]').click()
         form.get_by_text("Mechanical character",exact=True).click()
         form.locator('[data-field=name]').fill("Beacon")
         click("Build mechanical character")
@@ -292,7 +321,7 @@ with (
         click("Add rigged human")
         form.locator("[data-shelf]").get_by_text("Imani",exact=True).wait_for(timeout=30000)
         form.locator("[data-field=role]").select_option("Lead")
-        click("Remove Beacon")
+        assert form.locator("[data-shelf] button").count() >= 9
         click("Find Granny in the library")
         form.locator("[data-results] button").first.click()
         form.get_by_text("Portrait reference linked.", exact=False).wait_for()
@@ -310,6 +339,10 @@ with (
         granny=next(a for a in saved["actors"] if a["name"]=="Granny")
         imani=next(a for a in saved["actors"] if a["name"]=="Imani")
         assert next(a for a in saved["actors"] if a["name"]=="Kite")["castIdentity"]["sketch"]["shapes"]
+        assert len(saved["actors"])>8 and any(a["name"]=="Beacon" for a in saved["actors"])
+        model=next(a for a in saved["actors"] if a["name"]=="Kite sculpture")
+        geometry=engine.action(dict(action="open",project=model["castStudy"]["project"]))["document"]["stage3d"]["objects"][0]["geometry"]
+        assert len(geometry)>90 and min(geometry[2::3])<0<max(geometry[2::3])
         assert imani["castIdentity"]["role"]=="Lead"
         assert next(a for a in saved["actors"] if a["name"]=="Ion")["layers"]
         assert next(a for a in saved["actors"] if a["name"]=="Sora")["chibiRig"]
@@ -319,12 +352,20 @@ with (
         assert face["parts"]["jaw"]=="round" and face["iris"]=="#68401e"
         assert granny["chibiRig"]["meta"]["artistry"]["surfaces"]
         if os.getenv("LS_TEST_NATIVE")=="1":
+            nia=next(a for a in saved["actors"] if a["name"]=="Nia")
+            assert nia["castIdentity"]["reference"].startswith("data:image/")
+            design=engine.action(dict(action="open",project=nia["castStudy"]["project"]))["document"]
+            assert design["castDesign"]["shape"]["jaw"]<1.04
+            assert design["castDesign"]["palette"]["eyes"]=="#487255"
             link=granny["castStudy"]
             assert link["review"]=="revise"
             study=engine.action(dict(action="open",project=link["project"]))["document"]
             pinned=engine.action(dict(action="castRevision",project=link["project"],commit=link["commit"]))["document"]
             assert pinned==study
             correction=study["artistryFit"]["projection"]
+            for feature in ("jaw","chin","smile"):
+                goal=correction["targets"][feature]
+                assert abs(correction["trial"]["ratios"][feature]-goal)<abs(correction["before"]["ratios"][feature]-goal)
             assert correction["accepted"] and correction["trial"]["error"]<correction["before"]["error"]
             assert study["artistrySource"]==(ROOT/"examples/Granny-Artistry.ltkcharacter").read_text()
             assert study["artistryFit"]["source"]==link["source"]

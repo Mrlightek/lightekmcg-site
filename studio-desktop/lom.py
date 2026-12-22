@@ -716,7 +716,7 @@ class Engine:
             doc["use3D"]=True
             path=[["field","stage3d"],["field","objects"]]
         else:
-            require(len(doc["actors"])<8 and not any(a["id"]==new_id for a in doc["actors"]),"This scene cannot accept that character ID.")
+            require(not any(a["id"]==new_id for a in doc["actors"]),"This scene cannot accept that character ID.")
             from lom_procedure import inherit
             pin={"project":source["id"],"commit":pinned,"object":request["sourceObject"],"version":record["version"],"kind":"Character.Instance"}
             actor=inherit(actor,{"id":new_id,"overrides":{"name":request["name"]} if "name" in request else {}},pin)
@@ -793,6 +793,37 @@ class Engine:
                 groups=["environment","lighting","cinematography"]))
             check_document(result)
             return dict(scene=result)
+        if action=="castGallery":
+            query=request.get("query","")
+            offset=request.get("offset",0)
+            kind=request.get("kind","all")
+            require(type(query) is str and len(query)<=200 and type(offset) is int and 0<=offset<2**31 and
+                    kind in ("all","Character.Instance","Portrait.Reference"),"Invalid gallery search.")
+            with self.connect() as db:
+                rows=db.execute("""SELECT p.id AS project,p.title,p.head,o.id,v.name,v.id AS version,
+                    CASE WHEN o.type='Character.Instance' THEN o.type ELSE 'Portrait.Reference' END AS category
+                    FROM projects p JOIN members m ON m.commit_id=p.head
+                    JOIN objects o ON o.id=m.object_id JOIN versions v ON v.id=m.version
+                    WHERE p.kind IN ('Studio.Project','Editorial.Sequence') AND
+                    (o.type='Character.Instance' OR EXISTS (
+                      SELECT 1 FROM members root JOIN edges e ON e.version=root.version
+                      WHERE root.commit_id=p.head AND root.object_id=p.root AND e.slot='["portraitBrief"]' AND e.target=o.id))
+                    AND (?='all' OR category=?)
+                    AND instr(lower(p.title || ' ' || v.name),lower(?))>0
+                    ORDER BY category DESC,p.updated DESC,p.id,v.name,o.id LIMIT 7 OFFSET ?""",(kind,kind,query.strip(),offset)).fetchall()
+                items=[]
+                for record in rows[:6]:
+                    item=dict(record)
+                    item["type"]=item.pop("category")
+                    art=json.loads(db.execute("SELECT body FROM versions WHERE id=?",(item["version"],)).fetchone()[0]).get("art")
+                    if art and art[0]=="asset" and art[2] in ("data:image/png;base64","data:image/jpeg;base64","data:image/webp;base64"):
+                        blob=db.execute("SELECT bytes FROM assets WHERE digest=? AND length(bytes)<=750000",(art[1],)).fetchone()
+                        if blob and hashlib.sha256(blob[0]).hexdigest()==art[1]:
+                            item["preview"]=art[2]+","+base64.b64encode(blob[0]).decode("ascii")
+                    elif art and art[0]=="scalar" and isinstance(art[1],str) and art[1].startswith("assets/"):
+                        item["preview"]=art[1]
+                    items.append(item)
+                return dict(items=items,more=len(rows)>6)
         if action=="productionReferences":
             query=request.get("query","")
             require(type(query) is str and len(query)<=200,"Invalid portrait search.")

@@ -78,8 +78,8 @@ def apply(project,p):
         if old.get("meta",{}).get("customMotions"):rig["meta"]["customMotions"]=[k for k in old["meta"]["customMotions"] if k in rig["animations"]]
         existing.update(name=p["name"],art=r["art"],chibiRig=rig,layerMode="depth");existing.setdefault("rig",{})["height"]=r["height"]
     else:
-        require(len(actors)<8,"Too many characters in this scene.")
         a={"id":p["object"],"name":p["name"],"art":r["art"],"mouth":[.56,.32],"mouthWidth":.13,"voice":"warm","x":.5 if not actors else .68,"depth":1.05,
            "rig":{"height":r["height"],"shoulderWidth":.42,"upperArm":.31,"forearm":.27,"headAngle":0,"left":{"shoulder":[.23,.53],"elbow":[.18,.75],"wrist":[.25,.89]},"right":{"shoulder":[.77,.53],"elbow":[.82,.75],"wrist":[.75,.89]}},"chibiRig":rig,"layerMode":"depth"}
         actors.append(a)
     return d
+

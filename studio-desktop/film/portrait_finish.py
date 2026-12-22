@@ -85,6 +85,7 @@ class Detail:
         self.shot=doc['shots'][0]
         self.age=actor['characterDesign']['age']
         self.relief=None
+        self.casting=bool(doc.get("castDesign"))
         if doc.get('artistryFit'):
             from film.artistry_fit import Relief
             self.relief=Relief(doc)
@@ -121,6 +122,10 @@ class Detail:
             if self.relief:
                 iris=(r<R+.28)&(inverse>face_depth[y,x])&(red<204)
                 shade*=.60
+            elif self.casting:
+                iris=(r<R+.28)&(inverse>face_depth[y,x])&(red<204)
+                shade*=.46
+                shade[r<pupil]*=.55
             pixels[iris]*=shade[iris,None]
             stromal=iris&(r>pupil)&(r<R-.2)
             pixels[stromal]+=texture[stromal,None]*[1,.81,.54]

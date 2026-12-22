@@ -57,3 +57,25 @@ snapshot = json.dumps(doc)
 apply(doc)
 assert snapshot == json.dumps(doc)
 print("PASS automatic expression correction and stable replay")
+
+# A registered photographic atlas may be too large to embed as lossless PNG.
+from film.lpi_review import bind_reference
+from film.character_contract import valid_map
+import base64, cv2, numpy as np
+
+
+def dimensions():
+    face = next(p for p in rig["parts"] if p.get("name") == "Face, ears and neck")
+    data = rig["materials"][face["material"]]["baseMap"]
+    assert valid_map(data)
+    raw = base64.b64decode(data.split(",")[1], validate=True)
+    return cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR).shape
+
+
+initial = dimensions()
+before = compare(doc)
+records = {}
+bind_reference(doc, records.__setitem__)
+assert compare(doc) == before and dimensions() == initial
+assert records["texture.unwrap"]["vertices"] > 0
+print("PASS registered complexion map, texture size and unchanged fitted geometry")

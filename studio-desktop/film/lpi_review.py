@@ -212,18 +212,46 @@ def bind_reference(doc, record):
         stops = ink["stops"]
         ink = min(stops, key=lambda stop: abs(0.5 - stop[0]))[1]
     target = np.array(list(bytes.fromhex(ink[1:7])), np.float32)
+    from film.character_contract import valid_map
+
+    if not valid_map(mat.get("baseMap")):
+        raise ValueError("Expected a registered face texture")
     raw = base64.b64decode(mat["baseMap"].split(",")[1], validate=True)
     pixels = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
     if pixels is None or target.shape != (3,):
         raise ValueError("Invalid complexion reference")
     rgb = cv2.cvtColor(pixels, cv2.COLOR_BGR2RGB)
     sample = rgb[::8, ::8].astype(np.float32)
-    valid = sample[(sample[:, :, 0] > sample[:, :, 2]) & (sample[:, :, 0] > 32)]
+    # Identify painted texels by mesh coverage regardless of skin tone.
+    mask = np.zeros(sample.shape[:2], np.uint8)
+    scale = np.array([mask.shape[1] - 1, mask.shape[0] - 1])
+    coords = tri.copy()
+    coords[:, :, 1] = 1 - coords[:, :, 1]
+    for poly in np.rint(np.clip(coords, 0, 1) * scale).astype(np.int32):
+        cv2.fillConvexPoly(mask, poly, 1)
+    valid = sample[mask.astype(bool)]
     if len(valid) < 16:
         raise ValueError("Insufficient painted skin coverage")
     base = np.median(valid, axis=0)
     gain = np.clip((target + 1) / (base + 1), 0.91, 1.09)
-    mat["baseMap"] = png_map(np.uint8(np.clip(rgb * gain, 0, 255)))
+
+    graded = np.uint8(np.clip(rgb * gain, 0, 255))
+    # A photographic map can exceed the LOM texture budget when expanded to PNG.
+    # Keep the authored dimensions and use the highest fitting JPEG quality.
+    encoded = "" if mat["baseMap"].startswith("data:image/jpeg;") else png_map(graded)
+    if not valid_map(encoded):
+        bgr = cv2.cvtColor(graded, cv2.COLOR_RGB2BGR)
+        for quality in (98, 95, 92, 90, 85):
+            ok, data = cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, quality])
+            if ok:
+                encoded = "data:image/jpeg;base64," + base64.b64encode(data).decode(
+                    "ascii"
+                )
+                if valid_map(encoded):
+                    break
+    if not valid_map(encoded):
+        raise ValueError("The face map exceeds Studio's embedded texture budget")
+    mat["baseMap"] = encoded
     record(
         "material.reference_pigment",
         dict(reference=ink, median=base.tolist(), gain=gain.tolist()),

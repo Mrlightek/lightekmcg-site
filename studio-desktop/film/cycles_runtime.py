@@ -8,6 +8,24 @@ from film_scene import validate,decode_asset,req
 from film.frame_links import sample
 from film.rig_runtime import skin,world_poses,Cloth
 
+def linear_pigment(source, path):
+    """Make the MaterialX sRGB transfer explicit on standalone builds without OCIO."""
+    import OpenImageIO as oiio
+    buf = oiio.ImageBuf(source)
+    spec = buf.spec()
+    req(0 < spec.width * spec.height <= 20_000_000, "Invalid albedo dimensions.")
+    raw = buf.get_pixels(oiio.FLOAT)
+    if raw.shape[2] < 3:
+        raw = np.concatenate([raw[:, :, :1]] * 3 + [raw[:, :, 1:]], axis=2)
+    # OIIO associates the alpha channel on PNG read. Decode straight colour.
+    alpha = raw[:, :, 3:4] if raw.shape[2] == 4 else 1.
+    c = raw[:, :, :3] / np.maximum(alpha, 1e-5)
+    raw[:, :, :3] = np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4) * alpha
+    if not oiio.ImageBuf(np.ascontiguousarray(raw)).write(str(path)):
+        raise ValueError("Failed to write linear pigment")
+    return str(path.resolve())
+
+
 def host():
     path=os.environ.get('LIGHTEK_CYCLES_HOST')
     if not path or not Path(path).is_file():raise RuntimeError('Optional Cycles host not configured. Set LIGHTEK_CYCLES_HOST to a trusted local Blender executable. Native Mitsuba remains available.')
@@ -41,7 +59,13 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     import MaterialX as mx
     compiled=common.material_document(s,{k:Path(p) for k,p in assets.items()},out,mx)
     s=dict(s,filmMaterials=list(compiled.values()))
+    linear_cache = {}
     for material in s['filmMaterials']:
+        if standalone and 'openPBR' in material and 'texture' in material:
+            key = material['texture']
+            if key not in linear_cache:
+                linear_cache[key] = linear_pigment(assets[key], out / (key + '-linear.exr'))
+            material.update(image=linear_cache[key], linear=True)
         for source,target in [('roughTexture','roughImage'),('metalTexture','metalImage'),('normalTexture','normalImage')]:
             if source in material:material[target]=assets[material[source]]
     bound=film_binding.material_bindings(s,doc["stage3d"]["objects"])
@@ -60,10 +84,14 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 lom_realism.validate(o['realism'],o.get('characterType'))
                 controls={c['component']:c for c in o['realism']['components']}
             for j,p in enumerate(o['rig']['parts']):
+                uv=p.get("uv")
+                if uv and o["rig"]["materials"][p.get("material",0)].get("traceUnlit"):
+                    uv=[[u,1-v] for u,v in uv]
                 override=bound.get((o['id'],p.get('material')))
                 if override:
-                    mat=compiled[override];ident=f'rig-{oi}-{j}';slot.append(ident)
-                    uv=p.get('uv')
+                    mat=dict(compiled[override])
+                    if o['rig']['materials'][p['material']].get('traceUnlit') and mat.get('texture'):mat['alpha']=True
+                    ident=f'rig-{oi}-{j}';slot.append(ident)
                     if uv and mat.get('repeat',1)!=1:uv=(np.asarray(uv)*mat['repeat']).tolist()
                     payload['parts'].append({'id':ident,'indices':p['indices'],'uv':uv,'material':mat})
                     continue
@@ -82,7 +110,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     hair=controls['HairMaterial']
                     mat.update(color=[.033+.41*hair['grey_fraction']]*3,roughness=hair['roughness'],metalness=0)
                     grooms[ident]=(controls['HairGroom'],hair)
-                payload['parts'].append({'id':ident,'indices':p['indices'],'uv':p.get('uv'),'material':mat})
+                payload['parts'].append({'id':ident,'indices':p['indices'],'uv':uv,'material':mat})
             dyn.append((o,cl,slot))
         # Per-frame positions are evaluated by the exact native rig and cloth worker.
         arrays={}

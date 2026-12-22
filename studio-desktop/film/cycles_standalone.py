@@ -74,7 +74,7 @@ def write_scene(payload,poses,frame,path):
         node(a,'principled_bsdf',**params)
         if m.get('image') or m.get('texture'):
             # The UV coordinates remain the canonical material UVs. No external image processing.
-            node(a,'image_texture',name='tex',filename=Path(m.get('image') or assets[m['texture']]).name,colorspace='sRGB')
+            node(a,'image_texture',name='tex',filename=Path(m.get('image') or assets[m['texture']]).name,colorspace='raw' if m.get('linear') else 'sRGB')
             node(a,'texture_coordinate',name='coords');connect(a,'coords UV','tex vector');connect(a,'tex color','surface base_color')
             if m.get('alpha') or m.get('cutout'):connect(a,'tex alpha','surface alpha')
         for key,socket,imgname in [('normalImage','normal','normal_tex'),('roughImage','roughness','rough_tex'),('metalImage','metallic','metal_tex')]:

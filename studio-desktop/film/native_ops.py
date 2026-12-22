@@ -77,7 +77,13 @@ def physics(req):
 
 if __name__=="__main__":
     q=json.load(sys.stdin);op=q.get("operation")
-    if op=="mesh":result=mesh(level=q.get("level",0))
+    if op=="surfaceCatalog":
+        from film.surface_library import catalog,maps
+        result=[dict(item,preview=maps(item["id"],112)["texture"]) for item in catalog()]
+    elif op=="surface":
+        from film.surface_library import maps,dress
+        result=maps(q["key"]) if "key" in q else dress(q["doc"],q["actor"])
+    elif op=="mesh":result=mesh(level=q.get("level",0))
     elif op=="blend":result=blend(q)
     elif op=="physics":result=physics(q)
     elif op=="contact":

@@ -218,6 +218,8 @@ def _action(engine,request):
             del result["derived"]
         return result
     if name=="filmAssetCatalog":
+        if request.get("surfaces") is True:
+            return {"surfaces":run_native(dict(operation="surfaceCatalog"))}
         provenance=json.loads((ROOT/"film/asset-provenance.json").read_text())["assets"]
         # Register assets through the existing immutable library catalog.
         resources=[]
@@ -251,6 +253,17 @@ def _action(engine,request):
         if "filmScene" not in doc:raise ValueError("This scene has no native film stage yet.")
         film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
     if name=="filmAddMaterial":
+        if "surface" in request or "actor" in request:
+            from film.surface_library import RECIPES,add
+            if "surface" in request:
+                key=request["surface"]
+                film_scene.req(isinstance(key,str) and key in RECIPES,"Unknown surface.")
+                add(doc["filmScene"],key,run_native(dict(operation="surface",key=key)))
+            else:
+                doc["filmScene"]=run_native(dict(operation="surface",doc=doc,actor=request["actor"]))
+            film_scene.validate(doc["filmScene"],doc["shots"],doc["duration"])
+            saved=engine.action(dict(action="commit",project=project["id"],revision=project["revision"],document=doc))
+            return dict(project=saved["project"],document=doc)
         provenance=json.loads((ROOT/"film/asset-provenance.json").read_text())["assets"]
         scene=doc["filmScene"];assets=scene["filmAssets"];mats=scene["filmMaterials"]
         if any(x["id"]=="fabric030" for x in mats):raise ValueError("Fabric 030 is already in this scene.")

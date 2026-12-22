@@ -55,6 +55,51 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
     l.append(input);surface.append(l);return input;
   };
   const material=labelControl('Material',element('select'));
+  const shelf=element('details');shelf.style.gridColumn='1/-1';
+  shelf.append(element('summary','Surface library · 6 collections'));
+  surface.prepend(shelf);
+  const tabs=element('div'),cards=element('div'),hint=element('p','Select a texture to save an editable copy in this scene.');
+  tabs.style.cssText='display:flex;flex-wrap:wrap;gap:5px;margin:12px 0';
+  cards.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px';
+  shelf.append(tabs,cards,hint);
+  let loading=false,adding=false;
+  async function insertSurface(choice){
+    if(adding)return;
+    adding=true;
+    try{
+      await save();
+      const r=await send({action:'filmAddMaterial',project:project.id,revision:project.revision,...choice});
+      project=r.project;working=r.document;s=working.filmScene;
+      material.replaceChildren(...s.filmMaterials.map(m=>new Option(m.name,m.id)));
+      material.value=s.filmMaterials.at(-1).id;roughState();objectFields();
+      if(current()?.id===project.id)await open(r);
+      hint.textContent=choice.actor?'Matched unassigned surfaces. Original artwork retained.':'Saved '+selected().name+' · choose a set object or character surface to assign it.';
+    }finally{adding=false;}
+  }
+  shelf.ontoggle=async()=>{
+    if(!shelf.open||loading||tabs.childElementCount)return;
+    loading=true;hint.textContent='Preparing local texture previews…';
+    try{
+      const {surfaces}=await send({action:'filmAssetCatalog',surfaces:true});
+      function show(group){
+        for(const t of tabs.children)t.setAttribute('aria-pressed',String(t.textContent===group));
+        cards.replaceChildren();
+        for(const item of surfaces.filter(m=>m.group===group)){
+          const card=button(item.name,()=>insertSurface({surface:item.id}),cards);
+          card.style.cssText='display:grid;padding:6px;white-space:normal;gap:7px;font-size:12px';
+          const img=element('img');img.src=item.preview;img.alt='';
+          img.style.cssText='width:100%;height:80px;object-fit:cover;border-radius:5px';
+          card.prepend(img);
+        }
+        hint.textContent=group+' · Base colour previews. Select to save a copy, then render a frame for the full shader.';
+      }
+      for(const group of new Set(surfaces.map(m=>m.group)))button(group,()=>show(group),tabs);
+      show(surfaces[0].group);
+    }catch(e){hint.textContent=e.message;report(e);}finally{loading=false;}
+  };
+  if(s.stageBinding)for(const actor of working.stage3d.objects.filter(o=>o.rig)){
+    button('Nevaeh · Match surfaces for '+actor.name,()=>insertSurface({actor:actor.id}),shelf);
+  }
   s.filmMaterials.forEach(m=>material.add(new Option(m.name,m.id)));
   const selected=()=>s.filmMaterials.find(m=>m.id===material.value);
   const title=labelControl('Name',element('input'));
@@ -91,7 +136,7 @@ export function mountFilmStage({host,send,record,document:doc,flush,open,current
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),v=>v.toString(16).padStart(2,'0')).join('');
       let a=s.filmAssets.find(v=>v.sha256===hash);
       if(!a){
-        if(s.filmAssets.length>=32)throw Error('The film asset limit is 32.');
+        if(s.filmAssets.length>=96)throw Error('The film asset limit is 96.');
         const data=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(fr.result);fr.onerror=reject;fr.readAsDataURL(f);});
         const image=new Image();image.src=data;await image.decode();
         if(image.width*image.height>20000000)throw Error('Choose a texture below 20 megapixels.');

@@ -59,7 +59,21 @@ def shell(plate, step, height, front, slot):
                 - step * 1.5,
             )
     top = np.maximum(base + 0.68 * bulge, support) + 1.1
+    # Smooth grid stair steps while retaining the authored silhouette.
+    for _ in range(5):
+        pad = np.pad(top, 1, mode="edge")
+        top = np.maximum(
+            support + 1.1,
+            0.5 * top
+            + 0.125 * (pad[:-2, 1:-1] + pad[2:, 1:-1] + pad[1:-1, :-2] + pad[1:-1, 2:]),
+        )
+    # Pigment plates follow the face instead of stacking a second solid cheek.
+    if plate["name"] in ("nose", "mouth", "brow_l", "brow_r", "eye_l", "eye_r"):
+        relief = {"nose": 0.22, "mouth": 0.085}.get(plate["name"], 0.04)
+        top = support + 1.45 + relief * bulge * np.clip(depth / 3.0, 0, 1)
     bottom = top - 1.45 * bulge - 1.2
+    if plate["name"] in ("nose", "mouth", "brow_l", "brow_r", "eye_l", "eye_r"):
+        bottom = top - 1.8
     layer = Image.fromarray(np.where(depth > 0, top, 0).astype("float32")).resize(
         (w + 1, h + 1), Image.Resampling.BILINEAR
     )
@@ -82,6 +96,7 @@ def shell(plate, step, height, front, slot):
                     round(float(z) / height, 6),
                 ]
             )
+            # Native film providers convert from top-left artwork coordinates.
             uv.append([round(i / nx, 6), round(j / ny, 6)])
         return lookup[key]
 
@@ -187,7 +202,17 @@ def reconstruct(character):
                 box = (p["x"], p["y"], p["x"] + p["w"], p["y"] + p["h"])
                 color = backing.crop(box)
                 color.alpha_composite(image)
-                color.putalpha(image.getchannel("A").point(lambda v: min(255, v * 4)))
+                alpha = image.getchannel("A")
+                if p["name"] in ("nose", "mouth"):
+                    # Soft pigment boundaries at the bridge and philtrum.
+                    from PIL import ImageFilter
+
+                    feather = alpha.filter(ImageFilter.MinFilter(5)).filter(
+                        ImageFilter.GaussianBlur(2)
+                    )
+                    color.putalpha(feather)
+                else:
+                    color.putalpha(alpha.point(lambda v: min(255, v * 4)))
                 texture = png(color)
             backing.alpha_composite(
                 Image.open(BytesIO(b64decode(p["art"].split(",")[1]))), (p["x"], p["y"])

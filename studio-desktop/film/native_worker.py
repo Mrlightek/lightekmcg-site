@@ -190,11 +190,20 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
             return {"type":"mask","opacity":{"type":"bitmap","filename":str(ap),"raw":True,"wrap_mode":"clamp"},
                     "nested":{"type":"twosided","material":{"type":"diffuse","reflectance":{"type":"bitmap","filename":str(cp),"wrap_mode":"clamp"}}}}
         repeat=m.get("repeat",1)
-        tex=None
+        tex=None;opacity=None
         if "texture" in m:
             file=out/(m["id"]+"-tinted.png")
-            raw=oiio.ImageBuf(str(assets[m["texture"]])).get_pixels(oiio.FLOAT)[:,:,:3]
-            if raw.shape[0]*raw.shape[1]>20_000_000:raise ValueError("Texture too large")
+            image=oiio.ImageBuf(str(assets[m["texture"]]))
+            if image.spec().width*image.spec().height>20_000_000:raise ValueError("Texture too large")
+            pixels=image.get_pixels(oiio.FLOAT)
+            raw=pixels[:,:,:3]
+            if m.get("plateAlpha") and pixels.shape[2]==4:
+                alpha=pixels[:,:,3:4]
+                raw=raw/np.maximum(alpha,1e-5)
+                mask=out/(m["id"]+"-opacity.png")
+                write_pixels(mask,np.uint8(np.clip(alpha,0,1)*255+.5))
+                opacity={"type":"bitmap","filename":str(mask),"raw":True,"wrap_mode":"clamp",
+                         "to_uv":mi.ScalarTransform3f().scale([repeat,repeat])}
             data=raw if "openPBR" in m else np.clip(raw*np.array(m["color"])[None,None,:],0,1)
             write_pixels(file,(data*255+.5).astype(np.uint8))
             tex={"type":"bitmap","filename":str(file),"wrap_mode":"repeat","to_uv":mi.ScalarTransform3f().scale([repeat,repeat])}
@@ -206,6 +215,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                       sheen=p["fuzz_weight"],spec_trans=p["transmission_weight"])
         if "normalTexture" in m:
             bs={"type":"normalmap","normalmap":bitmap(m["normalTexture"],repeat,True),"bsdf":bs}
+        if opacity is not None:
+            bs={"type":"mask","opacity":opacity,"nested":bs}
         return bs
     base={"type":"scene","integrator":{"type":"path","max_depth":6}}
     env=s["filmEnvironment"]
@@ -278,7 +289,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                     key=prefix+"_"+str(j);names.append(key);style=dict(mat)
                     override=bound.get((o["id"],p.get("material")))
                     if override:
-                        style=materials[override]
+                        style=dict(materials[override],plateAlpha=o["rig"]["materials"][p["material"]].get("traceUnlit",False))
                     elif "material" in p:
                         m=o["rig"]["materials"][p["material"]];style.update(color=m["base"][:3],roughness=max(.03,m["roughness"]),metalness=m["metallic"])
                         from film.character_materials import export_maps
@@ -289,7 +300,10 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                         for source,target in (('normalImage','normalTexture'),('roughImage','roughTexture'),('metalImage','metalTexture')):
                             if source in maps:
                                 aid=key+'_'+target;assets[aid]=Path(maps[source]);style[target]=aid
-                    base[key]=mesh_object(key,v,p["indices"],style,p.get("uv"))
+                    uv=p.get("uv")
+                    if uv and "material" in p and o["rig"]["materials"][p["material"]].get("traceUnlit"):
+                        uv=[[u,1-v] for u,v in uv]
+                    base[key]=mesh_object(key,v,p["indices"],style,uv)
                 dynamic.append((o,names,cloth))
             elif o["kind"]=="mesh":
                 v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,0)

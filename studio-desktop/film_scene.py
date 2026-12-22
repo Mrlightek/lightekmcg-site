@@ -64,7 +64,7 @@ def validate(scene, shots, duration, deep=True):
     req(type(scene) is dict and scene.get("schema")==SCHEMA,"Unsupported film scene.")
     req(scene.get("renderer","mitsuba") in ("mitsuba","cycles-host","cycles"),"Unsupported local render provider.")
     req(scene.get("shot") in {x["id"] for x in shots},"Film stage references an unknown shot.")
-    assets=unique(scene.get("filmAssets"),32,"film asset")
+    assets=unique(scene.get("filmAssets"),96,"film asset")
     if deep:
         for a in assets.values():
             mime,data=decode_asset(a)

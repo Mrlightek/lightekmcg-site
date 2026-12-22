@@ -276,6 +276,15 @@ def browser_test(folder):
         )
         label("Character surface").select_option("0")
         assert label("Film override").input_value() == "pbr_1"
+        page.get_by_text("Surface library · 6 collections").click()
+        page.get_by_role("button", name="Fabrics", exact=True).click()
+        page.get_by_role("button", name="Sea glass madras").click()
+        page.get_by_text("Saved Sea glass madras", exact=False).wait_for(timeout=30000)
+        saved = read()["document"]
+        assert saved["filmScene"]["filmMaterials"][-1]["normalTexture"]
+        mount()
+        label("Material").select_option("v1_sea_glass_madras")
+        assert label("Name").input_value() == "Sea glass madras"
         browser.close()
     print("PASS Native cinema, texture import, assignment and LOM save/reopen")
     return saved

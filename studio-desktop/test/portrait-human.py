@@ -45,6 +45,8 @@ def check_delivery(folder,take,receipt):
     assert {'SkinMaterial','HairGroom','Eye','ExpressionModel','BlinkModel'}<=components
     assert take['lmmiTakes']['dialogue']['accent']=='trinidadElder'
     assert take['lmmiTakes']['dialogue']['cadence']['phrases']>0
+    assert take["lmmiTakes"]["dialogue"]["provider"].startswith("LMMI ")
+    assert take["portraitBrief"]["artistry"]["ratios"]["chin"]>1
     assert any(m['name']=='eye-left-slit' for p in actor['rig']['parts'] for m in p.get('morphs',[]))
     streams=json.loads(subprocess.check_output(['ffprobe','-v','error','-show_streams','-of','json',
                                                 str(folder/'master.mp4')]))['streams']

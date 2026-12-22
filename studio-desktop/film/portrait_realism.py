@@ -30,7 +30,7 @@ def configure(obj,duration,take,overrides):
     rig['materials'][0].update(subsurface=skin['sss_weight'],roughness=skin['roughness'])
     eye=groups['Eye']
     rig['materials'][8].update(baseMap=iris(eye),roughness=.14-.09*eye['wetness'])
-    rig['materials'][12]['base']=[.042,.026,.018,1]
+    rig['materials'][12]['base']=[.042+.24*age**3,.026+.214*age**3,.018+.19*age**3,1]
     direct(obj,duration,take,groups)
 
 

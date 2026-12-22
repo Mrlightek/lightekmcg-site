@@ -128,7 +128,7 @@ def validate(doc):
                 check(seen.get(target)==spec['target'],'Missing or incompatible '+key+' on '+row['id'])
 
 
-def apply(doc,kind,p,node):
+def apply(doc,kind,p,node,*,voice_source=None):
     check(doc.get('format')=='lightek.studio','Select a Studio scene')
     defaults=params(kind,p,partial=True)
     adapter=TYPES[kind]['adapter']
@@ -165,7 +165,13 @@ def apply(doc,kind,p,node):
                     check(take['phones'][-1][1]/take['rate']+cue['start']<=doc['duration'],
                           'Extend the scene to fit the recording')
                 elif cue['accent']!='system' or cue['emotion']!='neutral' or cue['actorId']!='unbound':
-                    take=performance(cue['text'],cue['pace'],cue['f0Hz'],cue['accent'],cue['emotion'])
+                    if voice_source:
+                        take=voice_source(cue)
+                    elif doc.get('portraitBrief') and cue['accent'] in ('trinidadEnglish','trinidadElder'):
+                        from dialogue.lmmi_portrait import render
+                        take=render(cue,doc['portraitBrief'])['dry']
+                    else:
+                        take=performance(cue['text'],cue['pace'],cue['f0Hz'],cue['accent'],cue['emotion'])
                     check(take['phones'][-1][1]/take['rate']+cue['start']<=doc['duration'],
                           'Extend the scene to fit the spoken line')
                 else:

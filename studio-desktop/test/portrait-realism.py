@@ -17,7 +17,7 @@ def check(folder):
     plan=json.loads((folder/'input.json').read_text())
     original=json.loads((folder/'portrait.ltkstudio').read_text())
     brief=plan['portraitBrief']
-    voice=plan['lmmiTakes']['dialogue']
+    voice=plan.get('performanceTake') or plan['lmmiTakes']['dialogue']
     with tempfile.TemporaryDirectory() as tmp:
         out=Path(tmp)
         d,n=compose(brief,out,voice)

@@ -34,8 +34,11 @@ def validate_controls(values):
 def context(ctx):
     doc=ctx['engine'].materialize(ctx['db'],ctx['row'])
     b=doc.get('portraitBrief')
-    check(type(b)==dict and set(b)-{'realism'}=={'name','text','design','context','voice','focal','fictional'}
+    check(type(b)==dict and set(b)-{'realism','artistry','unit'}=={'name','text','design','context','voice','focal','fictional'}
           and b['fictional'] is True,'Supply a fictional portrait brief.')
+    if 'artistry' in b:
+        from film.portrait_landmarks import validate
+        validate(b['artistry'])
     validate_controls(b.get('realism',{}))
     for k,n in [('name',48),('text',180),('context',240)]:
         check(type(b[k])==str and 0<len(b[k].strip())<=n,'Invalid '+k)
@@ -70,6 +73,12 @@ def direct(ctx):
     b=agent['ext']['studio.lightek:portraitBrief']
     scene=dict(format='lightek.studio',duration=16,shots=[dict(id='camera')])
     scene=lmmi.apply(scene,'LMMI.Lens',dict(focal=b['focal']),'lens')
-    scene=lmmi.apply(scene,'LMMI.GlottalPhonationModel',dict(b['voice'],text=b['text'],start=.12),'dialogue')
+    from dialogue.lmmi_portrait import render
+    mixed={}
+    def synthesize(cue):
+        data=render(cue,b)
+        mixed.update(data['mixed'])
+        return data['dry']
+    scene=lmmi.apply(scene,'LMMI.GlottalPhonationModel',dict(b['voice'],text=b['text'],start=.12),'dialogue',voice_source=synthesize)
     lmmi.validate(scene)
-    return dict(lbi=handoff,portraitBrief=b,lmmi=scene['lmmi'],lmmiTakes=scene['lmmiTakes'],focal=scene['shots'][0]['focal'])
+    return dict(performanceTake=mixed,lbi=handoff,portraitBrief=b,lmmi=scene['lmmi'],lmmiTakes=scene['lmmiTakes'],focal=scene['shots'][0]['focal'])

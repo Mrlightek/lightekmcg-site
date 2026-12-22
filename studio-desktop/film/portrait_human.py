@@ -31,6 +31,9 @@ def compose(brief, out, take):
             keys.append(dict(time=.12+(last+end)/(2*take['rate']),value=amount if phone in phones else 0))
             last=end
         exp[shape]=keys+[dict(time=doc['duration'],value=0)]
+    if brief.get('artistry'):
+        from film.portrait_landmarks import fit
+        fit(obj['rig'],brief['artistry'])
     from film.portrait_realism import configure
     configure(obj,doc['duration'],take,brief.get('realism',{}))
     pigment(obj,brief,out)
@@ -47,12 +50,12 @@ def style(doc,brief):
     film['filmLights'].append(dict(id='catch',name='Eye light',position=[-.17,1.69,1.07],
             target=[0,1.54,.15],color=[1,.94,.82],power=.064,size=.14))
     shot=doc['shots'][0]
-    shot.update(focal=brief['focal'],camera3d=dict(azimuth=0,elevation=1,distance=1.23,
+    shot.update(focal=brief['focal'],camera3d=dict(azimuth=-14 if brief.get('artistry') else 0,elevation=1,distance=1.23,
         targetX=0,targetY=1.485,targetZ=.15,travelZ=0,aperture=4))
     obj=doc['stage3d']['objects'][0]
     obj['rotation']=2
     doc['deliveryFrame']='portrait'
-    dress(obj)
+    dress(obj,bool(brief.get("artistry")))
     film['filmObjects']=[p for p in film['filmObjects'] if p['name']=='Back wall']
     next(m for m in film['filmMaterials'] if m['id']=='paint')['color']=[.018,.089,.097]
     return json.loads(json.dumps(doc,allow_nan=False))
@@ -74,7 +77,7 @@ def textiles(plaid,terracotta=False):
         rgb[(abs(r-flower)<1.6)|(r<6)|(abs(abs(u-64)+abs(v-64)-61)<2)]=[222,168,75]
     return png_map(np.clip(rgb+(4*np.cos(x*3.14)+4*np.sin(y*1.57))[...,None],0,255))
 
-def dress(obj):
+def dress(obj,tied=False):
     r=obj['rig']
     mats=r['materials']
     parts=r['parts']
@@ -122,6 +125,20 @@ def dress(obj):
                 uv.append([a*.86+.19*t,t*.53])
         grid(f,81,14)
         add('Fold '+str(layer),3,v,f,uv)
+    if wrapped and tied:
+        # Bias-cut cloth loops gathered into an off-centre madras knot.
+        for layer in range(3):
+            v=[];f=[];uv=[]
+            for a in np.linspace(0,2*np.pi,25):
+                for t in np.linspace(-1,1,13):
+                    width=(1-.62*t*t)*(.024+.002*np.sin(3*a+4*t))
+                    x=width*np.cos(a)
+                    y=.036*t
+                    v.append([-.065+layer*.009+.78*x-.63*y,
+                              .827+layer*.006+.63*x+.78*y,.143-layer*.014+width*np.sin(a)])
+                    uv.append([a*.19,.46*t])
+            grid(f,25,13)
+            add('Madras loop '+str(layer),3,v,f,uv)
     rng=np.random.default_rng(49)
     lashes(r,rng)
 
@@ -202,7 +219,7 @@ def dialogue(take,out):
 
 def produce(source,out):
     brief=source['portraitBrief']
-    doc,frames=compose(brief,out,source['lmmiTakes']['dialogue'])
+    doc,frames=compose(brief,out,source.get('performanceTake') or source['lmmiTakes']['dialogue'])
     doc=style(doc,brief)
     doc['shots'][0]['focal']=source['focal']
     for key in ('lbi','lmmi','lmmiTakes'):doc[key]=source[key]
@@ -212,7 +229,7 @@ def produce(source,out):
     still=native_worker.render(doc,out/'still',2160,3840,12,'still',publish=False)
     (out/'still'/'preview.png').replace(out/'portrait.png')
     shot=doc['shots'][0]
-    shot['camera3d'].update(distance=1.74,targetY=1.522,travelZ=-.055,azimuth=-3)
+    shot['camera3d'].update(distance=1.74,targetY=1.522,travelZ=-.055,azimuth=-10 if brief.get('artistry') else -3)
     doc['deliveryFrame']='landscape'
     validate(doc['filmScene'],doc['shots'],doc['duration'])
     (out/'take.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))

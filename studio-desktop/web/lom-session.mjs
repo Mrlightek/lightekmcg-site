@@ -195,6 +195,16 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     const emotion=field('Delivery',brief.voice.emotion,['neutral','warm','quiet']);
     const pace=field('Words per minute',brief.voice.pace);
     const pitch=field('Pitch (Hz)',brief.voice.f0Hz);
+    const proportions=brief.artistry?field('Face proportions','Artistry',['Artistry','Adult preset']):null;
+    proportions?.setAttribute('aria-label','Face proportions');
+    const voiceInfo=el('p');
+    function describeVoice(){
+      voiceInfo.textContent=brief.unit?.text===text.value.trim()
+        ?'LMMI recorded performance ('+brief.unit.region+'). Cadence affects timing and pitch. The speaker keeps their accent.'
+        :'LMMI vocal tract synthesis. Regional pronunciation is experimental.';
+    }
+    text.addEventListener('input',describeVoice);
+    describeVoice();
     const overrides=el('details');
     overrides.append(el('summary','Skin, hair, eyes and expression'),
       el('p','Leave any field empty to let the portrait preset set it.'));
@@ -225,9 +235,12 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     name.maxLength=48;context.maxLength=240;text.maxLength=180;
     detail.replaceChildren(btn('Back to objects',objects),el('h3','Speaking portrait'),
       el('p','Create a new fictional brief using the adult portrait preset. The current project stays unchanged.'),
-      fields,overrides,btn('Save new portrait brief',async()=>{
+      fields,voiceInfo,overrides,btn('Save new portrait brief',async()=>{
         const {blankProject}=await import('./project.mjs');
+
         const portraitBrief={fictional:true,name:name.value.trim(),context:context.value.trim(),
+          ...(brief.unit?.text===text.value.trim()?{unit:brief.unit}:{}),
+          ...(proportions?.value==='Artistry'?{artistry:brief.artistry}:{}),
           text:text.value.trim(),focal:Number(focal.value),
           design:{face:face.value,age:Number(age.value),complexion:complexion.value,hair:hair.value,wardrobe:wardrobe.value},
           voice:{accent:accent.value,emotion:emotion.value,pace:Number(pace.value),f0Hz:Number(pitch.value)}};

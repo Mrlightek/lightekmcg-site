@@ -26,14 +26,18 @@ def check(root):
             dialog=page.locator('#lom-browser')
             dialog.locator('button').filter(has_text='Studio.Project · revision').last.click()
             dialog.get_by_text('Vary portrait brief',exact=True).click()
+            assert dialog.get_by_label('Face proportions',exact=True).input_value()=='Artistry'
+            assert dialog.get_by_text('LMMI recorded performance',exact=False).is_visible()
             dialog.get_by_label('Character name',exact=True).fill('Amara')
             dialog.get_by_label('Spoken line',exact=True).fill('Good morning.')
+            assert dialog.get_by_text('LMMI vocal tract synthesis',exact=False).is_visible()
             dialog.get_by_text('Skin, hair, eyes and expression',exact=True).click()
             for field,value in [('Melanin','0.68'),('Silver fraction','0.7'),('Eye moisture','0.92'),('Smile','0.55')]:
                 dialog.get_by_label(field,exact=True).fill(value)
             dialog.get_by_text('Save new portrait brief',exact=True).click()
             dialog.get_by_role('heading',name='Amara · Portrait brief').wait_for()
             dialog.get_by_text('Vary portrait brief',exact=True).click()
+            assert dialog.get_by_label('Face proportions',exact=True).input_value()=='Artistry'
             assert dialog.get_by_label('Melanin',exact=True).input_value()=='0.68'
             assert dialog.get_by_label('Smile',exact=True).input_value()=='0.55'
             dialog.locator('button').filter(has_text='Studio.Project · revision').last.click()

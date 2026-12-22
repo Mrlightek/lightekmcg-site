@@ -9,15 +9,22 @@ def seed(name):
     return int.from_bytes(hashlib.sha256(name.encode()).digest()[:4], 'big')
 
 
-def surface():
+def surface(*,procedural=False):
     # A closed quad cage. Preserve the refined connectivity when sculpting each part.
     vertices=[(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),
               (-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]
     faces=[(1,4,3,2),(5,6,7,8),(1,2,6,5),(4,8,7,3),(2,3,7,6),(1,5,8,4)]
-    obj=''.join('v %d %d %d\n'%p for p in vertices)+''.join('f %d %d %d %d\n'%f for f in faces)
-    for level in range(2):
-        stats=mesh(obj.encode(),1)
-        obj=decode_asset(stats.pop('derived'))[1].decode()
+    if procedural:
+        from film.native_ops import native
+        body='8 6 2\n'+''.join('%d %d %d\n'%p for p in vertices)
+        body+=''.join('4 %d %d %d %d\n'%tuple(i-1 for i in f) for f in faces)
+        obj=native('subdivide',body)
+        stats=dict(refinedFaces=96,refinedVertices=98,subdivisionEngine='OpenSubdiv CPU')
+    else:
+        obj=''.join('v %d %d %d\n'%p for p in vertices)+''.join('f %d %d %d %d\n'%f for f in faces)
+        for level in range(2):
+            stats=mesh(obj.encode(),1)
+            obj=decode_asset(stats.pop('derived'))[1].decode()
     points=[]; indices=[]
     for line in obj.splitlines():
         if line.startswith('v '):

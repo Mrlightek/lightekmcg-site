@@ -17,8 +17,8 @@ def compose(brief, out, take):
     with wave.open(str(out/'mix.wav'),'wb') as fp:
         fp.setparams((1,2,RATE,0,'NONE',''))
         fp.writeframes(pcm)
-    film,_=build_set(scene,'cycles-host',out,None)
-    doc=build_shot(scene,[name],[name],0,frames,lines,surface(),film,True)
+    film,_=build_set(scene,'cycles-host',out,None,bench=False)
+    doc=build_shot(scene,[name],[name],0,frames,lines,surface(procedural=True),film,True)
     obj=doc['stage3d']['objects'][0]
     # Fit lips to the same phone boundaries as the recorded PCM.
     exp=obj['filmExpressions']
@@ -56,6 +56,9 @@ def style(doc,brief):
     obj['rotation']=2
     doc['deliveryFrame']='portrait'
     dress(obj,bool(brief.get("artistry")))
+    if brief.get("artistry"):
+        from film.portrait_landmarks import constrain
+        constrain(obj["rig"],brief["artistry"])
     film['filmObjects']=[p for p in film['filmObjects'] if p['name']=='Back wall']
     next(m for m in film['filmMaterials'] if m['id']=='paint')['color']=[.018,.089,.097]
     return json.loads(json.dumps(doc,allow_nan=False))
@@ -223,6 +226,9 @@ def produce(source,out):
     doc=style(doc,brief)
     doc['shots'][0]['focal']=source['focal']
     for key in ('lbi','lmmi','lmmiTakes'):doc[key]=source[key]
+    if 'lpi' in source:
+        doc['lpi']=source['lpi']
+        doc['artistrySource']=source['artistrySource']
     validate(doc['filmScene'],doc['shots'],doc['duration'])
     film_binding.validate(doc)
     (out/'portrait.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))
@@ -237,7 +243,11 @@ def produce(source,out):
     from film.portrait_finish import finish
     receipt=dict(title=doc['title'],portrait=still,performance=clip,voice=source['lmmiTakes']['dialogue']['provider'],
                  handoff=source['lbi']['pack']['id'])
-    return finish(out,out,receipt)
+    result=finish(out,out,receipt)
+    if 'lpi' in source:
+        from lom_lpi import review
+        result['lpi']=review(out,source['lpi'])
+    return result
 
 
 def pigment(obj,brief,out):

@@ -1,0 +1,5647 @@
+{
+ "schema": "lpi.workflow_recipes/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "selectionPolicy": {
+  "id": "lpi.policy.balanced",
+  "hardFilters": [
+   "rights",
+   "locked delivery fields",
+   "hardware admission",
+   "storage",
+   "provider evidence for final jobs"
+  ],
+  "weights": {
+   "fidelity": 4,
+   "identity": 3,
+   "reliability": 2,
+   "time": 1,
+   "memory": 1,
+   "userPreference": 2,
+   "priorOutcome": 1
+  },
+  "unknownValue": 0.5,
+  "confidence": "weight share with evidence",
+  "tieBreak": [
+   "score desc",
+   "verifiedRatio desc",
+   "estPeakMiB asc (unknown last)",
+   "estSeconds asc (unknown last)",
+   "recipe id asc"
+  ],
+  "degradation": "listed, never auto-selected"
+ },
+ "recipes": [
+  {
+   "id": "lpi.recipe.vector_illustration",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Vector illustration",
+   "family": "2D illustration",
+   "media": [
+    "still"
+   ],
+   "dimensionality": [
+    "2d"
+   ],
+   "intent": "Vector illustration for the 2d illustration family, editable and local-first.",
+   "requiredInputs": [
+    "brief",
+    "reference"
+   ],
+   "stages": [
+    {
+     "key": "s00a_intent_bind",
+     "capability": "lpi.cap.intent.bind",
+     "after": [],
+     "state": "concept",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_paint_vector_raster",
+     "capability": "lpi.cap.paint.vector_raster",
+     "after": [
+      "s00a_intent_bind"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_composite_titles",
+     "capability": "lpi.cap.composite.titles",
+     "after": [
+      "s01a_paint_vector_raster"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s02a_composite_titles"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_color_transform"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "png_master deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "mode": "vector",
+    "working": "sRGB",
+    "exportScale": "2"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.png_master"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "paths remain editable"
+   ],
+   "degradedAlternatives": [
+    "raster-only export on request (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.raster_painting",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Raster painting with shading and stipple",
+   "family": "2D illustration",
+   "media": [
+    "still"
+   ],
+   "dimensionality": [
+    "2d"
+   ],
+   "intent": "Raster painting with shading and stipple for the 2d illustration family, editable and local-first.",
+   "requiredInputs": [
+    "brief",
+    "sketch"
+   ],
+   "stages": [
+    {
+     "key": "s00a_intent_bind",
+     "capability": "lpi.cap.intent.bind",
+     "after": [],
+     "state": "concept",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_paint_vector_raster",
+     "capability": "lpi.cap.paint.vector_raster",
+     "after": [
+      "s00a_intent_bind"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s01a_paint_vector_raster"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s02a_composite_passes"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_color_grade"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "tiff_master deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "layers": "lines,flats,shade,stipple",
+    "stippleSeed": "7",
+    "bitDepth": "16"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.tiff_master"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "layers preserved"
+   ],
+   "degradedAlternatives": [
+    "flattened PNG (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.traditional_2d",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Traditional frame animation",
+   "family": "2D animation",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "2d"
+   ],
+   "intent": "Traditional frame animation for the 2d animation family, editable and local-first.",
+   "requiredInputs": [
+    "storyboard",
+    "keyDrawings"
+   ],
+   "stages": [
+    {
+     "key": "s00a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_shot_plan",
+     "capability": "lpi.cap.shot.plan",
+     "after": [
+      "s00a_storyboard_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_paint_vector_raster",
+     "capability": "lpi.cap.paint.vector_raster",
+     "after": [
+      "s01a_shot_plan"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s02a_paint_vector_raster"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s03a_composite_passes"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s04a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s05a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s07a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s06a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s07a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "drawOn": "2",
+    "fps": "24"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "timing matches exposure sheet"
+   ],
+   "degradedAlternatives": [
+    "preview at HD (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.tween_cutout",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Tween and cutout animation",
+   "family": "2D animation",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "2d"
+   ],
+   "intent": "Tween and cutout animation for the 2d animation family, editable and local-first.",
+   "requiredInputs": [
+    "layeredArt",
+    "storyboard"
+   ],
+   "stages": [
+    {
+     "key": "s00a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_body_layer_masks",
+     "capability": "lpi.cap.body.layer_masks",
+     "after": [
+      "s00a_storyboard_build"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_rig_portrait_2_5d",
+     "capability": "lpi.cap.rig.portrait_2_5d",
+     "after": [
+      "s01a_body_layer_masks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_rig_solve",
+     "capability": "lpi.cap.rig.solve",
+     "after": [
+      "s02a_rig_portrait_2_5d"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s03a_rig_solve"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s04a_composite_passes"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "interpolation": "cubic",
+    "pivotReview": "true"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "no gaps at joints"
+   ],
+   "degradedAlternatives": [
+    "stepped keys (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.skeletal_2d",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "2D skeletal character",
+   "family": "2D animation",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "2d"
+   ],
+   "intent": "2D skeletal character for the 2d animation family, editable and local-first.",
+   "requiredInputs": [
+    "layeredArt",
+    "identity"
+   ],
+   "stages": [
+    {
+     "key": "s00a_identity_landmarks",
+     "capability": "lpi.cap.identity.landmarks",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s01a_rig_portrait_2_5d",
+     "capability": "lpi.cap.rig.portrait_2_5d",
+     "after": [
+      "s00a_identity_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_face_morphs",
+     "capability": "lpi.cap.face.morphs",
+     "after": [
+      "s01a_rig_portrait_2_5d"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_body_animate",
+     "capability": "lpi.cap.body.animate",
+     "after": [
+      "s02a_face_morphs"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s03a_body_animate"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s04a_composite_passes"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "bonesMax": "64",
+    "meshDeform": "true"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "identity similarity reviewed"
+   ],
+   "degradedAlternatives": [
+    "no mesh deform (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.multiplane",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Multiplane parallax",
+   "family": "2.5D production",
+   "media": [
+    "motion"
+   ],
+   "dimensionality": [
+    "2.5d"
+   ],
+   "intent": "Multiplane parallax for the 2.5d production family, editable and local-first.",
+   "requiredInputs": [
+    "layers",
+    "storyboard"
+   ],
+   "stages": [
+    {
+     "key": "s00a_camera_plan",
+     "capability": "lpi.cap.camera.plan",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_composite_depth_estimate_artist",
+     "capability": "lpi.cap.composite.depth_estimate_artist",
+     "after": [
+      "s00a_camera_plan"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_composite_multiplane",
+     "capability": "lpi.cap.composite.multiplane",
+     "after": [
+      "s01a_composite_depth_estimate_artist"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s02a_composite_multiplane"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s03a_color_grade"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s04a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s05a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s07a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s06a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s07a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "planes": "5",
+    "maxParallaxPx": "80"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "no exposed holes in layers"
+   ],
+   "degradedAlternatives": [
+    "reduce parallax (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.depth_projection",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Depth-map projection",
+   "family": "2.5D production",
+   "media": [
+    "motion"
+   ],
+   "dimensionality": [
+    "2.5d",
+    "3d"
+   ],
+   "intent": "Depth-map projection for the 2.5d production family, editable and local-first.",
+   "requiredInputs": [
+    "image",
+    "depthMap"
+   ],
+   "stages": [
+    {
+     "key": "s00a_asset_ingest",
+     "capability": "lpi.cap.asset.ingest",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_composite_depth_estimate_artist",
+     "capability": "lpi.cap.composite.depth_estimate_artist",
+     "after": [
+      "s00a_asset_ingest"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_camera_plan",
+     "capability": "lpi.cap.camera.plan",
+     "after": [
+      "s01a_composite_depth_estimate_artist"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_composite_multiplane",
+     "capability": "lpi.cap.composite.multiplane",
+     "after": [
+      "s02a_camera_plan"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_render_realtime_preview",
+     "capability": "lpi.cap.render.realtime_preview",
+     "after": [
+      "s03a_composite_multiplane"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s05a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s04a_render_realtime_preview"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s05a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s07a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s06a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s07a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "maxCameraYawDeg": "8",
+    "depthBasis": "artist_set"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "depth labelled artist estimate"
+   ],
+   "degradedAlternatives": [
+    "flat pan (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.portrait_3d",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "3D portrait still",
+   "family": "3D still images",
+   "media": [
+    "still"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "3D portrait still for the 3d still images family, editable and local-first.",
+   "requiredInputs": [
+    "identity",
+    "brief"
+   ],
+   "stages": [
+    {
+     "key": "s00a_identity_landmarks",
+     "capability": "lpi.cap.identity.landmarks",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s01a_identity_measure_ratios",
+     "capability": "lpi.cap.identity.measure_ratios",
+     "after": [
+      "s00a_identity_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s02a_anatomy_fit_landmarks",
+     "capability": "lpi.cap.anatomy.fit_landmarks",
+     "after": [
+      "s01a_identity_measure_ratios"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_material_author",
+     "capability": "lpi.cap.material.author",
+     "after": [
+      "s02a_anatomy_fit_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03b_groom_generate",
+     "capability": "lpi.cap.groom.generate",
+     "after": [
+      "s02a_anatomy_fit_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03c_wardrobe_build",
+     "capability": "lpi.cap.wardrobe.build",
+     "after": [
+      "s02a_anatomy_fit_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s03a_material_author",
+      "s03b_groom_generate",
+      "s03c_wardrobe_build"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s04a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s06a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s05a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s07a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s06a_render_denoise"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s07a_color_transform"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s08a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s10a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s09a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s11a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s10a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "vertical4k_png deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "focal_mm": "85",
+    "f_stop": "2.0",
+    "tilePx": "256"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.vertical4k_png"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "clay-render planes distinct"
+   ],
+   "degradedAlternatives": [
+    "lower sample preview only (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.product_3d",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "3D product still",
+   "family": "3D still images",
+   "media": [
+    "still"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "3D product still for the 3d still images family, editable and local-first.",
+   "requiredInputs": [
+    "cad",
+    "brief"
+   ],
+   "stages": [
+    {
+     "key": "s00a_prop_construct",
+     "capability": "lpi.cap.prop.construct",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_material_author",
+     "capability": "lpi.cap.material.author",
+     "after": [
+      "s00a_prop_construct"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s01a_material_author"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s02a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s04a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s03a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s05a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s04a_render_denoise"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_color_transform"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_png deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "turntable": "false",
+    "focal_mm": "100"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_png"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "dimensions match source CAD"
+   ],
+   "degradedAlternatives": [
+    "Full HD preview (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.architecture_3d",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Architecture and environment still",
+   "family": "3D still images",
+   "media": [
+    "still"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Architecture and environment still for the 3d still images family, editable and local-first.",
+   "requiredInputs": [
+    "plan",
+    "brief"
+   ],
+   "stages": [
+    {
+     "key": "s00a_set_construct",
+     "capability": "lpi.cap.set.construct",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_environment_generate",
+     "capability": "lpi.cap.environment.generate",
+     "after": [
+      "s00a_set_construct"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s01a_environment_generate"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_camera_plan",
+     "capability": "lpi.cap.camera.plan",
+     "after": [
+      "s02a_light_rig"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s03a_camera_plan"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s05a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s04a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s06a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s05a_render_denoise"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s06a_color_transform"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s07a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s09a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s08a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s09a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_png deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "cameraHeight_m": "1.6",
+    "verticalCorrection": "true"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_png"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "scale checked against plan"
+   ],
+   "degradedAlternatives": [
+    "fewer volumes (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.character_performance",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "3D character performance",
+   "family": "3D animation",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "3D character performance for the 3d animation family, editable and local-first.",
+   "requiredInputs": [
+    "identity",
+    "audio",
+    "storyboard"
+   ],
+   "stages": [
+    {
+     "key": "s00a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_rig_build_3d",
+     "capability": "lpi.cap.rig.build_3d",
+     "after": [
+      "s00a_storyboard_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_face_dialogue_anim",
+     "capability": "lpi.cap.face.dialogue_anim",
+     "after": [
+      "s01a_rig_build_3d"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02b_body_animate",
+     "capability": "lpi.cap.body.animate",
+     "after": [
+      "s01a_rig_build_3d"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_camera_plan",
+     "capability": "lpi.cap.camera.plan",
+     "after": [
+      "s02a_face_dialogue_anim",
+      "s02b_body_animate"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s03a_camera_plan"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s04a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s06a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s05a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s07a_qa_frame_verify",
+     "capability": "lpi.cap.qa.frame_verify",
+     "after": [
+      "s06a_render_denoise"
+     ],
+     "state": "quality_review",
+     "gates": [
+      "lpi.std.temporal_integrity"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s07a_qa_frame_verify"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s08a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s09a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s11a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s10a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s12a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s11a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "fps": "24",
+    "checkpointEveryFrames": "1"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "foot slide and joint limits pass"
+   ],
+   "degradedAlternatives": [
+    "draft quality labelled draft (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.procedural_motion",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Skeletal and procedural motion",
+   "family": "3D animation",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Skeletal and procedural motion for the 3d animation family, editable and local-first.",
+   "requiredInputs": [
+    "rig",
+    "brief"
+   ],
+   "stages": [
+    {
+     "key": "s00a_rig_solve",
+     "capability": "lpi.cap.rig.solve",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_body_animate",
+     "capability": "lpi.cap.body.animate",
+     "after": [
+      "s00a_rig_solve"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_procedural_secondary",
+     "capability": "lpi.cap.procedural.secondary",
+     "after": [
+      "s01a_body_animate"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_physics_cloth",
+     "capability": "lpi.cap.physics.cloth",
+     "after": [
+      "s02a_procedural_secondary"
+     ],
+     "state": "simulation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s03a_physics_cloth"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s05a_qa_frame_verify",
+     "capability": "lpi.cap.qa.frame_verify",
+     "after": [
+      "s04a_render_cycles_host"
+     ],
+     "state": "quality_review",
+     "gates": [
+      "lpi.std.temporal_integrity"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s05a_qa_frame_verify"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s06a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s07a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s09a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s08a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s09a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "hd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "seed": "318",
+    "substeps": "4"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.hd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "same revision and seed reproduce hashes"
+   ],
+   "degradedAlternatives": [
+    "no cloth simulation (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.photoreal_human",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Photoreal human construction",
+   "family": "Photorealistic humans",
+   "media": [
+    "still",
+    "video"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Photoreal human construction for the photorealistic humans family, editable and local-first.",
+   "requiredInputs": [
+    "referencePhotos",
+    "consent",
+    "identity"
+   ],
+   "stages": [
+    {
+     "key": "s00a_rights_lineage",
+     "capability": "lpi.cap.rights.lineage",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_identity_landmarks",
+     "capability": "lpi.cap.identity.landmarks",
+     "after": [
+      "s00a_rights_lineage"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s02a_identity_measure_ratios",
+     "capability": "lpi.cap.identity.measure_ratios",
+     "after": [
+      "s01a_identity_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s03a_identity_correspond",
+     "capability": "lpi.cap.identity.correspond",
+     "after": [
+      "s02a_identity_measure_ratios"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s04a_anatomy_topology_transfer",
+     "capability": "lpi.cap.anatomy.topology_transfer",
+     "after": [
+      "s03a_identity_correspond"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_anatomy_subdivide",
+     "capability": "lpi.cap.anatomy.subdivide",
+     "after": [
+      "s04a_anatomy_topology_transfer"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_texture_unwrap",
+     "capability": "lpi.cap.texture.unwrap",
+     "after": [
+      "s05a_anatomy_subdivide"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_material_reference_pigment",
+     "capability": "lpi.cap.material.reference_pigment",
+     "after": [
+      "s06a_texture_unwrap"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07b_groom_generate",
+     "capability": "lpi.cap.groom.generate",
+     "after": [
+      "s06a_texture_unwrap"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_light_reference_check",
+     "capability": "lpi.cap.light.reference_check",
+     "after": [
+      "s07a_material_reference_pigment",
+      "s07b_groom_generate"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s08a_light_reference_check"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s09a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s11a_identity_similarity",
+     "capability": "lpi.cap.identity.similarity",
+     "after": [
+      "s10a_render_cycles_host"
+     ],
+     "state": "asset_creation",
+     "gates": [
+      "lpi.std.identity_consistency"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s12a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s11a_identity_similarity"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s13a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s12a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s14a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s13a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s15a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s14a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_png deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "styleProfile": "photoreal",
+    "bounces_transmission": "8",
+    "age_source": "brief"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_png"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "age and pigmentation reviewed by person"
+   ],
+   "degradedAlternatives": [
+    "report photorealism as not met (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.stylized_character",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Stylized cartoon, anime, chibi, cinematic",
+   "family": "Stylized characters",
+   "media": [
+    "still",
+    "animation"
+   ],
+   "dimensionality": [
+    "2d",
+    "3d"
+   ],
+   "intent": "Stylized cartoon, anime, chibi, cinematic for the stylized characters family, editable and local-first.",
+   "requiredInputs": [
+    "identity",
+    "styleProfile"
+   ],
+   "stages": [
+    {
+     "key": "s00a_identity_landmarks",
+     "capability": "lpi.cap.identity.landmarks",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s01a_identity_interpret",
+     "capability": "lpi.cap.identity.interpret",
+     "after": [
+      "s00a_identity_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s02a_character_develop",
+     "capability": "lpi.cap.character.develop",
+     "after": [
+      "s01a_identity_interpret"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_character_modular_build",
+     "capability": "lpi.cap.character.modular_build",
+     "after": [
+      "s02a_character_develop"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_material_author",
+     "capability": "lpi.cap.material.author",
+     "after": [
+      "s03a_character_modular_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_rig_build_3d",
+     "capability": "lpi.cap.rig.build_3d",
+     "after": [
+      "s04a_material_author"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s05a_rig_build_3d"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s06a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s08a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s07a_render_cycles_host"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s08a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s10a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s09a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s11a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s10a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_png deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "styleProfile": "chibi_caricature/cinematic_stylized/anime/cartoon",
+    "note": "anime requires a new StyleProfile"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_png"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "identity cues survive stylization"
+   ],
+   "degradedAlternatives": [
+    "turntable preview (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.motion_titles",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Titles, typography and logos",
+   "family": "Motion graphics",
+   "media": [
+    "motion"
+   ],
+   "dimensionality": [
+    "2d"
+   ],
+   "intent": "Titles, typography and logos for the motion graphics family, editable and local-first.",
+   "requiredInputs": [
+    "copy",
+    "logo"
+   ],
+   "stages": [
+    {
+     "key": "s00a_intent_bind",
+     "capability": "lpi.cap.intent.bind",
+     "after": [],
+     "state": "concept",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_composite_titles",
+     "capability": "lpi.cap.composite.titles",
+     "after": [
+      "s00a_intent_bind"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s01a_composite_titles"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s02a_composite_passes"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_prores4444 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "alpha": "straight",
+    "safeInset": "0.05"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_prores4444"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "spelling checked by person"
+   ],
+   "degradedAlternatives": [
+    "static title card (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.broadcast_package",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Broadcast graphics package",
+   "family": "Motion graphics",
+   "media": [
+    "motion"
+   ],
+   "dimensionality": [
+    "2d",
+    "3d"
+   ],
+   "intent": "Broadcast graphics package for the motion graphics family, editable and local-first.",
+   "requiredInputs": [
+    "brandKit",
+    "copy"
+   ],
+   "stages": [
+    {
+     "key": "s00a_composite_titles",
+     "capability": "lpi.cap.composite.titles",
+     "after": [],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s00a_composite_titles"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_music_score",
+     "capability": "lpi.cap.music.score",
+     "after": [
+      "s01a_composite_passes"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s02a_music_score"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_prores4444 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "bumpers": "3",
+    "lowerThirds": "4"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_prores4444"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "consistent brand across items"
+   ],
+   "degradedAlternatives": [
+    "no 3D elements (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.particles_fx",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Particle and destruction effects",
+   "family": "Visual effects",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Particle and destruction effects for the visual effects family, editable and local-first.",
+   "requiredInputs": [
+    "plate",
+    "brief"
+   ],
+   "stages": [
+    {
+     "key": "s00a_camera_track",
+     "capability": "lpi.cap.camera.track",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_vfx_particles",
+     "capability": "lpi.cap.vfx.particles",
+     "after": [
+      "s00a_camera_track"
+     ],
+     "state": "simulation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_vfx_destruction",
+     "capability": "lpi.cap.vfx.destruction",
+     "after": [
+      "s01a_vfx_particles"
+     ],
+     "state": "simulation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s02a_vfx_destruction"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s04a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s03a_render_cycles_host"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s04a_composite_passes"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "seed": "11",
+    "cacheVersioned": "true"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "no penetration visible in review"
+   ],
+   "degradedAlternatives": [
+    "2D sprites (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.fluid_fx",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Smoke, fire and water",
+   "family": "Visual effects",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Smoke, fire and water for the visual effects family, editable and local-first.",
+   "requiredInputs": [
+    "plate",
+    "domain"
+   ],
+   "stages": [
+    {
+     "key": "s00a_vfx_fluid",
+     "capability": "lpi.cap.vfx.fluid",
+     "after": [],
+     "state": "simulation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_volume_store",
+     "capability": "lpi.cap.volume.store",
+     "after": [
+      "s00a_vfx_fluid"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s01a_volume_store"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s02a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s04a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s03a_render_cycles_host"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s04a_composite_passes"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "voxelSize_m": "0.05",
+    "cacheBudgetGiB": "20"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "cache fits storage budget"
+   ],
+   "degradedAlternatives": [
+    "coarser voxels as named variant (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.virtual_production",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Virtual camera and digital set",
+   "family": "Virtual production",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "3d",
+    "live_action"
+   ],
+   "intent": "Virtual camera and digital set for the virtual production family, editable and local-first.",
+   "requiredInputs": [
+    "footage",
+    "setPlan"
+   ],
+   "stages": [
+    {
+     "key": "s00a_set_construct",
+     "capability": "lpi.cap.set.construct",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_camera_track",
+     "capability": "lpi.cap.camera.track",
+     "after": [
+      "s00a_set_construct"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_camera_plan",
+     "capability": "lpi.cap.camera.plan",
+     "after": [
+      "s01a_camera_track"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_composite_key_mask",
+     "capability": "lpi.cap.composite.key_mask",
+     "after": [
+      "s02a_camera_plan"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s03a_composite_key_mask"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s05a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s04a_render_cycles_host"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s05a_composite_passes"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s06a_color_grade"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s07a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s08a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s10a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s09a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s11a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s10a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "trackReprojectionPx": "1.0"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "reprojection error within limit"
+   ],
+   "degradedAlternatives": [
+    "locked camera (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.cinematography_previz",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Lens, blocking and camera moves",
+   "family": "Cinematography",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Lens, blocking and camera moves for the cinematography family, editable and local-first.",
+   "requiredInputs": [
+    "script",
+    "set"
+   ],
+   "stages": [
+    {
+     "key": "s00a_screenplay_interpret",
+     "capability": "lpi.cap.screenplay.interpret",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [
+      "s00a_screenplay_interpret"
+     ],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_shot_plan",
+     "capability": "lpi.cap.shot.plan",
+     "after": [
+      "s01a_storyboard_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_camera_plan",
+     "capability": "lpi.cap.camera.plan",
+     "after": [
+      "s02a_shot_plan"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_continuity_check",
+     "capability": "lpi.cap.continuity.check",
+     "after": [
+      "s03a_camera_plan"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_render_realtime_preview",
+     "capability": "lpi.cap.render.realtime_preview",
+     "after": [
+      "s04a_continuity_check"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s06a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s05a_render_realtime_preview"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s06a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s07a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s09a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s08a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s09a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "hd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "lenses": "24,35,50,85",
+    "axisSide": "1"
+   },
+   "renderProfile": "lpi.render.preview",
+   "deliveryProfiles": [
+    "lpi.delivery.hd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "180 degree axis respected"
+   ],
+   "degradedAlternatives": [
+    "static storyboard (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.lighting_study",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Physical, studio and atmospheric lighting",
+   "family": "Lighting",
+   "media": [
+    "still"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "Physical, studio and atmospheric lighting for the lighting family, editable and local-first.",
+   "requiredInputs": [
+    "scene",
+    "brief"
+   ],
+   "stages": [
+    {
+     "key": "s00a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_light_reference_check",
+     "capability": "lpi.cap.light.reference_check",
+     "after": [
+      "s00a_light_rig"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s01a_light_reference_check"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s03a_experiment_compare",
+     "capability": "lpi.cap.experiment.compare",
+     "after": [
+      "s02a_render_cycles_host"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_experiment_compare"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "tiff_master deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "variants": "3",
+    "key_fill_ratio": "3.2"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.tiff_master"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "one key direction across materials"
+   ],
+   "degradedAlternatives": [
+    "two variants (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.compositing_passes",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Passes, masks, keying, depth, relight",
+   "family": "Compositing",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "2d",
+    "2.5d",
+    "3d",
+    "live_action"
+   ],
+   "intent": "Passes, masks, keying, depth, relight for the compositing family, editable and local-first.",
+   "requiredInputs": [
+    "plates",
+    "passes"
+   ],
+   "stages": [
+    {
+     "key": "s00a_asset_hash_verify",
+     "capability": "lpi.cap.asset.hash_verify",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_composite_key_mask",
+     "capability": "lpi.cap.composite.key_mask",
+     "after": [
+      "s00a_asset_hash_verify"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s01a_composite_key_mask"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s02a_composite_passes"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_frame_verify",
+     "capability": "lpi.cap.qa.frame_verify",
+     "after": [
+      "s03a_color_grade"
+     ],
+     "state": "quality_review",
+     "gates": [
+      "lpi.std.temporal_integrity"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s04a_qa_frame_verify"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s05a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s07a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s06a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s07a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "exr_sequence deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "layers": "beauty,depth,normal,albedo,crypto"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.exr_sequence"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "premultiplication consistent"
+   ],
+   "degradedAlternatives": [
+    "no relight (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.dialogue",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Dialogue production",
+   "family": "Audio production",
+   "media": [
+    "audio"
+   ],
+   "dimensionality": [
+    "audio"
+   ],
+   "intent": "Dialogue production for the audio production family, editable and local-first.",
+   "requiredInputs": [
+    "script",
+    "rights"
+   ],
+   "stages": [
+    {
+     "key": "s00a_dialogue_script_authorize",
+     "capability": "lpi.cap.dialogue.script_authorize",
+     "after": [],
+     "state": "audio",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_voice_synthesize",
+     "capability": "lpi.cap.voice.synthesize",
+     "after": [
+      "s00a_dialogue_script_authorize"
+     ],
+     "state": "audio",
+     "gates": [
+      "lpi.std.speech_intelligibility"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_dialogue_dialect_review",
+     "capability": "lpi.cap.dialogue.dialect_review",
+     "after": [
+      "s01a_voice_synthesize"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_voice_restore",
+     "capability": "lpi.cap.voice.restore",
+     "after": [
+      "s02a_dialogue_dialect_review"
+     ],
+     "state": "audio",
+     "gates": [
+      "lpi.std.speech_intelligibility"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_music_mix",
+     "capability": "lpi.cap.music.mix",
+     "after": [
+      "s03a_voice_restore"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s04a_music_mix"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s05a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s07a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s06a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s07a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "wav_master deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "sampleRate": "48000",
+    "bitDepth": "24",
+    "accentClaim": "requested"
+   },
+   "renderProfile": null,
+   "deliveryProfiles": [
+    "lpi.delivery.wav_master"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "words match approved script"
+   ],
+   "degradedAlternatives": [
+    "record a performer (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.foley_ambience",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Foley and ambience",
+   "family": "Audio production",
+   "media": [
+    "audio"
+   ],
+   "dimensionality": [
+    "audio"
+   ],
+   "intent": "Foley and ambience for the audio production family, editable and local-first.",
+   "requiredInputs": [
+    "cueSheet"
+   ],
+   "stages": [
+    {
+     "key": "s00a_sound_design",
+     "capability": "lpi.cap.sound.design",
+     "after": [],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_sound_spatialize",
+     "capability": "lpi.cap.sound.spatialize",
+     "after": [
+      "s00a_sound_design"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_music_mix",
+     "capability": "lpi.cap.music.mix",
+     "after": [
+      "s01a_sound_spatialize"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s02a_music_mix"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s03a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s05a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s04a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s05a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "wav_master deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "sampleRate": "48000",
+    "stems": "foley,ambience"
+   },
+   "renderProfile": null,
+   "deliveryProfiles": [
+    "lpi.delivery.wav_master"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "sync to picture within one frame"
+   ],
+   "degradedAlternatives": [
+    "stereo instead of spatial (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.score_spatial",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Music and spatial mix",
+   "family": "Audio production",
+   "media": [
+    "audio"
+   ],
+   "dimensionality": [
+    "audio"
+   ],
+   "intent": "Music and spatial mix for the audio production family, editable and local-first.",
+   "requiredInputs": [
+    "brief",
+    "cueSheet"
+   ],
+   "stages": [
+    {
+     "key": "s00a_music_score",
+     "capability": "lpi.cap.music.score",
+     "after": [],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_sound_spatialize",
+     "capability": "lpi.cap.sound.spatialize",
+     "after": [
+      "s00a_music_score"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_music_mix",
+     "capability": "lpi.cap.music.mix",
+     "after": [
+      "s01a_sound_spatialize"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s02a_music_mix"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s03a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s05a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s04a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s05a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "wav_master deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "target_lufs": "-18",
+    "ceiling_dbfs": "-2"
+   },
+   "renderProfile": null,
+   "deliveryProfiles": [
+    "lpi.delivery.wav_master"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "no clipping"
+   ],
+   "degradedAlternatives": [
+    "stereo (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.editorial_master",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Editing, grading and mastering",
+   "family": "Postproduction",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "2d",
+    "3d",
+    "live_action"
+   ],
+   "intent": "Editing, grading and mastering for the postproduction family, editable and local-first.",
+   "requiredInputs": [
+    "clips",
+    "audio"
+   ],
+   "stages": [
+    {
+     "key": "s00a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s00a_edit_assemble"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_music_mix",
+     "capability": "lpi.cap.music.mix",
+     "after": [
+      "s01a_color_grade"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_edit_caption",
+     "capability": "lpi.cap.edit.caption",
+     "after": [
+      "s02a_music_mix"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_edit_caption"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_h265 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "cut": "locked_before_grade"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_h265"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "captions reviewed"
+   ],
+   "degradedAlternatives": [
+    "Full HD as separate named deliverable (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.restoration",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Media restoration",
+   "family": "Postproduction",
+   "media": [
+    "video",
+    "audio"
+   ],
+   "dimensionality": [
+    "live_action"
+   ],
+   "intent": "Media restoration for the postproduction family, editable and local-first.",
+   "requiredInputs": [
+    "sourceMedia",
+    "rights"
+   ],
+   "stages": [
+    {
+     "key": "s00a_rights_lineage",
+     "capability": "lpi.cap.rights.lineage",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_asset_hash_verify",
+     "capability": "lpi.cap.asset.hash_verify",
+     "after": [
+      "s00a_rights_lineage"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_edit_restore_media",
+     "capability": "lpi.cap.edit.restore_media",
+     "after": [
+      "s01a_asset_hash_verify"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_voice_restore",
+     "capability": "lpi.cap.voice.restore",
+     "after": [
+      "s02a_edit_restore_media"
+     ],
+     "state": "audio",
+     "gates": [
+      "lpi.std.speech_intelligibility"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s03a_voice_restore"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_experiment_compare",
+     "capability": "lpi.cap.experiment.compare",
+     "after": [
+      "s04a_color_grade"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_experiment_compare"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_prores422 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "preserveOriginal": "true"
+   },
+   "renderProfile": "lpi.render.sequence_2d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_prores422"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "original untouched; before-after reviewed"
+   ],
+   "degradedAlternatives": [
+    "leave damage visible (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.episodic",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Episode with continuity",
+   "family": "Episodic production",
+   "media": [
+    "animation"
+   ],
+   "dimensionality": [
+    "2d",
+    "2.5d",
+    "3d"
+   ],
+   "intent": "Episode with continuity for the episodic production family, editable and local-first.",
+   "requiredInputs": [
+    "seriesBible",
+    "script"
+   ],
+   "stages": [
+    {
+     "key": "s00a_screenplay_interpret",
+     "capability": "lpi.cap.screenplay.interpret",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_episode_manage",
+     "capability": "lpi.cap.episode.manage",
+     "after": [
+      "s00a_screenplay_interpret"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [
+      "s01a_episode_manage"
+     ],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_continuity_check",
+     "capability": "lpi.cap.continuity.check",
+     "after": [
+      "s02a_storyboard_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_shot_plan",
+     "capability": "lpi.cap.shot.plan",
+     "after": [
+      "s03a_continuity_check"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_schedule_plan",
+     "capability": "lpi.cap.schedule.plan",
+     "after": [
+      "s04a_shot_plan"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s05a_schedule_plan"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s07a_qa_frame_verify",
+     "capability": "lpi.cap.qa.frame_verify",
+     "after": [
+      "s06a_render_cycles_host"
+     ],
+     "state": "quality_review",
+     "gates": [
+      "lpi.std.temporal_integrity"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s07a_qa_frame_verify"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s08a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s09a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s11a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s10a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s12a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s11a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "recurringSetReuse": "true"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "recurring identity drift reviewed per shot"
+   ],
+   "degradedAlternatives": [
+    "defer effects shots (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.hybrid_shot",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "2D, 2.5D, 3D and live action in one shot",
+   "family": "Hybrid production",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "2d",
+    "2.5d",
+    "3d",
+    "live_action"
+   ],
+   "intent": "2D, 2.5D, 3D and live action in one shot for the hybrid production family, editable and local-first.",
+   "requiredInputs": [
+    "footage",
+    "art",
+    "models",
+    "storyboard"
+   ],
+   "stages": [
+    {
+     "key": "s00a_camera_track",
+     "capability": "lpi.cap.camera.track",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_composite_key_mask",
+     "capability": "lpi.cap.composite.key_mask",
+     "after": [
+      "s00a_camera_track"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01b_composite_multiplane",
+     "capability": "lpi.cap.composite.multiplane",
+     "after": [
+      "s00a_camera_track"
+     ],
+     "state": "compositing",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01c_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s00a_camera_track"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s02a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s01a_composite_key_mask",
+      "s01b_composite_multiplane",
+      "s01c_render_cycles_host"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_composite_passes",
+     "capability": "lpi.cap.composite.passes",
+     "after": [
+      "s02a_color_transform"
+     ],
+     "state": "compositing",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_color_grade",
+     "capability": "lpi.cap.color.grade",
+     "after": [
+      "s03a_composite_passes"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s04a_color_grade"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s05a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s06a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s08a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s07a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s08a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_h265 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "sharedCamera": "true",
+    "working": "ACEScg"
+   },
+   "renderProfile": "lpi.render.sequence_3d",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_h265"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "matching perspective, grain and light"
+   ],
+   "degradedAlternatives": [
+    "locked camera (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.interactive_scene",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Real-time branching scene",
+   "family": "Interactive production",
+   "media": [
+    "interactive"
+   ],
+   "dimensionality": [
+    "2.5d",
+    "3d"
+   ],
+   "intent": "Real-time branching scene for the interactive production family, editable and local-first.",
+   "requiredInputs": [
+    "storyboard",
+    "choices",
+    "assets"
+   ],
+   "stages": [
+    {
+     "key": "s00a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s01a_interactive_branch",
+     "capability": "lpi.cap.interactive.branch",
+     "after": [
+      "s00a_storyboard_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_rig_solve",
+     "capability": "lpi.cap.rig.solve",
+     "after": [
+      "s01a_interactive_branch"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_render_realtime_preview",
+     "capability": "lpi.cap.render.realtime_preview",
+     "after": [
+      "s02a_rig_solve"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_render_realtime_preview"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    }
+   ],
+   "outputs": [
+    "interactive_web deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "maxBranches": "8",
+    "targetFps": "30"
+   },
+   "renderProfile": "lpi.render.preview",
+   "deliveryProfiles": [
+    "lpi.delivery.interactive_web"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "every branch reachable and terminates"
+   ],
+   "degradedAlternatives": [
+    "video per branch (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.publish_tv_cinema",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Television and cinema delivery",
+   "family": "Publishing",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "2d",
+    "3d",
+    "live_action"
+   ],
+   "intent": "Television and cinema delivery for the publishing family, editable and local-first.",
+   "requiredInputs": [
+    "approvedMaster",
+    "rights"
+   ],
+   "stages": [
+    {
+     "key": "s00a_rights_lineage",
+     "capability": "lpi.cap.rights.lineage",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s00a_rights_lineage"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_music_mix",
+     "capability": "lpi.cap.music.mix",
+     "after": [
+      "s01a_color_transform"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_edit_caption",
+     "capability": "lpi.cap.edit.caption",
+     "after": [
+      "s02a_music_mix"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_edit_caption"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s07a_master_validate"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s09a_publish_release",
+     "capability": "lpi.cap.publish.release",
+     "after": [
+      "s08a_review_human"
+     ],
+     "state": "publication",
+     "gates": [],
+     "onFail": "block"
+    }
+   ],
+   "outputs": [
+    "dci4k_prores deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "loudness": "per_broadcaster_spec",
+    "dcp": "not_provided"
+   },
+   "renderProfile": null,
+   "deliveryProfiles": [
+    "lpi.delivery.dci4k_prores"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "broadcaster spec attached"
+   ],
+   "degradedAlternatives": [
+    "ProRes mezzanine without DCP (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.publish_social",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Streaming, social and advertising",
+   "family": "Publishing",
+   "media": [
+    "video"
+   ],
+   "dimensionality": [
+    "2d",
+    "3d",
+    "live_action"
+   ],
+   "intent": "Streaming, social and advertising for the publishing family, editable and local-first.",
+   "requiredInputs": [
+    "approvedMaster",
+    "rights"
+   ],
+   "stages": [
+    {
+     "key": "s00a_rights_lineage",
+     "capability": "lpi.cap.rights.lineage",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s00a_rights_lineage"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_edit_caption",
+     "capability": "lpi.cap.edit.caption",
+     "after": [
+      "s01a_edit_assemble"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s02a_edit_caption"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s03a_color_transform"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s04a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s05a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s06a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s07a_master_validate"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s09a_publish_release",
+     "capability": "lpi.cap.publish.release",
+     "after": [
+      "s08a_review_human"
+     ],
+     "state": "publication",
+     "gates": [],
+     "onFail": "block"
+    }
+   ],
+   "outputs": [
+    "vertical_fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "reframeReview": "true",
+    "duration_s_max": "60"
+   },
+   "renderProfile": null,
+   "deliveryProfiles": [
+    "lpi.delivery.vertical_fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "reframe approved; captions inside safe area"
+   ],
+   "degradedAlternatives": [
+    "letterbox (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.uhd4k_video",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "UHD 4K video with audio, color, encode, validation",
+   "family": "Publishing",
+   "media": [
+    "video",
+    "audio"
+   ],
+   "dimensionality": [
+    "3d"
+   ],
+   "intent": "UHD 4K video with audio, color, encode, validation for the publishing family, editable and local-first.",
+   "requiredInputs": [
+    "identity",
+    "script",
+    "rights",
+    "storyboard"
+   ],
+   "stages": [
+    {
+     "key": "s00a_dialogue_script_authorize",
+     "capability": "lpi.cap.dialogue.script_authorize",
+     "after": [],
+     "state": "audio",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_resource_admit",
+     "capability": "lpi.cap.resource.admit",
+     "after": [
+      "s00a_dialogue_script_authorize"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s02a_storyboard_build",
+     "capability": "lpi.cap.storyboard.build",
+     "after": [
+      "s01a_resource_admit"
+     ],
+     "state": "preproduction",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s03a_voice_synthesize",
+     "capability": "lpi.cap.voice.synthesize",
+     "after": [
+      "s02a_storyboard_build"
+     ],
+     "state": "audio",
+     "gates": [
+      "lpi.std.speech_intelligibility"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s04a_face_dialogue_anim",
+     "capability": "lpi.cap.face.dialogue_anim",
+     "after": [
+      "s03a_voice_synthesize"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s05a_body_animate",
+     "capability": "lpi.cap.body.animate",
+     "after": [
+      "s04a_face_dialogue_anim"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s06a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s05a_body_animate"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s06a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s08a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s07a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s09a_qa_frame_verify",
+     "capability": "lpi.cap.qa.frame_verify",
+     "after": [
+      "s08a_render_denoise"
+     ],
+     "state": "quality_review",
+     "gates": [
+      "lpi.std.temporal_integrity"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_color_transform",
+     "capability": "lpi.cap.color.transform",
+     "after": [
+      "s09a_qa_frame_verify"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s11a_music_mix",
+     "capability": "lpi.cap.music.mix",
+     "after": [
+      "s10a_color_transform"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s12a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s11a_music_mix"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s13a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s12a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s14a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s13a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s15a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s14a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s16a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s15a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "uhd_h265 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "width": "3840",
+    "height": "2160",
+    "fps": "24/1",
+    "working": "ACEScg",
+    "display": "Rec.709",
+    "videoCodec": "hevc",
+    "bitDepth": "10",
+    "chroma": "yuv420",
+    "audio": "aac 48000 stereo 256k",
+    "targetLufs": "-16",
+    "truePeak_dbtp": "-1",
+    "frameIntermediate": "exr multilayer half"
+   },
+   "renderProfile": "lpi.render.uhd4k_cpu",
+   "deliveryProfiles": [
+    "lpi.delivery.uhd_h265"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "all frames hash verified; A/V offset within one frame"
+   ],
+   "degradedAlternatives": [
+    "none: resolution and fps are locked (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.recipe.granny_2_5d_to_3d",
+   "type": "lpi.Recipe",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "title": "Carry a 2.5D character into editable 3D with portrait and speaking clip",
+   "family": "Photorealistic humans",
+   "media": [
+    "still",
+    "video",
+    "audio"
+   ],
+   "dimensionality": [
+    "2.5d",
+    "3d"
+   ],
+   "intent": "Carry a 2.5D character into editable 3D with portrait and speaking clip for the photorealistic humans family, editable and local-first.",
+   "requiredInputs": [
+    "identity2_5d",
+    "styleChoice",
+    "script",
+    "rights"
+   ],
+   "stages": [
+    {
+     "key": "s00a_rights_lineage",
+     "capability": "lpi.cap.rights.lineage",
+     "after": [],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s01a_asset_hash_verify",
+     "capability": "lpi.cap.asset.hash_verify",
+     "after": [
+      "s00a_rights_lineage"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s02a_identity_landmarks",
+     "capability": "lpi.cap.identity.landmarks",
+     "after": [
+      "s01a_asset_hash_verify"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s03a_identity_measure_ratios",
+     "capability": "lpi.cap.identity.measure_ratios",
+     "after": [
+      "s02a_identity_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s04a_identity_correspond",
+     "capability": "lpi.cap.identity.correspond",
+     "after": [
+      "s03a_identity_measure_ratios"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s05a_identity_interpret",
+     "capability": "lpi.cap.identity.interpret",
+     "after": [
+      "s04a_identity_correspond"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "review"
+    },
+    {
+     "key": "s06a_anatomy_fit_landmarks",
+     "capability": "lpi.cap.anatomy.fit_landmarks",
+     "after": [
+      "s05a_identity_interpret"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s07a_anatomy_topology_transfer",
+     "capability": "lpi.cap.anatomy.topology_transfer",
+     "after": [
+      "s06a_anatomy_fit_landmarks"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s08a_texture_unwrap",
+     "capability": "lpi.cap.texture.unwrap",
+     "after": [
+      "s07a_anatomy_topology_transfer"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09a_material_reference_pigment",
+     "capability": "lpi.cap.material.reference_pigment",
+     "after": [
+      "s08a_texture_unwrap"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09b_groom_generate",
+     "capability": "lpi.cap.groom.generate",
+     "after": [
+      "s08a_texture_unwrap"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s09c_wardrobe_build",
+     "capability": "lpi.cap.wardrobe.build",
+     "after": [
+      "s08a_texture_unwrap"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s10a_rig_build_3d",
+     "capability": "lpi.cap.rig.build_3d",
+     "after": [
+      "s09a_material_reference_pigment",
+      "s09b_groom_generate",
+      "s09c_wardrobe_build"
+     ],
+     "state": "asset_creation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s11a_face_morphs",
+     "capability": "lpi.cap.face.morphs",
+     "after": [
+      "s10a_rig_build_3d"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s12a_light_rig",
+     "capability": "lpi.cap.light.rig",
+     "after": [
+      "s11a_face_morphs"
+     ],
+     "state": "lighting",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s13a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s12a_light_rig"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s14a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s13a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s15a_identity_similarity",
+     "capability": "lpi.cap.identity.similarity",
+     "after": [
+      "s14a_render_denoise"
+     ],
+     "state": "asset_creation",
+     "gates": [
+      "lpi.std.identity_consistency"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s16a_dialogue_script_authorize",
+     "capability": "lpi.cap.dialogue.script_authorize",
+     "after": [
+      "s00a_rights_lineage"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "block"
+    },
+    {
+     "key": "s17a_voice_synthesize",
+     "capability": "lpi.cap.voice.synthesize",
+     "after": [
+      "s16a_dialogue_script_authorize"
+     ],
+     "state": "audio",
+     "gates": [
+      "lpi.std.speech_intelligibility"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s18a_dialogue_dialect_review",
+     "capability": "lpi.cap.dialogue.dialect_review",
+     "after": [
+      "s17a_voice_synthesize"
+     ],
+     "state": "audio",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s19a_face_lipsync_timing",
+     "capability": "lpi.cap.face.lipsync_timing",
+     "after": [
+      "s18a_dialogue_dialect_review",
+      "s11a_face_morphs"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s20a_face_dialogue_anim",
+     "capability": "lpi.cap.face.dialogue_anim",
+     "after": [
+      "s19a_face_lipsync_timing"
+     ],
+     "state": "animation",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s21a_render_cycles_host",
+     "capability": "lpi.cap.render.cycles_host",
+     "after": [
+      "s20a_face_dialogue_anim"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s22a_render_denoise",
+     "capability": "lpi.cap.render.denoise",
+     "after": [
+      "s21a_render_cycles_host"
+     ],
+     "state": "rendering",
+     "gates": [
+      "lpi.std.render_artifacts"
+     ],
+     "onFail": "retry"
+    },
+    {
+     "key": "s23a_qa_frame_verify",
+     "capability": "lpi.cap.qa.frame_verify",
+     "after": [
+      "s22a_render_denoise"
+     ],
+     "state": "quality_review",
+     "gates": [
+      "lpi.std.temporal_integrity"
+     ],
+     "onFail": "replan"
+    },
+    {
+     "key": "s24a_edit_assemble",
+     "capability": "lpi.cap.edit.assemble",
+     "after": [
+      "s23a_qa_frame_verify"
+     ],
+     "state": "editorial",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s25a_qa_automated",
+     "capability": "lpi.cap.qa.automated",
+     "after": [
+      "s24a_edit_assemble"
+     ],
+     "state": "quality_review",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s26a_review_human",
+     "capability": "lpi.cap.review.human",
+     "after": [
+      "s25a_qa_automated"
+     ],
+     "state": "approval",
+     "gates": [
+      "lpi.std.artistic_review"
+     ],
+     "onFail": "review"
+    },
+    {
+     "key": "s27a_master_encode",
+     "capability": "lpi.cap.master.encode",
+     "after": [
+      "s26a_review_human"
+     ],
+     "state": "mastering",
+     "gates": [],
+     "onFail": "replan"
+    },
+    {
+     "key": "s28a_master_validate",
+     "capability": "lpi.cap.master.validate",
+     "after": [
+      "s27a_master_encode"
+     ],
+     "state": "mastering",
+     "gates": [
+      "lpi.std.delivery_compliance"
+     ],
+     "onFail": "replan"
+    }
+   ],
+   "outputs": [
+    "vertical4k_png deliverable",
+    "fhd_h264 deliverable",
+    "quality results",
+    "receipts"
+   ],
+   "parameters": {
+    "still": "2160x3840",
+    "clip": "1920x1080@24/1",
+    "duration_frames": "144",
+    "characterRef": "brief.character",
+    "accentRequest": "trinidadian",
+    "accentClaim": "requested"
+   },
+   "renderProfile": "lpi.render.final_still",
+   "deliveryProfiles": [
+    "lpi.delivery.vertical4k_png",
+    "lpi.delivery.fhd_h264"
+   ],
+   "acceptance": [
+    "all blocking gates pass",
+    "named human approval bound to output hash",
+    "same identity contract across 2.5D and 3D; reviewer signs likeness, skin, eyes"
+   ],
+   "degradedAlternatives": [
+    "stills without speech if voice unauthorized (requires explicit acceptance)"
+   ],
+   "recovery": "Resume from journal; reuse a stage output or frame only if input key and content hash both match; otherwise rebuild it and its dependents.",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  }
+ ]
+}

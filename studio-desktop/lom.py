@@ -625,6 +625,12 @@ class Engine:
         action=request.get("action")
         if action in ("intelligenceRun","intelligenceHistory"):
             return lom_intelligence.action(self,request)
+        if action=="lpiTemplates":
+            import lom_lpi
+            return lom_lpi.templates(request.get('key'))
+        if action=="lpiMeasure":
+            import lom_lpi
+            return dict(artistry=lom_lpi.identity(request.get('source')))
         if action=="saveEpisodeCut":
             from film.episode import save
             return save(self,request)

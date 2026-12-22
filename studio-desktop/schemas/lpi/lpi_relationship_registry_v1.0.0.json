@@ -1,0 +1,517 @@
+{
+ "schema": "lpi.relationship_registry/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "relations": [
+  {
+   "id": "lpi.rel.depends_on",
+   "name": "depends_on",
+   "from": "Stage",
+   "to": "Stage",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": true,
+   "acyclic": true
+  },
+  {
+   "id": "lpi.rel.uses_capability",
+   "name": "uses_capability",
+   "from": "Stage",
+   "to": "Capability",
+   "cardinality": "N:1",
+   "invalidatesOnSourceChange": true,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.provided_by",
+   "name": "provided_by",
+   "from": "Capability",
+   "to": "Library",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": true,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.library_requires",
+   "name": "library_requires",
+   "from": "Library",
+   "to": "Library",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": true,
+   "acyclic": true
+  },
+  {
+   "id": "lpi.rel.reuses",
+   "name": "reuses",
+   "from": "Capability",
+   "to": "external object",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.consumes",
+   "name": "consumes",
+   "from": "Stage",
+   "to": "artifact",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": true,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.produces",
+   "name": "produces",
+   "from": "Stage",
+   "to": "artifact",
+   "cardinality": "1:N",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.derived_from",
+   "name": "derived_from",
+   "from": "artifact",
+   "to": "artifact",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": true,
+   "acyclic": true
+  },
+  {
+   "id": "lpi.rel.plans",
+   "name": "plans",
+   "from": "Plan",
+   "to": "ProductionBrief",
+   "cardinality": "N:1",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.selects",
+   "name": "selects",
+   "from": "Plan",
+   "to": "Recipe",
+   "cardinality": "N:0..1",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.represents",
+   "name": "represents",
+   "from": "IdentityContract",
+   "to": "asset",
+   "cardinality": "1:N",
+   "invalidatesOnSourceChange": true,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.evaluates",
+   "name": "evaluates",
+   "from": "QualityResult",
+   "to": "artifact revision",
+   "cardinality": "N:1",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.approves",
+   "name": "approves",
+   "from": "Approval",
+   "to": "content hash",
+   "cardinality": "N:1",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.authorizes_publication",
+   "name": "authorizes_publication",
+   "from": "PublicationGrant",
+   "to": "content hash",
+   "cardinality": "N:1",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.evidenced_by",
+   "name": "evidenced_by",
+   "from": "Status",
+   "to": "Evidence",
+   "cardinality": "N:M",
+   "invalidatesOnSourceChange": false,
+   "acyclic": false
+  },
+  {
+   "id": "lpi.rel.supersedes",
+   "name": "supersedes",
+   "from": "record revision",
+   "to": "record revision",
+   "cardinality": "1:1",
+   "invalidatesOnSourceChange": true,
+   "acyclic": true
+  }
+ ],
+ "stageStates": [
+  "concept",
+  "development",
+  "preproduction",
+  "asset_creation",
+  "layout",
+  "blocking",
+  "animation",
+  "simulation",
+  "lighting",
+  "rendering",
+  "compositing",
+  "editorial",
+  "audio",
+  "quality_review",
+  "revision",
+  "approval",
+  "mastering",
+  "delivery",
+  "publication",
+  "archive",
+  "cancelled"
+ ],
+ "transitions": {
+  "concept": [
+   "animation",
+   "asset_creation",
+   "audio",
+   "blocking",
+   "cancelled",
+   "compositing",
+   "development",
+   "editorial",
+   "layout",
+   "lighting",
+   "preproduction",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "development": [
+   "animation",
+   "asset_creation",
+   "audio",
+   "blocking",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "layout",
+   "lighting",
+   "preproduction",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "preproduction": [
+   "animation",
+   "asset_creation",
+   "audio",
+   "blocking",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "layout",
+   "lighting",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "asset_creation": [
+   "animation",
+   "audio",
+   "blocking",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "layout",
+   "lighting",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "layout": [
+   "animation",
+   "audio",
+   "blocking",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "lighting",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "blocking": [
+   "animation",
+   "audio",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "lighting",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "animation": [
+   "audio",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "lighting",
+   "quality_review",
+   "rendering",
+   "simulation"
+  ],
+  "simulation": [
+   "audio",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "lighting",
+   "quality_review",
+   "rendering"
+  ],
+  "lighting": [
+   "audio",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "quality_review",
+   "rendering"
+  ],
+  "rendering": [
+   "audio",
+   "cancelled",
+   "compositing",
+   "editorial",
+   "quality_review"
+  ],
+  "compositing": [
+   "audio",
+   "cancelled",
+   "editorial",
+   "quality_review"
+  ],
+  "editorial": [
+   "audio",
+   "cancelled",
+   "quality_review"
+  ],
+  "audio": [
+   "cancelled",
+   "quality_review"
+  ],
+  "quality_review": [
+   "revision",
+   "approval",
+   "cancelled"
+  ],
+  "revision": [
+   "concept",
+   "development",
+   "preproduction",
+   "asset_creation",
+   "layout",
+   "blocking",
+   "animation",
+   "simulation",
+   "lighting",
+   "rendering",
+   "compositing",
+   "editorial",
+   "audio",
+   "cancelled"
+  ],
+  "approval": [
+   "revision",
+   "mastering",
+   "archive"
+  ],
+  "mastering": [
+   "quality_review",
+   "delivery"
+  ],
+  "delivery": [
+   "publication",
+   "archive",
+   "revision"
+  ],
+  "publication": [
+   "archive"
+  ],
+  "archive": [
+   "development"
+  ],
+  "cancelled": [
+   "development",
+   "archive"
+  ]
+ },
+ "parallelism": "State is per WorkItem, not per project; independent DAG branches advance in parallel.",
+ "invalidation": [
+  {
+   "changed": "identity_contract",
+   "invalidates": [
+    "asset_creation",
+    "animation",
+    "lighting",
+    "rendering",
+    "compositing",
+    "quality_review",
+    "approval",
+    "mastering"
+   ],
+   "preserves": [
+    "dialogue audio",
+    "score",
+    "script"
+   ]
+  },
+  {
+   "changed": "mesh_topology",
+   "invalidates": [
+    "rig",
+    "morphs",
+    "uv",
+    "textures",
+    "sims",
+    "renders"
+   ],
+   "preserves": [
+    "audio",
+    "storyboard"
+   ]
+  },
+  {
+   "changed": "material_or_groom",
+   "invalidates": [
+    "renders of affected shots",
+    "composite",
+    "quality"
+   ],
+   "preserves": [
+    "rig",
+    "animation caches",
+    "audio"
+   ]
+  },
+  {
+   "changed": "rig",
+   "invalidates": [
+    "animation",
+    "sims",
+    "renders"
+   ],
+   "preserves": [
+    "textures",
+    "audio"
+   ]
+  },
+  {
+   "changed": "dialogue_audio",
+   "invalidates": [
+    "visemes",
+    "face animation",
+    "affected frames",
+    "mix",
+    "encode"
+   ],
+   "preserves": [
+    "body rig",
+    "materials",
+    "unaffected frames"
+   ]
+  },
+  {
+   "changed": "camera_or_light",
+   "invalidates": [
+    "renders",
+    "composite"
+   ],
+   "preserves": [
+    "rig",
+    "animation",
+    "audio"
+   ]
+  },
+  {
+   "changed": "sample_count_or_denoiser",
+   "invalidates": [
+    "renders",
+    "composite",
+    "quality"
+   ],
+   "preserves": [
+    "assets",
+    "animation",
+    "audio"
+   ]
+  },
+  {
+   "changed": "grade_or_display_transform",
+   "invalidates": [
+    "display encodes",
+    "quality: color"
+   ],
+   "preserves": [
+    "scene-linear EXR"
+   ]
+  },
+  {
+   "changed": "delivery_codec",
+   "invalidates": [
+    "encode",
+    "delivery validation"
+   ],
+   "preserves": [
+    "frames",
+    "audio master"
+   ]
+  },
+  {
+   "changed": "fps",
+   "invalidates": [
+    "animation sampling",
+    "sims",
+    "renders",
+    "edit",
+    "encode"
+   ],
+   "preserves": [
+    "source assets"
+   ]
+  },
+  {
+   "changed": "engine_version_or_platform",
+   "invalidates": [
+    "caches keyed to that engine",
+    "determinism evidence"
+   ],
+   "preserves": [
+    "authored assets"
+   ]
+  },
+  {
+   "changed": "rights_grant_revoked",
+   "invalidates": [
+    "publication grants",
+    "new derivations"
+   ],
+   "preserves": [
+    "audit records"
+   ]
+  }
+ ],
+ "inputKey": "sha256 of canonical JSON {capability id+revision, input content hashes, parameters, engine version, platform, arch, seed}",
+ "recovery": {
+  "cancel": "set cancel flag; finish or discard current atomic output; journal",
+  "rollback": "select an earlier revision; never delete outputs",
+  "corruptFrame": "hash or decode mismatch: quarantine, rerender that frame",
+  "storageExhaustion": "preflight estimate*1.25 against free space; on ENOSPC stop, keep verified frames",
+  "incompatibleCache": "engine version, platform or arch differs: miss"
+ },
+ "publication": "Approval never implies publication. PublicationGrant is a separate record bound to content hash and channel."
+}

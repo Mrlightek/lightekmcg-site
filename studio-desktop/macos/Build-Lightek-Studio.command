@@ -43,6 +43,10 @@ cp studio.py character_tools.py character_worker.py venture_incubator.py engine_
 mkdir -p "$ltk_app/Contents/Resources/schemas"
 cp -R schemas/audio_voice "$ltk_app/Contents/Resources/schemas/"
 cp schemas/lbi_schema_v1.0.0.json schemas/lci_schema_v1.0.0.json schemas/granny-darling.kaiso schemas/granny-spoken.kaiso schemas/granny-score.kaiso schemas/granny-production.kaiso schemas/lmmi_multimedia.json schemas/lom_realism_schema.json schemas/character_styles.json schemas/production_styles.json "$ltk_app/Contents/Resources/schemas/"
+# stage-host-assets includes the versioned LPI schema directory.
+mkdir -p "$ltk_app/Contents/Resources/examples"
+cp examples/lpi-templates.json examples/Granny-Artistry.ltkcharacter examples/Granny-Veranda.ltkstudio "$ltk_app/Contents/Resources/examples/"
+cp lom_lpi.py "$ltk_app/Contents/Resources/"
 cp lci_service.py lci_engines.py lom_lci.py lci_policy.py lom_lbi.py lom_multimedia.py lom_realism.py lom_styles.py "$ltk_app/Contents/Resources/"
 cp schemas/granny-cadence.kaiso "$ltk_app/Contents/Resources/schemas/"
 cp production_shelf.py lom_stage_song.py "$ltk_app/Contents/Resources/"

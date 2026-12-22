@@ -151,8 +151,12 @@ def _action(engine,request):
             try:
                 from film.engine_registry import plan
                 checks = verify(command()[0])
+                import lom_lpi
+                rows=lom_lpi.evidence(checks)
+                with engine.connect(True) as db:
+                    lom_lpi.persist(db,rows)
                 failed = [n for n,r in checks.items() if not r["verified"]]
-                return {"engines":checks,"repairPlan":plan(failed)}
+                return {"engines":checks,"repairPlan":plan(failed),"evidence":rows}
             finally:
                 VERIFY_LOCK.release()
         r=subprocess.run(command()+["--inventory"],capture_output=True,text=True,timeout=30)

@@ -2,13 +2,15 @@
   "version": 1,
   "engines": {
     "shot-contracts": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "requires": {},
       "files": [
         "chunk_quality.py",
         "png_verify.py",
         "schemas/ltkshow-shot-pipeline.v1.schema.json",
+        "schemas/ltkshow-shot-pipeline.v2.schema.json",
         "schemas/png-chunk-manifest.v1.schema.json",
+        "schemas/png-chunk-manifest.v2.schema.json",
         "schemas/shot-pipeline-common.v1.schema.json",
         "validate-render-inputs.sh",
         "validate_shot_pipeline.py",

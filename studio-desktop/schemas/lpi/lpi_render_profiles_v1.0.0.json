@@ -1,0 +1,524 @@
+{
+ "schema": "lpi.render_profiles/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "resolutions": {
+  "thumbnail": {
+   "width": 320,
+   "height": 180
+  },
+  "hd": {
+   "width": 1280,
+   "height": 720
+  },
+  "fhd": {
+   "width": 1920,
+   "height": 1080
+  },
+  "vertical_fhd": {
+   "width": 1080,
+   "height": 1920
+  },
+  "qhd": {
+   "width": 2560,
+   "height": 1440
+  },
+  "uhd": {
+   "width": 3840,
+   "height": 2160
+  },
+  "vertical4k": {
+   "width": 2160,
+   "height": 3840
+  },
+  "dci2k": {
+   "width": 2048,
+   "height": 1080
+  },
+  "dci4k": {
+   "width": 4096,
+   "height": 2160
+  },
+  "uhd8k": {
+   "width": 7680,
+   "height": 4320
+  },
+  "custom": {
+   "width": null,
+   "height": null
+  }
+ },
+ "frameRates": {
+  "23.976": {
+   "num": 24000,
+   "den": 1001
+  },
+  "24": {
+   "num": 24,
+   "den": 1
+  },
+  "25": {
+   "num": 25,
+   "den": 1
+  },
+  "29.97": {
+   "num": 30000,
+   "den": 1001
+  },
+  "30": {
+   "num": 30,
+   "den": 1
+  },
+  "48": {
+   "num": 48,
+   "den": 1
+  },
+  "50": {
+   "num": 50,
+   "den": 1
+  },
+  "59.94": {
+   "num": 60000,
+   "den": 1001
+  },
+  "60": {
+   "num": 60,
+   "den": 1
+  },
+  "120": {
+   "num": 120,
+   "den": 1
+  }
+ },
+ "colorPipelines": {
+  "sdr": {
+   "working": "ACEScg",
+   "display": "Rec.709 / sRGB",
+   "delivery": {
+    "primaries": "bt709",
+    "transfer": "bt709",
+    "matrix": "bt709",
+    "range": "limited"
+   },
+   "bitDepthMin": 8,
+   "verification": "unverified",
+   "notes": "default video"
+  },
+  "hdr10": {
+   "working": "ACEScg",
+   "display": "Rec.2100 PQ",
+   "delivery": {
+    "primaries": "bt2020",
+    "transfer": "smpte2084",
+    "matrix": "bt2020nc",
+    "range": "limited"
+   },
+   "bitDepthMin": 10,
+   "verification": "unverified",
+   "notes": "needs mastering display and content light metadata; needs HDR review display"
+  },
+  "hlg": {
+   "working": "ACEScg",
+   "display": "Rec.2100 HLG",
+   "delivery": {
+    "primaries": "bt2020",
+    "transfer": "arib-std-b67",
+    "matrix": "bt2020nc",
+    "range": "limited"
+   },
+   "bitDepthMin": 10,
+   "verification": "unverified",
+   "notes": "needs HDR review display"
+  },
+  "aces_archive": {
+   "working": "ACES2065-1 interchange",
+   "display": "none (scene referred)",
+   "delivery": {
+    "primaries": "ap0",
+    "transfer": "linear",
+    "matrix": "rgb",
+    "range": "full"
+   },
+   "bitDepthMin": 16,
+   "verification": "unverified",
+   "notes": "EXR archive; ACEScg working"
+  }
+ },
+ "qualityTiers": {
+  "lpi.render.preview": {
+   "samples": 32,
+   "noiseThreshold": 0.05,
+   "denoise": "fast",
+   "motionBlur": false,
+   "tilePx": 256,
+   "adaptive": true,
+   "passes": [
+    "combined"
+   ],
+   "labelsOutputAs": "preview"
+  },
+  "lpi.render.final_still": {
+   "samples": 256,
+   "noiseThreshold": 0.01,
+   "denoise": "high",
+   "motionBlur": false,
+   "tilePx": 256,
+   "adaptive": true,
+   "passes": [
+    "combined",
+    "depth",
+    "normal",
+    "albedo"
+   ],
+   "labelsOutputAs": "final candidate"
+  },
+  "lpi.render.sequence_2d": {
+   "samples": 1,
+   "noiseThreshold": 0,
+   "denoise": "none",
+   "motionBlur": false,
+   "tilePx": 256,
+   "adaptive": true,
+   "passes": [
+    "combined"
+   ],
+   "labelsOutputAs": "final candidate"
+  },
+  "lpi.render.sequence_3d": {
+   "samples": 128,
+   "noiseThreshold": 0.01,
+   "denoise": "high",
+   "motionBlur": true,
+   "tilePx": 256,
+   "adaptive": true,
+   "passes": [
+    "combined",
+    "depth",
+    "normal",
+    "albedo"
+   ],
+   "labelsOutputAs": "final candidate"
+  },
+  "lpi.render.uhd4k_cpu": {
+   "samples": 128,
+   "noiseThreshold": 0.015,
+   "denoise": "high",
+   "motionBlur": true,
+   "tilePx": 256,
+   "adaptive": true,
+   "passes": [
+    "combined",
+    "depth",
+    "normal",
+    "albedo"
+   ],
+   "labelsOutputAs": "final candidate"
+  }
+ },
+ "delivery": {
+  "lpi.delivery.png_master": {
+   "container": "png",
+   "size": null,
+   "audioCodec": null,
+   "bitDepth": 8,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.tiff_master": {
+   "container": "tiff",
+   "size": null,
+   "audioCodec": null,
+   "bitDepth": 16,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.jpeg_share": {
+   "container": "jpeg",
+   "size": null,
+   "audioCodec": null,
+   "bitDepth": 8,
+   "alpha": false,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.exr_sequence": {
+   "container": "exr_sequence",
+   "size": null,
+   "audioCodec": null,
+   "bitDepth": 16,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.png_sequence": {
+   "container": "png_sequence",
+   "size": null,
+   "audioCodec": null,
+   "bitDepth": 8,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.uhd_png": {
+   "container": "png",
+   "size": {
+    "width": 3840,
+    "height": 2160
+   },
+   "audioCodec": null,
+   "bitDepth": 8,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.vertical4k_png": {
+   "container": "png",
+   "size": {
+    "width": 2160,
+    "height": 3840
+   },
+   "audioCodec": null,
+   "bitDepth": 8,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.wav_master": {
+   "container": "wav",
+   "size": null,
+   "audioCodec": "pcm_s24le",
+   "bitDepth": 16,
+   "alpha": false,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.hd_h264": {
+   "container": "mp4",
+   "size": {
+    "width": 1280,
+    "height": 720
+   },
+   "audioCodec": "aac",
+   "bitDepth": 8,
+   "alpha": false,
+   "videoCodec": "h264",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.fhd_h264": {
+   "container": "mp4",
+   "size": {
+    "width": 1920,
+    "height": 1080
+   },
+   "audioCodec": "aac",
+   "bitDepth": 8,
+   "alpha": false,
+   "videoCodec": "h264",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.vertical_fhd_h264": {
+   "container": "mp4",
+   "size": {
+    "width": 1080,
+    "height": 1920
+   },
+   "audioCodec": "aac",
+   "bitDepth": 8,
+   "alpha": false,
+   "videoCodec": "h264",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.uhd_h265": {
+   "container": "mp4",
+   "size": {
+    "width": 3840,
+    "height": 2160
+   },
+   "audioCodec": "aac",
+   "bitDepth": 10,
+   "alpha": false,
+   "videoCodec": "hevc",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.uhd_av1": {
+   "container": "mp4",
+   "size": {
+    "width": 3840,
+    "height": 2160
+   },
+   "audioCodec": "aac",
+   "bitDepth": 10,
+   "alpha": false,
+   "videoCodec": "av1",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.fhd_prores422": {
+   "container": "mov",
+   "size": {
+    "width": 1920,
+    "height": 1080
+   },
+   "audioCodec": "pcm_s24le",
+   "bitDepth": 10,
+   "alpha": false,
+   "videoCodec": "prores_422hq",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.fhd_prores4444": {
+   "container": "mov",
+   "size": {
+    "width": 1920,
+    "height": 1080
+   },
+   "audioCodec": "pcm_s24le",
+   "bitDepth": 12,
+   "alpha": true,
+   "videoCodec": "prores_4444",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.dci4k_prores": {
+   "container": "mov",
+   "size": {
+    "width": 4096,
+    "height": 2160
+   },
+   "audioCodec": "pcm_s24le",
+   "bitDepth": 10,
+   "alpha": false,
+   "videoCodec": "prores_422hq",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.uhd8k_h265": {
+   "container": "mp4",
+   "size": {
+    "width": 7680,
+    "height": 4320
+   },
+   "audioCodec": "aac",
+   "bitDepth": 10,
+   "alpha": false,
+   "videoCodec": "hevc",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.webm_vp9": {
+   "container": "webm",
+   "size": null,
+   "audioCodec": "opus",
+   "bitDepth": 8,
+   "alpha": true,
+   "videoCodec": "vp9",
+   "lmmiMasterRepresentable": true,
+   "verification": "unverified encoder availability"
+  },
+  "lpi.delivery.interactive_web": {
+   "container": "html_bundle",
+   "size": null,
+   "audioCodec": null,
+   "bitDepth": 8,
+   "alpha": true,
+   "videoCodec": null,
+   "lmmiMasterRepresentable": false,
+   "verification": "unverified encoder availability"
+  }
+ },
+ "bufferMemory": {
+  "formula": "w*h*16 bytes per RGBA float32 buffer; excludes scene, textures, BVH",
+  "values": {
+   "thumbnail": {
+    "width": 320,
+    "height": 180,
+    "rgbaFloat32MiB": 0.9,
+    "passStack6MiB": 5.3
+   },
+   "hd": {
+    "width": 1280,
+    "height": 720,
+    "rgbaFloat32MiB": 14.1,
+    "passStack6MiB": 84.4
+   },
+   "fhd": {
+    "width": 1920,
+    "height": 1080,
+    "rgbaFloat32MiB": 31.6,
+    "passStack6MiB": 189.8
+   },
+   "vertical_fhd": {
+    "width": 1080,
+    "height": 1920,
+    "rgbaFloat32MiB": 31.6,
+    "passStack6MiB": 189.8
+   },
+   "qhd": {
+    "width": 2560,
+    "height": 1440,
+    "rgbaFloat32MiB": 56.2,
+    "passStack6MiB": 337.5
+   },
+   "uhd": {
+    "width": 3840,
+    "height": 2160,
+    "rgbaFloat32MiB": 126.6,
+    "passStack6MiB": 759.4
+   },
+   "vertical4k": {
+    "width": 2160,
+    "height": 3840,
+    "rgbaFloat32MiB": 126.6,
+    "passStack6MiB": 759.4
+   },
+   "dci2k": {
+    "width": 2048,
+    "height": 1080,
+    "rgbaFloat32MiB": 33.8,
+    "passStack6MiB": 202.5
+   },
+   "dci4k": {
+    "width": 4096,
+    "height": 2160,
+    "rgbaFloat32MiB": 135.0,
+    "passStack6MiB": 810.0
+   },
+   "uhd8k": {
+    "width": 7680,
+    "height": 4320,
+    "rgbaFloat32MiB": 506.2,
+    "passStack6MiB": 3037.5
+   }
+  }
+ },
+ "features": {
+  "alpha": "straight in files; premultiplied in compositing",
+  "multilayerExr": true,
+  "tiles": true,
+  "checkpointEveryFrames": 1,
+  "frameVerification": "sha256 + decode + dimensions",
+  "distributedCpu": "proposed; needs authorization"
+ },
+ "constraints": [
+  "shot-pipeline and png-chunk-manifest v1 fix fps=24 and render_engine=headless_blender; other rates need a v2 contract",
+  "shot resolution max 8192 per side",
+  "shot frame_count max 86400",
+  "theatrical DCP packaging is a gap"
+ ]
+}

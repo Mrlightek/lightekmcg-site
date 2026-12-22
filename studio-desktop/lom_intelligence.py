@@ -357,6 +357,9 @@ def versions():
     return resolved
 
 
+import lom_lpi
+DDL+=lom_lpi.DDL
+lom_lpi.bind(capability,DEFINITIONS)
 from film import direction
 direction.register(capability, DEFINITIONS)
 
@@ -364,6 +367,7 @@ ACTIVE = versions()
 
 
 def register(db):
+    lom_lpi.register(db)
     for key, spec in ACTIVE.items():
         if not db.execute('SELECT 1 FROM lom_intelligence_versions WHERE digest=?',
                           (spec['digest'],)).fetchone():
@@ -480,8 +484,16 @@ def action(engine, request):
         run = uuid.uuid4().hex
         db.execute('INSERT INTO lom_intelligence_runs VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)',
                    (run,row['id'],row['head'],row['revision'],spec['digest'],digest(args),digest(result)))
-        if key.startswith('film.') or key in ('nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'):
+        if key.startswith('film.') or key in ('lpi.execute','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'):
             db.execute('INSERT INTO lom_direction_jobs VALUES(?,?)',(run,result['job']))
+        if key in ('lpi.portrait','lpi.uhdReview','nevaeh.filmResult') and result.get('task',{}).get('lpi'):
+            lom_lpi.record_job(db,run,result)
+            if key=='nevaeh.filmResult':
+                lom_lpi.remember_job(db,engine,result)
+        if key=='lpi.plan':
+            lom_lpi.record_plan(db,run,result)
+        if key=='lpi.assess':
+            lom_lpi.record_assessment(db,run,result)
         observation = ctx['results'].get('lmmi.review', {})
         if observation.get('job'):
             db.execute('INSERT OR IGNORE INTO lom_intelligence_evidence VALUES(?,?,?)',

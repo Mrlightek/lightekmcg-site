@@ -133,6 +133,47 @@ bpy.ops.render.render(write_still=True)""" % png
     return probes[TOOLS[name]["probe"]]()
 
 
+
+def observation(name,folder):
+    """Collect probe evidence inside the exercised interpreter before cleanup."""
+    from importlib import metadata
+    import hashlib
+    from film.engine_registry import COMPONENTS
+    item=TOOLS[name]
+    packages=COMPONENTS[item['component']].get('wheels',[]) or [item.get('module','')]
+    version=None
+    for package in packages:
+        if not package:continue
+        try:
+            version=metadata.version(package)
+            break
+        except metadata.PackageNotFoundError:pass
+    files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir() if p.is_file()}
+    if item['probe'] in ('blend','subdivision','host','standalone'):
+        key={'blend':'GEOMETRY','subdivision':'GEOMETRY','host':'HOST','standalone':'BINARY'}[item['probe']]
+        env='LIGHTEK_FILM_GEOMETRY' if key=='GEOMETRY' else 'LIGHTEK_CYCLES_'+key
+        binary=Path(os.getenv(env,''))
+        if binary.is_file():
+            h=hashlib.sha256()
+            with binary.open('rb') as stream:
+                for block in iter(lambda:stream.read(1048576),b''):h.update(block)
+            version='sha256:'+h.hexdigest()
+    if not version:
+        module=sys.modules.get(item.get('module'))
+        if getattr(module,'__version__',None):
+            version=str(module.__version__)
+    if not version:
+        from film import oidn_native
+        if item['probe']=='volume':
+            from film.openvdb_runtime import run
+            version=run('--probe').get('version')
+        elif item['probe']=='denoise' and oidn_native.LIB.is_file():
+            version='sha256:'+hashlib.sha256(oidn_native.LIB.read_bytes()).hexdigest()
+        elif getattr(module,'__file__',None):
+            version='sha256:'+hashlib.sha256(Path(module.__file__).read_bytes()).hexdigest()
+    return dict(componentVersion=version,outputs=files,probe=item['probe'],
+                probeHash=hashlib.sha256(HERE.read_bytes()).hexdigest())
+
 def verify(python=sys.executable, engines=ENGINES):
     result = {}
     for name in engines:
@@ -149,7 +190,8 @@ def verify(python=sys.executable, engines=ENGINES):
                     raise RuntimeError("120 second timeout")
                 if p.returncode or "LIGHTEK_PASS" not in output.splitlines():
                     raise RuntimeError(f"Exit {p.returncode} {output.strip()[:1200]}")
-                result[name] = dict(status="available", verified=True)
+                evidence=next((json.loads(line[11:]) for line in output.splitlines() if line.startswith("LPI_RESULT ")),None)
+                result[name] = dict(status="available", verified=True, observation=evidence)
                 print(name, "PASS", flush=True)
             except (OSError,RuntimeError) as e:
                 result[name] = dict(status="unavailable", verified=False, reason=str(e))
@@ -161,6 +203,7 @@ if __name__ == "__main__":
     if len(sys.argv) == 3:
         if not exercise(sys.argv[1], Path(sys.argv[2])):
             raise RuntimeError("Incorrect result from " + sys.argv[1])
+        print("LPI_RESULT "+json.dumps(observation(sys.argv[1],Path(sys.argv[2]))))
         print("LIGHTEK_PASS")
     else:
         results = verify()

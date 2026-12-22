@@ -1,0 +1,4290 @@
+{
+ "schema": "lpi.kaiso_contracts/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "basis": "Shape observed in granny-*.kaiso: `let base = LOM.project(commit:, project:)`, chained `base.lmmiX(label: value)`, `.case` enums, `.output(title:)`. Grammar and type checker were not supplied; every lpi* name is proposed.",
+ "example": "func PlanPortrait() {\n    let base = LOM.project(commit: \"@revision@\", project: \"@project@\")\n    let plan = base.lpiPlanWorkflow(brief: \"lpi.brief.granny_portrait\")\n    let film = plan.output(title: \"Portrait plan\")\n    return film\n}",
+ "errors": {
+  "LPI_BLOCKED_REQUIREMENT": "a locked requirement cannot be met",
+  "LPI_NO_EVIDENCE": "provider has no passing probe on this platform",
+  "LPI_AUTH_DENIED": "missing grant or scope",
+  "LPI_STALE_INPUT": "input revision superseded",
+  "LPI_CYCLE": "dependency cycle",
+  "LPI_RESOURCE": "memory or storage admission failed",
+  "LPI_CANCELLED": "cancelled",
+  "LPI_CORRUPT_ARTIFACT": "hash or decode mismatch"
+ },
+ "executionContract": [
+  "plan (pure)",
+  "admit",
+  "authorize",
+  "execute (writes immutable outputs)",
+  "receipt",
+  "evaluate",
+  "approve (separate)",
+  "publish (separate)"
+ ],
+ "canonicalState": "Code, nodes, timeline and storyboard are views of the same LOM project revision; an edit in any view creates one revision.",
+ "migration": "Contract names are immutable within a major version; renames ship an alias for one major version.",
+ "functions": [
+  {
+   "capability": "lpi.cap.plan.workflow",
+   "name": "lpiPlanWorkflow",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPlanWorkflow(brief: <ExtRef>) -> plan",
+   "inputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "plan",
+     "portType": "lpi.port.plan",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionWorkflow",
+     "label": "plan: workflow: brief to plan"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "plan: workflow: brief to plan",
+     "parameters": [
+      "brief"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.plan.stage_schedule",
+   "name": "lpiPlanStageSchedule",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPlanStageSchedule(plan: <ExtRef>) -> workItems",
+   "inputPorts": [
+    {
+     "name": "plan",
+     "portType": "lpi.port.plan",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "workItems",
+     "portType": "lpi.port.workItems",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "PipelineStage",
+     "label": "plan: stage schedule: plan to workItems"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "plan: stage schedule: plan to workItems",
+     "parameters": [
+      "plan"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.intent.bind",
+   "name": "lpiIntentBind",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiIntentBind(creativeIntent: <ExtRef>) -> brief",
+   "inputPorts": [
+    {
+     "name": "creativeIntent",
+     "portType": "lpi.port.creativeIntent",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "CreativeIntentBinding",
+     "label": "intent: bind: creativeIntent to brief"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "intent: bind: creativeIntent to brief",
+     "parameters": [
+      "creativeIntent"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.recipe.expand",
+   "name": "lpiRecipeExpand",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRecipeExpand(recipe: <ExtRef>) -> workflow",
+   "inputPorts": [
+    {
+     "name": "recipe",
+     "portType": "lpi.port.recipe",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "workflow",
+     "portType": "lpi.port.workflow",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionRecipe",
+     "label": "recipe: expand: recipe to workflow"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "recipe: expand: recipe to workflow",
+     "parameters": [
+      "recipe"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.asset.ingest",
+   "name": "lpiAssetIngest",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiAssetIngest(file: <ExtRef>) -> asset",
+   "inputPorts": [
+    {
+     "name": "file",
+     "portType": "lpi.port.file",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "asset",
+     "portType": "lpi.port.asset",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "AssetManagement",
+     "label": "asset: ingest: file to asset"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "asset: ingest: file to asset",
+     "parameters": [
+      "file"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.asset.hash_verify",
+   "name": "lpiAssetHashVerify",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiAssetHashVerify(asset: <ExtRef>) -> report",
+   "inputPorts": [
+    {
+     "name": "asset",
+     "portType": "lpi.port.asset",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "report",
+     "portType": "lpi.port.report",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "AssetManagement",
+     "label": "asset: hash verify: asset to report"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "asset: hash verify: asset to report",
+     "parameters": [
+      "asset"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.character.develop",
+   "name": "lpiCharacterDevelop",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCharacterDevelop(brief: <ExtRef>, styleProfile: <ExtRef>) -> characterDesign",
+   "inputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    },
+    {
+     "name": "styleProfile",
+     "portType": "lpi.port.styleProfile",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "characterDesign",
+     "portType": "lpi.port.characterDesign",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "CharacterDevelopment",
+     "label": "character: develop: brief + styleProfile to characterDesign"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "character: develop: brief + styleProfile to characterDesign",
+     "parameters": [
+      "brief",
+      "styleProfile"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.character.modular_build",
+   "name": "lpiCharacterModularBuild",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCharacterModularBuild(characterDesign: <ExtRef>) -> mesh",
+   "inputPorts": [
+    {
+     "name": "characterDesign",
+     "portType": "lpi.port.characterDesign",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "CharacterDevelopment",
+     "label": "character: modular build: characterDesign to mesh"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "character: modular build: characterDesign to mesh",
+     "parameters": [
+      "characterDesign"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.identity.landmarks",
+   "name": "lpiIdentityLandmarks",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiIdentityLandmarks(image: <ExtRef>) -> landmarks",
+   "inputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "landmarks",
+     "portType": "lpi.port.landmarks",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "IdentityPreservation",
+     "label": "identity: landmarks: image to landmarks"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "identity: landmarks: image to landmarks",
+     "parameters": [
+      "image"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.identity.measure_ratios",
+   "name": "lpiIdentityMeasureRatios",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiIdentityMeasureRatios(landmarks: <ExtRef>) -> ratios",
+   "inputPorts": [
+    {
+     "name": "landmarks",
+     "portType": "lpi.port.landmarks",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "ratios",
+     "portType": "lpi.port.ratios",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "IdentityPreservation",
+     "label": "identity: measure ratios: landmarks to ratios"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "identity: measure ratios: landmarks to ratios",
+     "parameters": [
+      "landmarks"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.identity.correspond",
+   "name": "lpiIdentityCorrespond",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiIdentityCorrespond(landmarks: <ExtRef>, mesh: <ExtRef>) -> correspondence",
+   "inputPorts": [
+    {
+     "name": "landmarks",
+     "portType": "lpi.port.landmarks",
+     "required": true
+    },
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "correspondence",
+     "portType": "lpi.port.correspondence",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "IdentityPreservation",
+     "label": "identity: correspond: landmarks + mesh to correspondence"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "identity: correspond: landmarks + mesh to correspondence",
+     "parameters": [
+      "landmarks",
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.identity.similarity",
+   "name": "lpiIdentitySimilarity",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiIdentitySimilarity(reference: <ExtRef>, render: <ExtRef>) -> metric",
+   "inputPorts": [
+    {
+     "name": "reference",
+     "portType": "lpi.port.reference",
+     "required": true
+    },
+    {
+     "name": "render",
+     "portType": "lpi.port.render",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "metric",
+     "portType": "lpi.port.metric",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "IdentityPreservation",
+     "label": "identity: similarity: reference + render to metric"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "identity: similarity: reference + render to metric",
+     "parameters": [
+      "reference",
+      "render"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.identity.interpret",
+   "name": "lpiIdentityInterpret",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiIdentityInterpret(identity: <ExtRef>) -> decisions",
+   "inputPorts": [
+    {
+     "name": "identity",
+     "portType": "lpi.port.identity",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "decisions",
+     "portType": "lpi.port.decisions",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "IdentityPreservation",
+     "label": "identity: interpret: identity to decisions"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "identity: interpret: identity to decisions",
+     "parameters": [
+      "identity"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.anatomy.fit_landmarks",
+   "name": "lpiAnatomyFitLandmarks",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiAnatomyFitLandmarks(ratios: <ExtRef>, mesh: <ExtRef>) -> mesh",
+   "inputPorts": [
+    {
+     "name": "ratios",
+     "portType": "lpi.port.ratios",
+     "required": true
+    },
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "AnatomicalConstruction",
+     "label": "anatomy: fit landmarks: ratios + mesh to mesh"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "anatomy: fit landmarks: ratios + mesh to mesh",
+     "parameters": [
+      "ratios",
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.anatomy.topology_transfer",
+   "name": "lpiAnatomyTopologyTransfer",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiAnatomyTopologyTransfer(correspondence: <ExtRef>, mesh: <ExtRef>) -> mesh",
+   "inputPorts": [
+    {
+     "name": "correspondence",
+     "portType": "lpi.port.correspondence",
+     "required": true
+    },
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "AnatomicalConstruction",
+     "label": "anatomy: topology transfer: correspondence + mesh to mesh"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "anatomy: topology transfer: correspondence + mesh to mesh",
+     "parameters": [
+      "correspondence",
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.anatomy.subdivide",
+   "name": "lpiAnatomySubdivide",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiAnatomySubdivide(mesh: <ExtRef>) -> mesh",
+   "inputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "AnatomicalConstruction",
+     "label": "anatomy: subdivide: mesh to mesh"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "anatomy: subdivide: mesh to mesh",
+     "parameters": [
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.material.author",
+   "name": "lpiMaterialAuthor",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMaterialAuthor(styleProfile: <ExtRef>) -> material",
+   "inputPorts": [
+    {
+     "name": "styleProfile",
+     "portType": "lpi.port.styleProfile",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "material",
+     "portType": "lpi.port.material",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MaterialDevelopment",
+     "label": "material: author: styleProfile to material"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "material: author: styleProfile to material",
+     "parameters": [
+      "styleProfile"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.material.reference_pigment",
+   "name": "lpiMaterialReferencePigment",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMaterialReferencePigment(image: <ExtRef>) -> texture",
+   "inputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "texture",
+     "portType": "lpi.port.texture",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MaterialDevelopment",
+     "label": "material: reference pigment: image to texture"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "material: reference pigment: image to texture",
+     "parameters": [
+      "image"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.texture.unwrap",
+   "name": "lpiTextureUnwrap",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiTextureUnwrap(mesh: <ExtRef>) -> uvMesh",
+   "inputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "uvMesh",
+     "portType": "lpi.port.uvMesh",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "TextureGeneration",
+     "label": "texture: unwrap: mesh to uvMesh"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "texture: unwrap: mesh to uvMesh",
+     "parameters": [
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.texture.generate",
+   "name": "lpiTextureGenerate",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiTextureGenerate(material: <ExtRef>, uvMesh: <ExtRef>) -> texture",
+   "inputPorts": [
+    {
+     "name": "material",
+     "portType": "lpi.port.material",
+     "required": true
+    },
+    {
+     "name": "uvMesh",
+     "portType": "lpi.port.uvMesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "texture",
+     "portType": "lpi.port.texture",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "TextureGeneration",
+     "label": "texture: generate: material + uvMesh to texture"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "texture: generate: material + uvMesh to texture",
+     "parameters": [
+      "material",
+      "uvMesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.texture.photo_relief",
+   "name": "lpiTexturePhotoRelief",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiTexturePhotoRelief(image: <ExtRef>) -> texture",
+   "inputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "texture",
+     "portType": "lpi.port.texture",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "TextureGeneration",
+     "label": "texture: photo relief: image to texture"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "texture: photo relief: image to texture",
+     "parameters": [
+      "image"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.groom.generate",
+   "name": "lpiGroomGenerate",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiGroomGenerate(hairGroom: <ExtRef>) -> hair",
+   "inputPorts": [
+    {
+     "name": "hairGroom",
+     "portType": "lpi.port.hairGroom",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "hair",
+     "portType": "lpi.port.hair",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Grooming",
+     "label": "groom: generate: hairGroom to hair"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "groom: generate: hairGroom to hair",
+     "parameters": [
+      "hairGroom"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.rig.build_3d",
+   "name": "lpiRigBuild3d",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRigBuild3d(mesh: <ExtRef>) -> rig",
+   "inputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rigging",
+     "label": "rig: build 3d: mesh to rig"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "rig: build 3d: mesh to rig",
+     "parameters": [
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.rig.portrait_2_5d",
+   "name": "lpiRigPortrait25d",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRigPortrait25d(image: <ExtRef>, landmarks: <ExtRef>) -> rig",
+   "inputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    },
+    {
+     "name": "landmarks",
+     "portType": "lpi.port.landmarks",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rigging",
+     "label": "rig: portrait 2 5d: image + landmarks to rig"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "rig: portrait 2 5d: image + landmarks to rig",
+     "parameters": [
+      "image",
+      "landmarks"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.rig.solve",
+   "name": "lpiRigSolve",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRigSolve(rig: <ExtRef>) -> pose",
+   "inputPorts": [
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "pose",
+     "portType": "lpi.port.pose",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rigging",
+     "label": "rig: solve: rig to pose"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "rig: solve: rig to pose",
+     "parameters": [
+      "rig"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.face.morphs",
+   "name": "lpiFaceMorphs",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiFaceMorphs(rig: <ExtRef>) -> morphSet",
+   "inputPorts": [
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "morphSet",
+     "portType": "lpi.port.morphSet",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "FacialAnimation",
+     "label": "face: morphs: rig to morphSet"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "face: morphs: rig to morphSet",
+     "parameters": [
+      "rig"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.face.dialogue_anim",
+   "name": "lpiFaceDialogueAnim",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiFaceDialogueAnim(audio: <ExtRef>, morphSet: <ExtRef>) -> animation",
+   "inputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    },
+    {
+     "name": "morphSet",
+     "portType": "lpi.port.morphSet",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "animation",
+     "portType": "lpi.port.animation",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "FacialAnimation",
+     "label": "face: dialogue anim: audio + morphSet to animation"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "face: dialogue anim: audio + morphSet to animation",
+     "parameters": [
+      "audio",
+      "morphSet"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.face.lipsync_timing",
+   "name": "lpiFaceLipsyncTiming",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiFaceLipsyncTiming(audio: <ExtRef>) -> visemes",
+   "inputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "visemes",
+     "portType": "lpi.port.visemes",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "FacialAnimation",
+     "label": "face: lipsync timing: audio to visemes"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "face: lipsync timing: audio to visemes",
+     "parameters": [
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.body.animate",
+   "name": "lpiBodyAnimate",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiBodyAnimate(rig: <ExtRef>, clips: <ExtRef>) -> animation",
+   "inputPorts": [
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    },
+    {
+     "name": "clips",
+     "portType": "lpi.port.clips",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "animation",
+     "portType": "lpi.port.animation",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "BodyAnimation",
+     "label": "body: animate: rig + clips to animation"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "body: animate: rig + clips to animation",
+     "parameters": [
+      "rig",
+      "clips"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.body.layer_masks",
+   "name": "lpiBodyLayerMasks",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiBodyLayerMasks(image: <ExtRef>) -> masks",
+   "inputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "masks",
+     "portType": "lpi.port.masks",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "BodyAnimation",
+     "label": "body: layer masks: image to masks"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "body: layer masks: image to masks",
+     "parameters": [
+      "image"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.procedural.secondary",
+   "name": "lpiProceduralSecondary",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiProceduralSecondary(rig: <ExtRef>) -> animation",
+   "inputPorts": [
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "animation",
+     "portType": "lpi.port.animation",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProceduralAnimation",
+     "label": "procedural: secondary: rig to animation"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "procedural: secondary: rig to animation",
+     "parameters": [
+      "rig"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.mocap.import_retarget",
+   "name": "lpiMocapImportRetarget",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMocapImportRetarget(motionData: <ExtRef>, rig: <ExtRef>) -> animation",
+   "inputPorts": [
+    {
+     "name": "motionData",
+     "portType": "lpi.port.motionData",
+     "required": true
+    },
+    {
+     "name": "rig",
+     "portType": "lpi.port.rig",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "animation",
+     "portType": "lpi.port.animation",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MotionCapture",
+     "label": "mocap: import retarget: motionData + rig to animation"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "mocap: import retarget: motionData + rig to animation",
+     "parameters": [
+      "motionData",
+      "rig"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.physics.rigid",
+   "name": "lpiPhysicsRigid",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPhysicsRigid(shapes: <ExtRef>) -> cache",
+   "inputPorts": [
+    {
+     "name": "shapes",
+     "portType": "lpi.port.shapes",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "cache",
+     "portType": "lpi.port.cache",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "PhysicsSimulation",
+     "label": "physics: rigid: shapes to cache"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "physics: rigid: shapes to cache",
+     "parameters": [
+      "shapes"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.physics.cloth",
+   "name": "lpiPhysicsCloth",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPhysicsCloth(mesh: <ExtRef>) -> cache",
+   "inputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "cache",
+     "portType": "lpi.port.cache",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "PhysicsSimulation",
+     "label": "physics: cloth: mesh to cache"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "physics: cloth: mesh to cache",
+     "parameters": [
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.environment.generate",
+   "name": "lpiEnvironmentGenerate",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiEnvironmentGenerate(environmentStyle: <ExtRef>) -> scene",
+   "inputPorts": [
+    {
+     "name": "environmentStyle",
+     "portType": "lpi.port.environmentStyle",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "scene",
+     "portType": "lpi.port.scene",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "EnvironmentGeneration",
+     "label": "environment: generate: environmentStyle to scene"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "environment: generate: environmentStyle to scene",
+     "parameters": [
+      "environmentStyle"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.set.construct",
+   "name": "lpiSetConstruct",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiSetConstruct(brief: <ExtRef>) -> scene",
+   "inputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "scene",
+     "portType": "lpi.port.scene",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "SetConstruction",
+     "label": "set: construct: brief to scene"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "set: construct: brief to scene",
+     "parameters": [
+      "brief"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.prop.construct",
+   "name": "lpiPropConstruct",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPropConstruct(brief: <ExtRef>) -> mesh",
+   "inputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "PropConstruction",
+     "label": "prop: construct: brief to mesh"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "prop: construct: brief to mesh",
+     "parameters": [
+      "brief"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.wardrobe.build",
+   "name": "lpiWardrobeBuild",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiWardrobeBuild(fabrics: <ExtRef>, mesh: <ExtRef>) -> garment",
+   "inputPorts": [
+    {
+     "name": "fabrics",
+     "portType": "lpi.port.fabrics",
+     "required": true
+    },
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "garment",
+     "portType": "lpi.port.garment",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Wardrobe",
+     "label": "wardrobe: build: fabrics + mesh to garment"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "wardrobe: build: fabrics + mesh to garment",
+     "parameters": [
+      "fabrics",
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.camera.plan",
+   "name": "lpiCameraPlan",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCameraPlan(storyBeats: <ExtRef>) -> camera",
+   "inputPorts": [
+    {
+     "name": "storyBeats",
+     "portType": "lpi.port.storyBeats",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "camera",
+     "portType": "lpi.port.camera",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Cinematography",
+     "label": "camera: plan: storyBeats to camera"
+    },
+    "timeline": false,
+    "storyboard": true,
+    "autocomplete": {
+     "summary": "camera: plan: storyBeats to camera",
+     "parameters": [
+      "storyBeats"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.camera.preset",
+   "name": "lpiCameraPreset",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCameraPreset(scene: <ExtRef>) -> camera",
+   "inputPorts": [
+    {
+     "name": "scene",
+     "portType": "lpi.port.scene",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "camera",
+     "portType": "lpi.port.camera",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Cinematography",
+     "label": "camera: preset: scene to camera"
+    },
+    "timeline": false,
+    "storyboard": true,
+    "autocomplete": {
+     "summary": "camera: preset: scene to camera",
+     "parameters": [
+      "scene"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.camera.track",
+   "name": "lpiCameraTrack",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCameraTrack(video: <ExtRef>) -> cameraTrack",
+   "inputPorts": [
+    {
+     "name": "video",
+     "portType": "lpi.port.video",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "cameraTrack",
+     "portType": "lpi.port.cameraTrack",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Cinematography",
+     "label": "camera: track: video to cameraTrack"
+    },
+    "timeline": false,
+    "storyboard": true,
+    "autocomplete": {
+     "summary": "camera: track: video to cameraTrack",
+     "parameters": [
+      "video"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.light.rig",
+   "name": "lpiLightRig",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiLightRig(styleProfile: <ExtRef>) -> lightRig",
+   "inputPorts": [
+    {
+     "name": "styleProfile",
+     "portType": "lpi.port.styleProfile",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "lightRig",
+     "portType": "lpi.port.lightRig",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Lighting",
+     "label": "light: rig: styleProfile to lightRig"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "light: rig: styleProfile to lightRig",
+     "parameters": [
+      "styleProfile"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.light.reference_check",
+   "name": "lpiLightReferenceCheck",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiLightReferenceCheck(scene: <ExtRef>) -> image",
+   "inputPorts": [
+    {
+     "name": "scene",
+     "portType": "lpi.port.scene",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Lighting",
+     "label": "light: reference check: scene to image"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "light: reference check: scene to image",
+     "parameters": [
+      "scene"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.vfx.particles",
+   "name": "lpiVfxParticles",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVfxParticles(emitter: <ExtRef>) -> cache",
+   "inputPorts": [
+    {
+     "name": "emitter",
+     "portType": "lpi.port.emitter",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "cache",
+     "portType": "lpi.port.cache",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VisualEffects",
+     "label": "vfx: particles: emitter to cache"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "vfx: particles: emitter to cache",
+     "parameters": [
+      "emitter"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.vfx.destruction",
+   "name": "lpiVfxDestruction",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVfxDestruction(mesh: <ExtRef>) -> cache",
+   "inputPorts": [
+    {
+     "name": "mesh",
+     "portType": "lpi.port.mesh",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "cache",
+     "portType": "lpi.port.cache",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VisualEffects",
+     "label": "vfx: destruction: mesh to cache"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "vfx: destruction: mesh to cache",
+     "parameters": [
+      "mesh"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.vfx.fluid",
+   "name": "lpiVfxFluid",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVfxFluid(domain: <ExtRef>) -> cache",
+   "inputPorts": [
+    {
+     "name": "domain",
+     "portType": "lpi.port.domain",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "cache",
+     "portType": "lpi.port.cache",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VisualEffects",
+     "label": "vfx: fluid: domain to cache"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "vfx: fluid: domain to cache",
+     "parameters": [
+      "domain"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.volume.store",
+   "name": "lpiVolumeStore",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVolumeStore(cache: <ExtRef>) -> vdb",
+   "inputPorts": [
+    {
+     "name": "cache",
+     "portType": "lpi.port.cache",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "vdb",
+     "portType": "lpi.port.vdb",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VolumetricSimulation",
+     "label": "volume: store: cache to vdb"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "volume: store: cache to vdb",
+     "parameters": [
+      "cache"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.render.cycles_host",
+   "name": "lpiRenderCyclesHost",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRenderCyclesHost(scene: <ExtRef>) -> frames, passes",
+   "inputPorts": [
+    {
+     "name": "scene",
+     "portType": "lpi.port.scene",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    },
+    {
+     "name": "passes",
+     "portType": "lpi.port.passes",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rendering",
+     "label": "render: cycles host: scene to frames + passes"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "render: cycles host: scene to frames + passes",
+     "parameters": [
+      "scene"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.render.cycles_standalone",
+   "name": "lpiRenderCyclesStandalone",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRenderCyclesStandalone(sceneFile: <ExtRef>) -> frames, passes",
+   "inputPorts": [
+    {
+     "name": "sceneFile",
+     "portType": "lpi.port.sceneFile",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    },
+    {
+     "name": "passes",
+     "portType": "lpi.port.passes",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rendering",
+     "label": "render: cycles standalone: sceneFile to frames + passes"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "render: cycles standalone: sceneFile to frames + passes",
+     "parameters": [
+      "sceneFile"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.render.denoise",
+   "name": "lpiRenderDenoise",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRenderDenoise(frames: <ExtRef>, passes: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    },
+    {
+     "name": "passes",
+     "portType": "lpi.port.passes",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rendering",
+     "label": "render: denoise: frames + passes to frames"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "render: denoise: frames + passes to frames",
+     "parameters": [
+      "frames",
+      "passes"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.render.raster",
+   "name": "lpiRenderRaster",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRenderRaster(layers: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "layers",
+     "portType": "lpi.port.layers",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rendering",
+     "label": "render: raster: layers to frames"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "render: raster: layers to frames",
+     "parameters": [
+      "layers"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.render.realtime_preview",
+   "name": "lpiRenderRealtimePreview",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRenderRealtimePreview(scene: <ExtRef>) -> preview",
+   "inputPorts": [
+    {
+     "name": "scene",
+     "portType": "lpi.port.scene",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "preview",
+     "portType": "lpi.port.preview",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Rendering",
+     "label": "render: realtime preview: scene to preview"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "render: realtime preview: scene to preview",
+     "parameters": [
+      "scene"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.paint.vector_raster",
+   "name": "lpiPaintVectorRaster",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPaintVectorRaster(strokes: <ExtRef>) -> image",
+   "inputPorts": [
+    {
+     "name": "strokes",
+     "portType": "lpi.port.strokes",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "TextureGeneration",
+     "label": "paint: vector raster: strokes to image"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "paint: vector raster: strokes to image",
+     "parameters": [
+      "strokes"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.composite.passes",
+   "name": "lpiCompositePasses",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCompositePasses(passes: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "passes",
+     "portType": "lpi.port.passes",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Compositing",
+     "label": "composite: passes: passes to frames"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "composite: passes: passes to frames",
+     "parameters": [
+      "passes"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.composite.key_mask",
+   "name": "lpiCompositeKeyMask",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCompositeKeyMask(video: <ExtRef>) -> masks",
+   "inputPorts": [
+    {
+     "name": "video",
+     "portType": "lpi.port.video",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "masks",
+     "portType": "lpi.port.masks",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Compositing",
+     "label": "composite: key mask: video to masks"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "composite: key mask: video to masks",
+     "parameters": [
+      "video"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.composite.multiplane",
+   "name": "lpiCompositeMultiplane",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCompositeMultiplane(layers: <ExtRef>, depth: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "layers",
+     "portType": "lpi.port.layers",
+     "required": true
+    },
+    {
+     "name": "depth",
+     "portType": "lpi.port.depth",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Compositing",
+     "label": "composite: multiplane: layers + depth to frames"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "composite: multiplane: layers + depth to frames",
+     "parameters": [
+      "layers",
+      "depth"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.composite.depth_estimate_artist",
+   "name": "lpiCompositeDepthEstimateArtist",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCompositeDepthEstimateArtist(image: <ExtRef>) -> depth",
+   "inputPorts": [
+    {
+     "name": "image",
+     "portType": "lpi.port.image",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "depth",
+     "portType": "lpi.port.depth",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Compositing",
+     "label": "composite: depth estimate artist: image to depth"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "composite: depth estimate artist: image to depth",
+     "parameters": [
+      "image"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.composite.titles",
+   "name": "lpiCompositeTitles",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiCompositeTitles(text: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "text",
+     "portType": "lpi.port.text",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Compositing",
+     "label": "composite: titles: text to frames"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "composite: titles: text to frames",
+     "parameters": [
+      "text"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.color.transform",
+   "name": "lpiColorTransform",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiColorTransform(frames: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ColorScience",
+     "label": "color: transform: frames to frames"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "color: transform: frames to frames",
+     "parameters": [
+      "frames"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.color.grade",
+   "name": "lpiColorGrade",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiColorGrade(frames: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ColorScience",
+     "label": "color: grade: frames to frames"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "color: grade: frames to frames",
+     "parameters": [
+      "frames"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.dialogue.script_authorize",
+   "name": "lpiDialogueScriptAuthorize",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiDialogueScriptAuthorize(script: <ExtRef>) -> grant",
+   "inputPorts": [
+    {
+     "name": "script",
+     "portType": "lpi.port.script",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "grant",
+     "portType": "lpi.port.grant",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "DialogueProduction",
+     "label": "dialogue: script authorize: script to grant"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "dialogue: script authorize: script to grant",
+     "parameters": [
+      "script"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.dialogue.dialect_review",
+   "name": "lpiDialogueDialectReview",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiDialogueDialectReview(script: <ExtRef>, audio: <ExtRef>) -> assessment",
+   "inputPorts": [
+    {
+     "name": "script",
+     "portType": "lpi.port.script",
+     "required": true
+    },
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "assessment",
+     "portType": "lpi.port.assessment",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "DialogueProduction",
+     "label": "dialogue: dialect review: script + audio to assessment"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "dialogue: dialect review: script + audio to assessment",
+     "parameters": [
+      "script",
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.voice.synthesize",
+   "name": "lpiVoiceSynthesize",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVoiceSynthesize(script: <ExtRef>) -> audio",
+   "inputPorts": [
+    {
+     "name": "script",
+     "portType": "lpi.port.script",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VoicePerformance",
+     "label": "voice: synthesize: script to audio"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "voice: synthesize: script to audio",
+     "parameters": [
+      "script"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.voice.record_ingest",
+   "name": "lpiVoiceRecordIngest",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVoiceRecordIngest(file: <ExtRef>) -> audio",
+   "inputPorts": [
+    {
+     "name": "file",
+     "portType": "lpi.port.file",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VoicePerformance",
+     "label": "voice: record ingest: file to audio"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "voice: record ingest: file to audio",
+     "parameters": [
+      "file"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.voice.restore",
+   "name": "lpiVoiceRestore",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiVoiceRestore(audio: <ExtRef>) -> audio",
+   "inputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "VoicePerformance",
+     "label": "voice: restore: audio to audio"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "voice: restore: audio to audio",
+     "parameters": [
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.sound.design",
+   "name": "lpiSoundDesign",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiSoundDesign(cues: <ExtRef>) -> audio",
+   "inputPorts": [
+    {
+     "name": "cues",
+     "portType": "lpi.port.cues",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "SoundDesign",
+     "label": "sound: design: cues to audio"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "sound: design: cues to audio",
+     "parameters": [
+      "cues"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.sound.spatialize",
+   "name": "lpiSoundSpatialize",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiSoundSpatialize(audio: <ExtRef>) -> spatialAudio",
+   "inputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "spatialAudio",
+     "portType": "lpi.port.spatialAudio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "SoundDesign",
+     "label": "sound: spatialize: audio to spatialAudio"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "sound: spatialize: audio to spatialAudio",
+     "parameters": [
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.music.score",
+   "name": "lpiMusicScore",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMusicScore(brief: <ExtRef>) -> audio",
+   "inputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MusicScoring",
+     "label": "music: score: brief to audio"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "music: score: brief to audio",
+     "parameters": [
+      "brief"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.music.mix",
+   "name": "lpiMusicMix",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMusicMix(audio: <ExtRef>) -> audio",
+   "inputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MusicScoring",
+     "label": "music: mix: audio to audio"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "music: mix: audio to audio",
+     "parameters": [
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.edit.assemble",
+   "name": "lpiEditAssemble",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiEditAssemble(clips: <ExtRef>, audio: <ExtRef>) -> timeline",
+   "inputPorts": [
+    {
+     "name": "clips",
+     "portType": "lpi.port.clips",
+     "required": true
+    },
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "timeline",
+     "portType": "lpi.port.timeline",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Editorial",
+     "label": "edit: assemble: clips + audio to timeline"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "edit: assemble: clips + audio to timeline",
+     "parameters": [
+      "clips",
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.edit.caption",
+   "name": "lpiEditCaption",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiEditCaption(script: <ExtRef>, audio: <ExtRef>) -> captions",
+   "inputPorts": [
+    {
+     "name": "script",
+     "portType": "lpi.port.script",
+     "required": true
+    },
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "captions",
+     "portType": "lpi.port.captions",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Editorial",
+     "label": "edit: caption: script + audio to captions"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "edit: caption: script + audio to captions",
+     "parameters": [
+      "script",
+      "audio"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.edit.restore_media",
+   "name": "lpiEditRestoreMedia",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiEditRestoreMedia(video: <ExtRef>) -> video",
+   "inputPorts": [
+    {
+     "name": "video",
+     "portType": "lpi.port.video",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "video",
+     "portType": "lpi.port.video",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Editorial",
+     "label": "edit: restore media: video to video"
+    },
+    "timeline": true,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "edit: restore media: video to video",
+     "parameters": [
+      "video"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.storyboard.build",
+   "name": "lpiStoryboardBuild",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiStoryboardBuild(beats: <ExtRef>) -> storyboard",
+   "inputPorts": [
+    {
+     "name": "beats",
+     "portType": "lpi.port.beats",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "storyboard",
+     "portType": "lpi.port.storyboard",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Storyboarding",
+     "label": "storyboard: build: beats to storyboard"
+    },
+    "timeline": false,
+    "storyboard": true,
+    "autocomplete": {
+     "summary": "storyboard: build: beats to storyboard",
+     "parameters": [
+      "beats"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.screenplay.interpret",
+   "name": "lpiScreenplayInterpret",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiScreenplayInterpret(script: <ExtRef>) -> beats",
+   "inputPorts": [
+    {
+     "name": "script",
+     "portType": "lpi.port.script",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "beats",
+     "portType": "lpi.port.beats",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ScreenplayInterpretation",
+     "label": "screenplay: interpret: script to beats"
+    },
+    "timeline": false,
+    "storyboard": true,
+    "autocomplete": {
+     "summary": "screenplay: interpret: script to beats",
+     "parameters": [
+      "script"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.shot.plan",
+   "name": "lpiShotPlan",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiShotPlan(storyboard: <ExtRef>) -> shots",
+   "inputPorts": [
+    {
+     "name": "storyboard",
+     "portType": "lpi.port.storyboard",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "shots",
+     "portType": "lpi.port.shots",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ShotPlanning",
+     "label": "shot: plan: storyboard to shots"
+    },
+    "timeline": false,
+    "storyboard": true,
+    "autocomplete": {
+     "summary": "shot: plan: storyboard to shots",
+     "parameters": [
+      "storyboard"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.continuity.check",
+   "name": "lpiContinuityCheck",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiContinuityCheck(shots: <ExtRef>) -> report",
+   "inputPorts": [
+    {
+     "name": "shots",
+     "portType": "lpi.port.shots",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "report",
+     "portType": "lpi.port.report",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "read",
+   "authorization": "project read",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "SceneContinuity",
+     "label": "continuity: check: shots to report"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "continuity: check: shots to report",
+     "parameters": [
+      "shots"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.episode.manage",
+   "name": "lpiEpisodeManage",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiEpisodeManage(bible: <ExtRef>, shots: <ExtRef>) -> episode",
+   "inputPorts": [
+    {
+     "name": "bible",
+     "portType": "lpi.port.bible",
+     "required": true
+    },
+    {
+     "name": "shots",
+     "portType": "lpi.port.shots",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "episode",
+     "portType": "lpi.port.episode",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "EpisodicProduction",
+     "label": "episode: manage: bible + shots to episode"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "episode: manage: bible + shots to episode",
+     "parameters": [
+      "bible",
+      "shots"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.schedule.plan",
+   "name": "lpiSchedulePlan",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiSchedulePlan(workItems: <ExtRef>) -> schedule",
+   "inputPorts": [
+    {
+     "name": "workItems",
+     "portType": "lpi.port.workItems",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "schedule",
+     "portType": "lpi.port.schedule",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionScheduling",
+     "label": "schedule: plan: workItems to schedule"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "schedule: plan: workItems to schedule",
+     "parameters": [
+      "workItems"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.resource.admit",
+   "name": "lpiResourceAdmit",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiResourceAdmit(hardwareProfile: <ExtRef>, estimate: <ExtRef>) -> admission",
+   "inputPorts": [
+    {
+     "name": "hardwareProfile",
+     "portType": "lpi.port.hardwareProfile",
+     "required": true
+    },
+    {
+     "name": "estimate",
+     "portType": "lpi.port.estimate",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "admission",
+     "portType": "lpi.port.admission",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ResourceAllocation",
+     "label": "resource: admit: hardwareProfile + estimate to admission"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "resource: admit: hardwareProfile + estimate to admission",
+     "parameters": [
+      "hardwareProfile",
+      "estimate"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.render.distribute",
+   "name": "lpiRenderDistribute",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRenderDistribute(chunks: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "chunks",
+     "portType": "lpi.port.chunks",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "external",
+   "authorization": "lci approved AuthorizationScope",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "DistributedRendering",
+     "label": "render: distribute: chunks to frames"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "render: distribute: chunks to frames",
+     "parameters": [
+      "chunks"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.qa.automated",
+   "name": "lpiQaAutomated",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiQaAutomated(artifact: <ExtRef>, standard: <ExtRef>) -> qualityResult",
+   "inputPorts": [
+    {
+     "name": "artifact",
+     "portType": "lpi.port.artifact",
+     "required": true
+    },
+    {
+     "name": "standard",
+     "portType": "lpi.port.standard",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "qualityResult",
+     "portType": "lpi.port.qualityResult",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "read",
+   "authorization": "project read",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "QualityAssurance",
+     "label": "qa: automated: artifact + standard to qualityResult"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "qa: automated: artifact + standard to qualityResult",
+     "parameters": [
+      "artifact",
+      "standard"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.qa.frame_verify",
+   "name": "lpiQaFrameVerify",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiQaFrameVerify(frames: <ExtRef>) -> report",
+   "inputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "report",
+     "portType": "lpi.port.report",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "read",
+   "authorization": "project read",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "QualityAssurance",
+     "label": "qa: frame verify: frames to report"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "qa: frame verify: frames to report",
+     "parameters": [
+      "frames"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.qa.sme_compare",
+   "name": "lpiQaSmeCompare",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiQaSmeCompare(baseline: <ExtRef>, candidate: <ExtRef>) -> report",
+   "inputPorts": [
+    {
+     "name": "baseline",
+     "portType": "lpi.port.baseline",
+     "required": true
+    },
+    {
+     "name": "candidate",
+     "portType": "lpi.port.candidate",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "report",
+     "portType": "lpi.port.report",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "read",
+   "authorization": "project read",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "QualityAssurance",
+     "label": "qa: sme compare: baseline + candidate to report"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "qa: sme compare: baseline + candidate to report",
+     "parameters": [
+      "baseline",
+      "candidate"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.review.human",
+   "name": "lpiReviewHuman",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiReviewHuman(artifact: <ExtRef>, results: <ExtRef>) -> decision",
+   "inputPorts": [
+    {
+     "name": "artifact",
+     "portType": "lpi.port.artifact",
+     "required": true
+    },
+    {
+     "name": "results",
+     "portType": "lpi.port.results",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "decision",
+     "portType": "lpi.port.decision",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "read",
+   "authorization": "project read",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionReview",
+     "label": "review: human: artifact + results to decision"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "review: human: artifact + results to decision",
+     "parameters": [
+      "artifact",
+      "results"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.master.encode",
+   "name": "lpiMasterEncode",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMasterEncode(frames: <ExtRef>, audio: <ExtRef>, deliverySpec: <ExtRef>) -> master",
+   "inputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    },
+    {
+     "name": "audio",
+     "portType": "lpi.port.audio",
+     "required": true
+    },
+    {
+     "name": "deliverySpec",
+     "portType": "lpi.port.deliverySpec",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "master",
+     "portType": "lpi.port.master",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MasteringDelivery",
+     "label": "master: encode: frames + audio + deliverySpec to master"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "master: encode: frames + audio + deliverySpec to master",
+     "parameters": [
+      "frames",
+      "audio",
+      "deliverySpec"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.master.validate",
+   "name": "lpiMasterValidate",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiMasterValidate(master: <ExtRef>, deliverySpec: <ExtRef>) -> report",
+   "inputPorts": [
+    {
+     "name": "master",
+     "portType": "lpi.port.master",
+     "required": true
+    },
+    {
+     "name": "deliverySpec",
+     "portType": "lpi.port.deliverySpec",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "report",
+     "portType": "lpi.port.report",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MasteringDelivery",
+     "label": "master: validate: master + deliverySpec to report"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "master: validate: master + deliverySpec to report",
+     "parameters": [
+      "master",
+      "deliverySpec"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.publish.release",
+   "name": "lpiPublishRelease",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiPublishRelease(master: <ExtRef>, publicationGrant: <ExtRef>) -> publication",
+   "inputPorts": [
+    {
+     "name": "master",
+     "portType": "lpi.port.master",
+     "required": true
+    },
+    {
+     "name": "publicationGrant",
+     "portType": "lpi.port.publicationGrant",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "publication",
+     "portType": "lpi.port.publication",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "publish",
+   "authorization": "lpi.PublicationGrant",
+   "undo": "not_reversible",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "MasteringDelivery",
+     "label": "publish: release: master + publicationGrant to publication"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "publish: release: master + publicationGrant to publication",
+     "parameters": [
+      "master",
+      "publicationGrant"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.archive.package",
+   "name": "lpiArchivePackage",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiArchivePackage(project: <ExtRef>) -> archive",
+   "inputPorts": [
+    {
+     "name": "project",
+     "portType": "lpi.port.project",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "archive",
+     "portType": "lpi.port.archive",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ArchivalReproducibility",
+     "label": "archive: package: project to archive"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "archive: package: project to archive",
+     "parameters": [
+      "project"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.rights.lineage",
+   "name": "lpiRightsLineage",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRightsLineage(asset: <ExtRef>) -> lineage",
+   "inputPorts": [
+    {
+     "name": "asset",
+     "portType": "lpi.port.asset",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "lineage",
+     "portType": "lpi.port.lineage",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "RightsProvenance",
+     "label": "rights: lineage: asset to lineage"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "rights: lineage: asset to lineage",
+     "parameters": [
+      "asset"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.recovery.resume",
+   "name": "lpiRecoveryResume",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiRecoveryResume(checkpoint: <ExtRef>) -> frames",
+   "inputPorts": [
+    {
+     "name": "checkpoint",
+     "portType": "lpi.port.checkpoint",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "frames",
+     "portType": "lpi.port.frames",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionRecovery",
+     "label": "recovery: resume: checkpoint to frames"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "recovery: resume: checkpoint to frames",
+     "parameters": [
+      "checkpoint"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.decide.select",
+   "name": "lpiDecideSelect",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiDecideSelect(candidates: <ExtRef>) -> plan",
+   "inputPorts": [
+    {
+     "name": "candidates",
+     "portType": "lpi.port.candidates",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "plan",
+     "portType": "lpi.port.plan",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "CreativeDecision",
+     "label": "decide: select: candidates to plan"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "decide: select: candidates to plan",
+     "parameters": [
+      "candidates"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.experiment.compare",
+   "name": "lpiExperimentCompare",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiExperimentCompare(variants: <ExtRef>) -> report",
+   "inputPorts": [
+    {
+     "name": "variants",
+     "portType": "lpi.port.variants",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "report",
+     "portType": "lpi.port.report",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "Experimentation",
+     "label": "experiment: compare: variants to report"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "experiment: compare: variants to report",
+     "parameters": [
+      "variants"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.knowledge.record",
+   "name": "lpiKnowledgeRecord",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiKnowledgeRecord(receipts: <ExtRef>, results: <ExtRef>) -> outcome",
+   "inputPorts": [
+    {
+     "name": "receipts",
+     "portType": "lpi.port.receipts",
+     "required": true
+    },
+    {
+     "name": "results",
+     "portType": "lpi.port.results",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "outcome",
+     "portType": "lpi.port.outcome",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionKnowledge",
+     "label": "knowledge: record: receipts + results to outcome"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "knowledge: record: receipts + results to outcome",
+     "parameters": [
+      "receipts",
+      "results"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.context.build",
+   "name": "lpiContextBuild",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiContextBuild(brief: <ExtRef>) -> contextPack",
+   "inputPorts": [
+    {
+     "name": "brief",
+     "portType": "lpi.port.brief",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "contextPack",
+     "portType": "lpi.port.contextPack",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionKnowledge",
+     "label": "context: build: brief to contextPack"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "context: build: brief to contextPack",
+     "parameters": [
+      "brief"
+     ]
+    }
+   }
+  },
+  {
+   "capability": "lpi.cap.interactive.branch",
+   "name": "lpiInteractiveBranch",
+   "syntaxStatus": "proposed",
+   "signature": "base.lpiInteractiveBranch(storyboard: <ExtRef>, choices: <ExtRef>) -> interactiveScene",
+   "inputPorts": [
+    {
+     "name": "storyboard",
+     "portType": "lpi.port.storyboard",
+     "required": true
+    },
+    {
+     "name": "choices",
+     "portType": "lpi.port.choices",
+     "required": true
+    }
+   ],
+   "outputPorts": [
+    {
+     "name": "interactiveScene",
+     "portType": "lpi.port.interactiveScene",
+     "required": true
+    }
+   ],
+   "preconditions": [
+    "inputs resolve at the pinned project commit",
+    "selected provider probe has passing evidence for this platform",
+    "rights and authorization checks pass"
+   ],
+   "actionClass": "derive",
+   "authorization": "project write",
+   "undo": "revision_revert",
+   "receipt": "lpi.Receipt",
+   "ui": {
+    "node": {
+     "category": "ProductionWorkflow",
+     "label": "interactive: branch: storyboard + choices to interactiveScene"
+    },
+    "timeline": false,
+    "storyboard": false,
+    "autocomplete": {
+     "summary": "interactive: branch: storyboard + choices to interactiveScene",
+     "parameters": [
+      "storyboard",
+      "choices"
+     ]
+    }
+   }
+  }
+ ]
+}

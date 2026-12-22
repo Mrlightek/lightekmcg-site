@@ -59,7 +59,7 @@ def speak(cue,index,folder,profile=None):
     return frames,(bytes(5760)+pcm).ljust(frames*2000,b'\0'),lines
 
 
-def build_set(scene,provider,folder,settled):
+def build_set(scene,provider,folder,settled,*,bench=True):
     import OpenImageIO as oiio
     from film.character_materials import write
     night=any(k in scene['heading'].lower() for k in ('night','dusk','evening'))
@@ -106,17 +106,18 @@ def build_set(scene,provider,folder,settled):
             box('Window','slate',[x,1.84,-3.3],[1.19,1.52,.08])
             box('Mullion','trim',[x,1.84,-3.24],[.04,1.52,.05])
             box('Transom','trim',[x,2,-3.24],[1.19,.05,.05])
-    # Settle the heavy bench on the deck before the first camera roll.
-    box('Bench plinth','slate',[-1.28,.56,-1.32],[1.7,.4,.48])
-    parcel=objects[-1]
-    if settled is None:
-        settled=native_ops.physics(dict(object=parcel,duration=1,mass=12))['keys'][-1]
-    parcel.update(position=settled['position'],rotation=settled['rotation'])
-    box('Bench seat','wood',[-1.28,settled['position'][1]+.23,-1.32],[1.84,.06,.58])
-    for i in range(3):
-        box('Back slat','wood',[-1.28,.56+i*.14,-1.56],[1.84,.12,.05])
-    for x in (-2,-.56):
-        box('Support','brass',[x,.62,-1.61],[.045,.6,.045])
+    if bench:
+        # Settle the heavy bench on the deck before the first camera roll.
+        box('Bench plinth','slate',[-1.28,.56,-1.32],[1.7,.4,.48])
+        parcel=objects[-1]
+        if settled is None:
+            settled=native_ops.physics(dict(object=parcel,duration=1,mass=12))['keys'][-1]
+        parcel.update(position=settled['position'],rotation=settled['rotation'])
+        box('Bench seat','wood',[-1.28,settled['position'][1]+.23,-1.32],[1.84,.06,.58])
+        for i in range(3):
+            box('Back slat','wood',[-1.28,.56+i*.14,-1.56],[1.84,.12,.05])
+        for x in (-2,-.56):
+            box('Support','brass',[x,.62,-1.61],[.045,.6,.045])
     lights=[]
     for name,p,c,power,size in [('Key',[-1.85,2.35,1.1],[1,.72,.47],3.8,1.5),('Fill',[2,2.1,1.3],[.45,.71,1],1.2,1.5),
                                 ('Rim',[1.4,3.6,-1.6],[1,.55,.23],8,1.4)]:

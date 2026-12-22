@@ -172,7 +172,56 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     selected=projects.find(p=>p.id===prefer)??projects[0]??null;
     if(selected)await objects();else detail.replaceChildren(el('p','Create or import a production to begin.'));
   }
-  function portraitPanel(brief){
+  async function productionIntelligence(study){
+    const project=selected.id,revision=selected.revision;
+    const execute=(selector,args={})=>send({action:'intelligenceRun',project,revision,selector,arguments:args});
+    const panel=el('section'),recipe=el('select'),summary=el('p'),rows=el('ol');
+    recipe.setAttribute('aria-label','Production recipe');
+    panel.append(btn('Back to objects',objects),el('h3','Production intelligence'),recipe,summary);
+    const {result}=await execute('lpi.recommend',{family:'all'});
+    for(const item of result.candidates)recipe.add(new Option(item.title,item.id));
+    const portrait=btn('Direct Artistry portrait',()=>composition(true,null,'lpi.portrait'));
+    const portraitRecipe=study.portraitBrief?(await execute('lpi.plan',{recipe:'auto'})).result.recipe:null;
+    if(portraitRecipe)recipe.value=portraitRecipe;
+    portrait.hidden=true;
+    const refresh=async()=>{
+      const {result:p}=await execute('lpi.plan',{recipe:recipe.value});
+      if(p.recipe!==recipe.value)return;
+      portrait.hidden=p.recipe!==portraitRecipe;
+      summary.textContent=p.hardware.profile+' · '+p.hardware.freeMiB+' MiB free · '+p.stages.length+' stages · review only';
+      rows.replaceChildren();
+      for(const key of p.stages){
+        const s=p.graph[key],state=p.readiness[key],line=el('li'),info=el('details');
+        info.append(el('summary',s.operation+' · '+state.status),
+          el('div','Stage · '+p.workItems[key].state+' · group '+(p.workItems[key].ext.wave+1)),
+          el('div','Inputs · '+(s.after.join(', ')||'Project')),
+          el('div','Providers · '+(state.providers.join(', ')||'Review operation')),
+          el('div','Checks · '+(s.gates.join(', ')||'None declared')),
+          el('div','On failure · '+s.failure));
+        if(state.adapter&&study.filmScene)info.append(btn('Open '+state.adapter,()=>composition(true,null,state.adapter)));
+        line.append(info);rows.append(line);
+      }
+    };
+    recipe.onchange=run(refresh);
+    panel.append(btn('Verify film providers',async()=>{
+      summary.textContent='Running local native exercises…';
+      const {result:r}=await execute('lpi.verify');
+      await refresh();
+      summary.textContent+=' · '+r.evidence.filter(e=>e.outcome==='pass').length+'/'+r.evidence.length+' film probes passed · '+r.supplemental.filter(e=>e.outcome==='pass').length+'/'+r.supplemental.length+' additional probes passed · '+r.untested.length+' without probes';
+    }));
+    const {templates}=await send({action:'lpiTemplates'});
+    for(const template of templates)panel.append(btn('New · '+template.title,async()=>{
+      const {document}=await send({action:'lpiTemplates',key:template.id});
+      const saved=await send({action:'import',document});
+      await list(saved.project.id);
+    }));
+    if(study.portraitBrief&&study.artistrySource)panel.append(portrait);
+    if(study.filmScene?.stageBinding)panel.append(btn('UHD 4K review',()=>composition(true,null,'lpi.uhdReview')));
+    panel.append(rows);
+    detail.replaceChildren(panel);
+    await refresh();
+  }
+  function portraitPanel(brief,source=''){
     const fields=el('div',undefined,'lom-controls');
     const field=(title,value,options)=>{
       const label=el('label',title+' ');
@@ -182,6 +231,9 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       label.append(input);fields.append(label);
       return input;
     };
+    const art=el('input');
+    art.type='file';art.accept='.ltkcharacter';art.setAttribute('aria-label','Original 2.5D character');
+    fields.append(el('span','Original 2.5D character'),art);
     const name=field('Character name',brief.name);
     const context=field('Fictional background',brief.context);
     const text=field('Spoken line',brief.text);
@@ -256,7 +308,13 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
            portraitBrief.design.age<0||portraitBrief.design.age>1||portraitBrief.focal<65||portraitBrief.focal>90||
            portraitBrief.voice.pace<90||portraitBrief.voice.pace>240||portraitBrief.voice.f0Hz<40||portraitBrief.voice.f0Hz>2000||!Number.isInteger(portraitBrief.voice.pace))throw Error('Check the portrait fields. Use 90–240 whole words per minute and 40–2000 Hz.');
         await flush();
-        const saved=await send({action:'import',document:{...blankProject({title:portraitBrief.name+' · Portrait brief'}),portraitBrief}});
+        if(art.files.length){
+          if(art.files[0].size>4000000)throw Error('Choose a character under 4 MB.');
+          source=await art.files[0].text();
+          portraitBrief.artistry=(await send({action:'lpiMeasure',source})).artistry;
+        }
+        const saved=await send({action:'import',document:{...blankProject({title:portraitBrief.name+' · Portrait brief'}),
+          ...(source&&portraitBrief.artistry?{artistrySource:source}:{}),portraitBrief}});
         await list(saved.project.id);
         msg('Brief saved. Choose Nevaeh · Speaking portrait to direct the take.');
       }));
@@ -288,7 +346,8 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       const snapshot=await call('open');
       controls.append(btn('Production styles',()=>productionPanel(snapshot.document)));
       const study=snapshot.document;
-      if(study.portraitBrief)controls.append(btn('Vary portrait brief',()=>portraitPanel(study.portraitBrief)));
+      controls.append(btn('Production intelligence',()=>productionIntelligence(study)));
+      if(study.portraitBrief)controls.append(btn('Vary portrait brief',()=>portraitPanel(study.portraitBrief,study.artistrySource)));
       if(study.portraitBrief)controls.append(btn('Nevaeh · Speaking portrait',async()=>{
         await flush();
         await composition(true,null,'nevaeh.createHuman');
@@ -652,7 +711,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     }
     side.append(schemas);
     let renderClip;
-    const entries=fresh ? help.intelligences?.filter(e=>e.engine||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait','lbi.buildContextPack','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
+    const entries=fresh ? help.intelligences?.filter(e=>e.engine||e.selector.startsWith('lpi.')||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait','lbi.buildContextPack','nevaeh.filmResult','nevaeh.produceEpisode'].includes(e.selector)) : help.intelligences;
     if(entries?.length){
       const pane=el('details'),pick=el('select'),expr=el('textarea'),hint=el('small'),out=el('pre');
       const project=selected.id,revision=selected.revision;
@@ -673,7 +732,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
             showFilm(next.result);
           }),btn('Cancel job',async()=>send({action:'filmCancel',job:result.job})));
         }
-        if(result.status==='failed'&&result.task?.portrait){
+        if(['failed','interrupted'].includes(result.status)&&result.task?.portrait){
           outputs.append(btn('Resume interrupted portrait',async()=>{
             const next=await send({action:'intelligenceRun',project,revision,
               selector:'nevaeh.refinePortrait',arguments:{job:result.job}});
@@ -688,6 +747,25 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
               showFilm(next.result);
             }));
           }
+          if(result.receipt.lpi)outputs.append(btn('Inspect quality gates',async()=>{
+            const check=await send({action:'intelligenceRun',project,revision,selector:'lpi.assess',arguments:{job:result.job}});
+            const report=check.result;
+            const panel=el('section'),gates=el('ul');
+            panel.append(el('h4','Quality review · '+report.disposition.approval),
+              el('p',report.frameCount+' frames · '+report.corruptFrames.length+' invalid · '+report.deliveryMismatches.length+' delivery issues'),
+              el('p','Uncalibrated thresholds · accent requested · human review required'));
+            for(const [name,gate] of Object.entries(report.gates)){
+              const title=name.split('.').pop().replaceAll('_',' ');
+              const row=el('li',title+' · '+gate.status+(gate.actual==null?'':' · '+gate.actual));
+              if(gate.action)row.append(el('div',gate.action));
+              gates.append(row);
+            }
+            panel.append(gates);
+            outputs.querySelector('[data-quality]')?.remove();
+            panel.dataset.quality=report.subjectHash;
+            outputs.prepend(panel);
+            out.textContent=JSON.stringify(report,null,2);
+          }));
           if(result.receipt.project)outputs.append(btn(result.receipt.portrait?'Open speaking portrait':'Open 3D episode',async()=>{
             await flush();
             await open(await send({action:'open',project:result.receipt.project.id}));
@@ -726,7 +804,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
           outputs.replaceChildren();
-          if((item?.engine||['nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
+          if((item?.engine||['lpi.execute','lpi.portrait','lpi.uhdReview','nevaeh.directFilm','nevaeh.produce3D','nevaeh.createHuman','nevaeh.refinePortrait'].includes(item?.selector))&&window.lightekAppState&&!window.lightekAppState.capabilities.includes('filmRender')){
             throw Error(window.lightekAppState.summary);
           }
           const credential=grant.hidden?undefined:grant.value;grant.value='';

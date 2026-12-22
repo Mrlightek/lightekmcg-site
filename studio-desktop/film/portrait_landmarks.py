@@ -5,7 +5,12 @@ import re
 
 
 def measure(path):
-    raw=path.read_bytes()
+    return from_bytes(path.read_bytes())
+
+
+def from_bytes(raw):
+    if len(raw)>4000000 or json.loads(raw).get('format')!='lightek.character-artistry':
+        raise ValueError('Choose a Studio Artistry character under 4 MB.')
     parts={s['id']:s for s in json.loads(raw)['surfaces']}
     def contour(part,*ids):
         points=[]
@@ -73,3 +78,63 @@ if __name__=='__main__':
     import sys
     from pathlib import Path
     print(json.dumps(measure(Path(sys.argv[1])),indent=2))
+
+
+def constrain(rig, art):
+    """Fit frontal features on registered adult topology without changing the eye joints."""
+    from pathlib import Path
+    import numpy as np
+
+    validate(art)
+    table=Path(__file__).resolve().parents[1]/'schemas/portrait-correspondences.json'
+    parts={p.get('name'):p for p in rig['parts']}
+    for binding in json.loads(table.read_text())['meshes']:
+        face=parts.get(binding['surface'])
+        if not face or hashlib.sha256(json.dumps(face['indices'],separators=(',',':')).encode()).hexdigest()!=binding['topology']:
+            continue
+        eyes=np.array([np.mean(parts[k]['points'],axis=0) for k in binding['eyes']])
+        span=abs(eyes[0,0]-eyes[1,0])
+        mid=eyes[:,1].mean()
+        anchors=binding['anchors']
+        rest=np.array(face['points'])
+        ratios=art['ratios']
+        features=['chin','mouth','nose']
+        base=np.array([rest[anchors[k],1].mean() for k in features])
+        target=mid-span*np.array([ratios[k] for k in features])
+        # Keep room for mouth motion and the lower eyelids on highly stylized source views.
+        if span<=0 or np.min(np.diff(target))<.14*span or mid-target[-1]<.31*span:
+            raise ValueError('Landmarks need an artist fit before this adult rig can perform.')
+        target=base+np.clip(target-base,-span*.32,span*.32)
+        source=np.r_[base[0]-span,base,mid-.16*span,mid]
+        dest=np.r_[source[0],target,source[-2:]]
+        if np.any(np.diff(dest)<.34*np.diff(source)):
+            raise ValueError('Projected landmarks would collapse a facial region.')
+        widths=[]
+        for k in ('lipWidth','noseWidth'):
+            pair=rest[anchors[k]]
+            widths.append((pair[:,1].mean(),np.clip(span*ratios[k]/np.ptp(pair[:,0]),.72,1.22)))
+        def warp(p):
+            x,y,z=p.T
+            # Ease back to the neck, the jaw hinges and unmodified upper lip perimeter.
+            def smooth(t):
+                t=np.clip(t,0,1)
+                return t*t*(3-2*t)
+            front=smooth((z-eyes[:,2].mean()+.06)/.06)
+            weight=front*smooth((1.15*span-np.abs(x))/(.63*span))
+            dy=np.interp(y,source,dest-source,left=0,right=0)
+            scale=np.interp(y,[base[0],widths[0][0],widths[1][0],source[-2]],[1,widths[0][1],widths[1][1],1])
+            return np.column_stack([x*(1+weight*(scale-1)),y+weight*dy,z])
+        for name in (binding['surface'],'Upper dentition','Lower dentition','Tongue'):
+            if name not in parts:continue
+            part=parts[name]
+            points=np.array(part['points'])
+            fitted=warp(points)
+            for morph in part.get('morphs',[]):
+                morph['deltas']=(warp(points+np.array(morph['deltas']))-fitted).round(6).tolist()
+            part['points']=fitted.round(6).tolist()
+        brow=parts[binding['brows']]
+        points=np.array(brow['points'])
+        points[:,1]+=np.clip(mid+ratios['brow']*span-points[:,1].mean(),-.09*span,.09*span)
+        brow['points']=points.round(6).tolist()
+        return
+    raise ValueError('An artist must bind the face topology before constrained fitting.')

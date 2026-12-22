@@ -1,0 +1,6636 @@
+{
+ "schema": "lpi.validation_tests/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "scope": "Validates spec documents and reference rule semantics. Does not exercise Studio, engines or media.",
+ "requiredFamilies": [
+  "2D illustration",
+  "2D animation",
+  "2.5D production",
+  "3D still images",
+  "3D animation",
+  "Photorealistic humans",
+  "Stylized characters",
+  "Motion graphics",
+  "Visual effects",
+  "Virtual production",
+  "Cinematography",
+  "Lighting",
+  "Compositing",
+  "Audio production",
+  "Postproduction",
+  "Episodic production",
+  "Hybrid production",
+  "Interactive production",
+  "Publishing"
+ ],
+ "domainsWithoutCapability": [],
+ "fixtures": {
+  "valid": {
+   "ProductionWorkflow": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionWorkflow",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "stages": [],
+    "mode": "sequential"
+   },
+   "PipelineStage": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PipelineStage",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "capability": "lom:sample",
+    "state": "sample",
+    "inputs": [],
+    "outputs": []
+   },
+   "CreativeIntentBinding": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CreativeIntentBinding",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiCreativeIntent": "lom:sample",
+    "audience": "sample",
+    "storyBeats": []
+   },
+   "ProductionRecipe": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionRecipe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "family": "sample",
+    "workflow": "lom:sample"
+   },
+   "AssetManagement": {
+    "id": "lpi.x.sample",
+    "type": "lpi.AssetManagement",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "contentHash": "sample",
+    "path": "sample",
+    "colorSpace": "sample",
+    "role": "sample"
+   },
+   "CharacterDevelopment": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CharacterDevelopment",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "styleProfile": "lom:sample",
+    "brief": "sample"
+   },
+   "IdentityPreservation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityPreservation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "identity": "lom:sample",
+    "representations": []
+   },
+   "AnatomicalConstruction": {
+    "id": "lpi.x.sample",
+    "type": "lpi.AnatomicalConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "faceAnatomy": "lom:sample",
+    "skeleton": "lom:sample",
+    "unit": "mm"
+   },
+   "MaterialDevelopment": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MaterialDevelopment",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "material": "lom:sample",
+    "model": "materialx"
+   },
+   "TextureGeneration": {
+    "id": "lpi.x.sample",
+    "type": "lpi.TextureGeneration",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "maps": [],
+    "resolutionPx": 1,
+    "colorSpace": "sample"
+   },
+   "Grooming": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Grooming",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "hairMaterial": "lom:sample",
+    "hairGroom": "lom:sample"
+   },
+   "Rigging": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Rigging",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "rig": "lom:sample",
+    "solver": "fk",
+    "deformers": []
+   },
+   "FacialAnimation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.FacialAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "facsChannels": [],
+    "speechModel": "lom:sample"
+   },
+   "BodyAnimation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.BodyAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "clips": [],
+    "performance": "lom:sample"
+   },
+   "ProceduralAnimation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProceduralAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "models": [],
+    "seed": 1
+   },
+   "MotionCapture": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MotionCapture",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "source": "lom:sample",
+    "consent": "lom:sample",
+    "retargetProfile": "sample"
+   },
+   "PhysicsSimulation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PhysicsSimulation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "physics": "lom:sample",
+    "solver": "bullet",
+    "substeps": 1,
+    "seed": 1
+   },
+   "EnvironmentGeneration": {
+    "id": "lpi.x.sample",
+    "type": "lpi.EnvironmentGeneration",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "environmentStyle": "lom:sample",
+    "seed": 1
+   },
+   "SetConstruction": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SetConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "set": "lom:sample",
+    "anchors": []
+   },
+   "PropConstruction": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PropConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "prop": "lom:sample",
+    "collision": false
+   },
+   "Wardrobe": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Wardrobe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "fabrics": [],
+    "garmentSim": "lom:sample"
+   },
+   "Cinematography": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Cinematography",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "shot": "lom:sample",
+    "lens": "lom:sample",
+    "camera": "lom:sample"
+   },
+   "Lighting": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Lighting",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lightRig": "lom:sample",
+    "world": "lom:sample"
+   },
+   "VisualEffects": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VisualEffects",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "emitters": [],
+    "mode": "particles"
+   },
+   "VolumetricSimulation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VolumetricSimulation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "domain": "lom:sample",
+    "voxelSize_m": 0
+   },
+   "Rendering": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Rendering",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "renderSettings": "lom:sample",
+    "renderProfile": "lom:sample"
+   },
+   "Compositing": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Compositing",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "passes": [],
+    "graph": "lom:sample"
+   },
+   "ColorScience": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ColorScience",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "working": "sample",
+    "display": "sample",
+    "metadata": "sample"
+   },
+   "DialogueProduction": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DialogueProduction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "script": "lom:sample",
+    "rightsGrant": "lom:sample",
+    "languageClaim": "lom:sample"
+   },
+   "VoicePerformance": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VoicePerformance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiVoiceRefs": [],
+    "actorConsent": "lom:sample"
+   },
+   "SoundDesign": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SoundDesign",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "foley": [],
+    "ambience": []
+   },
+   "MusicScoring": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MusicScoring",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiScore": "lom:sample",
+    "cueSheet": "lom:sample"
+   },
+   "Editorial": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Editorial",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "timeline": "lom:sample",
+    "sequence": "lom:sample"
+   },
+   "Storyboarding": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Storyboarding",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "blocks": []
+   },
+   "ScreenplayInterpretation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ScreenplayInterpretation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "script": "lom:sample",
+    "beats": [],
+    "confidence": 0
+   },
+   "ShotPlanning": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ShotPlanning",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "shotId": "sample",
+    "shot": "lom:sample",
+    "frames": 1
+   },
+   "SceneContinuity": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SceneContinuity",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "stateId": "sample",
+    "seed": 1,
+    "anchors": []
+   },
+   "EpisodicProduction": {
+    "id": "lpi.x.sample",
+    "type": "lpi.EpisodicProduction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "episodeId": "sample",
+    "bible": "lom:sample",
+    "recurring": []
+   },
+   "ProductionScheduling": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionScheduling",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "tasks": [],
+    "deadline": "sample"
+   },
+   "ResourceAllocation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ResourceAllocation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "hardwareProfile": "lom:sample",
+    "memoryMiB": 1,
+    "workers": 1
+   },
+   "DistributedRendering": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DistributedRendering",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "nodes": [],
+    "authorization": "lom:sample",
+    "chunkManifest": "lom:sample"
+   },
+   "QualityAssurance": {
+    "id": "lpi.x.sample",
+    "type": "lpi.QualityAssurance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "standards": [],
+    "results": []
+   },
+   "ProductionReview": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionReview",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "reviewer": "sample",
+    "decision": "approve",
+    "notes": "sample"
+   },
+   "MasteringDelivery": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MasteringDelivery",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "deliverySpec": "lom:sample",
+    "master": "lom:sample"
+   },
+   "ArchivalReproducibility": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ArchivalReproducibility",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "manifest": "lom:sample",
+    "pins": []
+   },
+   "RightsProvenance": {
+    "id": "lpi.x.sample",
+    "type": "lpi.RightsProvenance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "grant": "lom:sample",
+    "lineage": []
+   },
+   "ProductionRecovery": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionRecovery",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "checkpoint": "lom:sample",
+    "reusedFrames": 0,
+    "rerenderFrames": 0
+   },
+   "CreativeDecision": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CreativeDecision",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "plan": "lom:sample",
+    "rationale": [],
+    "confidence": 0
+   },
+   "Experimentation": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Experimentation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "variants": [],
+    "metric": "sample",
+    "seed": 1
+   },
+   "ProductionKnowledge": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionKnowledge",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "outcome": "lom:sample",
+    "context": [],
+    "lbiContext": "lom:sample"
+   },
+   "Port": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Port",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "name": "sample",
+    "portType": "sample",
+    "required": false
+   },
+   "Capability": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Capability",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "domain": "ProductionWorkflow",
+    "summary": "sample",
+    "inputs": [],
+    "outputs": [
+     "sample"
+    ],
+    "providers": [],
+    "reuses": [],
+    "actionClass": "read",
+    "deterministic": "yes",
+    "kaiso": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    }
+   },
+   "Library": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Library",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "name": "sample",
+    "registeredEngine": false,
+    "component": null,
+    "kind": "library",
+    "version": null,
+    "latestObserved": null,
+    "license": "sample",
+    "licenseBasis": "sample",
+    "purpose": "sample",
+    "operations": [
+     "sample"
+    ],
+    "inputs": [
+     "sample"
+    ],
+    "outputs": [
+     "sample"
+    ],
+    "idealUses": [],
+    "inappropriateUses": [],
+    "quality": "sample",
+    "performance": "sample",
+    "hardware": "sample",
+    "memory": "sample",
+    "dependencies": [],
+    "compatibility": "sample",
+    "limitations": [],
+    "alternatives": [],
+    "fallback": "sample",
+    "installation": "sample",
+    "verification": "sample",
+    "integration": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    }
+   },
+   "Recipe": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Recipe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "title": "sample",
+    "family": "sample",
+    "media": [
+     "still"
+    ],
+    "dimensionality": [],
+    "intent": "sample",
+    "requiredInputs": [
+     "sample"
+    ],
+    "stages": [
+     {
+      "key": "sample",
+      "capability": "lpi.x.sample",
+      "after": [],
+      "state": "sample",
+      "gates": [],
+      "onFail": "replan"
+     },
+     {
+      "key": "sample",
+      "capability": "lpi.x.sample",
+      "after": [],
+      "state": "sample",
+      "gates": [],
+      "onFail": "replan"
+     }
+    ],
+    "outputs": [
+     "sample"
+    ],
+    "parameters": {
+     "fps": "24/1"
+    },
+    "renderProfile": null,
+    "deliveryProfiles": [],
+    "acceptance": [
+     "sample"
+    ],
+    "degradedAlternatives": [],
+    "recovery": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    }
+   },
+   "IdentityContract": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityContract",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "landmarks": [
+     "sample"
+    ],
+    "ratios": [],
+    "anatomy": [],
+    "silhouettes": [],
+    "pigmentation": {},
+    "hair": {},
+    "distinctive": [],
+    "voice": null,
+    "expressionSignatures": [],
+    "representations": [],
+    "interpretations": [],
+    "culturalContext": null
+   },
+   "LanguageClaim": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "none",
+    "claim": "requested",
+    "reviewers": []
+   },
+   "ProductionBrief": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionBrief",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "creativeIntent": "lom:sample",
+    "style": "sample",
+    "realism": "photoreal",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "audience": "sample",
+    "assets": [],
+    "hardware": "lpi.x.sample",
+    "deadlineS": null,
+    "memoryCeilingMiB": null,
+    "qualityTier": "preview",
+    "preferences": {},
+    "locks": []
+   },
+   "Plan": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Plan",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "brief": "lpi.x.sample",
+    "policy": "lpi.x.sample",
+    "candidates": [],
+    "selected": null,
+    "tieBreakUsed": [],
+    "state": "proposed",
+    "degradationAcceptedBy": null
+   },
+   "Evidence": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Evidence",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "kind": "probe",
+    "platform": "sample",
+    "arch": "sample",
+    "osVersion": null,
+    "componentVersion": null,
+    "observedAt": "2026-12-21T00:00:00Z",
+    "source": "sample",
+    "artifactHash": null,
+    "outcome": "pass"
+   },
+   "Receipt": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Receipt",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "operation": "sample",
+    "inputs": [],
+    "outputs": [],
+    "engine": "sample",
+    "engineVersion": null,
+    "seed": null,
+    "startedAt": "sample",
+    "endedAt": null,
+    "state": "queued",
+    "exitCode": null,
+    "undo": "revision_revert"
+   },
+   "QualityResult": {
+    "id": "lpi.x.sample",
+    "type": "lpi.QualityResult",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "standard": "lpi.x.sample",
+    "subject": "lom:sample",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "method": "automated",
+    "value": null,
+    "outcome": "pass",
+    "reviewer": null
+   },
+   "Approval": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Approval",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decision": "approve",
+    "approver": "sample",
+    "qualityResults": [
+     "lpi.x.sample"
+    ]
+   },
+   "PublicationGrant": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PublicationGrant",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "channel": "sample",
+    "approval": "lpi.x.sample",
+    "lbiRights": "lom:sample",
+    "grantedBy": "sample",
+    "expires": null
+   },
+   "Checkpoint": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Checkpoint",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "run": "lom:sample",
+    "completedStages": [],
+    "frames": [],
+    "journalSeq": 1
+   },
+   "DeliverySpec": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "WorkItem": {
+    "id": "lpi.x.sample",
+    "type": "lpi.WorkItem",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subject": "lom:sample",
+    "state": "sample",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stale": false
+   },
+   "Stage": {
+    "key": "sample",
+    "capability": "lpi.x.sample",
+    "after": [],
+    "state": "sample",
+    "gates": [],
+    "onFail": "replan"
+   },
+   "Measurement": {
+    "name": "sample",
+    "value": null,
+    "unit": "sample",
+    "basis": "measured",
+    "sourceView": null,
+    "sigma": null
+   },
+   "Candidate": {
+    "recipe": "lpi.x.sample",
+    "blocked": [],
+    "degradations": [],
+    "scores": {},
+    "score": null,
+    "confidence": 0,
+    "estPeakMiB": null,
+    "estSeconds": null,
+    "verifiedRatio": 0,
+    "explanation": [
+     "sample"
+    ]
+   },
+   "Frame": {
+    "frame": 1,
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified": false,
+    "path": "sample"
+   }
+  },
+  "invalidNote": "see cases with expect=invalid"
+ },
+ "cases": [
+  {
+   "id": "T001",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionWorkflow: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionWorkflow",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "stages": [],
+    "mode": "sequential"
+   },
+   "expect": "valid",
+   "type": "ProductionWorkflow"
+  },
+  {
+   "id": "T002",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionWorkflow: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionWorkflow",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "stages": [],
+    "mode": "sequential",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionWorkflow"
+  },
+  {
+   "id": "T003",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PipelineStage: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PipelineStage",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "capability": "lom:sample",
+    "state": "sample",
+    "inputs": [],
+    "outputs": []
+   },
+   "expect": "valid",
+   "type": "PipelineStage"
+  },
+  {
+   "id": "T004",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PipelineStage: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PipelineStage",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "capability": "lom:sample",
+    "state": "sample",
+    "inputs": [],
+    "outputs": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "PipelineStage"
+  },
+  {
+   "id": "T005",
+   "group": "structural",
+   "kind": "schema",
+   "description": "CreativeIntentBinding: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CreativeIntentBinding",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiCreativeIntent": "lom:sample",
+    "audience": "sample",
+    "storyBeats": []
+   },
+   "expect": "valid",
+   "type": "CreativeIntentBinding"
+  },
+  {
+   "id": "T006",
+   "group": "structural",
+   "kind": "schema",
+   "description": "CreativeIntentBinding: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CreativeIntentBinding",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiCreativeIntent": "lom:sample",
+    "audience": "sample",
+    "storyBeats": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "CreativeIntentBinding"
+  },
+  {
+   "id": "T007",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionRecipe: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionRecipe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "family": "sample",
+    "workflow": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "ProductionRecipe"
+  },
+  {
+   "id": "T008",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionRecipe: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionRecipe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "family": "sample",
+    "workflow": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionRecipe"
+  },
+  {
+   "id": "T009",
+   "group": "structural",
+   "kind": "schema",
+   "description": "AssetManagement: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.AssetManagement",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "contentHash": "sample",
+    "path": "sample",
+    "colorSpace": "sample",
+    "role": "sample"
+   },
+   "expect": "valid",
+   "type": "AssetManagement"
+  },
+  {
+   "id": "T010",
+   "group": "structural",
+   "kind": "schema",
+   "description": "AssetManagement: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.AssetManagement",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "contentHash": "sample",
+    "path": "sample",
+    "colorSpace": "sample",
+    "role": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "AssetManagement"
+  },
+  {
+   "id": "T011",
+   "group": "structural",
+   "kind": "schema",
+   "description": "CharacterDevelopment: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CharacterDevelopment",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "styleProfile": "lom:sample",
+    "brief": "sample"
+   },
+   "expect": "valid",
+   "type": "CharacterDevelopment"
+  },
+  {
+   "id": "T012",
+   "group": "structural",
+   "kind": "schema",
+   "description": "CharacterDevelopment: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CharacterDevelopment",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "styleProfile": "lom:sample",
+    "brief": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "CharacterDevelopment"
+  },
+  {
+   "id": "T013",
+   "group": "structural",
+   "kind": "schema",
+   "description": "IdentityPreservation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityPreservation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "identity": "lom:sample",
+    "representations": []
+   },
+   "expect": "valid",
+   "type": "IdentityPreservation"
+  },
+  {
+   "id": "T014",
+   "group": "structural",
+   "kind": "schema",
+   "description": "IdentityPreservation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityPreservation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "identity": "lom:sample",
+    "representations": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "IdentityPreservation"
+  },
+  {
+   "id": "T015",
+   "group": "structural",
+   "kind": "schema",
+   "description": "AnatomicalConstruction: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.AnatomicalConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "faceAnatomy": "lom:sample",
+    "skeleton": "lom:sample",
+    "unit": "mm"
+   },
+   "expect": "valid",
+   "type": "AnatomicalConstruction"
+  },
+  {
+   "id": "T016",
+   "group": "structural",
+   "kind": "schema",
+   "description": "AnatomicalConstruction: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.AnatomicalConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "faceAnatomy": "lom:sample",
+    "skeleton": "lom:sample",
+    "unit": "mm",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "AnatomicalConstruction"
+  },
+  {
+   "id": "T017",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MaterialDevelopment: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MaterialDevelopment",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "material": "lom:sample",
+    "model": "materialx"
+   },
+   "expect": "valid",
+   "type": "MaterialDevelopment"
+  },
+  {
+   "id": "T018",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MaterialDevelopment: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MaterialDevelopment",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "material": "lom:sample",
+    "model": "materialx",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "MaterialDevelopment"
+  },
+  {
+   "id": "T019",
+   "group": "structural",
+   "kind": "schema",
+   "description": "TextureGeneration: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.TextureGeneration",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "maps": [],
+    "resolutionPx": 1,
+    "colorSpace": "sample"
+   },
+   "expect": "valid",
+   "type": "TextureGeneration"
+  },
+  {
+   "id": "T020",
+   "group": "structural",
+   "kind": "schema",
+   "description": "TextureGeneration: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.TextureGeneration",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "maps": [],
+    "resolutionPx": 1,
+    "colorSpace": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "TextureGeneration"
+  },
+  {
+   "id": "T021",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Grooming: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Grooming",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "hairMaterial": "lom:sample",
+    "hairGroom": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Grooming"
+  },
+  {
+   "id": "T022",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Grooming: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Grooming",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "hairMaterial": "lom:sample",
+    "hairGroom": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Grooming"
+  },
+  {
+   "id": "T023",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Rigging: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Rigging",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "rig": "lom:sample",
+    "solver": "fk",
+    "deformers": []
+   },
+   "expect": "valid",
+   "type": "Rigging"
+  },
+  {
+   "id": "T024",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Rigging: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Rigging",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "rig": "lom:sample",
+    "solver": "fk",
+    "deformers": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Rigging"
+  },
+  {
+   "id": "T025",
+   "group": "structural",
+   "kind": "schema",
+   "description": "FacialAnimation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.FacialAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "facsChannels": [],
+    "speechModel": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "FacialAnimation"
+  },
+  {
+   "id": "T026",
+   "group": "structural",
+   "kind": "schema",
+   "description": "FacialAnimation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.FacialAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "facsChannels": [],
+    "speechModel": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "FacialAnimation"
+  },
+  {
+   "id": "T027",
+   "group": "structural",
+   "kind": "schema",
+   "description": "BodyAnimation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.BodyAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "clips": [],
+    "performance": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "BodyAnimation"
+  },
+  {
+   "id": "T028",
+   "group": "structural",
+   "kind": "schema",
+   "description": "BodyAnimation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.BodyAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "clips": [],
+    "performance": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "BodyAnimation"
+  },
+  {
+   "id": "T029",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProceduralAnimation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProceduralAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "models": [],
+    "seed": 1
+   },
+   "expect": "valid",
+   "type": "ProceduralAnimation"
+  },
+  {
+   "id": "T030",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProceduralAnimation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProceduralAnimation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "models": [],
+    "seed": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProceduralAnimation"
+  },
+  {
+   "id": "T031",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MotionCapture: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MotionCapture",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "source": "lom:sample",
+    "consent": "lom:sample",
+    "retargetProfile": "sample"
+   },
+   "expect": "valid",
+   "type": "MotionCapture"
+  },
+  {
+   "id": "T032",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MotionCapture: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MotionCapture",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "source": "lom:sample",
+    "consent": "lom:sample",
+    "retargetProfile": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "MotionCapture"
+  },
+  {
+   "id": "T033",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PhysicsSimulation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PhysicsSimulation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "physics": "lom:sample",
+    "solver": "bullet",
+    "substeps": 1,
+    "seed": 1
+   },
+   "expect": "valid",
+   "type": "PhysicsSimulation"
+  },
+  {
+   "id": "T034",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PhysicsSimulation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PhysicsSimulation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "physics": "lom:sample",
+    "solver": "bullet",
+    "substeps": 1,
+    "seed": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "PhysicsSimulation"
+  },
+  {
+   "id": "T035",
+   "group": "structural",
+   "kind": "schema",
+   "description": "EnvironmentGeneration: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.EnvironmentGeneration",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "environmentStyle": "lom:sample",
+    "seed": 1
+   },
+   "expect": "valid",
+   "type": "EnvironmentGeneration"
+  },
+  {
+   "id": "T036",
+   "group": "structural",
+   "kind": "schema",
+   "description": "EnvironmentGeneration: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.EnvironmentGeneration",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "environmentStyle": "lom:sample",
+    "seed": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "EnvironmentGeneration"
+  },
+  {
+   "id": "T037",
+   "group": "structural",
+   "kind": "schema",
+   "description": "SetConstruction: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SetConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "set": "lom:sample",
+    "anchors": []
+   },
+   "expect": "valid",
+   "type": "SetConstruction"
+  },
+  {
+   "id": "T038",
+   "group": "structural",
+   "kind": "schema",
+   "description": "SetConstruction: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SetConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "set": "lom:sample",
+    "anchors": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "SetConstruction"
+  },
+  {
+   "id": "T039",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PropConstruction: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PropConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "prop": "lom:sample",
+    "collision": false
+   },
+   "expect": "valid",
+   "type": "PropConstruction"
+  },
+  {
+   "id": "T040",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PropConstruction: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PropConstruction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "prop": "lom:sample",
+    "collision": false,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "PropConstruction"
+  },
+  {
+   "id": "T041",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Wardrobe: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Wardrobe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "fabrics": [],
+    "garmentSim": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Wardrobe"
+  },
+  {
+   "id": "T042",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Wardrobe: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Wardrobe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "fabrics": [],
+    "garmentSim": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Wardrobe"
+  },
+  {
+   "id": "T043",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Cinematography: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Cinematography",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "shot": "lom:sample",
+    "lens": "lom:sample",
+    "camera": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Cinematography"
+  },
+  {
+   "id": "T044",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Cinematography: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Cinematography",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "shot": "lom:sample",
+    "lens": "lom:sample",
+    "camera": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Cinematography"
+  },
+  {
+   "id": "T045",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Lighting: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Lighting",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lightRig": "lom:sample",
+    "world": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Lighting"
+  },
+  {
+   "id": "T046",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Lighting: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Lighting",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lightRig": "lom:sample",
+    "world": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Lighting"
+  },
+  {
+   "id": "T047",
+   "group": "structural",
+   "kind": "schema",
+   "description": "VisualEffects: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VisualEffects",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "emitters": [],
+    "mode": "particles"
+   },
+   "expect": "valid",
+   "type": "VisualEffects"
+  },
+  {
+   "id": "T048",
+   "group": "structural",
+   "kind": "schema",
+   "description": "VisualEffects: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VisualEffects",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "emitters": [],
+    "mode": "particles",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "VisualEffects"
+  },
+  {
+   "id": "T049",
+   "group": "structural",
+   "kind": "schema",
+   "description": "VolumetricSimulation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VolumetricSimulation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "domain": "lom:sample",
+    "voxelSize_m": 0
+   },
+   "expect": "valid",
+   "type": "VolumetricSimulation"
+  },
+  {
+   "id": "T050",
+   "group": "structural",
+   "kind": "schema",
+   "description": "VolumetricSimulation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VolumetricSimulation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "domain": "lom:sample",
+    "voxelSize_m": 0,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "VolumetricSimulation"
+  },
+  {
+   "id": "T051",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Rendering: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Rendering",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "renderSettings": "lom:sample",
+    "renderProfile": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Rendering"
+  },
+  {
+   "id": "T052",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Rendering: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Rendering",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "renderSettings": "lom:sample",
+    "renderProfile": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Rendering"
+  },
+  {
+   "id": "T053",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Compositing: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Compositing",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "passes": [],
+    "graph": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Compositing"
+  },
+  {
+   "id": "T054",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Compositing: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Compositing",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "passes": [],
+    "graph": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Compositing"
+  },
+  {
+   "id": "T055",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ColorScience: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ColorScience",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "working": "sample",
+    "display": "sample",
+    "metadata": "sample"
+   },
+   "expect": "valid",
+   "type": "ColorScience"
+  },
+  {
+   "id": "T056",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ColorScience: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ColorScience",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "working": "sample",
+    "display": "sample",
+    "metadata": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ColorScience"
+  },
+  {
+   "id": "T057",
+   "group": "structural",
+   "kind": "schema",
+   "description": "DialogueProduction: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DialogueProduction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "script": "lom:sample",
+    "rightsGrant": "lom:sample",
+    "languageClaim": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "DialogueProduction"
+  },
+  {
+   "id": "T058",
+   "group": "structural",
+   "kind": "schema",
+   "description": "DialogueProduction: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DialogueProduction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "script": "lom:sample",
+    "rightsGrant": "lom:sample",
+    "languageClaim": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "DialogueProduction"
+  },
+  {
+   "id": "T059",
+   "group": "structural",
+   "kind": "schema",
+   "description": "VoicePerformance: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VoicePerformance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiVoiceRefs": [],
+    "actorConsent": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "VoicePerformance"
+  },
+  {
+   "id": "T060",
+   "group": "structural",
+   "kind": "schema",
+   "description": "VoicePerformance: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.VoicePerformance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiVoiceRefs": [],
+    "actorConsent": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "VoicePerformance"
+  },
+  {
+   "id": "T061",
+   "group": "structural",
+   "kind": "schema",
+   "description": "SoundDesign: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SoundDesign",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "foley": [],
+    "ambience": []
+   },
+   "expect": "valid",
+   "type": "SoundDesign"
+  },
+  {
+   "id": "T062",
+   "group": "structural",
+   "kind": "schema",
+   "description": "SoundDesign: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SoundDesign",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "foley": [],
+    "ambience": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "SoundDesign"
+  },
+  {
+   "id": "T063",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MusicScoring: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MusicScoring",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiScore": "lom:sample",
+    "cueSheet": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "MusicScoring"
+  },
+  {
+   "id": "T064",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MusicScoring: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MusicScoring",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "lmmiScore": "lom:sample",
+    "cueSheet": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "MusicScoring"
+  },
+  {
+   "id": "T065",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Editorial: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Editorial",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "timeline": "lom:sample",
+    "sequence": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "Editorial"
+  },
+  {
+   "id": "T066",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Editorial: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Editorial",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "timeline": "lom:sample",
+    "sequence": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Editorial"
+  },
+  {
+   "id": "T067",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Storyboarding: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Storyboarding",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "blocks": []
+   },
+   "expect": "valid",
+   "type": "Storyboarding"
+  },
+  {
+   "id": "T068",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Storyboarding: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Storyboarding",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "blocks": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Storyboarding"
+  },
+  {
+   "id": "T069",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ScreenplayInterpretation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ScreenplayInterpretation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "script": "lom:sample",
+    "beats": [],
+    "confidence": 0
+   },
+   "expect": "valid",
+   "type": "ScreenplayInterpretation"
+  },
+  {
+   "id": "T070",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ScreenplayInterpretation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ScreenplayInterpretation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "script": "lom:sample",
+    "beats": [],
+    "confidence": 0,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ScreenplayInterpretation"
+  },
+  {
+   "id": "T071",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ShotPlanning: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ShotPlanning",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "shotId": "sample",
+    "shot": "lom:sample",
+    "frames": 1
+   },
+   "expect": "valid",
+   "type": "ShotPlanning"
+  },
+  {
+   "id": "T072",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ShotPlanning: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ShotPlanning",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "shotId": "sample",
+    "shot": "lom:sample",
+    "frames": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ShotPlanning"
+  },
+  {
+   "id": "T073",
+   "group": "structural",
+   "kind": "schema",
+   "description": "SceneContinuity: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SceneContinuity",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "stateId": "sample",
+    "seed": 1,
+    "anchors": []
+   },
+   "expect": "valid",
+   "type": "SceneContinuity"
+  },
+  {
+   "id": "T074",
+   "group": "structural",
+   "kind": "schema",
+   "description": "SceneContinuity: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.SceneContinuity",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "stateId": "sample",
+    "seed": 1,
+    "anchors": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "SceneContinuity"
+  },
+  {
+   "id": "T075",
+   "group": "structural",
+   "kind": "schema",
+   "description": "EpisodicProduction: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.EpisodicProduction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "episodeId": "sample",
+    "bible": "lom:sample",
+    "recurring": []
+   },
+   "expect": "valid",
+   "type": "EpisodicProduction"
+  },
+  {
+   "id": "T076",
+   "group": "structural",
+   "kind": "schema",
+   "description": "EpisodicProduction: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.EpisodicProduction",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "episodeId": "sample",
+    "bible": "lom:sample",
+    "recurring": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "EpisodicProduction"
+  },
+  {
+   "id": "T077",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionScheduling: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionScheduling",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "tasks": [],
+    "deadline": "sample"
+   },
+   "expect": "valid",
+   "type": "ProductionScheduling"
+  },
+  {
+   "id": "T078",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionScheduling: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionScheduling",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "tasks": [],
+    "deadline": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionScheduling"
+  },
+  {
+   "id": "T079",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ResourceAllocation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ResourceAllocation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "hardwareProfile": "lom:sample",
+    "memoryMiB": 1,
+    "workers": 1
+   },
+   "expect": "valid",
+   "type": "ResourceAllocation"
+  },
+  {
+   "id": "T080",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ResourceAllocation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ResourceAllocation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "hardwareProfile": "lom:sample",
+    "memoryMiB": 1,
+    "workers": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ResourceAllocation"
+  },
+  {
+   "id": "T081",
+   "group": "structural",
+   "kind": "schema",
+   "description": "DistributedRendering: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DistributedRendering",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "nodes": [],
+    "authorization": "lom:sample",
+    "chunkManifest": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "DistributedRendering"
+  },
+  {
+   "id": "T082",
+   "group": "structural",
+   "kind": "schema",
+   "description": "DistributedRendering: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DistributedRendering",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "nodes": [],
+    "authorization": "lom:sample",
+    "chunkManifest": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "DistributedRendering"
+  },
+  {
+   "id": "T083",
+   "group": "structural",
+   "kind": "schema",
+   "description": "QualityAssurance: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.QualityAssurance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "standards": [],
+    "results": []
+   },
+   "expect": "valid",
+   "type": "QualityAssurance"
+  },
+  {
+   "id": "T084",
+   "group": "structural",
+   "kind": "schema",
+   "description": "QualityAssurance: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.QualityAssurance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "standards": [],
+    "results": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "QualityAssurance"
+  },
+  {
+   "id": "T085",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionReview: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionReview",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "reviewer": "sample",
+    "decision": "approve",
+    "notes": "sample"
+   },
+   "expect": "valid",
+   "type": "ProductionReview"
+  },
+  {
+   "id": "T086",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionReview: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionReview",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "reviewer": "sample",
+    "decision": "approve",
+    "notes": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionReview"
+  },
+  {
+   "id": "T087",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MasteringDelivery: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MasteringDelivery",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "deliverySpec": "lom:sample",
+    "master": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "MasteringDelivery"
+  },
+  {
+   "id": "T088",
+   "group": "structural",
+   "kind": "schema",
+   "description": "MasteringDelivery: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.MasteringDelivery",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "deliverySpec": "lom:sample",
+    "master": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "MasteringDelivery"
+  },
+  {
+   "id": "T089",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ArchivalReproducibility: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ArchivalReproducibility",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "manifest": "lom:sample",
+    "pins": []
+   },
+   "expect": "valid",
+   "type": "ArchivalReproducibility"
+  },
+  {
+   "id": "T090",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ArchivalReproducibility: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ArchivalReproducibility",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "manifest": "lom:sample",
+    "pins": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ArchivalReproducibility"
+  },
+  {
+   "id": "T091",
+   "group": "structural",
+   "kind": "schema",
+   "description": "RightsProvenance: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.RightsProvenance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "grant": "lom:sample",
+    "lineage": []
+   },
+   "expect": "valid",
+   "type": "RightsProvenance"
+  },
+  {
+   "id": "T092",
+   "group": "structural",
+   "kind": "schema",
+   "description": "RightsProvenance: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.RightsProvenance",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "grant": "lom:sample",
+    "lineage": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "RightsProvenance"
+  },
+  {
+   "id": "T093",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionRecovery: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionRecovery",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "checkpoint": "lom:sample",
+    "reusedFrames": 0,
+    "rerenderFrames": 0
+   },
+   "expect": "valid",
+   "type": "ProductionRecovery"
+  },
+  {
+   "id": "T094",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionRecovery: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionRecovery",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "checkpoint": "lom:sample",
+    "reusedFrames": 0,
+    "rerenderFrames": 0,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionRecovery"
+  },
+  {
+   "id": "T095",
+   "group": "structural",
+   "kind": "schema",
+   "description": "CreativeDecision: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CreativeDecision",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "plan": "lom:sample",
+    "rationale": [],
+    "confidence": 0
+   },
+   "expect": "valid",
+   "type": "CreativeDecision"
+  },
+  {
+   "id": "T096",
+   "group": "structural",
+   "kind": "schema",
+   "description": "CreativeDecision: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.CreativeDecision",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "plan": "lom:sample",
+    "rationale": [],
+    "confidence": 0,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "CreativeDecision"
+  },
+  {
+   "id": "T097",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Experimentation: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Experimentation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "variants": [],
+    "metric": "sample",
+    "seed": 1
+   },
+   "expect": "valid",
+   "type": "Experimentation"
+  },
+  {
+   "id": "T098",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Experimentation: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Experimentation",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "variants": [],
+    "metric": "sample",
+    "seed": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Experimentation"
+  },
+  {
+   "id": "T099",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionKnowledge: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionKnowledge",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "outcome": "lom:sample",
+    "context": [],
+    "lbiContext": "lom:sample"
+   },
+   "expect": "valid",
+   "type": "ProductionKnowledge"
+  },
+  {
+   "id": "T100",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionKnowledge: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionKnowledge",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "outcome": "lom:sample",
+    "context": [],
+    "lbiContext": "lom:sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionKnowledge"
+  },
+  {
+   "id": "T101",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Port: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Port",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "name": "sample",
+    "portType": "sample",
+    "required": false
+   },
+   "expect": "valid",
+   "type": "Port"
+  },
+  {
+   "id": "T102",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Port: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Port",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "name": "sample",
+    "portType": "sample",
+    "required": false,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Port"
+  },
+  {
+   "id": "T103",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Capability: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Capability",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "domain": "ProductionWorkflow",
+    "summary": "sample",
+    "inputs": [],
+    "outputs": [
+     "sample"
+    ],
+    "providers": [],
+    "reuses": [],
+    "actionClass": "read",
+    "deterministic": "yes",
+    "kaiso": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    }
+   },
+   "expect": "valid",
+   "type": "Capability"
+  },
+  {
+   "id": "T104",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Capability: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Capability",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "domain": "ProductionWorkflow",
+    "summary": "sample",
+    "inputs": [],
+    "outputs": [
+     "sample"
+    ],
+    "providers": [],
+    "reuses": [],
+    "actionClass": "read",
+    "deterministic": "yes",
+    "kaiso": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    },
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Capability"
+  },
+  {
+   "id": "T105",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Library: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Library",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "name": "sample",
+    "registeredEngine": false,
+    "component": null,
+    "kind": "library",
+    "version": null,
+    "latestObserved": null,
+    "license": "sample",
+    "licenseBasis": "sample",
+    "purpose": "sample",
+    "operations": [
+     "sample"
+    ],
+    "inputs": [
+     "sample"
+    ],
+    "outputs": [
+     "sample"
+    ],
+    "idealUses": [],
+    "inappropriateUses": [],
+    "quality": "sample",
+    "performance": "sample",
+    "hardware": "sample",
+    "memory": "sample",
+    "dependencies": [],
+    "compatibility": "sample",
+    "limitations": [],
+    "alternatives": [],
+    "fallback": "sample",
+    "installation": "sample",
+    "verification": "sample",
+    "integration": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    }
+   },
+   "expect": "valid",
+   "type": "Library"
+  },
+  {
+   "id": "T106",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Library: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Library",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "name": "sample",
+    "registeredEngine": false,
+    "component": null,
+    "kind": "library",
+    "version": null,
+    "latestObserved": null,
+    "license": "sample",
+    "licenseBasis": "sample",
+    "purpose": "sample",
+    "operations": [
+     "sample"
+    ],
+    "inputs": [
+     "sample"
+    ],
+    "outputs": [
+     "sample"
+    ],
+    "idealUses": [],
+    "inappropriateUses": [],
+    "quality": "sample",
+    "performance": "sample",
+    "hardware": "sample",
+    "memory": "sample",
+    "dependencies": [],
+    "compatibility": "sample",
+    "limitations": [],
+    "alternatives": [],
+    "fallback": "sample",
+    "installation": "sample",
+    "verification": "sample",
+    "integration": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    },
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Library"
+  },
+  {
+   "id": "T107",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Recipe: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Recipe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "title": "sample",
+    "family": "sample",
+    "media": [
+     "still"
+    ],
+    "dimensionality": [],
+    "intent": "sample",
+    "requiredInputs": [
+     "sample"
+    ],
+    "stages": [
+     {
+      "key": "sample",
+      "capability": "lpi.x.sample",
+      "after": [],
+      "state": "sample",
+      "gates": [],
+      "onFail": "replan"
+     },
+     {
+      "key": "sample",
+      "capability": "lpi.x.sample",
+      "after": [],
+      "state": "sample",
+      "gates": [],
+      "onFail": "replan"
+     }
+    ],
+    "outputs": [
+     "sample"
+    ],
+    "parameters": {
+     "fps": "24/1"
+    },
+    "renderProfile": null,
+    "deliveryProfiles": [],
+    "acceptance": [
+     "sample"
+    ],
+    "degradedAlternatives": [],
+    "recovery": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    }
+   },
+   "expect": "valid",
+   "type": "Recipe"
+  },
+  {
+   "id": "T108",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Recipe: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Recipe",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "title": "sample",
+    "family": "sample",
+    "media": [
+     "still"
+    ],
+    "dimensionality": [],
+    "intent": "sample",
+    "requiredInputs": [
+     "sample"
+    ],
+    "stages": [
+     {
+      "key": "sample",
+      "capability": "lpi.x.sample",
+      "after": [],
+      "state": "sample",
+      "gates": [],
+      "onFail": "replan"
+     },
+     {
+      "key": "sample",
+      "capability": "lpi.x.sample",
+      "after": [],
+      "state": "sample",
+      "gates": [],
+      "onFail": "replan"
+     }
+    ],
+    "outputs": [
+     "sample"
+    ],
+    "parameters": {
+     "fps": "24/1"
+    },
+    "renderProfile": null,
+    "deliveryProfiles": [],
+    "acceptance": [
+     "sample"
+    ],
+    "degradedAlternatives": [],
+    "recovery": "sample",
+    "status": {
+     "presence": "proposed",
+     "implementation": "not_implemented",
+     "verification": "unverified",
+     "maturity": "unknown",
+     "evidence": []
+    },
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Recipe"
+  },
+  {
+   "id": "T109",
+   "group": "structural",
+   "kind": "schema",
+   "description": "IdentityContract: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityContract",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "landmarks": [
+     "sample"
+    ],
+    "ratios": [],
+    "anatomy": [],
+    "silhouettes": [],
+    "pigmentation": {},
+    "hair": {},
+    "distinctive": [],
+    "voice": null,
+    "expressionSignatures": [],
+    "representations": [],
+    "interpretations": [],
+    "culturalContext": null
+   },
+   "expect": "valid",
+   "type": "IdentityContract"
+  },
+  {
+   "id": "T110",
+   "group": "structural",
+   "kind": "schema",
+   "description": "IdentityContract: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityContract",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "landmarks": [
+     "sample"
+    ],
+    "ratios": [],
+    "anatomy": [],
+    "silhouettes": [],
+    "pigmentation": {},
+    "hair": {},
+    "distinctive": [],
+    "voice": null,
+    "expressionSignatures": [],
+    "representations": [],
+    "interpretations": [],
+    "culturalContext": null,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "IdentityContract"
+  },
+  {
+   "id": "T111",
+   "group": "structural",
+   "kind": "schema",
+   "description": "LanguageClaim: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "none",
+    "claim": "requested",
+    "reviewers": []
+   },
+   "expect": "valid",
+   "type": "LanguageClaim"
+  },
+  {
+   "id": "T112",
+   "group": "structural",
+   "kind": "schema",
+   "description": "LanguageClaim: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "none",
+    "claim": "requested",
+    "reviewers": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "LanguageClaim"
+  },
+  {
+   "id": "T113",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionBrief: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionBrief",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "creativeIntent": "lom:sample",
+    "style": "sample",
+    "realism": "photoreal",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "audience": "sample",
+    "assets": [],
+    "hardware": "lpi.x.sample",
+    "deadlineS": null,
+    "memoryCeilingMiB": null,
+    "qualityTier": "preview",
+    "preferences": {},
+    "locks": []
+   },
+   "expect": "valid",
+   "type": "ProductionBrief"
+  },
+  {
+   "id": "T114",
+   "group": "structural",
+   "kind": "schema",
+   "description": "ProductionBrief: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.ProductionBrief",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "creativeIntent": "lom:sample",
+    "style": "sample",
+    "realism": "photoreal",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "audience": "sample",
+    "assets": [],
+    "hardware": "lpi.x.sample",
+    "deadlineS": null,
+    "memoryCeilingMiB": null,
+    "qualityTier": "preview",
+    "preferences": {},
+    "locks": [],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "ProductionBrief"
+  },
+  {
+   "id": "T115",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Plan: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Plan",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "brief": "lpi.x.sample",
+    "policy": "lpi.x.sample",
+    "candidates": [],
+    "selected": null,
+    "tieBreakUsed": [],
+    "state": "proposed",
+    "degradationAcceptedBy": null
+   },
+   "expect": "valid",
+   "type": "Plan"
+  },
+  {
+   "id": "T116",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Plan: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Plan",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "brief": "lpi.x.sample",
+    "policy": "lpi.x.sample",
+    "candidates": [],
+    "selected": null,
+    "tieBreakUsed": [],
+    "state": "proposed",
+    "degradationAcceptedBy": null,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Plan"
+  },
+  {
+   "id": "T117",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Evidence: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Evidence",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "kind": "probe",
+    "platform": "sample",
+    "arch": "sample",
+    "osVersion": null,
+    "componentVersion": null,
+    "observedAt": "2026-12-21T00:00:00Z",
+    "source": "sample",
+    "artifactHash": null,
+    "outcome": "pass"
+   },
+   "expect": "valid",
+   "type": "Evidence"
+  },
+  {
+   "id": "T118",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Evidence: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Evidence",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "kind": "probe",
+    "platform": "sample",
+    "arch": "sample",
+    "osVersion": null,
+    "componentVersion": null,
+    "observedAt": "2026-12-21T00:00:00Z",
+    "source": "sample",
+    "artifactHash": null,
+    "outcome": "pass",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Evidence"
+  },
+  {
+   "id": "T119",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Receipt: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Receipt",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "operation": "sample",
+    "inputs": [],
+    "outputs": [],
+    "engine": "sample",
+    "engineVersion": null,
+    "seed": null,
+    "startedAt": "sample",
+    "endedAt": null,
+    "state": "queued",
+    "exitCode": null,
+    "undo": "revision_revert"
+   },
+   "expect": "valid",
+   "type": "Receipt"
+  },
+  {
+   "id": "T120",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Receipt: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Receipt",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "operation": "sample",
+    "inputs": [],
+    "outputs": [],
+    "engine": "sample",
+    "engineVersion": null,
+    "seed": null,
+    "startedAt": "sample",
+    "endedAt": null,
+    "state": "queued",
+    "exitCode": null,
+    "undo": "revision_revert",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Receipt"
+  },
+  {
+   "id": "T121",
+   "group": "structural",
+   "kind": "schema",
+   "description": "QualityResult: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.QualityResult",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "standard": "lpi.x.sample",
+    "subject": "lom:sample",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "method": "automated",
+    "value": null,
+    "outcome": "pass",
+    "reviewer": null
+   },
+   "expect": "valid",
+   "type": "QualityResult"
+  },
+  {
+   "id": "T122",
+   "group": "structural",
+   "kind": "schema",
+   "description": "QualityResult: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.QualityResult",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "standard": "lpi.x.sample",
+    "subject": "lom:sample",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "method": "automated",
+    "value": null,
+    "outcome": "pass",
+    "reviewer": null,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "QualityResult"
+  },
+  {
+   "id": "T123",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Approval: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Approval",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decision": "approve",
+    "approver": "sample",
+    "qualityResults": [
+     "lpi.x.sample"
+    ]
+   },
+   "expect": "valid",
+   "type": "Approval"
+  },
+  {
+   "id": "T124",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Approval: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Approval",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decision": "approve",
+    "approver": "sample",
+    "qualityResults": [
+     "lpi.x.sample"
+    ],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Approval"
+  },
+  {
+   "id": "T125",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PublicationGrant: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PublicationGrant",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "channel": "sample",
+    "approval": "lpi.x.sample",
+    "lbiRights": "lom:sample",
+    "grantedBy": "sample",
+    "expires": null
+   },
+   "expect": "valid",
+   "type": "PublicationGrant"
+  },
+  {
+   "id": "T126",
+   "group": "structural",
+   "kind": "schema",
+   "description": "PublicationGrant: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PublicationGrant",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "channel": "sample",
+    "approval": "lpi.x.sample",
+    "lbiRights": "lom:sample",
+    "grantedBy": "sample",
+    "expires": null,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "PublicationGrant"
+  },
+  {
+   "id": "T127",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Checkpoint: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Checkpoint",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "run": "lom:sample",
+    "completedStages": [],
+    "frames": [],
+    "journalSeq": 1
+   },
+   "expect": "valid",
+   "type": "Checkpoint"
+  },
+  {
+   "id": "T128",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Checkpoint: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Checkpoint",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "run": "lom:sample",
+    "completedStages": [],
+    "frames": [],
+    "journalSeq": 1,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Checkpoint"
+  },
+  {
+   "id": "T129",
+   "group": "structural",
+   "kind": "schema",
+   "description": "DeliverySpec: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "expect": "valid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T130",
+   "group": "structural",
+   "kind": "schema",
+   "description": "DeliverySpec: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    },
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T131",
+   "group": "structural",
+   "kind": "schema",
+   "description": "WorkItem: minimal valid",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.WorkItem",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subject": "lom:sample",
+    "state": "sample",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stale": false
+   },
+   "expect": "valid",
+   "type": "WorkItem"
+  },
+  {
+   "id": "T132",
+   "group": "structural",
+   "kind": "schema",
+   "description": "WorkItem: undeclared property rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.WorkItem",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subject": "lom:sample",
+    "state": "sample",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "stale": false,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "WorkItem"
+  },
+  {
+   "id": "T133",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Stage: minimal valid",
+   "input": {
+    "key": "sample",
+    "capability": "lpi.x.sample",
+    "after": [],
+    "state": "sample",
+    "gates": [],
+    "onFail": "replan"
+   },
+   "expect": "valid",
+   "type": "Stage"
+  },
+  {
+   "id": "T134",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Stage: undeclared property rejected",
+   "input": {
+    "key": "sample",
+    "capability": "lpi.x.sample",
+    "after": [],
+    "state": "sample",
+    "gates": [],
+    "onFail": "replan",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Stage"
+  },
+  {
+   "id": "T135",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Measurement: minimal valid",
+   "input": {
+    "name": "sample",
+    "value": null,
+    "unit": "sample",
+    "basis": "measured",
+    "sourceView": null,
+    "sigma": null
+   },
+   "expect": "valid",
+   "type": "Measurement"
+  },
+  {
+   "id": "T136",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Measurement: undeclared property rejected",
+   "input": {
+    "name": "sample",
+    "value": null,
+    "unit": "sample",
+    "basis": "measured",
+    "sourceView": null,
+    "sigma": null,
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Measurement"
+  },
+  {
+   "id": "T137",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Candidate: minimal valid",
+   "input": {
+    "recipe": "lpi.x.sample",
+    "blocked": [],
+    "degradations": [],
+    "scores": {},
+    "score": null,
+    "confidence": 0,
+    "estPeakMiB": null,
+    "estSeconds": null,
+    "verifiedRatio": 0,
+    "explanation": [
+     "sample"
+    ]
+   },
+   "expect": "valid",
+   "type": "Candidate"
+  },
+  {
+   "id": "T138",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Candidate: undeclared property rejected",
+   "input": {
+    "recipe": "lpi.x.sample",
+    "blocked": [],
+    "degradations": [],
+    "scores": {},
+    "score": null,
+    "confidence": 0,
+    "estPeakMiB": null,
+    "estSeconds": null,
+    "verifiedRatio": 0,
+    "explanation": [
+     "sample"
+    ],
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Candidate"
+  },
+  {
+   "id": "T139",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Frame: minimal valid",
+   "input": {
+    "frame": 1,
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified": false,
+    "path": "sample"
+   },
+   "expect": "valid",
+   "type": "Frame"
+  },
+  {
+   "id": "T140",
+   "group": "structural",
+   "kind": "schema",
+   "description": "Frame: undeclared property rejected",
+   "input": {
+    "frame": 1,
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified": false,
+    "path": "sample",
+    "undeclared": 1
+   },
+   "expect": "invalid",
+   "type": "Frame"
+  },
+  {
+   "id": "T141",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "verified without evidence",
+   "input": {
+    "presence": "existing",
+    "implementation": "implemented",
+    "verification": "verified",
+    "maturity": "unknown",
+    "evidence": []
+   },
+   "expect": "invalid",
+   "type": "Status"
+  },
+  {
+   "id": "T142",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "verified with evidence",
+   "input": {
+    "presence": "existing",
+    "implementation": "implemented",
+    "verification": "verified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.evidence.a"
+    ]
+   },
+   "expect": "valid",
+   "type": "Status"
+  },
+  {
+   "id": "T143",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "recommended cannot be implemented",
+   "input": {
+    "presence": "recommended",
+    "implementation": "implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   },
+   "expect": "invalid",
+   "type": "Status"
+  },
+  {
+   "id": "T144",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "recommended cannot be verified",
+   "input": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "verified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.evidence.a"
+    ]
+   },
+   "expect": "invalid",
+   "type": "Status"
+  },
+  {
+   "id": "T145",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "unknown measurement carries no value",
+   "input": {
+    "name": "sample",
+    "value": 3,
+    "unit": "sample",
+    "basis": "unknown",
+    "sourceView": null,
+    "sigma": null
+   },
+   "expect": "invalid",
+   "type": "Measurement"
+  },
+  {
+   "id": "T146",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "unknown measurement with null",
+   "input": {
+    "name": "sample",
+    "value": null,
+    "unit": "sample",
+    "basis": "unknown",
+    "sourceView": null,
+    "sigma": null
+   },
+   "expect": "valid",
+   "type": "Measurement"
+  },
+  {
+   "id": "T147",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "accent preset cannot be accepted",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "preset",
+    "claim": "accepted_by_named_reviewers",
+    "reviewers": [
+     "r1"
+    ]
+   },
+   "expect": "invalid",
+   "type": "LanguageClaim"
+  },
+  {
+   "id": "T148",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "accent accepted needs reviewer",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "native_reviewer_accepted",
+    "claim": "accepted_by_named_reviewers",
+    "reviewers": []
+   },
+   "expect": "invalid",
+   "type": "LanguageClaim"
+  },
+  {
+   "id": "T149",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "accent accepted with reviewer",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "native_reviewer_accepted",
+    "claim": "accepted_by_named_reviewers",
+    "reviewers": [
+     "r1"
+    ]
+   },
+   "expect": "valid",
+   "type": "LanguageClaim"
+  },
+  {
+   "id": "T150",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "accent request is not evidence",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.LanguageClaim",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "requested": "sample",
+    "evidence": "preset",
+    "claim": "requested",
+    "reviewers": []
+   },
+   "expect": "valid",
+   "type": "LanguageClaim"
+  },
+  {
+   "id": "T151",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "resolution above shot maximum",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 8193,
+     "height": 2
+    },
+    "fps": null,
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "expect": "invalid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T152",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "8K accepted",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 7680,
+     "height": 4320
+    },
+    "fps": null,
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "expect": "valid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T153",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "rational fps",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": {
+     "num": 24000,
+     "den": 1001
+    },
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "expect": "valid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T154",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "zero denominator",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": {
+     "num": 24,
+     "den": 0
+    },
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "expect": "invalid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T155",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "float fps rejected",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.DeliverySpec",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": 23.976,
+    "container": "sample",
+    "videoCodec": null,
+    "audioCodec": null,
+    "bitDepth": "8",
+    "alpha": false,
+    "color": {
+     "working": "sample",
+     "display": "sample",
+     "primaries": "sample",
+     "transfer": "sample",
+     "matrix": "sample",
+     "range": "full"
+    }
+   },
+   "expect": "invalid",
+   "type": "DeliverySpec"
+  },
+  {
+   "id": "T156",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "cultural context must be an LBI ref",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.IdentityContract",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "character": "lom:sample",
+    "landmarks": [
+     "sample"
+    ],
+    "ratios": [],
+    "anatomy": [],
+    "silhouettes": [],
+    "pigmentation": {},
+    "hair": {},
+    "distinctive": [],
+    "voice": null,
+    "expressionSignatures": [],
+    "representations": [],
+    "interpretations": [],
+    "culturalContext": "lom:face"
+   },
+   "expect": "invalid",
+   "type": "IdentityContract"
+  },
+  {
+   "id": "T157",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "approval needs quality results",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.Approval",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decision": "approve",
+    "approver": "sample",
+    "qualityResults": []
+   },
+   "expect": "invalid",
+   "type": "Approval"
+  },
+  {
+   "id": "T158",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "publication needs LBI rights ref",
+   "input": {
+    "id": "lpi.x.sample",
+    "type": "lpi.PublicationGrant",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "subjectHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "channel": "sample",
+    "approval": "lpi.x.sample",
+    "grantedBy": "sample",
+    "expires": null
+   },
+   "expect": "invalid",
+   "type": "PublicationGrant"
+  },
+  {
+   "id": "T159",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "frame above shot maximum",
+   "input": {
+    "frame": 86401,
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "inputKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "verified": false,
+    "path": "sample"
+   },
+   "expect": "invalid",
+   "type": "Frame"
+  },
+  {
+   "id": "T160",
+   "group": "targeted",
+   "kind": "schema",
+   "description": "bad id namespace",
+   "input": {
+    "id": "brief-1",
+    "type": "lpi.ProductionBrief",
+    "revision": 1,
+    "schema_version": "1.0.0",
+    "creativeIntent": "lom:sample",
+    "style": "sample",
+    "realism": "photoreal",
+    "resolution": {
+     "width": 2,
+     "height": 2
+    },
+    "fps": null,
+    "audience": "sample",
+    "assets": [],
+    "hardware": "lpi.x.sample",
+    "deadlineS": null,
+    "memoryCeilingMiB": null,
+    "qualityTier": "preview",
+    "preferences": {},
+    "locks": []
+   },
+   "expect": "invalid",
+   "type": "ProductionBrief"
+  },
+  {
+   "id": "T161",
+   "group": "frames",
+   "kind": "rule",
+   "description": "1s at 24/1",
+   "input": {
+    "t": 1,
+    "num": 24,
+    "den": 1
+   },
+   "expect": 24,
+   "rule": "frames"
+  },
+  {
+   "id": "T162",
+   "group": "frames",
+   "kind": "rule",
+   "description": "10s at 24000/1001",
+   "input": {
+    "t": 10,
+    "num": 24000,
+    "den": 1001
+   },
+   "expect": 240,
+   "rule": "frames"
+  },
+  {
+   "id": "T163",
+   "group": "frames",
+   "kind": "rule",
+   "description": "1001s at 24000/1001",
+   "input": {
+    "t": 1001,
+    "num": 24000,
+    "den": 1001
+   },
+   "expect": 24000,
+   "rule": "frames"
+  },
+  {
+   "id": "T164",
+   "group": "frames",
+   "kind": "rule",
+   "description": "0s at 60/1",
+   "input": {
+    "t": 0,
+    "num": 60,
+    "den": 1
+   },
+   "expect": 0,
+   "rule": "frames"
+  },
+  {
+   "id": "T165",
+   "group": "frames",
+   "kind": "rule",
+   "description": "2s at 30000/1001",
+   "input": {
+    "t": 2,
+    "num": 30000,
+    "den": 1001
+   },
+   "expect": 60,
+   "rule": "frames"
+  },
+  {
+   "id": "T166",
+   "group": "frames",
+   "kind": "rule",
+   "description": "6s at 24/1",
+   "input": {
+    "t": 6,
+    "num": 24,
+    "den": 1
+   },
+   "expect": 144,
+   "rule": "frames"
+  },
+  {
+   "id": "T167",
+   "group": "frames",
+   "kind": "rule",
+   "description": "1s at 120/1",
+   "input": {
+    "t": 1,
+    "num": 120,
+    "den": 1
+   },
+   "expect": 120,
+   "rule": "frames"
+  },
+  {
+   "id": "T168",
+   "group": "frames",
+   "kind": "rule",
+   "description": "0.5s at 25/1",
+   "input": {
+    "t": 0.5,
+    "num": 25,
+    "den": 1
+   },
+   "expect": 13,
+   "rule": "frames"
+  },
+  {
+   "id": "T169",
+   "group": "frames",
+   "kind": "rule",
+   "description": "100s at 60000/1001",
+   "input": {
+    "t": 100,
+    "num": 60000,
+    "den": 1001
+   },
+   "expect": 5994,
+   "rule": "frames"
+  },
+  {
+   "id": "T170",
+   "group": "frames",
+   "kind": "rule",
+   "description": "3600s at 24/1",
+   "input": {
+    "t": 3600,
+    "num": 24,
+    "den": 1
+   },
+   "expect": 86400,
+   "rule": "frames"
+  },
+  {
+   "id": "T171",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "exact match",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    }
+   },
+   "expect": "ok",
+   "rule": "delivery"
+  },
+  {
+   "id": "T172",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "width lowered",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 1920,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    }
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T173",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "height lowered",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 3840,
+     "height": 1080,
+     "fps": "24/1",
+     "codec": "hevc"
+    }
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T174",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "fps changed",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24000/1001",
+     "codec": "hevc"
+    }
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T175",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "codec swapped",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "h264"
+    }
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T176",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "acceptance without waiver",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 1920,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "acceptedBy": "owner"
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T177",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "explicit waiver",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 1920,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "acceptedBy": "owner",
+    "waived": [
+     "width"
+    ]
+   },
+   "expect": "degraded_accepted",
+   "rule": "delivery"
+  },
+  {
+   "id": "T178",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "waiver without person",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 1920,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "waived": [
+     "width"
+    ]
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T179",
+   "group": "delivery",
+   "kind": "rule",
+   "description": "waiver for other field",
+   "input": {
+    "locked": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "24/1",
+     "codec": "hevc"
+    },
+    "offered": {
+     "width": 3840,
+     "height": 2160,
+     "fps": "30/1",
+     "codec": "hevc"
+    },
+    "acceptedBy": "owner",
+    "waived": [
+     "width"
+    ]
+   },
+   "expect": "blocked",
+   "rule": "delivery"
+  },
+  {
+   "id": "T180",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "fhd 24",
+   "input": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "frames": 144
+   },
+   "expect": "ok",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T181",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "vertical 4K",
+   "input": {
+    "width": 2160,
+    "height": 3840,
+    "fps": 24,
+    "frames": 1
+   },
+   "expect": "ok",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T182",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "8K",
+   "input": {
+    "width": 7680,
+    "height": 4320,
+    "fps": 24,
+    "frames": 10
+   },
+   "expect": "ok",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T183",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "fps 25",
+   "input": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 25,
+    "frames": 10
+   },
+   "expect": "unrepresentable_v1",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T184",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "fps 60",
+   "input": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 10
+   },
+   "expect": "unrepresentable_v1",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T185",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "too wide",
+   "input": {
+    "width": 8194,
+    "height": 100,
+    "fps": 24,
+    "frames": 1
+   },
+   "expect": "unrepresentable_v1",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T186",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "zero frames",
+   "input": {
+    "width": 100,
+    "height": 100,
+    "fps": 24,
+    "frames": 0
+   },
+   "expect": "unrepresentable_v1",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T187",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "max frames",
+   "input": {
+    "width": 100,
+    "height": 100,
+    "fps": 24,
+    "frames": 86400
+   },
+   "expect": "ok",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T188",
+   "group": "shot_contract",
+   "kind": "rule",
+   "description": "over max",
+   "input": {
+    "width": 100,
+    "height": 100,
+    "fps": 24,
+    "frames": 86401
+   },
+   "expect": "unrepresentable_v1",
+   "rule": "shot_contract"
+  },
+  {
+   "id": "T189",
+   "group": "admit",
+   "kind": "rule",
+   "description": "estimate 1024 ceiling 5120",
+   "input": {
+    "estimateMiB": 1024,
+    "ceilingMiB": 5120
+   },
+   "expect": "admit",
+   "rule": "admit"
+  },
+  {
+   "id": "T190",
+   "group": "admit",
+   "kind": "rule",
+   "description": "estimate 5120 ceiling 5120",
+   "input": {
+    "estimateMiB": 5120,
+    "ceilingMiB": 5120
+   },
+   "expect": "admit",
+   "rule": "admit"
+  },
+  {
+   "id": "T191",
+   "group": "admit",
+   "kind": "rule",
+   "description": "estimate 5121 ceiling 5120",
+   "input": {
+    "estimateMiB": 5121,
+    "ceilingMiB": 5120
+   },
+   "expect": "block",
+   "rule": "admit"
+  },
+  {
+   "id": "T192",
+   "group": "admit",
+   "kind": "rule",
+   "description": "estimate None ceiling 5120",
+   "input": {
+    "estimateMiB": null,
+    "ceilingMiB": 5120
+   },
+   "expect": "probe_required",
+   "rule": "admit"
+  },
+  {
+   "id": "T193",
+   "group": "admit",
+   "kind": "rule",
+   "description": "estimate 100 ceiling None",
+   "input": {
+    "estimateMiB": 100,
+    "ceilingMiB": null
+   },
+   "expect": "probe_required",
+   "rule": "admit"
+  },
+  {
+   "id": "T194",
+   "group": "admit",
+   "kind": "rule",
+   "description": "estimate 12000 ceiling 5120",
+   "input": {
+    "estimateMiB": 12000,
+    "ceilingMiB": 5120
+   },
+   "expect": "block",
+   "rule": "admit"
+  },
+  {
+   "id": "T195",
+   "group": "storage",
+   "kind": "rule",
+   "description": "free 125 need 100",
+   "input": {
+    "free": 125,
+    "need": 100
+   },
+   "expect": "ok",
+   "rule": "storage"
+  },
+  {
+   "id": "T196",
+   "group": "storage",
+   "kind": "rule",
+   "description": "free 124 need 100",
+   "input": {
+    "free": 124,
+    "need": 100
+   },
+   "expect": "block",
+   "rule": "storage"
+  },
+  {
+   "id": "T197",
+   "group": "storage",
+   "kind": "rule",
+   "description": "free 0 need 1",
+   "input": {
+    "free": 0,
+    "need": 1
+   },
+   "expect": "block",
+   "rule": "storage"
+  },
+  {
+   "id": "T198",
+   "group": "storage",
+   "kind": "rule",
+   "description": "free None need 5",
+   "input": {
+    "free": null,
+    "need": 5
+   },
+   "expect": "probe_required",
+   "rule": "storage"
+  },
+  {
+   "id": "T199",
+   "group": "storage",
+   "kind": "rule",
+   "description": "free 1000 need 100",
+   "input": {
+    "free": 1000,
+    "need": 100
+   },
+   "expect": "ok",
+   "rule": "storage"
+  },
+  {
+   "id": "T200",
+   "group": "select",
+   "kind": "rule",
+   "description": "highest score",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.7,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T201",
+   "group": "select",
+   "kind": "rule",
+   "description": "blocked excluded",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.9,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [
+       "x"
+      ],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.1,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T202",
+   "group": "select",
+   "kind": "rule",
+   "description": "degraded never auto-selected",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.9,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": true
+     },
+     {
+      "id": "b",
+      "score": 0.2,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T203",
+   "group": "select",
+   "kind": "rule",
+   "description": "all blocked",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.9,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [
+       "x"
+      ],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": null,
+   "rule": "select"
+  },
+  {
+   "id": "T204",
+   "group": "select",
+   "kind": "rule",
+   "description": "tie on verified ratio",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0.2,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.5,
+      "verified": 0.8,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T205",
+   "group": "select",
+   "kind": "rule",
+   "description": "tie on memory",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0,
+      "mem": 900,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.5,
+      "verified": 0,
+      "mem": 400,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T206",
+   "group": "select",
+   "kind": "rule",
+   "description": "unknown memory sorts last",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.5,
+      "verified": 0,
+      "mem": 9000,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T207",
+   "group": "select",
+   "kind": "rule",
+   "description": "tie on time",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0,
+      "mem": 1,
+      "sec": 50,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.5,
+      "verified": 0,
+      "mem": 1,
+      "sec": 20,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "b",
+   "rule": "select"
+  },
+  {
+   "id": "T208",
+   "group": "select",
+   "kind": "rule",
+   "description": "final tie lexicographic",
+   "input": {
+    "candidates": [
+     {
+      "id": "b",
+      "score": 0.5,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "a",
+   "rule": "select"
+  },
+  {
+   "id": "T209",
+   "group": "select",
+   "kind": "rule",
+   "description": "order independent",
+   "input": {
+    "candidates": [
+     {
+      "id": "a",
+      "score": 0.5,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     },
+     {
+      "id": "b",
+      "score": 0.5,
+      "verified": 0,
+      "mem": null,
+      "sec": null,
+      "blocked": [],
+      "degraded": false
+     }
+    ]
+   },
+   "expect": "a",
+   "rule": "select"
+  },
+  {
+   "id": "T210",
+   "group": "select",
+   "kind": "rule",
+   "description": "empty",
+   "input": {
+    "candidates": []
+   },
+   "expect": null,
+   "rule": "select"
+  },
+  {
+   "id": "T211",
+   "group": "score",
+   "kind": "rule",
+   "description": "all known",
+   "input": {
+    "weights": {
+     "quality": 3,
+     "time": 1
+    },
+    "values": {
+     "quality": 1,
+     "time": 0
+    }
+   },
+   "expect": [
+    0.75,
+    1.0
+   ],
+   "rule": "score"
+  },
+  {
+   "id": "T212",
+   "group": "score",
+   "kind": "rule",
+   "description": "unknown time neutral",
+   "input": {
+    "weights": {
+     "quality": 3,
+     "time": 1
+    },
+    "values": {
+     "quality": 1,
+     "time": null
+    }
+   },
+   "expect": [
+    0.875,
+    0.75
+   ],
+   "rule": "score"
+  },
+  {
+   "id": "T213",
+   "group": "score",
+   "kind": "rule",
+   "description": "nothing known",
+   "input": {
+    "weights": {
+     "quality": 3,
+     "time": 1
+    },
+    "values": {}
+   },
+   "expect": [
+    0.5,
+    0.0
+   ],
+   "rule": "score"
+  },
+  {
+   "id": "T214",
+   "group": "score",
+   "kind": "rule",
+   "description": "zero is not unknown",
+   "input": {
+    "weights": {
+     "quality": 3,
+     "time": 1
+    },
+    "values": {
+     "quality": 0,
+     "time": 0
+    }
+   },
+   "expect": [
+    0.0,
+    1.0
+   ],
+   "rule": "score"
+  },
+  {
+   "id": "T215",
+   "group": "approval",
+   "kind": "rule",
+   "description": "all pass and named approver",
+   "input": {
+    "render": "succeeded",
+    "results": [
+     "pass"
+    ],
+    "approver": "owner",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "approved",
+   "rule": "approval"
+  },
+  {
+   "id": "T216",
+   "group": "approval",
+   "kind": "rule",
+   "description": "render success alone",
+   "input": {
+    "render": "succeeded",
+    "results": [],
+    "approver": null,
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "pending",
+   "rule": "approval"
+  },
+  {
+   "id": "T217",
+   "group": "approval",
+   "kind": "rule",
+   "description": "no approver",
+   "input": {
+    "render": "succeeded",
+    "results": [
+     "pass"
+    ],
+    "approver": null,
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "pending",
+   "rule": "approval"
+  },
+  {
+   "id": "T218",
+   "group": "approval",
+   "kind": "rule",
+   "description": "needs review",
+   "input": {
+    "render": "succeeded",
+    "results": [
+     "pass",
+     "needs_review"
+    ],
+    "approver": "owner",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "pending",
+   "rule": "approval"
+  },
+  {
+   "id": "T219",
+   "group": "approval",
+   "kind": "rule",
+   "description": "not run",
+   "input": {
+    "render": "succeeded",
+    "results": [
+     "not_run"
+    ],
+    "approver": "owner",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "pending",
+   "rule": "approval"
+  },
+  {
+   "id": "T220",
+   "group": "approval",
+   "kind": "rule",
+   "description": "one fail",
+   "input": {
+    "render": "succeeded",
+    "results": [
+     "pass",
+     "fail"
+    ],
+    "approver": "owner",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "rejected",
+   "rule": "approval"
+  },
+  {
+   "id": "T221",
+   "group": "approval",
+   "kind": "rule",
+   "description": "output changed after approval",
+   "input": {
+    "render": "succeeded",
+    "results": [
+     "pass"
+    ],
+    "approver": "owner",
+    "hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "pending",
+   "rule": "approval"
+  },
+  {
+   "id": "T222",
+   "group": "approval",
+   "kind": "rule",
+   "description": "render failed",
+   "input": {
+    "render": "failed",
+    "results": [
+     "pass"
+    ],
+    "approver": "owner",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "not_approvable",
+   "rule": "approval"
+  },
+  {
+   "id": "T223",
+   "group": "approval",
+   "kind": "rule",
+   "description": "render cancelled",
+   "input": {
+    "render": "cancelled",
+    "results": [
+     "pass"
+    ],
+    "approver": "owner",
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   },
+   "expect": "not_approvable",
+   "rule": "approval"
+  },
+  {
+   "id": "T224",
+   "group": "publish",
+   "kind": "rule",
+   "description": "all satisfied",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rights": "granted",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2026-12-21",
+    "expires": "2027-01-01"
+   },
+   "expect": "allow",
+   "rule": "publish"
+  },
+  {
+   "id": "T225",
+   "group": "publish",
+   "kind": "rule",
+   "description": "no approval",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": null,
+    "rights": "granted",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2026-12-21",
+    "expires": "2027-01-01"
+   },
+   "expect": "deny",
+   "rule": "publish"
+  },
+  {
+   "id": "T226",
+   "group": "publish",
+   "kind": "rule",
+   "description": "approval of other bytes",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "rights": "granted",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2026-12-21",
+    "expires": "2027-01-01"
+   },
+   "expect": "deny",
+   "rule": "publish"
+  },
+  {
+   "id": "T227",
+   "group": "publish",
+   "kind": "rule",
+   "description": "rights revoked",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rights": "revoked",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2026-12-21",
+    "expires": "2027-01-01"
+   },
+   "expect": "deny",
+   "rule": "publish"
+  },
+  {
+   "id": "T228",
+   "group": "publish",
+   "kind": "rule",
+   "description": "rights unknown",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rights": "unknown",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2026-12-21",
+    "expires": "2027-01-01"
+   },
+   "expect": "deny",
+   "rule": "publish"
+  },
+  {
+   "id": "T229",
+   "group": "publish",
+   "kind": "rule",
+   "description": "wrong channel",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rights": "granted",
+    "grantChannel": "youtube",
+    "channel": "broadcast",
+    "today": "2026-12-21",
+    "expires": "2027-01-01"
+   },
+   "expect": "deny",
+   "rule": "publish"
+  },
+  {
+   "id": "T230",
+   "group": "publish",
+   "kind": "rule",
+   "description": "expired",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rights": "granted",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2027-01-02",
+    "expires": "2027-01-01"
+   },
+   "expect": "deny",
+   "rule": "publish"
+  },
+  {
+   "id": "T231",
+   "group": "publish",
+   "kind": "rule",
+   "description": "expiry day",
+   "input": {
+    "hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "approvalHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "rights": "granted",
+    "grantChannel": "youtube",
+    "channel": "youtube",
+    "today": "2027-01-01",
+    "expires": "2027-01-01"
+   },
+   "expect": "allow",
+   "rule": "publish"
+  },
+  {
+   "id": "T232",
+   "group": "reuse",
+   "kind": "rule",
+   "description": "matching",
+   "input": {
+    "storedKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "storedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "actualHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "decodes": true,
+    "platform": "darwin-x86_64",
+    "cachePlatform": "darwin-x86_64"
+   },
+   "expect": "reuse",
+   "rule": "reuse"
+  },
+  {
+   "id": "T233",
+   "group": "reuse",
+   "kind": "rule",
+   "description": "input key changed",
+   "input": {
+    "storedKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "storedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "actualHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "decodes": true,
+    "platform": "darwin-x86_64",
+    "cachePlatform": "darwin-x86_64"
+   },
+   "expect": "rebuild",
+   "rule": "reuse"
+  },
+  {
+   "id": "T234",
+   "group": "reuse",
+   "kind": "rule",
+   "description": "bytes corrupted",
+   "input": {
+    "storedKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "storedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "actualHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "decodes": true,
+    "platform": "darwin-x86_64",
+    "cachePlatform": "darwin-x86_64"
+   },
+   "expect": "rebuild",
+   "rule": "reuse"
+  },
+  {
+   "id": "T235",
+   "group": "reuse",
+   "kind": "rule",
+   "description": "truncated image",
+   "input": {
+    "storedKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "storedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "actualHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "decodes": false,
+    "platform": "darwin-x86_64",
+    "cachePlatform": "darwin-x86_64"
+   },
+   "expect": "rebuild",
+   "rule": "reuse"
+  },
+  {
+   "id": "T236",
+   "group": "reuse",
+   "kind": "rule",
+   "description": "other platform",
+   "input": {
+    "storedKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "storedHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "actualHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "decodes": true,
+    "platform": "darwin-x86_64",
+    "cachePlatform": "linux-x86_64"
+   },
+   "expect": "rebuild",
+   "rule": "reuse"
+  },
+  {
+   "id": "T237",
+   "group": "resume",
+   "kind": "rule",
+   "description": "41 of 44 valid",
+   "input": {
+    "total": 44,
+    "valid": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26,
+     27,
+     28,
+     29,
+     30,
+     31,
+     32,
+     33,
+     34,
+     35,
+     36,
+     37,
+     38,
+     39,
+     40
+    ]
+   },
+   "expect": [
+    41,
+    3
+   ],
+   "rule": "resume"
+  },
+  {
+   "id": "T238",
+   "group": "resume",
+   "kind": "rule",
+   "description": "none valid",
+   "input": {
+    "total": 10,
+    "valid": []
+   },
+   "expect": [
+    0,
+    10
+   ],
+   "rule": "resume"
+  },
+  {
+   "id": "T239",
+   "group": "resume",
+   "kind": "rule",
+   "description": "all valid",
+   "input": {
+    "total": 5,
+    "valid": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "expect": [
+    5,
+    0
+   ],
+   "rule": "resume"
+  },
+  {
+   "id": "T240",
+   "group": "resume",
+   "kind": "rule",
+   "description": "gap",
+   "input": {
+    "total": 6,
+    "valid": [
+     0,
+     1,
+     3,
+     5
+    ]
+   },
+   "expect": [
+    4,
+    2
+   ],
+   "rule": "resume"
+  },
+  {
+   "id": "T241",
+   "group": "resume",
+   "kind": "rule",
+   "description": "out of range ignored",
+   "input": {
+    "total": 3,
+    "valid": [
+     0,
+     7
+    ]
+   },
+   "expect": [
+    1,
+    2
+   ],
+   "rule": "resume"
+  },
+  {
+   "id": "T242",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "audio changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "audio"
+    ]
+   },
+   "expect": [
+    "audio",
+    "encode",
+    "face",
+    "mix",
+    "render"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T243",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "tex changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "tex"
+    ]
+   },
+   "expect": [
+    "encode",
+    "render",
+    "tex"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T244",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "light changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "light"
+    ]
+   },
+   "expect": [
+    "encode",
+    "light",
+    "render"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T245",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "mesh changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "mesh"
+    ]
+   },
+   "expect": [
+    "encode",
+    "face",
+    "mesh",
+    "render",
+    "rig",
+    "tex"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T246",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "encode changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "encode"
+    ]
+   },
+   "expect": [
+    "encode"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T247",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "mix changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "mix"
+    ]
+   },
+   "expect": [
+    "encode",
+    "mix"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T248",
+   "group": "invalidate",
+   "kind": "rule",
+   "description": "rig changed",
+   "input": {
+    "graph": {
+     "mesh": [],
+     "rig": [
+      "mesh"
+     ],
+     "tex": [
+      "mesh"
+     ],
+     "audio": [],
+     "face": [
+      "rig",
+      "audio"
+     ],
+     "render": [
+      "face",
+      "tex",
+      "light"
+     ],
+     "light": [],
+     "encode": [
+      "render",
+      "mix"
+     ],
+     "mix": [
+      "audio"
+     ]
+    },
+    "changed": [
+     "rig"
+    ]
+   },
+   "expect": [
+    "encode",
+    "face",
+    "render",
+    "rig"
+   ],
+   "rule": "invalidate"
+  },
+  {
+   "id": "T249",
+   "group": "cycle",
+   "kind": "rule",
+   "description": "empty",
+   "input": {
+    "graph": {}
+   },
+   "expect": false,
+   "rule": "cycle"
+  },
+  {
+   "id": "T250",
+   "group": "cycle",
+   "kind": "rule",
+   "description": "self",
+   "input": {
+    "graph": {
+     "a": [
+      "a"
+     ]
+    }
+   },
+   "expect": true,
+   "rule": "cycle"
+  },
+  {
+   "id": "T251",
+   "group": "cycle",
+   "kind": "rule",
+   "description": "two",
+   "input": {
+    "graph": {
+     "a": [
+      "b"
+     ],
+     "b": [
+      "a"
+     ]
+    }
+   },
+   "expect": true,
+   "rule": "cycle"
+  },
+  {
+   "id": "T252",
+   "group": "cycle",
+   "kind": "rule",
+   "description": "three",
+   "input": {
+    "graph": {
+     "a": [
+      "b"
+     ],
+     "b": [
+      "c"
+     ],
+     "c": [
+      "a"
+     ]
+    }
+   },
+   "expect": true,
+   "rule": "cycle"
+  },
+  {
+   "id": "T253",
+   "group": "cycle",
+   "kind": "rule",
+   "description": "diamond",
+   "input": {
+    "graph": {
+     "d": [
+      "b",
+      "c"
+     ],
+     "b": [
+      "a"
+     ],
+     "c": [
+      "a"
+     ],
+     "a": []
+    }
+   },
+   "expect": false,
+   "rule": "cycle"
+  },
+  {
+   "id": "T254",
+   "group": "cycle",
+   "kind": "rule",
+   "description": "disconnected cycle",
+   "input": {
+    "graph": {
+     "a": [],
+     "x": [
+      "y"
+     ],
+     "y": [
+      "x"
+     ]
+    }
+   },
+   "expect": true,
+   "rule": "cycle"
+  },
+  {
+   "id": "T255",
+   "group": "gate",
+   "kind": "rule",
+   "description": "identity_consistency value 0.05",
+   "input": {
+    "standard": "lpi.std.identity_consistency",
+    "value": 0.05
+   },
+   "expect": "pass",
+   "rule": "gate"
+  },
+  {
+   "id": "T256",
+   "group": "gate",
+   "kind": "rule",
+   "description": "identity_consistency value 0.0501",
+   "input": {
+    "standard": "lpi.std.identity_consistency",
+    "value": 0.0501
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T257",
+   "group": "gate",
+   "kind": "rule",
+   "description": "identity_consistency value None",
+   "input": {
+    "standard": "lpi.std.identity_consistency",
+    "value": null
+   },
+   "expect": "not_run",
+   "rule": "gate"
+  },
+  {
+   "id": "T258",
+   "group": "gate",
+   "kind": "rule",
+   "description": "identity_review value None",
+   "input": {
+    "standard": "lpi.std.identity_review",
+    "value": null
+   },
+   "expect": "needs_review",
+   "rule": "gate"
+  },
+  {
+   "id": "T259",
+   "group": "gate",
+   "kind": "rule",
+   "description": "identity_review value 3",
+   "input": {
+    "standard": "lpi.std.identity_review",
+    "value": 3
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T260",
+   "group": "gate",
+   "kind": "rule",
+   "description": "eye_bounces value 6",
+   "input": {
+    "standard": "lpi.std.eye_bounces",
+    "value": 6
+   },
+   "expect": "pass",
+   "rule": "gate"
+  },
+  {
+   "id": "T261",
+   "group": "gate",
+   "kind": "rule",
+   "description": "eye_bounces value 5",
+   "input": {
+    "standard": "lpi.std.eye_bounces",
+    "value": 5
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T262",
+   "group": "gate",
+   "kind": "rule",
+   "description": "lipsync_offset value 45",
+   "input": {
+    "standard": "lpi.std.lipsync_offset",
+    "value": 45
+   },
+   "expect": "pass",
+   "rule": "gate"
+  },
+  {
+   "id": "T263",
+   "group": "gate",
+   "kind": "rule",
+   "description": "lipsync_offset value 46",
+   "input": {
+    "standard": "lpi.std.lipsync_offset",
+    "value": 46
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T264",
+   "group": "gate",
+   "kind": "rule",
+   "description": "temporal_integrity value 1",
+   "input": {
+    "standard": "lpi.std.temporal_integrity",
+    "value": 1
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T265",
+   "group": "gate",
+   "kind": "rule",
+   "description": "temporal_integrity value 0",
+   "input": {
+    "standard": "lpi.std.temporal_integrity",
+    "value": 0
+   },
+   "expect": "pass",
+   "rule": "gate"
+  },
+  {
+   "id": "T266",
+   "group": "gate",
+   "kind": "rule",
+   "description": "true_peak value -2",
+   "input": {
+    "standard": "lpi.std.true_peak",
+    "value": -2
+   },
+   "expect": "pass",
+   "rule": "gate"
+  },
+  {
+   "id": "T267",
+   "group": "gate",
+   "kind": "rule",
+   "description": "true_peak value -0.5",
+   "input": {
+    "standard": "lpi.std.true_peak",
+    "value": -0.5
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T268",
+   "group": "gate",
+   "kind": "rule",
+   "description": "speech_intelligibility value 0.96",
+   "input": {
+    "standard": "lpi.std.speech_intelligibility",
+    "value": 0.96
+   },
+   "expect": "pass",
+   "rule": "gate"
+  },
+  {
+   "id": "T269",
+   "group": "gate",
+   "kind": "rule",
+   "description": "accent_review value 1",
+   "input": {
+    "standard": "lpi.std.accent_review",
+    "value": 1
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T270",
+   "group": "gate",
+   "kind": "rule",
+   "description": "delivery_compliance value 1",
+   "input": {
+    "standard": "lpi.std.delivery_compliance",
+    "value": 1
+   },
+   "expect": "fail",
+   "rule": "gate"
+  },
+  {
+   "id": "T271",
+   "group": "gate",
+   "kind": "rule",
+   "description": "artistic_review value None",
+   "input": {
+    "standard": "lpi.std.artistic_review",
+    "value": null
+   },
+   "expect": "needs_review",
+   "rule": "gate"
+  },
+  {
+   "id": "T272",
+   "group": "transition",
+   "kind": "rule",
+   "description": "rendering to compositing",
+   "input": {
+    "from": "rendering",
+    "to": "compositing"
+   },
+   "expect": true,
+   "rule": "transition"
+  },
+  {
+   "id": "T273",
+   "group": "transition",
+   "kind": "rule",
+   "description": "rendering to publication",
+   "input": {
+    "from": "rendering",
+    "to": "publication"
+   },
+   "expect": false,
+   "rule": "transition"
+  },
+  {
+   "id": "T274",
+   "group": "transition",
+   "kind": "rule",
+   "description": "quality_review to approval",
+   "input": {
+    "from": "quality_review",
+    "to": "approval"
+   },
+   "expect": true,
+   "rule": "transition"
+  },
+  {
+   "id": "T275",
+   "group": "transition",
+   "kind": "rule",
+   "description": "approval to publication",
+   "input": {
+    "from": "approval",
+    "to": "publication"
+   },
+   "expect": false,
+   "rule": "transition"
+  },
+  {
+   "id": "T276",
+   "group": "transition",
+   "kind": "rule",
+   "description": "delivery to publication",
+   "input": {
+    "from": "delivery",
+    "to": "publication"
+   },
+   "expect": true,
+   "rule": "transition"
+  },
+  {
+   "id": "T277",
+   "group": "transition",
+   "kind": "rule",
+   "description": "revision to lighting",
+   "input": {
+    "from": "revision",
+    "to": "lighting"
+   },
+   "expect": true,
+   "rule": "transition"
+  },
+  {
+   "id": "T278",
+   "group": "transition",
+   "kind": "rule",
+   "description": "mastering to publication",
+   "input": {
+    "from": "mastering",
+    "to": "publication"
+   },
+   "expect": false,
+   "rule": "transition"
+  },
+  {
+   "id": "T279",
+   "group": "transition",
+   "kind": "rule",
+   "description": "publication to rendering",
+   "input": {
+    "from": "publication",
+    "to": "rendering"
+   },
+   "expect": false,
+   "rule": "transition"
+  },
+  {
+   "id": "T280",
+   "group": "transition",
+   "kind": "rule",
+   "description": "approval to mastering",
+   "input": {
+    "from": "approval",
+    "to": "mastering"
+   },
+   "expect": true,
+   "rule": "transition"
+  },
+  {
+   "id": "T281",
+   "group": "transition",
+   "kind": "rule",
+   "description": "cancelled to rendering",
+   "input": {
+    "from": "cancelled",
+    "to": "rendering"
+   },
+   "expect": false,
+   "rule": "transition"
+  },
+  {
+   "id": "T282",
+   "group": "zup_mm_to_lom_m",
+   "kind": "rule",
+   "description": "anchor [1000, 0, 0]",
+   "input": {
+    "p": [
+     1000,
+     0,
+     0
+    ]
+   },
+   "expect": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "rule": "zup_mm_to_lom_m"
+  },
+  {
+   "id": "T283",
+   "group": "zup_mm_to_lom_m",
+   "kind": "rule",
+   "description": "anchor [0, 0, 1590]",
+   "input": {
+    "p": [
+     0,
+     0,
+     1590
+    ]
+   },
+   "expect": [
+    0.0,
+    1.59,
+    0.0
+   ],
+   "rule": "zup_mm_to_lom_m"
+  },
+  {
+   "id": "T284",
+   "group": "zup_mm_to_lom_m",
+   "kind": "rule",
+   "description": "anchor [0, -3400, 1480]",
+   "input": {
+    "p": [
+     0,
+     -3400,
+     1480
+    ]
+   },
+   "expect": [
+    0.0,
+    1.48,
+    3.4
+   ],
+   "rule": "zup_mm_to_lom_m"
+  },
+  {
+   "id": "T285",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.vector_illustration schema + acyclic + keys resolve",
+   "input": "lpi.recipe.vector_illustration",
+   "expect": "valid"
+  },
+  {
+   "id": "T286",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.raster_painting schema + acyclic + keys resolve",
+   "input": "lpi.recipe.raster_painting",
+   "expect": "valid"
+  },
+  {
+   "id": "T287",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.traditional_2d schema + acyclic + keys resolve",
+   "input": "lpi.recipe.traditional_2d",
+   "expect": "valid"
+  },
+  {
+   "id": "T288",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.tween_cutout schema + acyclic + keys resolve",
+   "input": "lpi.recipe.tween_cutout",
+   "expect": "valid"
+  },
+  {
+   "id": "T289",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.skeletal_2d schema + acyclic + keys resolve",
+   "input": "lpi.recipe.skeletal_2d",
+   "expect": "valid"
+  },
+  {
+   "id": "T290",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.multiplane schema + acyclic + keys resolve",
+   "input": "lpi.recipe.multiplane",
+   "expect": "valid"
+  },
+  {
+   "id": "T291",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.depth_projection schema + acyclic + keys resolve",
+   "input": "lpi.recipe.depth_projection",
+   "expect": "valid"
+  },
+  {
+   "id": "T292",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.portrait_3d schema + acyclic + keys resolve",
+   "input": "lpi.recipe.portrait_3d",
+   "expect": "valid"
+  },
+  {
+   "id": "T293",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.product_3d schema + acyclic + keys resolve",
+   "input": "lpi.recipe.product_3d",
+   "expect": "valid"
+  },
+  {
+   "id": "T294",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.architecture_3d schema + acyclic + keys resolve",
+   "input": "lpi.recipe.architecture_3d",
+   "expect": "valid"
+  },
+  {
+   "id": "T295",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.character_performance schema + acyclic + keys resolve",
+   "input": "lpi.recipe.character_performance",
+   "expect": "valid"
+  },
+  {
+   "id": "T296",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.procedural_motion schema + acyclic + keys resolve",
+   "input": "lpi.recipe.procedural_motion",
+   "expect": "valid"
+  },
+  {
+   "id": "T297",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.photoreal_human schema + acyclic + keys resolve",
+   "input": "lpi.recipe.photoreal_human",
+   "expect": "valid"
+  },
+  {
+   "id": "T298",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.stylized_character schema + acyclic + keys resolve",
+   "input": "lpi.recipe.stylized_character",
+   "expect": "valid"
+  },
+  {
+   "id": "T299",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.motion_titles schema + acyclic + keys resolve",
+   "input": "lpi.recipe.motion_titles",
+   "expect": "valid"
+  },
+  {
+   "id": "T300",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.broadcast_package schema + acyclic + keys resolve",
+   "input": "lpi.recipe.broadcast_package",
+   "expect": "valid"
+  },
+  {
+   "id": "T301",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.particles_fx schema + acyclic + keys resolve",
+   "input": "lpi.recipe.particles_fx",
+   "expect": "valid"
+  },
+  {
+   "id": "T302",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.fluid_fx schema + acyclic + keys resolve",
+   "input": "lpi.recipe.fluid_fx",
+   "expect": "valid"
+  },
+  {
+   "id": "T303",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.virtual_production schema + acyclic + keys resolve",
+   "input": "lpi.recipe.virtual_production",
+   "expect": "valid"
+  },
+  {
+   "id": "T304",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.cinematography_previz schema + acyclic + keys resolve",
+   "input": "lpi.recipe.cinematography_previz",
+   "expect": "valid"
+  },
+  {
+   "id": "T305",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.lighting_study schema + acyclic + keys resolve",
+   "input": "lpi.recipe.lighting_study",
+   "expect": "valid"
+  },
+  {
+   "id": "T306",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.compositing_passes schema + acyclic + keys resolve",
+   "input": "lpi.recipe.compositing_passes",
+   "expect": "valid"
+  },
+  {
+   "id": "T307",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.dialogue schema + acyclic + keys resolve",
+   "input": "lpi.recipe.dialogue",
+   "expect": "valid"
+  },
+  {
+   "id": "T308",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.foley_ambience schema + acyclic + keys resolve",
+   "input": "lpi.recipe.foley_ambience",
+   "expect": "valid"
+  },
+  {
+   "id": "T309",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.score_spatial schema + acyclic + keys resolve",
+   "input": "lpi.recipe.score_spatial",
+   "expect": "valid"
+  },
+  {
+   "id": "T310",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.editorial_master schema + acyclic + keys resolve",
+   "input": "lpi.recipe.editorial_master",
+   "expect": "valid"
+  },
+  {
+   "id": "T311",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.restoration schema + acyclic + keys resolve",
+   "input": "lpi.recipe.restoration",
+   "expect": "valid"
+  },
+  {
+   "id": "T312",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.episodic schema + acyclic + keys resolve",
+   "input": "lpi.recipe.episodic",
+   "expect": "valid"
+  },
+  {
+   "id": "T313",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.hybrid_shot schema + acyclic + keys resolve",
+   "input": "lpi.recipe.hybrid_shot",
+   "expect": "valid"
+  },
+  {
+   "id": "T314",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.interactive_scene schema + acyclic + keys resolve",
+   "input": "lpi.recipe.interactive_scene",
+   "expect": "valid"
+  },
+  {
+   "id": "T315",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.publish_tv_cinema schema + acyclic + keys resolve",
+   "input": "lpi.recipe.publish_tv_cinema",
+   "expect": "valid"
+  },
+  {
+   "id": "T316",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.publish_social schema + acyclic + keys resolve",
+   "input": "lpi.recipe.publish_social",
+   "expect": "valid"
+  },
+  {
+   "id": "T317",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.uhd4k_video schema + acyclic + keys resolve",
+   "input": "lpi.recipe.uhd4k_video",
+   "expect": "valid"
+  },
+  {
+   "id": "T318",
+   "group": "recipe_graph",
+   "kind": "recipe",
+   "description": "lpi.recipe.granny_2_5d_to_3d schema + acyclic + keys resolve",
+   "input": "lpi.recipe.granny_2_5d_to_3d",
+   "expect": "valid"
+  },
+  {
+   "id": "T319",
+   "group": "xref",
+   "kind": "xref",
+   "description": "capability_providers",
+   "input": "capability_providers",
+   "expect": true
+  },
+  {
+   "id": "T320",
+   "group": "xref",
+   "kind": "xref",
+   "description": "stage_capabilities",
+   "input": "stage_capabilities",
+   "expect": true
+  },
+  {
+   "id": "T321",
+   "group": "xref",
+   "kind": "xref",
+   "description": "stage_gates",
+   "input": "stage_gates",
+   "expect": true
+  },
+  {
+   "id": "T322",
+   "group": "xref",
+   "kind": "xref",
+   "description": "profiles",
+   "input": "profiles",
+   "expect": true
+  },
+  {
+   "id": "T323",
+   "group": "xref",
+   "kind": "xref",
+   "description": "domains_covered",
+   "input": "domains_covered",
+   "expect": true
+  },
+  {
+   "id": "T324",
+   "group": "xref",
+   "kind": "xref",
+   "description": "families_covered",
+   "input": "families_covered",
+   "expect": true
+  },
+  {
+   "id": "T325",
+   "group": "xref",
+   "kind": "xref",
+   "description": "engines_registered",
+   "input": "engines_registered",
+   "expect": true
+  },
+  {
+   "id": "T326",
+   "group": "xref",
+   "kind": "xref",
+   "description": "no_verified_libraries",
+   "input": "no_verified_libraries",
+   "expect": true
+  },
+  {
+   "id": "T327",
+   "group": "xref",
+   "kind": "xref",
+   "description": "unique_ids",
+   "input": "unique_ids",
+   "expect": true
+  },
+  {
+   "id": "T328",
+   "group": "xref",
+   "kind": "xref",
+   "description": "library_requires_acyclic",
+   "input": "library_requires_acyclic",
+   "expect": true
+  }
+ ]
+}

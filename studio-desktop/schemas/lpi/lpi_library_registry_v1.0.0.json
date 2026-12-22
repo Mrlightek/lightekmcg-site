@@ -1,0 +1,1674 @@
+{
+ "schema": "lpi.library_registry/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "engineScope": "14 film engine entries; the 7 packages in engines/registry.json are a different scope and are not added. Cycles and Cycles Standalone are two execution modes of one render algorithm family.",
+ "existingPackages": {
+  "shot-contracts": {
+   "version": "1.0.0",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  },
+  "lightek-intelligence": {
+   "version": "1.14.0",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  },
+  "raster": {
+   "version": "1.0.0",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  },
+  "cad": {
+   "version": "1.0.0",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  },
+  "frame-evaluator": {
+   "version": "1.0.0",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  },
+  "png-delivery": {
+   "version": "1.2.1",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  },
+  "blender-bridge": {
+   "version": "1.2.0",
+   "status": "pinned in engines.lock.json; archive not supplied"
+  }
+ },
+ "libraries": [
+  {
+   "id": "lpi.lib.openimageio",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenImageIO",
+   "registeredEngine": true,
+   "component": "images",
+   "kind": "library",
+   "version": null,
+   "latestObserved": "3.2.3.0",
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Image IO and texture management",
+   "operations": [
+    "read",
+    "write",
+    "resize",
+    "convert",
+    "mipmap",
+    "diff"
+   ],
+   "inputs": [
+    "png",
+    "tiff",
+    "exr",
+    "jpeg"
+   ],
+   "outputs": [
+    "images",
+    "textures",
+    "diff metrics"
+   ],
+   "idealUses": [
+    "format conversion, tx mipmaps, frame diff"
+   ],
+   "inappropriateUses": [
+    "editing decisions, rendering"
+   ],
+   "quality": "lossless for lossless formats",
+   "performance": "disk bound; texture cache bounded (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "cache size configurable",
+   "dependencies": [
+    "OpenEXR",
+    "OpenColorIO"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release lists a macOS 10.15+ Intel wheel; install still untested.",
+   "limitations": [
+    "codec coverage depends on build"
+   ],
+   "alternatives": [
+    "Pillow"
+   ],
+   "fallback": "keep PNG path with png_verify.py",
+   "installation": "studio-desktop/film/engine_registry.json component 'images' (installer code not supplied)",
+   "verification": "Run probe 'image_io' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.openexr",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenEXR",
+   "registeredEngine": true,
+   "component": "exr",
+   "kind": "format_library",
+   "version": null,
+   "latestObserved": "3.5.5",
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "HDR images and render passes",
+   "operations": [
+    "read",
+    "write",
+    "multipart",
+    "tiles"
+   ],
+   "inputs": [
+    "float buffers"
+   ],
+   "outputs": [
+    "exr"
+   ],
+   "idealUses": [
+    "multilayer passes, tiles, scene-linear archive"
+   ],
+   "inappropriateUses": [
+    "final consumer delivery"
+   ],
+   "quality": "half/float; lossless or lossy by compression",
+   "performance": "cost scales with channels (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "about width*height*channels*2 bytes half",
+   "dependencies": [
+    "Imath"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release lists a macOS 10.15+ Intel wheel; install still untested.",
+   "limitations": [
+    "lossy DWAA unsuitable for data passes"
+   ],
+   "alternatives": [
+    "TIFF 16/32"
+   ],
+   "fallback": "TIFF sequence without multilayer",
+   "installation": "studio-desktop/film/engine_registry.json component 'exr' (installer code not supplied)",
+   "verification": "Run probe 'exr' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.opencolorio",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenColorIO",
+   "registeredEngine": true,
+   "component": "color",
+   "kind": "library",
+   "version": null,
+   "latestObserved": "2.6.0",
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Color management",
+   "operations": [
+    "transform",
+    "display view",
+    "LUT bake"
+   ],
+   "inputs": [
+    "pixels",
+    "config"
+   ],
+   "outputs": [
+    "pixels",
+    "LUT"
+   ],
+   "idealUses": [
+    "ACEScg working to display transforms"
+   ],
+   "inappropriateUses": [
+    "creative grading decisions"
+   ],
+   "quality": "depends on config",
+   "performance": "CPU or GPU path (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "small",
+   "dependencies": [
+    "config file"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release lists a macOS 10.15+ Intel wheel; install still untested.",
+   "limitations": [
+    "result depends on config version"
+   ],
+   "alternatives": [
+    "ACES config via Blender OCIO"
+   ],
+   "fallback": "sRGB-only SDR, report ACES/HDR as blocked",
+   "installation": "studio-desktop/film/engine_registry.json component 'color' (installer code not supplied)",
+   "verification": "Run probe 'color' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.materialx",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "MaterialX",
+   "registeredEngine": true,
+   "component": "materials",
+   "kind": "library",
+   "version": null,
+   "latestObserved": "1.39.6",
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Material graph definitions",
+   "operations": [
+    "author",
+    "validate",
+    "generate shaders"
+   ],
+   "inputs": [
+    "material graphs"
+   ],
+   "outputs": [
+    "mtlx",
+    "shader source"
+   ],
+   "idealUses": [
+    "portable PBR exchange"
+   ],
+   "inappropriateUses": [
+    "2D paint looks"
+   ],
+   "quality": "depends on consuming renderer",
+   "performance": "authoring cheap (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "small",
+   "dependencies": [
+    "consuming renderer"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release queried 2026-12-21 lists no x86_64/universal macOS wheel; pin an older wheel or use the registry's conda/fallback path.",
+   "limitations": [
+    "definition only; does not render"
+   ],
+   "alternatives": [
+    "LOM Principled objects"
+   ],
+   "fallback": "LOM PrincipledSurface parameters",
+   "installation": "studio-desktop/film/engine_registry.json component 'materials' (installer code not supplied)",
+   "verification": "Run probe 'material' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.opentimelineio",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenTimelineIO",
+   "registeredEngine": true,
+   "component": "timeline",
+   "kind": "format_library",
+   "version": null,
+   "latestObserved": "0.18.1",
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Editorial interchange",
+   "operations": [
+    "read",
+    "write",
+    "edit timeline model"
+   ],
+   "inputs": [
+    "clips",
+    "tracks"
+   ],
+   "outputs": [
+    "otio",
+    "adapters"
+   ],
+   "idealUses": [
+    "cuts, conform, interchange"
+   ],
+   "inappropriateUses": [
+    "media encode or decode"
+   ],
+   "quality": "metadata only",
+   "performance": "trivial (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "small",
+   "dependencies": [
+    "adapters for foreign formats"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release queried 2026-12-21 lists no x86_64/universal macOS wheel; pin an older wheel or use the registry's conda/fallback path.",
+   "limitations": [
+    "does not render or encode"
+   ],
+   "alternatives": [
+    "Blender VSE (dymond_studio)"
+   ],
+   "fallback": "LMMI Edit/Sequence records",
+   "installation": "studio-desktop/film/engine_registry.json component 'timeline' (installer code not supplied)",
+   "verification": "Run probe 'timeline' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.mitsuba",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Mitsuba",
+   "registeredEngine": true,
+   "component": "lighting",
+   "kind": "renderer",
+   "version": null,
+   "latestObserved": "3.9.1",
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Research and reference rendering",
+   "operations": [
+    "render",
+    "differentiable render",
+    "spectral variants"
+   ],
+   "inputs": [
+    "scene dict/xml"
+   ],
+   "outputs": [
+    "images"
+   ],
+   "idealUses": [
+    "cross-check light and skin parameters"
+   ],
+   "inappropriateUses": [
+    "default production frames"
+   ],
+   "quality": "physically based",
+   "performance": "CPU variants need LLVM (libllvm18 listed) (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "scene dependent",
+   "dependencies": [
+    "drjit",
+    "LLVM"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release queried 2026-12-21 lists no x86_64/universal macOS wheel; pin an older wheel or use the registry's conda/fallback path.",
+   "limitations": [
+    "scene translation from LOM not evidenced"
+   ],
+   "alternatives": [
+    "Cycles"
+   ],
+   "fallback": "Cycles reference render",
+   "installation": "studio-desktop/film/engine_registry.json component 'lighting' (installer code not supplied)",
+   "verification": "Run probe 'lighting' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.oidn",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OIDN",
+   "registeredEngine": true,
+   "component": "denoise",
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Render denoising",
+   "operations": [
+    "denoise with albedo",
+    "normal guides"
+   ],
+   "inputs": [
+    "noisy beauty",
+    "albedo",
+    "normal"
+   ],
+   "outputs": [
+    "denoised image"
+   ],
+   "idealUses": [
+    "low-sample CPU renders"
+   ],
+   "inappropriateUses": [
+    "hair/pore fidelity judgments without review; data passes"
+   ],
+   "quality": "can soften fine detail",
+   "performance": "CPU; instruction set requirements must be probed on 2013 Intel (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "grows with resolution; tiling available",
+   "dependencies": [
+    "oneTBB"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "temporal stability not guaranteed frame to frame"
+   ],
+   "alternatives": [
+    "more samples; Cycles NLM unavailable in recent versions"
+   ],
+   "fallback": "render more samples",
+   "installation": "studio-desktop/film/engine_registry.json component 'denoise' (installer code not supplied)",
+   "verification": "Run probe 'denoise' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.bullet",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Bullet",
+   "registeredEngine": true,
+   "component": "physics",
+   "kind": "library",
+   "version": null,
+   "latestObserved": "pybullet 3.2.7",
+   "license": "Zlib",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Rigid body and collision",
+   "operations": [
+    "simulate",
+    "collide",
+    "raycast"
+   ],
+   "inputs": [
+    "shapes",
+    "constraints"
+   ],
+   "outputs": [
+    "transforms",
+    "contacts"
+   ],
+   "idealUses": [
+    "props, simple collisions"
+   ],
+   "inappropriateUses": [
+    "cloth hero shots, fluids"
+   ],
+   "quality": "approximate",
+   "performance": "real time for small scenes (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "scene dependent",
+   "dependencies": [
+    "none"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified. Latest PyPI release queried 2026-12-21 lists no x86_64/universal macOS wheel; pin an older wheel or use the registry's conda/fallback path.",
+   "limitations": [
+    "soft body limited"
+   ],
+   "alternatives": [
+    "Blender physics"
+   ],
+   "fallback": "keyframed motion",
+   "installation": "studio-desktop/film/engine_registry.json component 'physics' (installer code not supplied)",
+   "verification": "Run probe 'physics' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.openmesh",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenMesh",
+   "registeredEngine": true,
+   "component": "topology",
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Mesh processing and topology",
+   "operations": [
+    "half-edge edit",
+    "decimate",
+    "smooth",
+    "subdivide"
+   ],
+   "inputs": [
+    "mesh"
+   ],
+   "outputs": [
+    "mesh"
+   ],
+   "idealUses": [
+    "topology checks, correspondence support"
+   ],
+   "inappropriateUses": [
+    "sculpting UI"
+   ],
+   "quality": "exact topology ops",
+   "performance": "CPU (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "mesh size",
+   "dependencies": [
+    "none"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "no landmark fitting by itself"
+   ],
+   "alternatives": [
+    "Blender bmesh"
+   ],
+   "fallback": "Blender bmesh",
+   "installation": "studio-desktop/film/engine_registry.json component 'topology' (installer code not supplied)",
+   "verification": "Run probe 'topology' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.opensubdiv",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenSubdiv",
+   "registeredEngine": true,
+   "component": "geometry",
+   "kind": "library",
+   "version": "3.6.0",
+   "latestObserved": null,
+   "license": "TOST-1.0",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Subdivision surfaces",
+   "operations": [
+    "refine",
+    "limit eval",
+    "creases"
+   ],
+   "inputs": [
+    "control mesh"
+   ],
+   "outputs": [
+    "refined mesh"
+   ],
+   "idealUses": [
+    "smooth deforming characters"
+   ],
+   "inappropriateUses": [
+    "hard-surface without creases"
+   ],
+   "quality": "limit surface accurate",
+   "performance": "CPU evaluators (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "4x faces per level",
+   "dependencies": [
+    "CMake build (ltk-film-geometry)"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "GPU backends not assumed"
+   ],
+   "alternatives": [
+    "Blender subdivision modifier"
+   ],
+   "fallback": "Blender modifier",
+   "installation": "studio-desktop/film/engine_registry.json component 'geometry' (installer code not supplied)",
+   "verification": "Run probe 'subdivision' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.ozz",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Ozz Animation",
+   "registeredEngine": true,
+   "component": "geometry",
+   "kind": "library",
+   "version": "0.16.0",
+   "latestObserved": null,
+   "license": "MIT",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Skeletal animation runtime",
+   "operations": [
+    "sample",
+    "blend",
+    "local-to-model"
+   ],
+   "inputs": [
+    "skeleton",
+    "clips"
+   ],
+   "outputs": [
+    "joint matrices"
+   ],
+   "idealUses": [
+    "runtime blending and playback"
+   ],
+   "inappropriateUses": [
+    "authoring, facial muscle simulation"
+   ],
+   "quality": "deterministic on same build",
+   "performance": "SIMD, light (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "small",
+   "dependencies": [
+    "CMake build (ltk-film-geometry)"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "no authoring or retarget UI"
+   ],
+   "alternatives": [
+    "Blender armature"
+   ],
+   "fallback": "Blender armature evaluation",
+   "installation": "studio-desktop/film/engine_registry.json component 'geometry' (installer code not supplied)",
+   "verification": "Run probe 'blend' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.openvdb",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenVDB",
+   "registeredEngine": true,
+   "component": "volumes",
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "Apache-2.0 (MPL-2.0 before v12)",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Sparse volumes",
+   "operations": [
+    "store",
+    "resample",
+    "level set"
+   ],
+   "inputs": [
+    "grids"
+   ],
+   "outputs": [
+    "vdb"
+   ],
+   "idealUses": [
+    "smoke/fire storage"
+   ],
+   "inappropriateUses": [
+    "being a solver for smoke or water"
+   ],
+   "quality": "voxel size bound",
+   "performance": "memory and IO bound (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "scales with active voxels",
+   "dependencies": [
+    "oneTBB",
+    "blosc"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "installed version decides license; does not simulate fluids by itself"
+   ],
+   "alternatives": [
+    "Blender Mantaflow cache"
+   ],
+   "fallback": "2D sprite elements",
+   "installation": "studio-desktop/film/engine_registry.json component 'volumes' (installer code not supplied)",
+   "verification": "Run probe 'volume' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.cycles",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Cycles",
+   "registeredEngine": true,
+   "component": "host",
+   "kind": "renderer",
+   "version": null,
+   "latestObserved": null,
+   "license": "Apache-2.0 (Blender host application is GPL)",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Production path tracing inside Blender",
+   "operations": [
+    "render",
+    "AOVs",
+    "motion blur",
+    "adaptive sampling"
+   ],
+   "inputs": [
+    "Blender scene"
+   ],
+   "outputs": [
+    "frames",
+    "passes"
+   ],
+   "idealUses": [
+    "final frames on the baseline CPU"
+   ],
+   "inappropriateUses": [
+    "interactive playback"
+   ],
+   "quality": "high",
+   "performance": "slow on 2013 CPU; sample and noise bound (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "scene dependent",
+   "dependencies": [
+    "Blender.app"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "same algorithm as Cycles Standalone"
+   ],
+   "alternatives": [
+    "Mitsuba"
+   ],
+   "fallback": "lower sample preview, never a silent master",
+   "installation": "studio-desktop/film/engine_registry.json component 'host' (installer code not supplied)",
+   "verification": "Run probe 'host' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.cycles_standalone",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Cycles Standalone",
+   "registeredEngine": true,
+   "component": "renderer",
+   "kind": "renderer",
+   "version": null,
+   "latestObserved": null,
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify against the installed artifact's license file",
+   "purpose": "Independent Cycles execution",
+   "operations": [
+    "render scene xml/usd"
+   ],
+   "inputs": [
+    "scene"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "idealUses": [
+    "headless workers, distribution"
+   ],
+   "inappropriateUses": [
+    "claiming a second independent renderer"
+   ],
+   "quality": "same kernel family as Cycles",
+   "performance": "not measured (not benchmarked here)",
+   "hardware": "CPU path assumed for baseline; GPU paths not assumed",
+   "memory": "scene dependent",
+   "dependencies": [
+    "exr",
+    "cycles-intel.lock build"
+   ],
+   "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
+   "limitations": [
+    "same algorithm as Cycles; Intel Big Sur build unverified"
+   ],
+   "alternatives": [
+    "Cycles in Blender"
+   ],
+   "fallback": "Cycles in Blender host",
+   "installation": "studio-desktop/film/engine_registry.json component 'renderer' (installer code not supplied)",
+   "verification": "Run probe 'standalone' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "integration": "registered in film engine registry; operation exposure not evidenced",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.ffmpeg",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "FFmpeg",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "tool",
+   "version": null,
+   "latestObserved": null,
+   "license": "LGPL-2.1+ or GPL by build options",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Video/audio encode, decode, mux, loudness measurement",
+   "operations": [
+    "encode",
+    "decode",
+    "mux",
+    "ebur128",
+    "probe"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Video/audio encode, decode, mux, loudness measurement"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.lib.blender",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Blender",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "application",
+   "version": null,
+   "latestObserved": null,
+   "license": "GPL-2.0-or-later",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Modeling, rigging, VSE, tracking, fluid host",
+   "operations": [
+    "model",
+    "rig",
+    "sequence edit",
+    "track",
+    "mantaflow"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Modeling, rigging, VSE, tracking, fluid host"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.lib.lmmi",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "LMMI",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "internal_engine",
+   "version": null,
+   "latestObserved": null,
+   "license": "proprietary",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Dialogue, voice, music, analysis operations",
+   "operations": [
+    "synthesize",
+    "score",
+    "analyze",
+    "restore"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Dialogue, voice, music, analysis operations"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.lib.rhubarb",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Rhubarb Lip Sync",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "tool",
+   "version": null,
+   "latestObserved": null,
+   "license": "MIT",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Viseme timing from audio",
+   "operations": [
+    "viseme timing"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Viseme timing from audio"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.lib.numpy",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "NumPy",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": "2.5.5",
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Array prerequisite of the film engine registry",
+   "operations": [
+    "array math"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Array prerequisite of the film engine registry"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.embree",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Embree",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Ray kernels listed in LOM RenderSettings libs but absent from the 14 entries",
+   "operations": [
+    "ray intersection"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Ray kernels listed in LOM RenderSettings libs but absent from the 14 entries"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.onetbb",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "oneTBB",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Threading listed in LOM RenderSettings libs",
+   "operations": [
+    "task scheduling"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Threading listed in LOM RenderSettings libs"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "owned by existing Studio install; not part of this handoff",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "reported or referenced; not evidenced in handoff",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.opencv",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenCV",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": "5.1.0.95 (latest wheel needs macOS 15; pin older for Big Sur)",
+   "license": "Apache-2.0",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Gap: feature correspondence, optical flow, temporal metrics, camera calibration",
+   "operations": [
+    "feature match",
+    "optical flow",
+    "calibrate"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Gap: feature correspondence, optical flow, temporal metrics, camera calibration"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [
+    "Blender tracking",
+    "OpenImageIO diff"
+   ],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.harfbuzz",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "HarfBuzz",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "MIT-style (Old MIT)",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Gap: complex text shaping for titles and captions",
+   "operations": [
+    "shape text"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Gap: complex text shaping for titles and captions"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [
+    "Blender text",
+    "WKWebView text"
+   ],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.freetype",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "FreeType",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "FTL or GPL-2.0",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Gap: glyph outlines and rasterization",
+   "operations": [
+    "load font",
+    "rasterize"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Gap: glyph outlines and rasterization"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.skia",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Skia",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Gap: headless deterministic 2D vector/raster painting",
+   "operations": [
+    "draw paths",
+    "fill",
+    "blend"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Gap: headless deterministic 2D vector/raster painting"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [
+    "WKWebView canvas",
+    "raster_worker.py"
+   ],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.xatlas",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "xatlas",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "MIT",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Gap: UV atlas generation for fitted meshes",
+   "operations": [
+    "unwrap",
+    "pack"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Gap: UV atlas generation for fitted meshes"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [
+    "Blender UV unwrap"
+   ],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.openusd",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "OpenUSD",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "format_library",
+   "version": null,
+   "latestObserved": "usd-core 26.11",
+   "license": "TOST-1.0",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Optional scene interchange with standalone renderer",
+   "operations": [
+    "compose",
+    "read",
+    "write"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Optional scene interchange with standalone renderer"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.alembic",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "Alembic",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "format_library",
+   "version": null,
+   "latestObserved": null,
+   "license": "BSD-3-Clause",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Optional baked geometry cache interchange",
+   "operations": [
+    "write cache",
+    "read cache"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Optional baked geometry cache interchange"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.lib.libspatialaudio",
+   "type": "lpi.Library",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "name": "libspatialaudio",
+   "registeredEngine": false,
+   "component": null,
+   "kind": "library",
+   "version": null,
+   "latestObserved": null,
+   "license": "LGPL-2.1+",
+   "licenseBasis": "general knowledge; verify before adoption",
+   "purpose": "Gap: ambisonic and binaural spatial audio",
+   "operations": [
+    "encode ambisonics",
+    "binaural decode"
+   ],
+   "inputs": [
+    "typed LPI ports"
+   ],
+   "outputs": [
+    "typed LPI artifacts"
+   ],
+   "idealUses": [
+    "Gap: ambisonic and binaural spatial audio"
+   ],
+   "inappropriateUses": [
+    "any operation not listed; identity or quality judgments without review"
+   ],
+   "quality": "unknown",
+   "performance": "unknown",
+   "hardware": "unknown",
+   "memory": "unknown",
+   "dependencies": [],
+   "compatibility": "unverified on Big Sur 11 x86_64",
+   "limitations": [
+    "not probed",
+    "adoption requires owner decision"
+   ],
+   "alternatives": [],
+   "fallback": "report the requirement as blocked",
+   "installation": "unknown; define an engines/registry.json package with a pinned hash",
+   "verification": "Add a probe, then record lpi.Evidence per platform.",
+   "integration": "proposed",
+   "status": {
+    "presence": "recommended",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  }
+ ]
+}

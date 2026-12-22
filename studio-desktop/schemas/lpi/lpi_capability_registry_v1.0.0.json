@@ -1,0 +1,2876 @@
+{
+ "schema": "lpi.capability_registry/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "statusNote": "reported_implemented = owner statement or package registry entry; no code or execution record was supplied.",
+ "capabilities": [
+  {
+   "id": "lpi.cap.plan.workflow",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionWorkflow",
+   "summary": "plan: workflow: brief to plan",
+   "inputs": [
+    "brief"
+   ],
+   "outputs": [
+    "plan"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:ProductionIntelligence"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiPlanWorkflow",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.plan.stage_schedule",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "PipelineStage",
+   "summary": "plan: stage schedule: plan to workItems",
+   "inputs": [
+    "plan"
+   ],
+   "outputs": [
+    "workItems"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiPlanStageSchedule",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.intent.bind",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "CreativeIntentBinding",
+   "summary": "intent: bind: creativeIntent to brief",
+   "inputs": [
+    "creativeIntent"
+   ],
+   "outputs": [
+    "brief"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:CreativeIntent",
+    "lmmi:StoryBeat"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiIntentBind",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.recipe.expand",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionRecipe",
+   "summary": "recipe: expand: recipe to workflow",
+   "inputs": [
+    "recipe"
+   ],
+   "outputs": [
+    "workflow"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiRecipeExpand",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.asset.ingest",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "AssetManagement",
+   "summary": "asset: ingest: file to asset",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "asset"
+   ],
+   "providers": [
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [
+    "lom:Mesh"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiAssetIngest",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.asset.hash_verify",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "AssetManagement",
+   "summary": "asset: hash verify: asset to report",
+   "inputs": [
+    "asset"
+   ],
+   "outputs": [
+    "report"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:png-chunk-manifest"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiAssetHashVerify",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.character.develop",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "CharacterDevelopment",
+   "summary": "character: develop: brief + styleProfile to characterDesign",
+   "inputs": [
+    "brief",
+    "styleProfile"
+   ],
+   "outputs": [
+    "characterDesign"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:StyleProfile"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCharacterDevelop",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.character.modular_build",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "CharacterDevelopment",
+   "summary": "character: modular build: characterDesign to mesh",
+   "inputs": [
+    "characterDesign"
+   ],
+   "outputs": [
+    "mesh"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:Mesh"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCharacterModularBuild",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.identity.landmarks",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "IdentityPreservation",
+   "summary": "identity: landmarks: image to landmarks",
+   "inputs": [
+    "image"
+   ],
+   "outputs": [
+    "landmarks"
+   ],
+   "providers": [],
+   "reuses": [
+    "lom:FaceAnatomy"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiIdentityLandmarks",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.identity.measure_ratios",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "IdentityPreservation",
+   "summary": "identity: measure ratios: landmarks to ratios",
+   "inputs": [
+    "landmarks"
+   ],
+   "outputs": [
+    "ratios"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiIdentityMeasureRatios",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.identity.correspond",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "IdentityPreservation",
+   "summary": "identity: correspond: landmarks + mesh to correspondence",
+   "inputs": [
+    "landmarks",
+    "mesh"
+   ],
+   "outputs": [
+    "correspondence"
+   ],
+   "providers": [
+    "lpi.lib.opencv",
+    "lpi.lib.openmesh"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiIdentityCorrespond",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.identity.similarity",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "IdentityPreservation",
+   "summary": "identity: similarity: reference + render to metric",
+   "inputs": [
+    "reference",
+    "render"
+   ],
+   "outputs": [
+    "metric"
+   ],
+   "providers": [
+    "lpi.lib.opencv",
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiIdentitySimilarity",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.identity.interpret",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "IdentityPreservation",
+   "summary": "identity: interpret: identity to decisions",
+   "inputs": [
+    "identity"
+   ],
+   "outputs": [
+    "decisions"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiIdentityInterpret",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.anatomy.fit_landmarks",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "AnatomicalConstruction",
+   "summary": "anatomy: fit landmarks: ratios + mesh to mesh",
+   "inputs": [
+    "ratios",
+    "mesh"
+   ],
+   "outputs": [
+    "mesh"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:FaceAnatomy",
+    "shot:mesh_retarget_pass"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiAnatomyFitLandmarks",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.anatomy.topology_transfer",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "AnatomicalConstruction",
+   "summary": "anatomy: topology transfer: correspondence + mesh to mesh",
+   "inputs": [
+    "correspondence",
+    "mesh"
+   ],
+   "outputs": [
+    "mesh"
+   ],
+   "providers": [
+    "lpi.lib.openmesh",
+    "lpi.lib.opensubdiv"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiAnatomyTopologyTransfer",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.anatomy.subdivide",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "AnatomicalConstruction",
+   "summary": "anatomy: subdivide: mesh to mesh",
+   "inputs": [
+    "mesh"
+   ],
+   "outputs": [
+    "mesh"
+   ],
+   "providers": [
+    "lpi.lib.opensubdiv"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiAnatomySubdivide",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.material.author",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MaterialDevelopment",
+   "summary": "material: author: styleProfile to material",
+   "inputs": [
+    "styleProfile"
+   ],
+   "outputs": [
+    "material"
+   ],
+   "providers": [
+    "lpi.lib.materialx"
+   ],
+   "reuses": [
+    "lom:SkinMaterial",
+    "lom:FabricMaterial"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMaterialAuthor",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.material.reference_pigment",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MaterialDevelopment",
+   "summary": "material: reference pigment: image to texture",
+   "inputs": [
+    "image"
+   ],
+   "outputs": [
+    "texture"
+   ],
+   "providers": [
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [
+    "lom:SkinMaterial"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMaterialReferencePigment",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.texture.unwrap",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "TextureGeneration",
+   "summary": "texture: unwrap: mesh to uvMesh",
+   "inputs": [
+    "mesh"
+   ],
+   "outputs": [
+    "uvMesh"
+   ],
+   "providers": [
+    "lpi.lib.xatlas",
+    "lpi.lib.blender"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiTextureUnwrap",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.texture.generate",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "TextureGeneration",
+   "summary": "texture: generate: material + uvMesh to texture",
+   "inputs": [
+    "material",
+    "uvMesh"
+   ],
+   "outputs": [
+    "texture"
+   ],
+   "providers": [
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiTextureGenerate",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.texture.photo_relief",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "TextureGeneration",
+   "summary": "texture: photo relief: image to texture",
+   "inputs": [
+    "image"
+   ],
+   "outputs": [
+    "texture"
+   ],
+   "providers": [
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiTexturePhotoRelief",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.groom.generate",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Grooming",
+   "summary": "groom: generate: hairGroom to hair",
+   "inputs": [
+    "hairGroom"
+   ],
+   "outputs": [
+    "hair"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:HairGroom",
+    "lom:HairMaterial"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiGroomGenerate",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.rig.build_3d",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rigging",
+   "summary": "rig: build 3d: mesh to rig",
+   "inputs": [
+    "mesh"
+   ],
+   "outputs": [
+    "rig"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:Skeleton",
+    "lom:JointLimit"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiRigBuild3d",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.rig.portrait_2_5d",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rigging",
+   "summary": "rig: portrait 2 5d: image + landmarks to rig",
+   "inputs": [
+    "image",
+    "landmarks"
+   ],
+   "outputs": [
+    "rig"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiRigPortrait25d",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.rig.solve",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rigging",
+   "summary": "rig: solve: rig to pose",
+   "inputs": [
+    "rig"
+   ],
+   "outputs": [
+    "pose"
+   ],
+   "providers": [
+    "lpi.lib.ozz"
+   ],
+   "reuses": [
+    "lmmi:Rig"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiRigSolve",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.face.morphs",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "FacialAnimation",
+   "summary": "face: morphs: rig to morphSet",
+   "inputs": [
+    "rig"
+   ],
+   "outputs": [
+    "morphSet"
+   ],
+   "providers": [],
+   "reuses": [
+    "lom:FACSChannel"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiFaceMorphs",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.face.dialogue_anim",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "FacialAnimation",
+   "summary": "face: dialogue anim: audio + morphSet to animation",
+   "inputs": [
+    "audio",
+    "morphSet"
+   ],
+   "outputs": [
+    "animation"
+   ],
+   "providers": [
+    "lpi.lib.rhubarb"
+   ],
+   "reuses": [
+    "lom:SpeechModel",
+    "lom:ExpressionModel",
+    "lom:BlinkModel",
+    "lom:SaccadeModel"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiFaceDialogueAnim",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.face.lipsync_timing",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "FacialAnimation",
+   "summary": "face: lipsync timing: audio to visemes",
+   "inputs": [
+    "audio"
+   ],
+   "outputs": [
+    "visemes"
+   ],
+   "providers": [
+    "lpi.lib.rhubarb"
+   ],
+   "reuses": [
+    "lom:SpeechModel"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiFaceLipsyncTiming",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.body.animate",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "BodyAnimation",
+   "summary": "body: animate: rig + clips to animation",
+   "inputs": [
+    "rig",
+    "clips"
+   ],
+   "outputs": [
+    "animation"
+   ],
+   "providers": [
+    "lpi.lib.ozz",
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lmmi:Motion",
+    "lmmi:Performance",
+    "lom:GaitModel"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiBodyAnimate",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.body.layer_masks",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "BodyAnimation",
+   "summary": "body: layer masks: image to masks",
+   "inputs": [
+    "image"
+   ],
+   "outputs": [
+    "masks"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiBodyLayerMasks",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.procedural.secondary",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProceduralAnimation",
+   "summary": "procedural: secondary: rig to animation",
+   "inputs": [
+    "rig"
+   ],
+   "outputs": [
+    "animation"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:SecondaryMotion",
+    "lom:BreathingModel",
+    "lom:IdleModel",
+    "lmmi:DependencyRule"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiProceduralSecondary",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.mocap.import_retarget",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MotionCapture",
+   "summary": "mocap: import retarget: motionData + rig to animation",
+   "inputs": [
+    "motionData",
+    "rig"
+   ],
+   "outputs": [
+    "animation"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "shot:mesh_retarget_pass"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMocapImportRetarget",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.physics.rigid",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "PhysicsSimulation",
+   "summary": "physics: rigid: shapes to cache",
+   "inputs": [
+    "shapes"
+   ],
+   "outputs": [
+    "cache"
+   ],
+   "providers": [
+    "lpi.lib.bullet"
+   ],
+   "reuses": [
+    "lom:Physics",
+    "lmmi:Dynamics"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiPhysicsRigid",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.physics.cloth",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "PhysicsSimulation",
+   "summary": "physics: cloth: mesh to cache",
+   "inputs": [
+    "mesh"
+   ],
+   "outputs": [
+    "cache"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:GarmentSim"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiPhysicsCloth",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.environment.generate",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "EnvironmentGeneration",
+   "summary": "environment: generate: environmentStyle to scene",
+   "inputs": [
+    "environmentStyle"
+   ],
+   "outputs": [
+    "scene"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:World"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiEnvironmentGenerate",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.set.construct",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "SetConstruction",
+   "summary": "set: construct: brief to scene",
+   "inputs": [
+    "brief"
+   ],
+   "outputs": [
+    "scene"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "shot:cad"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiSetConstruct",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.prop.construct",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "PropConstruction",
+   "summary": "prop: construct: brief to mesh",
+   "inputs": [
+    "brief"
+   ],
+   "outputs": [
+    "mesh"
+   ],
+   "providers": [
+    "lpi.lib.blender",
+    "lpi.lib.openmesh"
+   ],
+   "reuses": [
+    "shot:cad"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiPropConstruct",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.wardrobe.build",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Wardrobe",
+   "summary": "wardrobe: build: fabrics + mesh to garment",
+   "inputs": [
+    "fabrics",
+    "mesh"
+   ],
+   "outputs": [
+    "garment"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:FabricMaterial",
+    "lom:PlaidSpec"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiWardrobeBuild",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.camera.plan",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Cinematography",
+   "summary": "camera: plan: storyBeats to camera",
+   "inputs": [
+    "storyBeats"
+   ],
+   "outputs": [
+    "camera"
+   ],
+   "providers": [],
+   "reuses": [
+    "lom:Camera",
+    "lmmi:Shot",
+    "lmmi:Lens",
+    "lmmi:VisualIntelligence"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCameraPlan",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.camera.preset",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Cinematography",
+   "summary": "camera: preset: scene to camera",
+   "inputs": [
+    "scene"
+   ],
+   "outputs": [
+    "camera"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "shot:apply_camera_preset"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCameraPreset",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.camera.track",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Cinematography",
+   "summary": "camera: track: video to cameraTrack",
+   "inputs": [
+    "video"
+   ],
+   "outputs": [
+    "cameraTrack"
+   ],
+   "providers": [
+    "lpi.lib.blender",
+    "lpi.lib.opencv"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCameraTrack",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.light.rig",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Lighting",
+   "summary": "light: rig: styleProfile to lightRig",
+   "inputs": [
+    "styleProfile"
+   ],
+   "outputs": [
+    "lightRig"
+   ],
+   "providers": [],
+   "reuses": [
+    "lom:LightRig",
+    "lmmi:Lighting"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiLightRig",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.light.reference_check",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Lighting",
+   "summary": "light: reference check: scene to image",
+   "inputs": [
+    "scene"
+   ],
+   "outputs": [
+    "image"
+   ],
+   "providers": [
+    "lpi.lib.mitsuba"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiLightReferenceCheck",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.vfx.particles",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VisualEffects",
+   "summary": "vfx: particles: emitter to cache",
+   "inputs": [
+    "emitter"
+   ],
+   "outputs": [
+    "cache"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lmmi:Emitter"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiVfxParticles",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.vfx.destruction",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VisualEffects",
+   "summary": "vfx: destruction: mesh to cache",
+   "inputs": [
+    "mesh"
+   ],
+   "outputs": [
+    "cache"
+   ],
+   "providers": [
+    "lpi.lib.bullet",
+    "lpi.lib.blender"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiVfxDestruction",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.vfx.fluid",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VisualEffects",
+   "summary": "vfx: fluid: domain to cache",
+   "inputs": [
+    "domain"
+   ],
+   "outputs": [
+    "cache"
+   ],
+   "providers": [
+    "lpi.lib.blender",
+    "lpi.lib.openvdb"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiVfxFluid",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.volume.store",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VolumetricSimulation",
+   "summary": "volume: store: cache to vdb",
+   "inputs": [
+    "cache"
+   ],
+   "outputs": [
+    "vdb"
+   ],
+   "providers": [
+    "lpi.lib.openvdb"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiVolumeStore",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.render.cycles_host",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rendering",
+   "summary": "render: cycles host: scene to frames + passes",
+   "inputs": [
+    "scene"
+   ],
+   "outputs": [
+    "frames",
+    "passes"
+   ],
+   "providers": [
+    "lpi.lib.cycles"
+   ],
+   "reuses": [
+    "lom:RenderSettings",
+    "shot:render_chunk"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiRenderCyclesHost",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "reported_prior_test",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.linux_cycles_cpu_test"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.render.cycles_standalone",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rendering",
+   "summary": "render: cycles standalone: sceneFile to frames + passes",
+   "inputs": [
+    "sceneFile"
+   ],
+   "outputs": [
+    "frames",
+    "passes"
+   ],
+   "providers": [
+    "lpi.lib.cycles_standalone"
+   ],
+   "reuses": [
+    "lom:RenderSettings"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiRenderCyclesStandalone",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.render.denoise",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rendering",
+   "summary": "render: denoise: frames + passes to frames",
+   "inputs": [
+    "frames",
+    "passes"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.oidn"
+   ],
+   "reuses": [
+    "lom:RenderSettings"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiRenderDenoise",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.render.raster",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rendering",
+   "summary": "render: raster: layers to frames",
+   "inputs": [
+    "layers"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [
+    "shot:raster_worker"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiRenderRaster",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.render.realtime_preview",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Rendering",
+   "summary": "render: realtime preview: scene to preview",
+   "inputs": [
+    "scene"
+   ],
+   "outputs": [
+    "preview"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "lom:RenderSettings"
+   ],
+   "actionClass": "derive",
+   "deterministic": "seeded",
+   "kaiso": "lpiRenderRealtimePreview",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.paint.vector_raster",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "TextureGeneration",
+   "summary": "paint: vector raster: strokes to image",
+   "inputs": [
+    "strokes"
+   ],
+   "outputs": [
+    "image"
+   ],
+   "providers": [
+    "lpi.lib.skia"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiPaintVectorRaster",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.composite.passes",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Compositing",
+   "summary": "composite: passes: passes to frames",
+   "inputs": [
+    "passes"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.openimageio",
+    "lpi.lib.openexr"
+   ],
+   "reuses": [
+    "lmmi:Scene",
+    "shot:raster_worker"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCompositePasses",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.composite.key_mask",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Compositing",
+   "summary": "composite: key mask: video to masks",
+   "inputs": [
+    "video"
+   ],
+   "outputs": [
+    "masks"
+   ],
+   "providers": [
+    "lpi.lib.opencv",
+    "lpi.lib.blender"
+   ],
+   "reuses": [
+    "shot:extract_photo_layers"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCompositeKeyMask",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.composite.multiplane",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Compositing",
+   "summary": "composite: multiplane: layers + depth to frames",
+   "inputs": [
+    "layers",
+    "depth"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.openimageio"
+   ],
+   "reuses": [
+    "shot:shot-pipeline"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCompositeMultiplane",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.composite.depth_estimate_artist",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Compositing",
+   "summary": "composite: depth estimate artist: image to depth",
+   "inputs": [
+    "image"
+   ],
+   "outputs": [
+    "depth"
+   ],
+   "providers": [
+    "lpi.lib.blender"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCompositeDepthEstimateArtist",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.composite.titles",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Compositing",
+   "summary": "composite: titles: text to frames",
+   "inputs": [
+    "text"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.harfbuzz",
+    "lpi.lib.freetype"
+   ],
+   "reuses": [
+    "lmmi:Typography"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiCompositeTitles",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.color.transform",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ColorScience",
+   "summary": "color: transform: frames to frames",
+   "inputs": [
+    "frames"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.opencolorio"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiColorTransform",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.color.grade",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ColorScience",
+   "summary": "color: grade: frames to frames",
+   "inputs": [
+    "frames"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [
+    "lpi.lib.opencolorio",
+    "lpi.lib.ffmpeg"
+   ],
+   "reuses": [
+    "lmmi:Grade"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiColorGrade",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.dialogue.script_authorize",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "DialogueProduction",
+   "summary": "dialogue: script authorize: script to grant",
+   "inputs": [
+    "script"
+   ],
+   "outputs": [
+    "grant"
+   ],
+   "providers": [],
+   "reuses": [
+    "lbi:resolveRights"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiDialogueScriptAuthorize",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.dialogue.dialect_review",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "DialogueProduction",
+   "summary": "dialogue: dialect review: script + audio to assessment",
+   "inputs": [
+    "script",
+    "audio"
+   ],
+   "outputs": [
+    "assessment"
+   ],
+   "providers": [],
+   "reuses": [
+    "lbi:assessDialectFit"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiDialogueDialectReview",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.voice.synthesize",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VoicePerformance",
+   "summary": "voice: synthesize: script to audio",
+   "inputs": [
+    "script"
+   ],
+   "outputs": [
+    "audio"
+   ],
+   "providers": [
+    "lpi.lib.lmmi"
+   ],
+   "reuses": [
+    "lmmi:GlottalPhonationModel",
+    "lmmi:VocalTractFilter",
+    "lmmi:VocalIntelligence"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiVoiceSynthesize",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.voice.record_ingest",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VoicePerformance",
+   "summary": "voice: record ingest: file to audio",
+   "inputs": [
+    "file"
+   ],
+   "outputs": [
+    "audio"
+   ],
+   "providers": [
+    "lpi.lib.ffmpeg"
+   ],
+   "reuses": [
+    "lmmi:AuthorizedIdentity",
+    "lmmi:SignalAnalysis"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiVoiceRecordIngest",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.voice.restore",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "VoicePerformance",
+   "summary": "voice: restore: audio to audio",
+   "inputs": [
+    "audio"
+   ],
+   "outputs": [
+    "audio"
+   ],
+   "providers": [
+    "lpi.lib.lmmi"
+   ],
+   "reuses": [
+    "lmmi:AudioRestoration",
+    "lmmi:SeparationResult"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiVoiceRestore",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.sound.design",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "SoundDesign",
+   "summary": "sound: design: cues to audio",
+   "inputs": [
+    "cues"
+   ],
+   "outputs": [
+    "audio"
+   ],
+   "providers": [
+    "lpi.lib.lmmi"
+   ],
+   "reuses": [
+    "lmmi:RoomEnvironment",
+    "lmmi:AcousticIntelligence"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiSoundDesign",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.sound.spatialize",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "SoundDesign",
+   "summary": "sound: spatialize: audio to spatialAudio",
+   "inputs": [
+    "audio"
+   ],
+   "outputs": [
+    "spatialAudio"
+   ],
+   "providers": [
+    "lpi.lib.libspatialaudio"
+   ],
+   "reuses": [
+    "lmmi:RoomEnvironment"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiSoundSpatialize",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.music.score",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MusicScoring",
+   "summary": "music: score: brief to audio",
+   "inputs": [
+    "brief"
+   ],
+   "outputs": [
+    "audio"
+   ],
+   "providers": [
+    "lpi.lib.lmmi"
+   ],
+   "reuses": [
+    "lmmi:Score",
+    "lmmi:Composition",
+    "lmmi:Arrangement",
+    "lmmi:Harmony",
+    "lmmi:Note",
+    "lmmi:Instrument",
+    "lmmi:GenreModel"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMusicScore",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.music.mix",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MusicScoring",
+   "summary": "music: mix: audio to audio",
+   "inputs": [
+    "audio"
+   ],
+   "outputs": [
+    "audio"
+   ],
+   "providers": [
+    "lpi.lib.lmmi",
+    "lpi.lib.ffmpeg"
+   ],
+   "reuses": [
+    "lmmi:ProductionIntelligence",
+    "lmmi:MusicalIntelligence"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMusicMix",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.edit.assemble",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Editorial",
+   "summary": "edit: assemble: clips + audio to timeline",
+   "inputs": [
+    "clips",
+    "audio"
+   ],
+   "outputs": [
+    "timeline"
+   ],
+   "providers": [
+    "lpi.lib.blender",
+    "lpi.lib.opentimelineio"
+   ],
+   "reuses": [
+    "lmmi:Edit",
+    "lmmi:Sequence"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiEditAssemble",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.edit.caption",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Editorial",
+   "summary": "edit: caption: script + audio to captions",
+   "inputs": [
+    "script",
+    "audio"
+   ],
+   "outputs": [
+    "captions"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:Caption"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiEditCaption",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.edit.restore_media",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Editorial",
+   "summary": "edit: restore media: video to video",
+   "inputs": [
+    "video"
+   ],
+   "outputs": [
+    "video"
+   ],
+   "providers": [
+    "lpi.lib.ffmpeg",
+    "lpi.lib.opencv"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiEditRestoreMedia",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.storyboard.build",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Storyboarding",
+   "summary": "storyboard: build: beats to storyboard",
+   "inputs": [
+    "beats"
+   ],
+   "outputs": [
+    "storyboard"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:StoryBeat",
+    "shot:shot-pipeline"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiStoryboardBuild",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.screenplay.interpret",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ScreenplayInterpretation",
+   "summary": "screenplay: interpret: script to beats",
+   "inputs": [
+    "script"
+   ],
+   "outputs": [
+    "beats"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiScreenplayInterpret",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.shot.plan",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ShotPlanning",
+   "summary": "shot: plan: storyboard to shots",
+   "inputs": [
+    "storyboard"
+   ],
+   "outputs": [
+    "shots"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:ltkshow-shot-pipeline",
+    "lmmi:Shot"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiShotPlan",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.continuity.check",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "SceneContinuity",
+   "summary": "continuity: check: shots to report",
+   "inputs": [
+    "shots"
+   ],
+   "outputs": [
+    "report"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:continuity"
+   ],
+   "actionClass": "read",
+   "deterministic": "unknown",
+   "kaiso": "lpiContinuityCheck",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.episode.manage",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "EpisodicProduction",
+   "summary": "episode: manage: bible + shots to episode",
+   "inputs": [
+    "bible",
+    "shots"
+   ],
+   "outputs": [
+    "episode"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:ltkshow"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiEpisodeManage",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.schedule.plan",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionScheduling",
+   "summary": "schedule: plan: workItems to schedule",
+   "inputs": [
+    "workItems"
+   ],
+   "outputs": [
+    "schedule"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:Workspace",
+    "lmmi:RenderJob"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiSchedulePlan",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.resource.admit",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ResourceAllocation",
+   "summary": "resource: admit: hardwareProfile + estimate to admission",
+   "inputs": [
+    "hardwareProfile",
+    "estimate"
+   ],
+   "outputs": [
+    "admission"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiResourceAdmit",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.render.distribute",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "DistributedRendering",
+   "summary": "render: distribute: chunks to frames",
+   "inputs": [
+    "chunks"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:png-chunk-manifest",
+    "lci:AuthorizationScope"
+   ],
+   "actionClass": "external",
+   "deterministic": "unknown",
+   "kaiso": "lpiRenderDistribute",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.qa.automated",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "QualityAssurance",
+   "summary": "qa: automated: artifact + standard to qualityResult",
+   "inputs": [
+    "artifact",
+    "standard"
+   ],
+   "outputs": [
+    "qualityResult"
+   ],
+   "providers": [
+    "lpi.lib.openimageio",
+    "lpi.lib.ffmpeg"
+   ],
+   "reuses": [
+    "lmmi:AudioQualityReport",
+    "lom:probes"
+   ],
+   "actionClass": "read",
+   "deterministic": "unknown",
+   "kaiso": "lpiQaAutomated",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.qa.frame_verify",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "QualityAssurance",
+   "summary": "qa: frame verify: frames to report",
+   "inputs": [
+    "frames"
+   ],
+   "outputs": [
+    "report"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:png_verify",
+    "shot:chunk_quality"
+   ],
+   "actionClass": "read",
+   "deterministic": "unknown",
+   "kaiso": "lpiQaFrameVerify",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.qa.sme_compare",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "QualityAssurance",
+   "summary": "qa: sme compare: baseline + candidate to report",
+   "inputs": [
+    "baseline",
+    "candidate"
+   ],
+   "outputs": [
+    "report"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:intelligence-sme-report"
+   ],
+   "actionClass": "read",
+   "deterministic": "unknown",
+   "kaiso": "lpiQaSmeCompare",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.engines_registry"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.review.human",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionReview",
+   "summary": "review: human: artifact + results to decision",
+   "inputs": [
+    "artifact",
+    "results"
+   ],
+   "outputs": [
+    "decision"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:Workspace"
+   ],
+   "actionClass": "read",
+   "deterministic": "unknown",
+   "kaiso": "lpiReviewHuman",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.master.encode",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MasteringDelivery",
+   "summary": "master: encode: frames + audio + deliverySpec to master",
+   "inputs": [
+    "frames",
+    "audio",
+    "deliverySpec"
+   ],
+   "outputs": [
+    "master"
+   ],
+   "providers": [
+    "lpi.lib.ffmpeg"
+   ],
+   "reuses": [
+    "lmmi:Master"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMasterEncode",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.master.validate",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MasteringDelivery",
+   "summary": "master: validate: master + deliverySpec to report",
+   "inputs": [
+    "master",
+    "deliverySpec"
+   ],
+   "outputs": [
+    "report"
+   ],
+   "providers": [
+    "lpi.lib.ffmpeg"
+   ],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiMasterValidate",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.publish.release",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "MasteringDelivery",
+   "summary": "publish: release: master + publicationGrant to publication",
+   "inputs": [
+    "master",
+    "publicationGrant"
+   ],
+   "outputs": [
+    "publication"
+   ],
+   "providers": [],
+   "reuses": [
+    "lbi:resolveRights"
+   ],
+   "actionClass": "publish",
+   "deterministic": "unknown",
+   "kaiso": "lpiPublishRelease",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.archive.package",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ArchivalReproducibility",
+   "summary": "archive: package: project to archive",
+   "inputs": [
+    "project"
+   ],
+   "outputs": [
+    "archive"
+   ],
+   "providers": [],
+   "reuses": [
+    "lom:revision"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiArchivePackage",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.rights.lineage",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "RightsProvenance",
+   "summary": "rights: lineage: asset to lineage",
+   "inputs": [
+    "asset"
+   ],
+   "outputs": [
+    "lineage"
+   ],
+   "providers": [],
+   "reuses": [
+    "lbi:traceLineage",
+    "lbi:resolveRights"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiRightsLineage",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.recovery.resume",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionRecovery",
+   "summary": "recovery: resume: checkpoint to frames",
+   "inputs": [
+    "checkpoint"
+   ],
+   "outputs": [
+    "frames"
+   ],
+   "providers": [],
+   "reuses": [
+    "shot:png-chunk-manifest"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiRecoveryResume",
+   "status": {
+    "presence": "existing",
+    "implementation": "reported_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": [
+     "lpi.report.owner_statement"
+    ]
+   }
+  },
+  {
+   "id": "lpi.cap.decide.select",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "CreativeDecision",
+   "summary": "decide: select: candidates to plan",
+   "inputs": [
+    "candidates"
+   ],
+   "outputs": [
+    "plan"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:CreativeIntent"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiDecideSelect",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.experiment.compare",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "Experimentation",
+   "summary": "experiment: compare: variants to report",
+   "inputs": [
+    "variants"
+   ],
+   "outputs": [
+    "report"
+   ],
+   "providers": [],
+   "reuses": [
+    "lmmi:Experiment"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiExperimentCompare",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.knowledge.record",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionKnowledge",
+   "summary": "knowledge: record: receipts + results to outcome",
+   "inputs": [
+    "receipts",
+    "results"
+   ],
+   "outputs": [
+    "outcome"
+   ],
+   "providers": [],
+   "reuses": [
+    "lbi:transferLesson",
+    "lbi:proposeChange"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiKnowledgeRecord",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.context.build",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionKnowledge",
+   "summary": "context: build: brief to contextPack",
+   "inputs": [
+    "brief"
+   ],
+   "outputs": [
+    "contextPack"
+   ],
+   "providers": [],
+   "reuses": [
+    "lbi:buildContextPack"
+   ],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiContextBuild",
+   "status": {
+    "presence": "existing",
+    "implementation": "not_evidenced",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  },
+  {
+   "id": "lpi.cap.interactive.branch",
+   "type": "lpi.Capability",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "domain": "ProductionWorkflow",
+   "summary": "interactive: branch: storyboard + choices to interactiveScene",
+   "inputs": [
+    "storyboard",
+    "choices"
+   ],
+   "outputs": [
+    "interactiveScene"
+   ],
+   "providers": [],
+   "reuses": [],
+   "actionClass": "derive",
+   "deterministic": "unknown",
+   "kaiso": "lpiInteractiveBranch",
+   "status": {
+    "presence": "proposed",
+    "implementation": "not_implemented",
+    "verification": "unverified",
+    "maturity": "unknown",
+    "evidence": []
+   }
+  }
+ ]
+}

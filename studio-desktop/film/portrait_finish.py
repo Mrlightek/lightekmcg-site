@@ -202,11 +202,19 @@ def finish(source,out,receipt):
     (folder/'frame-0000.png').replace(out/'portrait.png')
     resolve(scene,source,folder,frames)
     shutil.copyfile(folder/('frame-%04d.png'%(frames//2)),out/'preview.png')
-    subprocess.run(['ffmpeg','-v','error','-y','-framerate','24','-i',str(folder/'frame-%04d.png'),
-        '-i',str(out/'mix.wav'),'-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac',
-        '-movflags','+faststart',str(out/'master.mp4')],check=True,timeout=600)
+    encode_performance(out)
     receipt['surfaceDetail']=dict(version=1,space='rest mesh',frames=frames,occlusion='eyelid depth')
     return receipt
+
+
+def encode_performance(out):
+    # Convert resolved full-range sRGB plates to limited-range BT.709 for SDR.
+    subprocess.run(['ffmpeg','-v','error','-y','-framerate','24','-i',str(out/'resolved'/'frame-%04d.png'),
+        '-i',str(out/'mix.wav'),'-vf',
+        'scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,colorspace=ispace=bt709:iprimaries=bt709:itrc=iec61966-2-1:irange=tv:all=bt709:range=tv:format=yuv420p',
+        '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-color_range','tv',
+        '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac',
+        '-movflags','+faststart',str(out/'master.mp4')],check=True,timeout=600)
 
 
 def recover(source,out):

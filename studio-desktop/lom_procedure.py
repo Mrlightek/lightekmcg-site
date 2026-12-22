@@ -9,6 +9,7 @@ import threading
 import uuid
 from lom import canonical, digest, require, check_document
 import lom_granny
+import lom_lpi as lpi
 import lom_lci as lci
 import lci_service
 import lom_multimedia as multimedia
@@ -40,6 +41,9 @@ MESSAGES["lciReview"]=("Security.Review","project",())
 for node,selector in lci.CONCRETE.items():
     require(selector not in MESSAGES,"Duplicate security selector")
     MESSAGES[selector]=(node,"project",())
+for node,contract in lpi.NODES.items():
+    require(contract['name'] not in MESSAGES, 'Duplicate production selector')
+    MESSAGES[contract['name']]=(node,'productionSource',())
 TYPES={t:(s,p,ps) for s,(t,p,ps) in MESSAGES.items()}
 PORTS={
  "Scene.Link":({"project":"project"},"scene"),
@@ -65,6 +69,9 @@ PARAMS={
  "Object.Inherit":({"overrides"},{"id"}),"Scene.Prepare":({"segment"},set()),
  "Environment.Set":({"recipe","seed"},set()),"Performance.Direct":({"profile"},set()),
  "Camera.Coverage":({"profile","lensScale"},set()),"Production.Output":({"title"},set()),"Character.Artistry":({"object","name"},{"preset","source","edits","characterType"}),"Film.Human":({"object","name","age"},{"design","characterType"}),"Film.Bind":(set(),{"shot"}),"Film.Perform":({"object"},{"blend","expressions","cloth"}),"Film.Retarget":({"object","motion"},{"mapping"}),"Film.Contact":({"object","contact"},set()),"Film.Atmosphere":({"center","size","color","density"},{"anisotropy","field"}),"Film.Set":({"template"},{"replace","shot","object"})}
+for node,contract in lpi.NODES.items():
+    PORTS[node]=({'productionSource':'project'},'scene')
+    PARAMS[node]=tuple({p['name'] for p in contract['inputPorts'] if p['required']==required} for required in (True,False))
 PORTS["Security.Review"]=({"project":"project"},"scene")
 PARAMS["Security.Review"]=({"capability"},{"settings"})
 for node in lci.CONCRETE:
@@ -404,7 +411,7 @@ class Parser:
 def port_accepts(kind,want,actual):
     if actual==want:return True
     if kind in ("Film.Perform","Film.Retarget","Film.Contact") and actual=="project":return True
-    accepts_scene=(kind in ("Character.Artistry","Character.Style","Scene.EditObject","Scene.Link","Scene.Unlink")
+    accepts_scene=(kind in lpi.NODES or kind in ("Character.Artistry","Character.Style","Scene.EditObject","Scene.Link","Scene.Unlink")
                    or kind=="Security.Review" or kind in lci.CONCRETE or kind in multimedia.TYPES or kind in styles.SELECTORS or kind.startswith("Realism."))
     if accepts_scene and want=="project" and actual=="scene":return True
     return want=="object" and actual not in {"project","scene","environment","document"}
@@ -540,7 +547,11 @@ def evaluate(engine,db,graph):
             fingerprints[k]=fingerprint
         # Always revalidate source membership, including on a cache hit.
         changes=None
-        if kind=="Security.Review":
+        if kind in lpi.NODES:
+            fingerprints[k]=fingerprint=digest([fingerprint,lpi.SHA])
+            value,changes=lpi.compose(values[inputs['productionSource']],kind,p,k)
+            hit=False
+        elif kind=="Security.Review":
             plan=lci_service.validate_plan(dict(capability=p["capability"],settings=p.get("settings",{})))
             value=dict(values[inputs["project"]],lciReview=plan)
             fingerprints[k]=fingerprint=digest([fingerprint,lci.SHA])
@@ -799,6 +810,12 @@ def language_help(starters=None):
         methods[name]=dict(sequence=kind in styles.SELECTORS or kind in ("Project.Source","Production.Output"),receiver=port,accepts=accepts,inputs=PORTS[kind][0],output=PORTS[kind][1],enums=enums,lists=lists,kind=kind,root=port is None,required=sorted(required)+list(extras),
             optional=sorted(optional),choices=choices,fields=component.get("props",{}),
             description=descriptions.get(name,"Configure "+kind.replace("."," ")+" in the local composition."))
+        if kind in lpi.NODES:
+            f=lpi.NODES[kind]
+            c=lpi.CAP[f['capability']]
+            methods[name].update(domain='LPI · '+c['domain'],description=c['summary']+' · Stage for review',
+                fields={p['name']:dict(type='ref',note=p['portType']) for p in f['inputPorts']},
+                productionContract=f)
         if kind=="Security.Review":
             methods[name].update(domain="LCI",description="Stage a local record review. Apply and authorize separately.",
                 fields={"capability":{"type":"enum","enumDocs":{k:lci_service.CAPS[k]["summary"] for k in lci_service.REVIEWS}},

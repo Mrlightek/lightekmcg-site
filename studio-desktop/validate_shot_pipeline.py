@@ -278,10 +278,11 @@ def validate_shot(shot):
             "js.transition_in", "cut requires zero frames and a fade must end inside the shot")
     grid = motion["beat_grid"]
     require(grid["origin_frame"] < count, "js.beat_grid", "beat origin outside shot")
-    denominator = int(grid["bpm"]) * int(grid["ticks_per_beat"])
+    rate = shot["fps"] if shot["version"] == 2 else {"num": 24, "den": 1}
+    denominator = int(grid["bpm"]) * int(grid["ticks_per_beat"]) * rate["den"]
     cues = indexed(motion["fx"] + motion["physics"], "js.cues")
     for trigger in indexed(grid["triggers"], "js.beat_grid.triggers").values():
-        numerator = int(trigger["tick"]) * 60 * int(shot["fps"])
+        numerator = int(trigger["tick"]) * 60 * rate["num"]
         expected = grid["origin_frame"] + (2 * numerator + denominator) // (2 * denominator)
         require(trigger["frame"] == expected < count, "js.beat_grid.triggers", "frame is off the beat grid or outside shot")
         if "cue_id" in trigger:
@@ -358,9 +359,15 @@ def validate_manifest(shot, manifest):
 
 
 def validate(shot, manifest):
-    documents = {name: load(SCHEMAS / name) for name in (SHOT, MANIFEST, COMMON)}
-    structural(shot, documents[SHOT], documents, "shot")
-    structural(manifest, documents[MANIFEST], documents, "manifest")
+    require(isinstance(shot, dict) and isinstance(manifest, dict) and
+            shot.get("version") == manifest.get("version"), "version", "mixed shot contracts")
+    shot_name, manifest_name = SHOT, MANIFEST
+    if shot.get("version") == 2:
+        shot_name = SHOT.replace(".v1.", ".v2.")
+        manifest_name = MANIFEST.replace(".v1.", ".v2.")
+    documents = {name: load(SCHEMAS / name) for name in (shot_name, manifest_name, COMMON)}
+    structural(shot, documents[shot_name], documents, "shot")
+    structural(manifest, documents[manifest_name], documents, "manifest")
     validate_shot(shot)
     validate_manifest(shot, manifest)
 

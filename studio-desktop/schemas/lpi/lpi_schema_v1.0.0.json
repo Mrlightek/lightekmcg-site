@@ -1,0 +1,4602 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lpi_schema_v1.0.0.json",
+ "title": "Lightek Production Intelligence object schema",
+ "x-meta": {
+  "schema": "lpi.schema/1.0.0",
+  "version": "1.0.0",
+  "generated": "2026-12-21",
+  "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+  "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+  "domain_types": [
+   "ProductionWorkflow",
+   "PipelineStage",
+   "CreativeIntentBinding",
+   "ProductionRecipe",
+   "AssetManagement",
+   "CharacterDevelopment",
+   "IdentityPreservation",
+   "AnatomicalConstruction",
+   "MaterialDevelopment",
+   "TextureGeneration",
+   "Grooming",
+   "Rigging",
+   "FacialAnimation",
+   "BodyAnimation",
+   "ProceduralAnimation",
+   "MotionCapture",
+   "PhysicsSimulation",
+   "EnvironmentGeneration",
+   "SetConstruction",
+   "PropConstruction",
+   "Wardrobe",
+   "Cinematography",
+   "Lighting",
+   "VisualEffects",
+   "VolumetricSimulation",
+   "Rendering",
+   "Compositing",
+   "ColorScience",
+   "DialogueProduction",
+   "VoicePerformance",
+   "SoundDesign",
+   "MusicScoring",
+   "Editorial",
+   "Storyboarding",
+   "ScreenplayInterpretation",
+   "ShotPlanning",
+   "SceneContinuity",
+   "EpisodicProduction",
+   "ProductionScheduling",
+   "ResourceAllocation",
+   "DistributedRendering",
+   "QualityAssurance",
+   "ProductionReview",
+   "MasteringDelivery",
+   "ArchivalReproducibility",
+   "RightsProvenance",
+   "ProductionRecovery",
+   "CreativeDecision",
+   "Experimentation",
+   "ProductionKnowledge"
+  ],
+  "id_rule": "lpi.<kind>.<slug>. Shot-contract ids have no dots; use ShotId there and map by edge.",
+  "ide": "Autocomplete = property names, enums, descriptions; docs from capability.summary."
+ },
+ "oneOf": [
+  {
+   "$ref": "#/$defs/ProductionWorkflow"
+  },
+  {
+   "$ref": "#/$defs/PipelineStage"
+  },
+  {
+   "$ref": "#/$defs/CreativeIntentBinding"
+  },
+  {
+   "$ref": "#/$defs/ProductionRecipe"
+  },
+  {
+   "$ref": "#/$defs/AssetManagement"
+  },
+  {
+   "$ref": "#/$defs/CharacterDevelopment"
+  },
+  {
+   "$ref": "#/$defs/IdentityPreservation"
+  },
+  {
+   "$ref": "#/$defs/AnatomicalConstruction"
+  },
+  {
+   "$ref": "#/$defs/MaterialDevelopment"
+  },
+  {
+   "$ref": "#/$defs/TextureGeneration"
+  },
+  {
+   "$ref": "#/$defs/Grooming"
+  },
+  {
+   "$ref": "#/$defs/Rigging"
+  },
+  {
+   "$ref": "#/$defs/FacialAnimation"
+  },
+  {
+   "$ref": "#/$defs/BodyAnimation"
+  },
+  {
+   "$ref": "#/$defs/ProceduralAnimation"
+  },
+  {
+   "$ref": "#/$defs/MotionCapture"
+  },
+  {
+   "$ref": "#/$defs/PhysicsSimulation"
+  },
+  {
+   "$ref": "#/$defs/EnvironmentGeneration"
+  },
+  {
+   "$ref": "#/$defs/SetConstruction"
+  },
+  {
+   "$ref": "#/$defs/PropConstruction"
+  },
+  {
+   "$ref": "#/$defs/Wardrobe"
+  },
+  {
+   "$ref": "#/$defs/Cinematography"
+  },
+  {
+   "$ref": "#/$defs/Lighting"
+  },
+  {
+   "$ref": "#/$defs/VisualEffects"
+  },
+  {
+   "$ref": "#/$defs/VolumetricSimulation"
+  },
+  {
+   "$ref": "#/$defs/Rendering"
+  },
+  {
+   "$ref": "#/$defs/Compositing"
+  },
+  {
+   "$ref": "#/$defs/ColorScience"
+  },
+  {
+   "$ref": "#/$defs/DialogueProduction"
+  },
+  {
+   "$ref": "#/$defs/VoicePerformance"
+  },
+  {
+   "$ref": "#/$defs/SoundDesign"
+  },
+  {
+   "$ref": "#/$defs/MusicScoring"
+  },
+  {
+   "$ref": "#/$defs/Editorial"
+  },
+  {
+   "$ref": "#/$defs/Storyboarding"
+  },
+  {
+   "$ref": "#/$defs/ScreenplayInterpretation"
+  },
+  {
+   "$ref": "#/$defs/ShotPlanning"
+  },
+  {
+   "$ref": "#/$defs/SceneContinuity"
+  },
+  {
+   "$ref": "#/$defs/EpisodicProduction"
+  },
+  {
+   "$ref": "#/$defs/ProductionScheduling"
+  },
+  {
+   "$ref": "#/$defs/ResourceAllocation"
+  },
+  {
+   "$ref": "#/$defs/DistributedRendering"
+  },
+  {
+   "$ref": "#/$defs/QualityAssurance"
+  },
+  {
+   "$ref": "#/$defs/ProductionReview"
+  },
+  {
+   "$ref": "#/$defs/MasteringDelivery"
+  },
+  {
+   "$ref": "#/$defs/ArchivalReproducibility"
+  },
+  {
+   "$ref": "#/$defs/RightsProvenance"
+  },
+  {
+   "$ref": "#/$defs/ProductionRecovery"
+  },
+  {
+   "$ref": "#/$defs/CreativeDecision"
+  },
+  {
+   "$ref": "#/$defs/Experimentation"
+  },
+  {
+   "$ref": "#/$defs/ProductionKnowledge"
+  },
+  {
+   "$ref": "#/$defs/Port"
+  },
+  {
+   "$ref": "#/$defs/Capability"
+  },
+  {
+   "$ref": "#/$defs/Library"
+  },
+  {
+   "$ref": "#/$defs/Recipe"
+  },
+  {
+   "$ref": "#/$defs/IdentityContract"
+  },
+  {
+   "$ref": "#/$defs/LanguageClaim"
+  },
+  {
+   "$ref": "#/$defs/ProductionBrief"
+  },
+  {
+   "$ref": "#/$defs/Plan"
+  },
+  {
+   "$ref": "#/$defs/Evidence"
+  },
+  {
+   "$ref": "#/$defs/Receipt"
+  },
+  {
+   "$ref": "#/$defs/QualityResult"
+  },
+  {
+   "$ref": "#/$defs/Approval"
+  },
+  {
+   "$ref": "#/$defs/PublicationGrant"
+  },
+  {
+   "$ref": "#/$defs/Checkpoint"
+  },
+  {
+   "$ref": "#/$defs/DeliverySpec"
+  },
+  {
+   "$ref": "#/$defs/WorkItem"
+  }
+ ],
+ "$defs": {
+  "Id": {
+   "type": "string",
+   "pattern": "^lpi\\.[a-z_]+\\.[A-Za-z0-9_.-]{1,100}$"
+  },
+  "ExtRef": {
+   "type": "string",
+   "pattern": "^(lpi|lom|lmmi|lbi|lci|kaiso|shot|asset)[.:/].+",
+   "description": "Reference into an owning system. LPI never copies the referenced record."
+  },
+  "ShotId": {
+   "type": "string",
+   "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$"
+  },
+  "Hash": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "Rational": {
+   "type": "object",
+   "properties": {
+    "num": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "den": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "num",
+    "den"
+   ],
+   "additionalProperties": false
+  },
+  "Resolution": {
+   "type": "object",
+   "properties": {
+    "width": {
+     "type": "integer",
+     "minimum": 2,
+     "maximum": 8192
+    },
+    "height": {
+     "type": "integer",
+     "minimum": 2,
+     "maximum": 8192
+    }
+   },
+   "required": [
+    "width",
+    "height"
+   ],
+   "additionalProperties": false
+  },
+  "Status": {
+   "type": "object",
+   "properties": {
+    "presence": {
+     "enum": [
+      "existing",
+      "recommended",
+      "proposed",
+      "unavailable"
+     ]
+    },
+    "implementation": {
+     "enum": [
+      "implemented",
+      "reported_implemented",
+      "not_evidenced",
+      "not_implemented"
+     ]
+    },
+    "verification": {
+     "enum": [
+      "verified",
+      "reported_prior_test",
+      "unverified",
+      "failed"
+     ]
+    },
+    "maturity": {
+     "enum": [
+      "stable",
+      "experimental",
+      "unknown"
+     ]
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "presence",
+    "implementation",
+    "verification",
+    "maturity",
+    "evidence"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "verification": {
+        "const": "verified"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "evidence": {
+        "minItems": 1
+       },
+       "implementation": {
+        "const": "implemented"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "presence": {
+        "enum": [
+         "recommended",
+         "unavailable"
+        ]
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "verification": {
+        "not": {
+         "const": "verified"
+        }
+       },
+       "implementation": {
+        "not": {
+         "const": "implemented"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "ProductionWorkflow": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionWorkflow"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "stages": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "mode": {
+     "enum": [
+      "sequential",
+      "parallel",
+      "hybrid"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "stages",
+    "mode"
+   ],
+   "additionalProperties": false
+  },
+  "PipelineStage": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.PipelineStage"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "capability": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "state": {
+     "type": "string",
+     "minLength": 1
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "capability",
+    "state",
+    "inputs",
+    "outputs"
+   ],
+   "additionalProperties": false
+  },
+  "CreativeIntentBinding": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.CreativeIntentBinding"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "lmmiCreativeIntent": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "audience": {
+     "type": "string",
+     "minLength": 1
+    },
+    "storyBeats": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "lmmiCreativeIntent",
+    "audience",
+    "storyBeats"
+   ],
+   "additionalProperties": false
+  },
+  "ProductionRecipe": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionRecipe"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "family": {
+     "type": "string",
+     "minLength": 1
+    },
+    "workflow": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "family",
+    "workflow"
+   ],
+   "additionalProperties": false
+  },
+  "AssetManagement": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.AssetManagement"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "contentHash": {
+     "type": "string",
+     "minLength": 1
+    },
+    "path": {
+     "type": "string",
+     "minLength": 1
+    },
+    "colorSpace": {
+     "type": "string",
+     "minLength": 1
+    },
+    "role": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "contentHash",
+    "path",
+    "colorSpace",
+    "role"
+   ],
+   "additionalProperties": false
+  },
+  "CharacterDevelopment": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.CharacterDevelopment"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "character": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "styleProfile": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "brief": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "character",
+    "styleProfile",
+    "brief"
+   ],
+   "additionalProperties": false
+  },
+  "IdentityPreservation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.IdentityPreservation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "identity": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "representations": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "identity",
+    "representations"
+   ],
+   "additionalProperties": false
+  },
+  "AnatomicalConstruction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.AnatomicalConstruction"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "faceAnatomy": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "skeleton": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "unit": {
+     "enum": [
+      "mm",
+      "m"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "faceAnatomy",
+    "skeleton",
+    "unit"
+   ],
+   "additionalProperties": false
+  },
+  "MaterialDevelopment": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.MaterialDevelopment"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "material": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "model": {
+     "enum": [
+      "materialx",
+      "principled",
+      "2d"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "material",
+    "model"
+   ],
+   "additionalProperties": false
+  },
+  "TextureGeneration": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.TextureGeneration"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "maps": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "resolutionPx": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "colorSpace": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "maps",
+    "resolutionPx",
+    "colorSpace"
+   ],
+   "additionalProperties": false
+  },
+  "Grooming": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Grooming"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "hairMaterial": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "hairGroom": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "hairMaterial",
+    "hairGroom"
+   ],
+   "additionalProperties": false
+  },
+  "Rigging": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Rigging"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "rig": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "solver": {
+     "enum": [
+      "fk",
+      "ik",
+      "hybrid"
+     ]
+    },
+    "deformers": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "rig",
+    "solver",
+    "deformers"
+   ],
+   "additionalProperties": false
+  },
+  "FacialAnimation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.FacialAnimation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "facsChannels": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "speechModel": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "facsChannels",
+    "speechModel"
+   ],
+   "additionalProperties": false
+  },
+  "BodyAnimation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.BodyAnimation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "clips": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "performance": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "clips",
+    "performance"
+   ],
+   "additionalProperties": false
+  },
+  "ProceduralAnimation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProceduralAnimation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "models": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "models",
+    "seed"
+   ],
+   "additionalProperties": false
+  },
+  "MotionCapture": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.MotionCapture"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "source": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "consent": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "retargetProfile": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "source",
+    "consent",
+    "retargetProfile"
+   ],
+   "additionalProperties": false
+  },
+  "PhysicsSimulation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.PhysicsSimulation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "physics": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "solver": {
+     "enum": [
+      "bullet",
+      "cloth",
+      "none"
+     ]
+    },
+    "substeps": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "physics",
+    "solver",
+    "substeps",
+    "seed"
+   ],
+   "additionalProperties": false
+  },
+  "EnvironmentGeneration": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.EnvironmentGeneration"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "environmentStyle": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "environmentStyle",
+    "seed"
+   ],
+   "additionalProperties": false
+  },
+  "SetConstruction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.SetConstruction"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "set": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "anchors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "set",
+    "anchors"
+   ],
+   "additionalProperties": false
+  },
+  "PropConstruction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.PropConstruction"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "prop": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "collision": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "prop",
+    "collision"
+   ],
+   "additionalProperties": false
+  },
+  "Wardrobe": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Wardrobe"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "fabrics": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "garmentSim": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "fabrics",
+    "garmentSim"
+   ],
+   "additionalProperties": false
+  },
+  "Cinematography": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Cinematography"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "shot": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "lens": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "camera": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "shot",
+    "lens",
+    "camera"
+   ],
+   "additionalProperties": false
+  },
+  "Lighting": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Lighting"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "lightRig": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "world": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "lightRig",
+    "world"
+   ],
+   "additionalProperties": false
+  },
+  "VisualEffects": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.VisualEffects"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "emitters": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "mode": {
+     "enum": [
+      "particles",
+      "destruction",
+      "smoke",
+      "fire",
+      "water"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "emitters",
+    "mode"
+   ],
+   "additionalProperties": false
+  },
+  "VolumetricSimulation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.VolumetricSimulation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "domain": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "voxelSize_m": {
+     "type": "number",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "domain",
+    "voxelSize_m"
+   ],
+   "additionalProperties": false
+  },
+  "Rendering": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Rendering"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "renderSettings": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "renderProfile": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "renderSettings",
+    "renderProfile"
+   ],
+   "additionalProperties": false
+  },
+  "Compositing": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Compositing"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "passes": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "graph": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "passes",
+    "graph"
+   ],
+   "additionalProperties": false
+  },
+  "ColorScience": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ColorScience"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "working": {
+     "type": "string",
+     "minLength": 1
+    },
+    "display": {
+     "type": "string",
+     "minLength": 1
+    },
+    "metadata": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "working",
+    "display",
+    "metadata"
+   ],
+   "additionalProperties": false
+  },
+  "DialogueProduction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.DialogueProduction"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "script": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "rightsGrant": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "languageClaim": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "script",
+    "rightsGrant",
+    "languageClaim"
+   ],
+   "additionalProperties": false
+  },
+  "VoicePerformance": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.VoicePerformance"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "lmmiVoiceRefs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "actorConsent": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "lmmiVoiceRefs",
+    "actorConsent"
+   ],
+   "additionalProperties": false
+  },
+  "SoundDesign": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.SoundDesign"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "foley": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "ambience": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "foley",
+    "ambience"
+   ],
+   "additionalProperties": false
+  },
+  "MusicScoring": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.MusicScoring"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "lmmiScore": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "cueSheet": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "lmmiScore",
+    "cueSheet"
+   ],
+   "additionalProperties": false
+  },
+  "Editorial": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Editorial"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "timeline": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "sequence": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "timeline",
+    "sequence"
+   ],
+   "additionalProperties": false
+  },
+  "Storyboarding": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Storyboarding"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "blocks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "blocks"
+   ],
+   "additionalProperties": false
+  },
+  "ScreenplayInterpretation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ScreenplayInterpretation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "script": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "beats": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "confidence": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "script",
+    "beats",
+    "confidence"
+   ],
+   "additionalProperties": false
+  },
+  "ShotPlanning": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ShotPlanning"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "shotId": {
+     "type": "string",
+     "minLength": 1
+    },
+    "shot": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "frames": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "shotId",
+    "shot",
+    "frames"
+   ],
+   "additionalProperties": false
+  },
+  "SceneContinuity": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.SceneContinuity"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "stateId": {
+     "type": "string",
+     "minLength": 1
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "anchors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "stateId",
+    "seed",
+    "anchors"
+   ],
+   "additionalProperties": false
+  },
+  "EpisodicProduction": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.EpisodicProduction"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "episodeId": {
+     "type": "string",
+     "minLength": 1
+    },
+    "bible": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "recurring": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "episodeId",
+    "bible",
+    "recurring"
+   ],
+   "additionalProperties": false
+  },
+  "ProductionScheduling": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionScheduling"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "tasks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "deadline": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "tasks",
+    "deadline"
+   ],
+   "additionalProperties": false
+  },
+  "ResourceAllocation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ResourceAllocation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "hardwareProfile": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "memoryMiB": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "workers": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "hardwareProfile",
+    "memoryMiB",
+    "workers"
+   ],
+   "additionalProperties": false
+  },
+  "DistributedRendering": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.DistributedRendering"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "nodes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "authorization": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "chunkManifest": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "nodes",
+    "authorization",
+    "chunkManifest"
+   ],
+   "additionalProperties": false
+  },
+  "QualityAssurance": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.QualityAssurance"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "standards": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "results": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "standards",
+    "results"
+   ],
+   "additionalProperties": false
+  },
+  "ProductionReview": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionReview"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "reviewer": {
+     "type": "string",
+     "minLength": 1
+    },
+    "decision": {
+     "enum": [
+      "approve",
+      "revise",
+      "reject"
+     ]
+    },
+    "notes": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "reviewer",
+    "decision",
+    "notes"
+   ],
+   "additionalProperties": false
+  },
+  "MasteringDelivery": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.MasteringDelivery"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "deliverySpec": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "master": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "deliverySpec",
+    "master"
+   ],
+   "additionalProperties": false
+  },
+  "ArchivalReproducibility": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ArchivalReproducibility"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "manifest": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "pins": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "manifest",
+    "pins"
+   ],
+   "additionalProperties": false
+  },
+  "RightsProvenance": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.RightsProvenance"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "grant": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "lineage": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "grant",
+    "lineage"
+   ],
+   "additionalProperties": false
+  },
+  "ProductionRecovery": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionRecovery"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "checkpoint": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "reusedFrames": {
+     "type": "number",
+     "minimum": 0
+    },
+    "rerenderFrames": {
+     "type": "number",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "checkpoint",
+    "reusedFrames",
+    "rerenderFrames"
+   ],
+   "additionalProperties": false
+  },
+  "CreativeDecision": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.CreativeDecision"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "plan": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "rationale": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "confidence": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "plan",
+    "rationale",
+    "confidence"
+   ],
+   "additionalProperties": false
+  },
+  "Experimentation": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Experimentation"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "variants": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "metric": {
+     "type": "string",
+     "minLength": 1
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "variants",
+    "metric",
+    "seed"
+   ],
+   "additionalProperties": false
+  },
+  "ProductionKnowledge": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionKnowledge"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "outcome": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "context": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "lbiContext": {
+     "$ref": "#/$defs/ExtRef"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "outcome",
+    "context",
+    "lbiContext"
+   ],
+   "additionalProperties": false
+  },
+  "Port": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Port"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "portType": {
+     "type": "string",
+     "minLength": 1
+    },
+    "required": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "name",
+    "portType",
+    "required"
+   ],
+   "additionalProperties": false
+  },
+  "Capability": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Capability"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "domain": {
+     "enum": [
+      "ProductionWorkflow",
+      "PipelineStage",
+      "CreativeIntentBinding",
+      "ProductionRecipe",
+      "AssetManagement",
+      "CharacterDevelopment",
+      "IdentityPreservation",
+      "AnatomicalConstruction",
+      "MaterialDevelopment",
+      "TextureGeneration",
+      "Grooming",
+      "Rigging",
+      "FacialAnimation",
+      "BodyAnimation",
+      "ProceduralAnimation",
+      "MotionCapture",
+      "PhysicsSimulation",
+      "EnvironmentGeneration",
+      "SetConstruction",
+      "PropConstruction",
+      "Wardrobe",
+      "Cinematography",
+      "Lighting",
+      "VisualEffects",
+      "VolumetricSimulation",
+      "Rendering",
+      "Compositing",
+      "ColorScience",
+      "DialogueProduction",
+      "VoicePerformance",
+      "SoundDesign",
+      "MusicScoring",
+      "Editorial",
+      "Storyboarding",
+      "ScreenplayInterpretation",
+      "ShotPlanning",
+      "SceneContinuity",
+      "EpisodicProduction",
+      "ProductionScheduling",
+      "ResourceAllocation",
+      "DistributedRendering",
+      "QualityAssurance",
+      "ProductionReview",
+      "MasteringDelivery",
+      "ArchivalReproducibility",
+      "RightsProvenance",
+      "ProductionRecovery",
+      "CreativeDecision",
+      "Experimentation",
+      "ProductionKnowledge"
+     ]
+    },
+    "summary": {
+     "type": "string",
+     "minLength": 1
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "providers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "reuses": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "actionClass": {
+     "enum": [
+      "read",
+      "derive",
+      "mutate",
+      "external",
+      "publish"
+     ]
+    },
+    "deterministic": {
+     "enum": [
+      "yes",
+      "seeded",
+      "no",
+      "unknown"
+     ]
+    },
+    "kaiso": {
+     "type": "string",
+     "minLength": 1
+    },
+    "status": {
+     "$ref": "#/$defs/Status"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "domain",
+    "summary",
+    "inputs",
+    "outputs",
+    "providers",
+    "reuses",
+    "actionClass",
+    "deterministic",
+    "kaiso",
+    "status"
+   ],
+   "additionalProperties": false
+  },
+  "Library": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Library"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "registeredEngine": {
+     "type": "boolean"
+    },
+    "component": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "kind": {
+     "enum": [
+      "library",
+      "renderer",
+      "format_library",
+      "tool",
+      "internal_engine",
+      "application"
+     ]
+    },
+    "version": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "latestObserved": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "license": {
+     "type": "string",
+     "minLength": 1
+    },
+    "licenseBasis": {
+     "type": "string",
+     "minLength": 1
+    },
+    "purpose": {
+     "type": "string",
+     "minLength": 1
+    },
+    "operations": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "idealUses": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "inappropriateUses": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "quality": {
+     "type": "string",
+     "minLength": 1
+    },
+    "performance": {
+     "type": "string",
+     "minLength": 1
+    },
+    "hardware": {
+     "type": "string",
+     "minLength": 1
+    },
+    "memory": {
+     "type": "string",
+     "minLength": 1
+    },
+    "dependencies": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "compatibility": {
+     "type": "string",
+     "minLength": 1
+    },
+    "limitations": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "alternatives": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "fallback": {
+     "type": "string",
+     "minLength": 1
+    },
+    "installation": {
+     "type": "string",
+     "minLength": 1
+    },
+    "verification": {
+     "type": "string",
+     "minLength": 1
+    },
+    "integration": {
+     "type": "string",
+     "minLength": 1
+    },
+    "status": {
+     "$ref": "#/$defs/Status"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "name",
+    "registeredEngine",
+    "component",
+    "kind",
+    "version",
+    "latestObserved",
+    "license",
+    "licenseBasis",
+    "purpose",
+    "operations",
+    "inputs",
+    "outputs",
+    "idealUses",
+    "inappropriateUses",
+    "quality",
+    "performance",
+    "hardware",
+    "memory",
+    "dependencies",
+    "compatibility",
+    "limitations",
+    "alternatives",
+    "fallback",
+    "installation",
+    "verification",
+    "integration",
+    "status"
+   ],
+   "additionalProperties": false
+  },
+  "Stage": {
+   "type": "object",
+   "properties": {
+    "key": {
+     "type": "string",
+     "minLength": 1
+    },
+    "capability": {
+     "$ref": "#/$defs/Id"
+    },
+    "after": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "state": {
+     "type": "string",
+     "minLength": 1
+    },
+    "gates": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Id"
+     },
+     "minItems": 0
+    },
+    "onFail": {
+     "enum": [
+      "replan",
+      "retry",
+      "block",
+      "review"
+     ]
+    }
+   },
+   "required": [
+    "key",
+    "capability",
+    "after",
+    "state",
+    "gates",
+    "onFail"
+   ],
+   "additionalProperties": false
+  },
+  "Recipe": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Recipe"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1
+    },
+    "family": {
+     "type": "string",
+     "minLength": 1
+    },
+    "media": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "still",
+       "motion",
+       "animation",
+       "video",
+       "audio",
+       "interactive"
+      ]
+     },
+     "minItems": 1
+    },
+    "dimensionality": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "2d",
+       "2.5d",
+       "3d",
+       "live_action",
+       "audio"
+      ]
+     },
+     "minItems": 0
+    },
+    "intent": {
+     "type": "string",
+     "minLength": 1
+    },
+    "requiredInputs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "stages": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Stage"
+     },
+     "minItems": 2
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "parameters": {
+     "type": "object",
+     "minProperties": 1
+    },
+    "renderProfile": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "deliveryProfiles": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Id"
+     },
+     "minItems": 0
+    },
+    "acceptance": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "degradedAlternatives": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "recovery": {
+     "type": "string",
+     "minLength": 1
+    },
+    "status": {
+     "$ref": "#/$defs/Status"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "title",
+    "family",
+    "media",
+    "dimensionality",
+    "intent",
+    "requiredInputs",
+    "stages",
+    "outputs",
+    "parameters",
+    "renderProfile",
+    "deliveryProfiles",
+    "acceptance",
+    "degradedAlternatives",
+    "recovery",
+    "status"
+   ],
+   "additionalProperties": false
+  },
+  "Measurement": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "basis": {
+     "enum": [
+      "measured",
+      "inferred",
+      "artist_set",
+      "unknown"
+     ]
+    },
+    "sourceView": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ExtRef"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "sigma": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "name",
+    "value",
+    "unit",
+    "basis",
+    "sourceView",
+    "sigma"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "basis": {
+        "const": "unknown"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "value": {
+        "type": "null"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "IdentityContract": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.IdentityContract"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "character": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "landmarks": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "ratios": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Measurement"
+     },
+     "minItems": 0
+    },
+    "anatomy": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Measurement"
+     },
+     "minItems": 0
+    },
+    "silhouettes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "pigmentation": {
+     "type": "object"
+    },
+    "hair": {
+     "type": "object"
+    },
+    "distinctive": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "voice": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/ExtRef"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "expressionSignatures": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "representations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "enum": [
+         "concept",
+         "2d",
+         "2.5d",
+         "3d",
+         "photoreal",
+         "stylized",
+         "age_variant",
+         "costume_variant"
+        ]
+       },
+       "asset": {
+        "$ref": "#/$defs/ExtRef"
+       },
+       "production": {
+        "type": "string",
+        "minLength": 1
+       },
+       "correspondence": {
+        "$ref": "#/$defs/ExtRef"
+       }
+      },
+      "required": [
+       "kind",
+       "asset",
+       "production",
+       "correspondence"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "interpretations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "feature": {
+        "type": "string",
+        "minLength": 1
+       },
+       "artist": {
+        "type": "string",
+        "minLength": 1
+       },
+       "decision": {
+        "type": "string",
+        "minLength": 1
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "feature",
+       "artist",
+       "decision",
+       "reason"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0
+    },
+    "culturalContext": {
+     "anyOf": [
+      {
+       "type": "string",
+       "pattern": "^lbi"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "character",
+    "landmarks",
+    "ratios",
+    "anatomy",
+    "silhouettes",
+    "pigmentation",
+    "hair",
+    "distinctive",
+    "voice",
+    "expressionSignatures",
+    "representations",
+    "interpretations",
+    "culturalContext"
+   ],
+   "additionalProperties": false
+  },
+  "LanguageClaim": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.LanguageClaim"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "requested": {
+     "type": "string",
+     "minLength": 1
+    },
+    "evidence": {
+     "enum": [
+      "none",
+      "preset",
+      "reference_recording",
+      "native_reviewer_accepted",
+      "measured_and_reviewed"
+     ]
+    },
+    "claim": {
+     "enum": [
+      "requested",
+      "under_review",
+      "accepted_by_named_reviewers",
+      "rejected"
+     ]
+    },
+    "reviewers": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "requested",
+    "evidence",
+    "claim",
+    "reviewers"
+   ],
+   "additionalProperties": false,
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "claim": {
+        "const": "accepted_by_named_reviewers"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "reviewers": {
+        "minItems": 1
+       },
+       "evidence": {
+        "enum": [
+         "native_reviewer_accepted",
+         "measured_and_reviewed"
+        ]
+       }
+      }
+     }
+    }
+   ]
+  },
+  "ProductionBrief": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.ProductionBrief"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "creativeIntent": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "style": {
+     "type": "string",
+     "minLength": 1
+    },
+    "realism": {
+     "enum": [
+      "photoreal",
+      "cinematic_stylized",
+      "chibi_caricature",
+      "custom"
+     ]
+    },
+    "resolution": {
+     "$ref": "#/$defs/Resolution"
+    },
+    "fps": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Rational"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "audience": {
+     "type": "string",
+     "minLength": 1
+    },
+    "assets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/ExtRef"
+     },
+     "minItems": 0
+    },
+    "hardware": {
+     "$ref": "#/$defs/Id"
+    },
+    "deadlineS": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "memoryCeilingMiB": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "qualityTier": {
+     "enum": [
+      "preview",
+      "review",
+      "final"
+     ]
+    },
+    "preferences": {
+     "type": "object"
+    },
+    "locks": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "resolution",
+       "fps",
+       "codec",
+       "colorPipeline",
+       "duration",
+       "engine"
+      ]
+     },
+     "minItems": 0
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "creativeIntent",
+    "style",
+    "realism",
+    "resolution",
+    "fps",
+    "audience",
+    "assets",
+    "hardware",
+    "deadlineS",
+    "memoryCeilingMiB",
+    "qualityTier",
+    "preferences",
+    "locks"
+   ],
+   "additionalProperties": false
+  },
+  "Candidate": {
+   "type": "object",
+   "properties": {
+    "recipe": {
+     "$ref": "#/$defs/Id"
+    },
+    "blocked": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "degradations": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "scores": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     }
+    },
+    "score": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "confidence": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "estPeakMiB": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "estSeconds": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "verifiedRatio": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 1
+    },
+    "explanation": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "recipe",
+    "blocked",
+    "degradations",
+    "scores",
+    "score",
+    "confidence",
+    "estPeakMiB",
+    "estSeconds",
+    "verifiedRatio",
+    "explanation"
+   ],
+   "additionalProperties": false
+  },
+  "Plan": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Plan"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "brief": {
+     "$ref": "#/$defs/Id"
+    },
+    "policy": {
+     "$ref": "#/$defs/Id"
+    },
+    "candidates": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Candidate"
+     },
+     "minItems": 0
+    },
+    "selected": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Id"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tieBreakUsed": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "state": {
+     "enum": [
+      "proposed",
+      "accepted",
+      "blocked",
+      "superseded"
+     ]
+    },
+    "degradationAcceptedBy": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "brief",
+    "policy",
+    "candidates",
+    "selected",
+    "tieBreakUsed",
+    "state",
+    "degradationAcceptedBy"
+   ],
+   "additionalProperties": false
+  },
+  "Evidence": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Evidence"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "kind": {
+     "enum": [
+      "probe",
+      "render",
+      "test",
+      "review",
+      "measurement",
+      "report"
+     ]
+    },
+    "platform": {
+     "type": "string",
+     "minLength": 1
+    },
+    "arch": {
+     "type": "string",
+     "minLength": 1
+    },
+    "osVersion": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "componentVersion": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "observedAt": {
+     "type": "string",
+     "format": "date-time"
+    },
+    "source": {
+     "type": "string",
+     "minLength": 1
+    },
+    "artifactHash": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Hash"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "outcome": {
+     "enum": [
+      "pass",
+      "fail",
+      "partial"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "kind",
+    "platform",
+    "arch",
+    "osVersion",
+    "componentVersion",
+    "observedAt",
+    "source",
+    "artifactHash",
+    "outcome"
+   ],
+   "additionalProperties": false
+  },
+  "Receipt": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Receipt"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "operation": {
+     "type": "string",
+     "minLength": 1
+    },
+    "inputs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Hash"
+     },
+     "minItems": 0
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Hash"
+     },
+     "minItems": 0
+    },
+    "engine": {
+     "type": "string",
+     "minLength": 1
+    },
+    "engineVersion": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "seed": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "startedAt": {
+     "type": "string",
+     "minLength": 1
+    },
+    "endedAt": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "state": {
+     "enum": [
+      "queued",
+      "running",
+      "succeeded",
+      "failed",
+      "cancelled"
+     ]
+    },
+    "exitCode": {
+     "anyOf": [
+      {
+       "type": "integer"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "undo": {
+     "enum": [
+      "revision_revert",
+      "none_immutable_output",
+      "not_reversible"
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "operation",
+    "inputs",
+    "outputs",
+    "engine",
+    "engineVersion",
+    "seed",
+    "startedAt",
+    "endedAt",
+    "state",
+    "exitCode",
+    "undo"
+   ],
+   "additionalProperties": false
+  },
+  "QualityResult": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.QualityResult"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "standard": {
+     "$ref": "#/$defs/Id"
+    },
+    "subject": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "subjectHash": {
+     "$ref": "#/$defs/Hash"
+    },
+    "method": {
+     "enum": [
+      "automated",
+      "human",
+      "reference_compare"
+     ]
+    },
+    "value": {
+     "anyOf": [
+      {
+       "type": "number"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "outcome": {
+     "enum": [
+      "pass",
+      "fail",
+      "needs_review",
+      "not_run"
+     ]
+    },
+    "reviewer": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "standard",
+    "subject",
+    "subjectHash",
+    "method",
+    "value",
+    "outcome",
+    "reviewer"
+   ],
+   "additionalProperties": false
+  },
+  "Approval": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Approval"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "subjectHash": {
+     "$ref": "#/$defs/Hash"
+    },
+    "decision": {
+     "enum": [
+      "approve",
+      "revise",
+      "reject"
+     ]
+    },
+    "approver": {
+     "type": "string",
+     "minLength": 1
+    },
+    "qualityResults": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Id"
+     },
+     "minItems": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "subjectHash",
+    "decision",
+    "approver",
+    "qualityResults"
+   ],
+   "additionalProperties": false
+  },
+  "PublicationGrant": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.PublicationGrant"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "subjectHash": {
+     "$ref": "#/$defs/Hash"
+    },
+    "channel": {
+     "type": "string",
+     "minLength": 1
+    },
+    "approval": {
+     "$ref": "#/$defs/Id"
+    },
+    "lbiRights": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "grantedBy": {
+     "type": "string",
+     "minLength": 1
+    },
+    "expires": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "subjectHash",
+    "channel",
+    "approval",
+    "lbiRights",
+    "grantedBy",
+    "expires"
+   ],
+   "additionalProperties": false
+  },
+  "Frame": {
+   "type": "object",
+   "properties": {
+    "frame": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 86400
+    },
+    "hash": {
+     "$ref": "#/$defs/Hash"
+    },
+    "inputKey": {
+     "$ref": "#/$defs/Hash"
+    },
+    "verified": {
+     "type": "boolean"
+    },
+    "path": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "frame",
+    "hash",
+    "inputKey",
+    "verified",
+    "path"
+   ],
+   "additionalProperties": false
+  },
+  "Checkpoint": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.Checkpoint"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "run": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "completedStages": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 0
+    },
+    "frames": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/Frame"
+     },
+     "minItems": 0
+    },
+    "journalSeq": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "run",
+    "completedStages",
+    "frames",
+    "journalSeq"
+   ],
+   "additionalProperties": false
+  },
+  "DeliverySpec": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.DeliverySpec"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "resolution": {
+     "$ref": "#/$defs/Resolution"
+    },
+    "fps": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/Rational"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "container": {
+     "type": "string",
+     "minLength": 1
+    },
+    "videoCodec": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "audioCodec": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "bitDepth": {
+     "enum": [
+      "8",
+      "10",
+      "12",
+      "16",
+      "32"
+     ]
+    },
+    "alpha": {
+     "type": "boolean"
+    },
+    "color": {
+     "type": "object",
+     "properties": {
+      "working": {
+       "type": "string",
+       "minLength": 1
+      },
+      "display": {
+       "type": "string",
+       "minLength": 1
+      },
+      "primaries": {
+       "type": "string",
+       "minLength": 1
+      },
+      "transfer": {
+       "type": "string",
+       "minLength": 1
+      },
+      "matrix": {
+       "type": "string",
+       "minLength": 1
+      },
+      "range": {
+       "enum": [
+        "full",
+        "limited"
+       ]
+      }
+     },
+     "required": [
+      "working",
+      "display",
+      "primaries",
+      "transfer",
+      "matrix",
+      "range"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "resolution",
+    "fps",
+    "container",
+    "videoCodec",
+    "audioCodec",
+    "bitDepth",
+    "alpha",
+    "color"
+   ],
+   "additionalProperties": false
+  },
+  "WorkItem": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/Id"
+    },
+    "type": {
+     "const": "lpi.WorkItem"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "schema_version": {
+     "const": "1.0.0"
+    },
+    "ext": {
+     "type": "object"
+    },
+    "subject": {
+     "$ref": "#/$defs/ExtRef"
+    },
+    "state": {
+     "type": "string",
+     "minLength": 1
+    },
+    "inputKey": {
+     "$ref": "#/$defs/Hash"
+    },
+    "stale": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "id",
+    "type",
+    "revision",
+    "schema_version",
+    "subject",
+    "state",
+    "inputKey",
+    "stale"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "examples": [
+  {
+   "id": "lpi.claim.granny_accent",
+   "type": "lpi.LanguageClaim",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "requested": "Trinidadian English, elder",
+   "evidence": "preset",
+   "claim": "requested",
+   "reviewers": []
+  },
+  {
+   "id": "lpi.identity.granny",
+   "type": "lpi.IdentityContract",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "character": "asset:granny/2_5d",
+   "landmarks": [
+    "eye_left",
+    "eye_right",
+    "brow",
+    "nose_tip",
+    "nose_left",
+    "nose_right",
+    "lip_left",
+    "lip_right",
+    "mouth",
+    "chin"
+   ],
+   "ratios": [
+    {
+     "name": "brow_height",
+     "value": null,
+     "unit": "ratio",
+     "basis": "unknown",
+     "sourceView": "asset:granny/2_5d",
+     "sigma": null
+    },
+    {
+     "name": "nose_height",
+     "value": null,
+     "unit": "ratio",
+     "basis": "unknown",
+     "sourceView": "asset:granny/2_5d",
+     "sigma": null
+    },
+    {
+     "name": "mouth_height",
+     "value": null,
+     "unit": "ratio",
+     "basis": "unknown",
+     "sourceView": "asset:granny/2_5d",
+     "sigma": null
+    },
+    {
+     "name": "chin_distance",
+     "value": null,
+     "unit": "ratio",
+     "basis": "unknown",
+     "sourceView": "asset:granny/2_5d",
+     "sigma": null
+    },
+    {
+     "name": "nose_width",
+     "value": null,
+     "unit": "ratio",
+     "basis": "unknown",
+     "sourceView": "asset:granny/2_5d",
+     "sigma": null
+    },
+    {
+     "name": "lip_width",
+     "value": null,
+     "unit": "ratio",
+     "basis": "unknown",
+     "sourceView": "asset:granny/2_5d",
+     "sigma": null
+    }
+   ],
+   "anatomy": [
+    {
+     "name": "nose_projection",
+     "value": null,
+     "unit": "mm",
+     "basis": "unknown",
+     "sourceView": null,
+     "sigma": null
+    }
+   ],
+   "silhouettes": [],
+   "pigmentation": {
+    "basis": "reference art",
+    "value": "warm brown"
+   },
+   "hair": {
+    "form": "coils",
+    "color": "silver",
+    "covering": "woven headwrap"
+   },
+   "distinctive": [],
+   "voice": null,
+   "expressionSignatures": [
+    "gaze first, then small smile"
+   ],
+   "representations": [
+    {
+     "kind": "2.5d",
+     "asset": "asset:granny/2_5d",
+     "production": "The Island That Dreamed",
+     "correspondence": "lpi.corr.granny_2_5d"
+    }
+   ],
+   "interpretations": [],
+   "culturalContext": "lbi:context/trinidad"
+  },
+  {
+   "id": "lpi.brief.granny_portrait",
+   "type": "lpi.ProductionBrief",
+   "revision": 1,
+   "schema_version": "1.0.0",
+   "creativeIntent": "lmmi:CreativeIntent/creativeIntent",
+   "style": "cinematic stylized",
+   "realism": "cinematic_stylized",
+   "resolution": {
+    "width": 2160,
+    "height": 3840
+   },
+   "fps": null,
+   "audience": "film",
+   "assets": [
+    "asset:granny/2_5d"
+   ],
+   "hardware": "lpi.hardware.mbp2013_bigsur",
+   "deadlineS": null,
+   "memoryCeilingMiB": 5120,
+   "qualityTier": "final",
+   "preferences": {},
+   "locks": [
+    "resolution"
+   ]
+  }
+ ]
+}

@@ -52,6 +52,8 @@ def register(capability, definitions):
         req(0 < len(target) <= 100, "Choose a scene target.")
         req(mode in ("still","clip") and (mode=="still" or doc["duration"]<=15), "Choose a still or a clip up to 15 seconds.")
         task = dict(engine=name, target=target, look=look, mode=mode)
+        if ctx.get('lpiCache'):
+            task.update(lpiCache=ctx['lpiCache'],lpi=True)
         return film_jobs.direct(ctx["engine"], row, doc, task)
 
     for name, entry in TOOLS.items():
@@ -90,12 +92,12 @@ def register(capability, definitions):
     @capability("nevaeh.refinePortrait","Recover interrupted portrait frames or refine a completed portrait on this revision.",examples=dict(job="JOB_ID"))
     def refine(ctx,job):
         state=result(ctx,job)
-        req(state['status'] in ('completed','failed') and state['task'].get('portrait'),
+        req(state['status'] in ('completed','failed','interrupted') and state['task'].get('portrait'),
             "Choose a completed or interrupted portrait.")
         directory=film_jobs.folder_for(ctx["engine"],dict(job=job))
         req((directory/'portrait.ltkstudio').is_file() and (directory/'cycles-poses.npz').is_file(),
             "This earlier portrait needs a new 1080p render.")
-        return film_jobs.direct(ctx["engine"],ctx["row"],dict(job=job),dict(mode="clip",portrait=True,refine=True))
+        return film_jobs.direct(ctx["engine"],ctx["row"],dict(job=job),dict(mode="clip",portrait=True,refine=True,lpi=state['task'].get('lpi',False)))
 
     for key in ("nevaeh.refinePortrait","nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D","nevaeh.createHuman"):
         definitions[key]["scope"]="savedOperation"
@@ -250,7 +252,7 @@ if __name__=="__main__":
         from film.portrait_finish import finish
         req(re.fullmatch('[0-9a-f]{32}',source['job']),"Invalid portrait job.")
         original=folder.parent/source['job']
-        if (original/'failure.json').is_file():
+        if not (original/'receipt.json').is_file():
             from film.portrait_finish import recover
             result=recover(original,folder)
         else:
@@ -258,11 +260,19 @@ if __name__=="__main__":
             receipt.pop('project',None)
             receipt['sourceJob']=source['job']
             result=finish(original,folder,receipt)
+        if meta['task'].get('portrait') and (folder/'take.ltkstudio').exists():
+            plan=json.loads((folder/'take.ltkstudio').read_text()).get('lpi')
+            if plan:
+                from lom_lpi import review
+                result['lpi']=review(folder,plan)
         production=True
     elif meta["task"].get("portrait"):
         from film.portrait_human import produce
         result=produce(source,folder)
         production=True
+    elif meta['task'].get('uhdReview'):
+        from lom_lpi import render_uhd
+        result=render_uhd(source,folder)
     elif production:
         from film.production3d import produce
         result=produce(source,folder)

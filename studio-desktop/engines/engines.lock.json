@@ -31,9 +31,9 @@
       "version": "1.0.0"
     },
     "shot-contracts": {
-      "archive": "shot-contracts-1.0.0.zip",
-      "sha256": "897b5086bb1bf6c2d9abc41d2c7bb0d9fac7d8531cc8ae765ab63243bb39e99f",
-      "version": "1.0.0"
+      "archive": "shot-contracts-1.1.0.zip",
+      "sha256": "533559298d64ab4ac4a2c3db1b0d9264a7f38a2114918d961394c808056351d5",
+      "version": "1.1.0"
     }
   },
   "version": 1

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "meshes": [
+    {
+      "surface": "Face, ears and neck",
+      "topology": "c84c269bec5b5b16b9e7152a9724d8788f2d070e7a6fedaf8f7f72a987fbbda8",
+      "eyes": [
+        "Eye L \u00b7 independent gaze",
+        "Eye R \u00b7 independent gaze"
+      ],
+      "brows": "Expressive brows",
+      "anchors": {
+        "chin": [
+          1170
+        ],
+        "nose": [
+          386
+        ],
+        "mouth": [
+          513,
+          701
+        ],
+        "noseWidth": [
+          311,
+          2688
+        ],
+        "lipWidth": [
+          1738,
+          4046
+        ]
+      },
+      "basis": "Adult rig, neutral frontal projection. Chin turn, subnasale, seam midpoint, lateral alae and AU12 attachment pair. Estimated landmarks pending artistic calibration."
+    }
+  ]
+}

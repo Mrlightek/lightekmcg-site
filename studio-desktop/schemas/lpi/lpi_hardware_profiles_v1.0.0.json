@@ -1,0 +1,246 @@
+{
+ "schema": "lpi.hardware_profiles/1.0.0",
+ "version": "1.0.0",
+ "generated": "2026-12-21",
+ "source_commit": "808dcca87a8da3403a9fed2c0868567c4915b53e",
+ "status": "Design specification. No LPI runtime exists in this package or was supplied.",
+ "profiles": [
+  {
+   "id": "lpi.hardware.mbp2013_bigsur",
+   "name": "2013 Intel MacBook Pro, Big Sur 11, Iris (baseline)",
+   "os": "macOS 11",
+   "arch": "x86_64",
+   "memoryMiB": 8192,
+   "logicalThreads": null,
+   "gpu": "integrated",
+   "admissionCeilingMiB": 5120,
+   "maxConcurrentHeavyJobs": 1,
+   "allowedDevices": [
+    "cpu"
+   ],
+   "ceilingBasis": "proposed: leaves ~3 GiB for macOS and Studio",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.intel_mac_modern",
+   "name": "Modern Intel Mac",
+   "os": "macOS",
+   "arch": "x86_64",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "unknown",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "cpu"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.apple_silicon",
+   "name": "Apple Silicon Mac",
+   "os": "macOS",
+   "arch": "arm64",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "integrated",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "cpu",
+    "metal_unverified"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.windows",
+   "name": "Windows workstation",
+   "os": "Windows",
+   "arch": "x86_64",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "unknown",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "cpu"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.linux",
+   "name": "Linux workstation",
+   "os": "Linux",
+   "arch": "x86_64",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "unknown",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "cpu"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.cpu_only",
+   "name": "CPU-only workstation",
+   "os": "any",
+   "arch": "any",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "none",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "cpu"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.gpu_workstation",
+   "name": "GPU workstation",
+   "os": "any",
+   "arch": "any",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "discrete",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "cpu",
+    "gpu_unverified"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.cluster",
+   "name": "Distributed cluster",
+   "os": "any",
+   "arch": "mixed",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "mixed",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "distributed_unverified"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  },
+  {
+   "id": "lpi.hardware.lightek_cloud",
+   "name": "Lightek Cloud",
+   "os": "unknown",
+   "arch": "unknown",
+   "memoryMiB": null,
+   "logicalThreads": null,
+   "gpu": "unknown",
+   "admissionCeilingMiB": null,
+   "maxConcurrentHeavyJobs": null,
+   "allowedDevices": [
+    "distributed_unverified"
+   ],
+   "ceilingBasis": "unbound until probed",
+   "cloudRequired": false,
+   "externalAiRequired": false,
+   "probeRequired": [
+    "memory",
+    "threads",
+    "cpu_features",
+    "free_disk",
+    "engine probes"
+   ],
+   "status": "declared by owner brief; engine support unverified"
+  }
+ ],
+ "existingGuardrails": {
+  "source": "owner-stated Studio specialist limits; code not supplied",
+  "workerAllocationMiB": 1024,
+  "maxSpecialistResolution": [
+   "512px",
+   "720p"
+  ],
+  "economySampleCeiling": 8,
+  "interaction": "4K and 256-sample jobs exceed these. LPI reports LPI_RESOURCE and requires an owner-approved job class; it does not override the guardrail."
+ }
+}

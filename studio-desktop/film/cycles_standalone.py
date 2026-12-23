@@ -83,6 +83,7 @@ def write_scene(payload,poses,frame,path):
             params.update(ior=op['specular_ior'],coat_weight=op['coat_weight'],coat_roughness=op['coat_roughness'],
                           sheen_weight=op['fuzz_weight'],transmission_weight=op['transmission_weight'])
         if m.get('photoPigment'):params.update(ior=1.18)
+        if m.get('renderFiber'):params.update(ior=m['fiberIOR'],anisotropic=m['fiberAnisotropy'],anisotropic_rotation=.25)
         if m.get('optics')=='cornea/1':
             params.update(ior=1.376,transmission_weight=1.0,roughness=.027)
             # The photographed eye already contains a specular reflection.
@@ -133,9 +134,9 @@ def write_scene(payload,poses,frame,path):
             connect(a,'dermis BSDF','layers closure2')
             connect(a,'layers closure','output surface')
         else:connect(a,'surface BSDF','output surface')
-    from film.hair_render import frame_vertices
+    from film.hair_render import frame_vertices,renderer_uv
     for part in p['parts']:
-        name=part['id'];material(name,part['material']);mesh(root,name,frame_vertices(part,poses,frame),part['indices'],part['uv'])
+        name=part['id'];material(name,part['material']);mesh(root,name,frame_vertices(part,poses,frame),part['indices'],renderer_uv(part))
     mats={m['id']:m for m in s['filmMaterials']}
     for m in mats.values():material('set-'+m['id'],m)
     cube=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],float)

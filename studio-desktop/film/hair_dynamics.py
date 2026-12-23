@@ -25,6 +25,15 @@ def intrusion(p,profiles):
         _,x,rx,z,rz=mix(a,b,t)
         d=math.hypot((p[0]-x)/rx,(p[2]-z)/rz);hit=max(hit,max(0,1-d)*min(rx,rz))
     return hit
+def moved_sample(lock,s,a,b,f=1):
+    u,x,y,z,_=s;p=[x,y,z];w=smooth((u-.22)/.37);t=smooth((u-.57)/.39)
+    ma=[v*f for v in a];ta=[v*f for v in b]
+    return mix(p,mix(rotate(p,lock['midP'],ma),rotate(rotate(p,lock['tipP'],ta),lock['midP'],ma),t),w)
+def contact_gap(config,c,angles,f=1):
+    a,b=config['locks'][c['a']],config['locks'][c['b']]
+    p=moved_sample(a,a['samples'][c['ia']],angles[a['mid']],angles[a['tip']],f)
+    q=moved_sample(b,b['samples'][c['ib']],angles[b['mid']],angles[b['tip']],f)
+    return math.dist(p,q)
 def angles(config,time,sample):
     dt=1/60;steps=48;start=max(0,time-steps*dt);history=[]
     previous=driver(sample(start))
@@ -41,17 +50,17 @@ def angles(config,time,sample):
                 av[k]+=(-lock['stiffness']*a[k]-lock['damping']*av[k]-v[k]*lock['inertia'])*h;a[k]=clamp(a[k]+av[k]*h,-.21,.21)
                 bv[k]+=(-22*b[k]-7*bv[k]+(a[k]-b[k])*20-v[k]*lock['inertia']*.55)*h;b[k]=clamp(b[k]+bv[k]*h,-.29,.29)
         def safe(f):
-            ma=[v*f for v in a];ta=[v*f for v in b]
-            for u,x,y,z,baseline in lock['samples']:
-                p=[x,y,z];w=smooth((u-.22)/.37);t=smooth((u-.57)/.39)
-                mid=rotate(p,lock['midP'],ma);tip=rotate(rotate(p,lock['tipP'],ta),lock['midP'],ma)
-                if intrusion(mix(p,mix(mid,tip,t),w),config['profiles'])>baseline+.002:return False
-            return True
+            return all(intrusion(moved_sample(lock,s,a,b,f),config['profiles'])<=s[4]+.002 for s in lock['samples'])
         f=1
         while f>1/32 and not safe(f):f/=2
         if not safe(f):f=0
         result[lock['mid']]=[v*f for v in a];result[lock['tip']]=[v*f for v in b]
-    return result
+    def safe_all(f):
+        return all(contact_gap(config,c,result,f)>=c['min'] for c in config.get('contacts',[])) and all(intrusion(moved_sample(l,s,result[l['mid']],result[l['tip']],f),config['profiles'])<=s[4]+.002 for l in config['locks'] for s in l['samples'])
+    f=1
+    while f>1/32 and not safe_all(f):f/=2
+    if not safe_all(f):f=0
+    return {j:[v*f for v in a] for j,a in result.items()}
 
 def validate(c,nodes):
     from film_scene import req,num
@@ -64,3 +73,10 @@ def validate(c,nodes):
     for l in c['locks']:
         req(isinstance(l,dict) and idx(l.get('mid')) and idx(l.get('tip')) and nodes[l['tip']]['parent']==l['mid'] and l['mid'] not in used and l['tip'] not in used and c['driver'] not in (l['mid'],l['tip']) and vec(l.get('midP'),3) and vec(l.get('tipP'),3) and num(l.get('stiffness'),10,100) and num(l.get('damping'),2,24) and num(l.get('inertia'),0,20) and isinstance(l.get('samples'),list) and 0<len(l['samples'])<=40 and all(vec(s,5) and 0<=s[0]<=1 and s[4]>=0 for s in l['samples']),'Invalid live hair lock.')
         used.update([l['mid'],l['tip']])
+
+    contacts=c.get('contacts',[])
+    req(isinstance(contacts,list) and len(contacts)<=512,'Invalid hair contact constraints.')
+    for p in contacts:
+        req(isinstance(p,dict) and all(type(p.get(k)) is int for k in ('a','b','ia','ib')) and 0<=p['a']<p['b']<len(c['locks']),'Invalid hair contact pair.')
+        a,b=c['locks'][p['a']],c['locks'][p['b']]
+        req(0<=p['ia']<len(a['samples']) and 0<=p['ib']<len(b['samples']) and num(p.get('min'),0,.1) and p['min']<=math.dist(a['samples'][p['ia']][1:4],b['samples'][p['ib']][1:4])+1e-6,'Invalid hair contact distance.')

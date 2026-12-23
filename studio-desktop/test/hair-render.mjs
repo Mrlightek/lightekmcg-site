@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {groomPlan,groomScale,fiberMesh} from '../web/hair-render.mjs';
-import {poseRigForObject} from '../web/stage3d-assets.mjs';
+import {poseRigForObject,solveRigPose} from '../web/stage3d-assets.mjs';
 import {nativeMeshFrame} from '../web/metal-mesh.mjs';
+import {liveHairAngles,hairContactGap,validateHairDynamics} from '../web/hair-dynamics.mjs';
 const doc=JSON.parse(fs.readFileSync(process.argv[2])),obj=doc.stage3d.objects.find(o=>o.rig?.hairDynamics);
 const before=JSON.stringify(obj.rig);
 const plans=groomPlan(obj.rig),detail=groomPlan(obj.rig,'detail');
@@ -32,5 +33,24 @@ for(const time of [0,.9,2.3]){
   }
  }
 }
+const cfg=obj.rig.hairDynamics,contacts=cfg.contacts??[],locks=doc.reconstruction.hairGroom.locks;
+const fronts=locks.filter(l=>l.role==='hair_front'),curls=locks.filter(l=>l.role==='hair_curl');
+if(contacts.length&&fronts.length&&curls.length){
+ const minRoot=Math.min(...fronts.map(l=>l.centerline[0][1]));
+ assert(curls.every(l=>l.centerline[0][1]>=minRoot-.015),'Overlay curl must start at the swept root rather than mid-length');
+}
+let contactChecks=0,contactMinMargin=1,guardInterventions=0;
+const contactSamples=[];
+if(contacts.length){
+ validateHairDynamics(cfg,obj.rig.nodes);
+ assert.throws(()=>validateHairDynamics({...cfg,contacts:[{...contacts[0],min:.1}]},obj.rig.nodes));
+ for(const time of [.12,.3,.55,.8,.9,1.15,1.5,1.8,2.3,2.8,3.2,3.9]){
+  const driver=t=>solveRigPose(obj.rig,obj.clip,t,obj.pose,obj.jointRolls,[],obj.jointYaws,undefined,cfg.driver);
+  const unguarded=liveHairAngles({...cfg,contacts:[]},time,driver),guarded=liveHairAngles(cfg,time,driver);
+  if(contacts.some(c=>hairContactGap(cfg,c,unguarded)<c.min))guardInterventions++;
+  for(const c of contacts){const margin=hairContactGap(cfg,c,guarded)-c.min;assert(margin>=-1e-10);contactMinMargin=Math.min(contactMinMargin,margin);contactChecks++;}
+  contactSamples.push({time,gaps:contacts.map(c=>hairContactGap(cfg,c,guarded))});
+ }
+}
 assert.equal(JSON.stringify(obj.rig),before);
-fs.writeFileSync(process.argv[3],JSON.stringify({plans,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,samples}));
+fs.writeFileSync(process.argv[3],JSON.stringify({plans,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,samples}));

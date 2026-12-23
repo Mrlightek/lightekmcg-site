@@ -150,10 +150,20 @@ void main(){
     vec3 dx=dFdx(world),dy=dFdy(world);
     vec2 ux=dFdx(materialUV),uy=dFdy(materialUV);
     float d=ux.x*uy.y-ux.y*uy.x;
+    if(surfaceType>5.5){
+      vec3 iso=dx*uy.y-dy*ux.y;
+      if(dot(iso,iso)>1e-16){
+        vec3 b=cross(n,iso);
+        if(dot(b,b)>1e-16){
+          fiberTangent=normalize(b);
+          if(dot(fiberTangent,dx*ux.y+dy*uy.y)<0.0)fiberTangent=-fiberTangent;
+        }
+      }
+    }
     if(abs(d)>.000001){
       vec3 tangent=normalize((dx*uy.y-dy*ux.y)*sign(d));
       vec3 bitangent=normalize((dy*ux.x-dx*uy.x)*sign(d));
-      fiberTangent=bitangent;
+      if(surfaceType<5.5)fiberTangent=bitangent;
       vec2 chart=materialUV;
       if(surfaceType>1.5&&surfaceType<3.5){
         // Authored UV chart size divided by the physical tile length.
@@ -241,9 +251,17 @@ void main(){
   }else if(shading>1.5||surfaceType>5.5){
     float strand=dot(fiberTangent,h);
     if(surfaceType>5.5){
-      float primary=pow(max(0.0,1.0-(strand-.085)*(strand-.085)),58.0);
-      float secondary=pow(max(0.0,1.0-(strand+.17)*(strand+.17)),18.0);
-      direct+=(vec3(.95,.83,.64)*primary*.17+mix(film,vec3(.63,.39,.18),.25)*secondary*.15)*key*max(.12,nl);
+      // Longitudinal reflection and pigmented internal transmission.
+      // This is an energy-bounded raster approximation, not a path tracer.
+      float primary=exp(-pow((strand-.075)/.19,2.0));
+      float secondary=exp(-pow((strand+.15)/.34,2.0));
+      float fresnel=.045+.955*pow(1.0-vh,5.0);
+      float wrap=sqrt(max(0.0,1.0-pow(dot(fiberTangent,light),2.0)));
+      vec3 attenuation=pow(max(film,vec3(.001)),vec3(.65));
+      float visible=depthVisibility(lightSpace)*pattern*(key+flash);
+      direct=visible*wrap*(film*(.22+.38*nl)+
+        vec3(.97,.87,.74)*primary*(.035+.14*fresnel)+attenuation*secondary*.095);
+      ambient=film*.24+attenuation*.018;
     }else direct+=mix(film,vec3(.52,.30,.17),.35)*pow(max(0.0,1.0-strand*strand),36.0)*key*.62;
   }
   if(surfaceType>.5&&surfaceType<1.5){

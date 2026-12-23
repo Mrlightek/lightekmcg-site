@@ -34,3 +34,44 @@ The public CI gate verifies deterministic topology, rig immutability, tier/cast 
 ## Limitations
 
 Microbundles are four-sided tapered polygon tubes, not physically simulated individual human hairs. Rendered fibers inherit guide-driven secondary dynamics; dense independent collisions, occlusion-correct hidden surfaces, fiber scattering and artistic benchmark parity remain separate gates. Local EGL evidence does not certify path traced production output or performance on Big Sur. The native film integrations require their respective locally installed runtime dependencies.
+
+## Continuous groom and contact-aware rendering
+
+The second generation of the semantic groom interleaves curl-control lanes with
+the main front locks. Both grow from a shared smoothed, measured union envelope
+rather than placing a new visible root halfway down the front hair. This
+preserves separate lock parts and joint controls. Four fifths of the generated
+microbundles now sample the outer cross-section, with staggered ends and the
+remaining bundles providing interior coverage. Warm lowlights and a longer
+root-to-tip gradient derive from the reference swatches.
+
+The motion contract optionally contains nearest rest-center contact constraints
+between adjacent locks. Swept-shell surface samples extend the existing rest
+body guard. The deterministic solver reduces only secondary angles until the
+body and pair constraints pass; authored head and body motion are unchanged.
+These are sampled conservative constraints, not a full deformed-body or
+per-strand collision simulation. Old projects without the optional contact
+list continue to open. The test checks contact margins in both evaluators and
+requires intervention on the actual public fixture.
+
+The local stage uses a tangent-directed, bounded reflection and tinted
+transmission approximation. Native film packets supply dielectric IOR and
+anisotropy, with normal/metal proxy maps removed. Semantic-groom UVs are
+explicitly tagged top-left and converted to Cycles' bottom-up coordinates at
+the provider boundary. Legacy unlit plates retain the original conversion.
+
+Optional actual hosted Cycles still acceptance (not the separate standalone
+engine, and not a dependency of LS authoring):
+
+```sh
+LIGHTEK_CYCLES_HOST=/path/to/trusted/blender \
+  python test/hair-pathtrace.py --source /tmp/wdd-volume/hair-views.ltkstudio \
+  --output /tmp/wdd-hair-pathtrace --spp 16
+```
+
+The probe uses the actual LS guide pose, native render packet, authored
+three-point studio scene and hosted Cycles worker. It decodes embedded maps
+with Pillow in this test harness to avoid requiring the unavailable MaterialX,
+OIIO and OTIO stack. It is provider-level evidence only; it does not replace
+the full film pipeline or certify standalone Cycles/Mitsuba, final image
+quality, all angles' hidden-surface likeness, or Intel Mac performance.

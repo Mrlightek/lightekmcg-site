@@ -29,7 +29,7 @@ export function groomPlan(rig,quality='cinematic',scale=1){
   if(!eligible(p.name))return [];
   const guide=guideRows(p);if(!guide)throw Error("Hair guide topology changed; rebuild groom: "+p.name);
   const edge=p.name.startsWith('hair_edge'),crown=/^hair_(crown|temple)/.test(p.name);
-  const count=Math.max(1,Math.floor((edge?8:crown?88:160)*(quality==='detail'?.55:1)*scale));
+  const count=Math.max(1,Math.floor((edge?16:crown?112:164)*(quality==='detail'?.55:1)*scale));
   const segments=edge?10:crown?20:30;
   return [{index,guide,count,segments,seed:(index+1)*7919,triangles:count*segments*8}];
  });
@@ -64,15 +64,16 @@ export function fiberMesh(points,plan){
  let at=0;
  for(let f=0;f<count;f++){
   const rnd=noise(seed,f),r=Math.sqrt((f+.5)/count),angle=f*GOLD+seed*.017;
-  // Bias some strands just outside the old shell; the core isn't rendered.
-  const radial=.10+.94*r,begin=.004+.033*noise(seed+11,f),end=.79+.21*noise(seed+37,f);
+  // Four out of five bundles lie near the surface, with independently
+  // staggered ends. The remaining interior fibers soften sparse silhouettes.
+  const outer=f%5!==0,radial=outer?.72+.33*r:.12+.60*r,begin=.002+.024*noise(seed+11,f),end=.88+.12*noise(seed+37,f);
   const path=[],radius=[],ref=[],ts=[];
   for(let j=0;j<=segments;j++){
-   const u=j/segments,t=begin+(end-begin)*u,[c,a,b]=spline(rows,t),th=angle+.16*Math.sin(TAU*t*1.25+rnd*TAU);
-   const flare=1+.065*Math.sin(Math.PI*u)*Math.sin(TAU*u*2+angle);
+   const u=j/segments,t=begin+(end-begin)*u,[c,a,b]=spline(rows,t),th=angle+.09*Math.sin(TAU*t*1.25+rnd*TAU)+.035*Math.sin(TAU*t*3+angle);
+   const flare=1+.045*Math.sin(Math.PI*u)*Math.sin(TAU*u*2+angle);
    path.push(add(add(c,a,Math.cos(th)*radial*flare),b,Math.sin(th)*radial*flare));
    ref.push(add(a,b,.31));ts.push(t);
-   radius.push(Math.sqrt(Math.max(1e-14,len(a)*len(b))/count)*(.97+.28*rnd)*Math.max(.12,Math.min(1,u*12,(1-u)*6+.12)));
+   radius.push(Math.sqrt(Math.max(1e-14,len(a)*len(b))/count)*(outer?.69+.23*rnd:.83+.27*rnd)*Math.max(.06,Math.min(1,u*18,(1-u)*5+.06)));
   }
   for(let j=0;j<=segments;j++){
    const t=unit(sub(path[Math.min(j+1,segments)],path[Math.max(0,j-1)])),a=unit(cross(t,ref[j])),b=unit(cross(t,a));

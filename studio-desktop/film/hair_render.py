@@ -33,7 +33,7 @@ def groom_plan(rig,quality='cinematic',scale=1):
         g=guide_rows(p)
         if not g:raise ValueError('Hair guide topology changed; rebuild groom: '+p['name'])
         edge=p['name'].startswith('hair_edge');crown=p['name'].startswith(('hair_crown','hair_temple'))
-        count=max(1,math.floor((8 if edge else 88 if crown else 160)*(.55 if quality=='detail' else 1)*scale))
+        count=max(1,math.floor((16 if edge else 112 if crown else 164)*(.55 if quality=='detail' else 1)*scale))
         segments=10 if edge else 20 if crown else 30
         out.append(dict(index=i,guide=g,count=count,segments=segments,seed=(i+1)*7919,triangles=count*segments*8))
     return out
@@ -59,17 +59,17 @@ def fiber_mesh(points,plan):
     rows=np.stack([c,a,b],axis=1)
     rows=np.concatenate([np.array([[points[g['start']],a[0]*.24,b[0]*.24]]),rows,np.array([[points[g['end']],a[-1]*.24,b[-1]*.24]])])
     f=np.arange(count);u=np.arange(segments+1)/segments
-    rnd=noise(seed,f);r=np.sqrt((f+.5)/count);angle=f*GOLD+seed*.017;radial=.10+.94*r
-    begin=.004+.033*noise(seed+11,f);end=.79+.21*noise(seed+37,f);t=begin[:,None]+(end-begin)[:,None]*u[None,:]
+    rnd=noise(seed,f);r=np.sqrt((f+.5)/count);angle=f*GOLD+seed*.017;outer=f%5!=0;radial=np.where(outer,.72+.33*r,.12+.60*r)
+    begin=.002+.024*noise(seed+11,f);end=.88+.12*noise(seed+37,f);t=begin[:,None]+(end-begin)[:,None]*u[None,:]
     q=t*(len(rows)-1);i=np.minimum(len(rows)-2,np.floor(q).astype(int));x=(q-i)[...,None,None];x2=x*x;x3=x2*x
     before=rows[np.maximum(0,i-1)];a=rows[i];b=rows[i+1];after=rows[np.minimum(len(rows)-1,i+2)]
     spline=.5*(2*a+(-before+b)*x+(2*before-5*a+4*b-after)*x2+(-before+3*a-3*b+after)*x3)
     c,a,b=np.moveaxis(spline,-2,0)
-    th=angle[:,None]+.16*np.sin(TAU*t*1.25+rnd[:,None]*TAU)
-    flare=1+.065*np.sin(math.pi*u)[None,:]*np.sin(TAU*u[None,:]*2+angle[:,None])
+    th=angle[:,None]+.09*np.sin(TAU*t*1.25+rnd[:,None]*TAU)+.035*np.sin(TAU*t*3+angle[:,None])
+    flare=1+.045*np.sin(math.pi*u)[None,:]*np.sin(TAU*u[None,:]*2+angle[:,None])
     path=c+a*(np.cos(th)*radial[:,None]*flare)[...,None]+b*(np.sin(th)*radial[:,None]*flare)[...,None]
     ref=a+b*.31
-    radius=np.sqrt(np.maximum(1e-14,np.linalg.norm(a,axis=-1)*np.linalg.norm(b,axis=-1))/count)*(.97+.28*rnd[:,None])*np.maximum(.12,np.minimum(np.minimum(1,u*12),(1-u)*6+.12))[None,:]
+    radius=np.sqrt(np.maximum(1e-14,np.linalg.norm(a,axis=-1)*np.linalg.norm(b,axis=-1))/count)*np.where(outer,.69+.23*rnd,.83+.27*rnd)[:,None]*np.maximum(.06,np.minimum(np.minimum(1,u*18),(1-u)*5+.06))[None,:]
     tangent=unit(np.concatenate([path[:,1:2]-path[:,:1],path[:,2:]-path[:,:-2],path[:,-1:]-path[:,-2:-1]],axis=1))
     a=unit(np.cross(tangent,ref));b=unit(np.cross(tangent,a));th=TAU*np.arange(4)/4
     n=a[:,:,None,:]*np.cos(th)[None,None,:,None]+b[:,:,None,:]*np.sin(th)[None,None,:,None]
@@ -99,7 +99,7 @@ def material(style):
     ribbon's bump map. Keep authored pigment, dielectric and roughness."""
     return {**style,'roughness':max(.43,style.get('roughness',.43)),'metalness':0,
             **({'normalImage':None} if 'normalImage' in style else {}),
-            **({'normalTexture':None} if 'normalTexture' in style else {}),'renderFiber':True}
+            **({'normalTexture':None} if 'normalTexture' in style else {}),'renderFiber':True,'fiberAnisotropy':.58,'fiberIOR':1.55}
 
 def frame_vertices(part,poses,frame):
     # The archive stores compact posed guides, not millions of final vertices.
@@ -108,3 +108,26 @@ def frame_vertices(part,poses,frame):
     if 'hairRender' not in part:return vertices
     h=part['hairRender']
     return placed_mesh(vertices,h['plan'],h['placements'][frame],h['bottom'])['vertices']
+
+def render_packet(part,ident,style,uv,plan=None,bottom=0,top_left=False):
+    # Shared by the film compiler and the low-level provider acceptance probe.
+    packet={'id':ident,'indices':part['indices'],'uv':uv,'material':style}
+    if top_left or plan:packet['uvOrigin']='top-left'
+    if plan:
+        dense=fiber_mesh(part['points'],plan)
+        style=material(style)
+        for k in ('normalImage','normalTexture','metalImage','metalTexture'):
+            style.pop(k,None)
+        packet.update(indices=dense['indices'].tolist(),uv=(dense['uv']*style.get('repeat',1)).tolist(),
+                      material=style,hairRender={'plan':plan,'bottom':bottom,'placements':[]})
+    return packet
+
+def renderer_uv(part):
+    # WebGL's canonical swept/semantic raster UVs are top-down. Cycles
+    # image coordinates are bottom-up. Flip exactly once at the provider
+    # boundary, preserving the legacy plate path and texture repeat.
+    uv=part.get('uv')
+    if uv is not None and part.get('uvOrigin')=='top-left':
+        repeat=part['material'].get('repeat',1)
+        return [[u,repeat-v] for u,v in uv]
+    return uv

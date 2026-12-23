@@ -6,7 +6,7 @@ import numpy as np
 from pathlib import Path
 from mathutils import Vector, Matrix
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from film.hair_render import frame_vertices
+from film.hair_render import frame_vertices,renderer_uv
 out=Path(sys.argv[sys.argv.index('--')+1]);p=json.loads((out/'cycles-scene.json').read_text());s=p['scene'];assets=p['assets'];poses=np.load(out/'cycles-poses.npz',allow_pickle=False)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
@@ -23,6 +23,12 @@ def material(style):
     m=bpy.data.materials.new(style.get('name','Surface'));m.use_nodes=True;n=m.node_tree.nodes;links=m.node_tree.links;bs=n.get('Principled BSDF')
     bs.inputs['Base Color'].default_value=(*style['color'],1);bs.inputs['Roughness'].default_value=style['roughness'];bs.inputs['Metallic'].default_value=style.get('metalness',0)
     bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=style.get('subsurface',0)
+    if style.get('renderFiber'):
+        bs.inputs['IOR'].default_value=style['fiberIOR']
+        bs.inputs['Anisotropic'].default_value=style['fiberAnisotropy']
+        bs.inputs['Anisotropic Rotation'].default_value=.25
+        tangent=n.new('ShaderNodeTangent');tangent.direction_type='UV_MAP'
+        links.new(tangent.outputs['Tangent'],bs.inputs['Tangent'])
     if 'openPBR' in style:
         modern=bpy.app.version >= (4,0,0)
         op=style['openPBR']
@@ -83,7 +89,7 @@ def mesh(id,verts,indices,style,uv=None):
     return ob
 objects={};parts={part['id']:part for part in p['parts']}
 for part in p['parts']:
-    id=part['id'];objects[id]=mesh(id,frame_vertices(part,poses,0),part['indices'],part['material'],part['uv'])
+    id=part['id'];objects[id]=mesh(id,frame_vertices(part,poses,0),part['indices'],part['material'],renderer_uv(part))
 mats={m['id']:m for m in s['filmMaterials']}
 for o in s['filmObjects']:
     # Bake validated set transforms into the mesh vertices; do not depend on

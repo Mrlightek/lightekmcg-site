@@ -81,17 +81,11 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
             layers=skin_maps(mat['image'],out,ident,mat.get('linear',False))
             mat.update(image=layers['epidermis'],linear=True,alpha=True,skinMaps=layers,subsurface=.055)
     cloths=[];dyn=[];grooms={}
-    from film.hair_render import stage_plans,fiber_mesh,material as fiber_style
+    from film.hair_render import stage_plans,render_packet
     hair_plans=stage_plans(doc["stage3d"]["objects"])
     def render_part(o,j,p,ident,mat,uv):
-        plan=hair_plans.get(o['id'],{}).get(j)
-        indices=p['indices']
-        result={}
-        if plan:
-            result['hairRender']={'plan':plan,'bottom':o['rig']['fit']['bottom'],'placements':[]}
-            dense=fiber_mesh(p['points'],plan);uv=(dense['uv']*mat.get('repeat',1)).tolist();indices=dense['indices'].tolist()
-            mat=fiber_style(mat);mat.pop('normalImage',None);mat.pop('normalTexture',None)
-        return {'id':ident,'indices':indices,'uv':uv,'material':mat,**result}
+        return render_packet(p,ident,mat,uv,hair_plans.get(o['id'],{}).get(j),o['rig']['fit']['bottom'],
+                             top_left=bool(o['rig'].get('hairDynamics')) and not o['rig']['materials'][p.get('material',0)].get('traceUnlit'))
     try:
         for oi,o in enumerate(doc['stage3d']['objects']):
             w=world_poses(o,0);cl=None

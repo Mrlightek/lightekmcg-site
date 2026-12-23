@@ -23,6 +23,16 @@ function intrusion(p,profiles){
   const [,x,rx,z,rz]=mix(a,b,t);const d=Math.hypot((p[0]-x)/rx,(p[2]-z)/rz);hit=Math.max(hit,Math.max(0,1-d)*Math.min(rx,rz));
  }return hit;
 }
+// Same weighted point evaluated by the body and pair guards.
+function movedSample(l,s,a,b,f=1){
+ const [u,x,y,z]=s,p=[x,y,z],w=smooth((u-.22)/.37),t=smooth((u-.57)/.39);
+ const ma=a.map(v=>v*f),ta=b.map(v=>v*f);
+ return mix(p,mix(rotate(p,l.midP,ma),rotate(rotate(p,l.tipP,ta),l.midP,ma),t),w);
+}
+export function hairContactGap(config,c,angles,f=1){
+ const a=config.locks[c.a],b=config.locks[c.b],p=movedSample(a,a.samples[c.ia],angles.get(a.mid),angles.get(a.tip),f),q=movedSample(b,b.samples[c.ib],angles.get(b.mid),angles.get(b.tip),f);
+ return Math.hypot(...p.map((v,k)=>v-q[k]));
+}
 export function liveHairAngles(config,time,sampleDriver){
  const dt=1/60,steps=48,start=Math.max(0,time-steps*dt),history=[];
  let previous=driver(sampleDriver(start));
@@ -43,13 +53,17 @@ export function liveHairAngles(config,time,sampleDriver){
   // existing contacts but not additional intrusion. This is a conservative
   // proxy guard, not per-strand self-collision.
   const safe=f=>l.samples.every(([u,x,y,z,baseline])=>{
-   const p=[x,y,z],w=smooth((u-.22)/.37),t=smooth((u-.57)/.39);
-   const mid=rotate(p,l.midP,a.map(v=>v*f)),tip=rotate(rotate(p,l.tipP,b.map(v=>v*f)),l.midP,a.map(v=>v*f));
-   return intrusion(mix(p,mix(mid,tip,t),w),config.profiles)<=baseline+.002;
+   return intrusion(movedSample(l,[u,x,y,z,baseline],a,b,f),config.profiles)<=baseline+.002;
   });
   while(factor>1/32&&!safe(factor))factor/=2;if(!safe(factor))factor=0;
   angles.set(l.mid,a.map(v=>v*factor));angles.set(l.tip,b.map(v=>v*factor));
  }
+ // A shared reduction keeps adjacent locks coherent. Root motion remains
+ // untouched. Recheck the body guard as well when reducing a pose.
+ const contacts=config.contacts??[];
+ const safe=f=>contacts.every(c=>hairContactGap(config,c,angles,f)>=c.min)&&config.locks.every(l=>l.samples.every(s=>intrusion(movedSample(l,s,angles.get(l.mid),angles.get(l.tip),f),config.profiles)<=s[4]+.002));
+ let f=1;while(f>1/32&&!safe(f))f/=2;if(!safe(f))f=0;
+ if(f!==1)for(const [j,a] of angles)angles.set(j,a.map(v=>v*f));
  return angles;
 }
 export function hairIntrusion(p,profiles){return intrusion(p,profiles);}
@@ -62,6 +76,7 @@ export function validateHairDynamics(c,nodes){
   if(!idx(l.mid)||!idx(l.tip)||nodes[l.tip].parent!==l.mid||used.has(l.mid)||used.has(l.tip)||l.mid===c.driver||l.tip===c.driver||!vec(l.midP,3)||!vec(l.tipP,3)||!finite(l.stiffness,10,100)||!finite(l.damping,2,24)||!finite(l.inertia,0,20)||!Array.isArray(l.samples)||l.samples.length>40||!l.samples.length||l.samples.some(s=>!vec(s,5)||s[0]<0||s[0]>1||s[4]<0))throw Error('Invalid live hair lock.');
   used.add(l.mid);used.add(l.tip);
  }
+ if(c.contacts!==undefined&&(!Array.isArray(c.contacts)||c.contacts.length>512||c.contacts.some(p=>!p||!Number.isInteger(p.a)||!Number.isInteger(p.b)||p.a<0||p.a>=p.b||p.b>=c.locks.length||!Number.isInteger(p.ia)||!Number.isInteger(p.ib)||p.ia<0||p.ia>=c.locks[p.a].samples.length||p.ib<0||p.ib>=c.locks[p.b].samples.length||!finite(p.min,0,.1)||p.min>Math.hypot(...c.locks[p.a].samples[p.ia].slice(1,4).map((v,k)=>v-c.locks[p.b].samples[p.ib][k+1]))+1e-6)))throw Error('Invalid hair contact constraint.');
 }
 // The inspector edits the same persisted contract the evaluators consume.
 export function editHairLock(rig,joint,property,value){

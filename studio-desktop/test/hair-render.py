@@ -5,8 +5,8 @@ from copy import deepcopy
 import numpy as np
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from film.hair_render import stage_plans,posed_mesh,material,frame_vertices
-from film.rig_runtime import skin,placement
+from film.hair_render import stage_plans,posed_mesh,material,frame_vertices,render_packet,renderer_uv
+from film.rig_runtime import skin,placement,hair_driver
 from film.stage_preview import render
 import lom
 
@@ -45,6 +45,18 @@ def run(orbit,motion,out,geometry_only=False):
     assert max_error<2e-6 and uv_error<2e-6 and normal_error<2e-5,(max_error,uv_error,normal_error)
     assert motion_delta>.001,motion_delta
     assert material(dict(roughness=.2,metalness=.6))['metalness']==0
+    from film.hair_dynamics import angles,contact_gap,validate
+    cfg=obj['rig']['hairDynamics'];validate(cfg,obj['rig']['nodes'])
+    contact_error=0.;min_margin=1.
+    for row in data.pop('contactSamples',[]):
+        native=angles(cfg,row['time'],lambda t:hair_driver(obj,obj['rig'],cfg['driver'],t))
+        gaps=[contact_gap(cfg,c,native) for c in cfg['contacts']]
+        contact_error=max(contact_error,float(np.max(np.abs(np.asarray(gaps)-row['gaps']))))
+        min_margin=min(min_margin,min(g-c['min'] for g,c in zip(gaps,cfg['contacts'])))
+    assert contact_error<1e-7 and min_margin>=-1e-10
+    if cfg.get('contacts'):assert data['guardInterventions']>0 and data['contactChecks']>=len(cfg['contacts'])*12
+    data.update(contactParity=contact_error,nativeContactMinMargin=min_margin)
+
     # Exercise the actual standalone XML emitter with a compact guide archive.
     from film_binding import bind_stage
     from film.lai_v1.library import prepare_cast
@@ -55,8 +67,11 @@ def run(orbit,motion,out,geometry_only=False):
     native=skin(obj,time)[plan['index']];m=placement(obj,time)
     dense=posed_mesh(obj,time,native,plan)
     mat=material(dict(color=[.28,.11,.04],roughness=.5,metalness=0))
-    packet=dict(id='test-hair',indices=dense['indices'].tolist(),uv=dense['uv'].tolist(),material=mat,
-                hairRender=dict(plan=plan,bottom=obj['rig']['fit']['bottom'],placements=[m.tolist()]))
+    packet=render_packet(obj['rig']['parts'][plan['index']],'test-hair',mat,None,plan,obj['rig']['fit']['bottom'])
+    packet['hairRender']['placements']=[m.tolist()]
+    assert packet['uvOrigin']=='top-left' and np.allclose(np.asarray(renderer_uv(packet))[:,1],1-np.asarray(packet['uv'])[:,1])
+    assert renderer_uv(dict(uv=[[.2,.3]],material={}))==[[.2,.3]]
+
     payload=dict(scene=scene,assets={a['id']:a['id'] for a in scene['filmAssets']},parts=[packet],
                  frames=1,duration=bound['duration'],mode='still',shot=bound['shots'][0],width=1920,height=1080)
     xml=out/'hair-geometry.xml'
@@ -64,6 +79,8 @@ def run(orbit,motion,out,geometry_only=False):
     mesh=ET.parse(xml).getroot().find("./state[@shader='test-hair']/mesh")
     assert len(mesh.attrib['P'].split())==dense['vertices'].size
     assert len(mesh.attrib['verts'].split())==len(dense['indices'])
+    shader=ET.parse(xml).getroot().find("./shader[@name='test-hair']/principled_bsdf")
+    assert float(shader.attrib['anisotropic'])==mat['fiberAnisotropy'] and float(shader.attrib['ior'])==mat['fiberIOR']
     data['cyclesXMLExport']='pass'
     data['archiveGuideVertices']=len(native);data['archiveExpandedVertices']=len(dense['vertices'])
     xml.unlink()

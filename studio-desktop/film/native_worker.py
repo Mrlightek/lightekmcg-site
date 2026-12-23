@@ -224,6 +224,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
             tex={"type":"bitmap","filename":str(file),"wrap_mode":"repeat","to_uv":mi.ScalarTransform3f().scale([repeat,repeat])}
         bs={"type":"principled","base_color":tex if tex is not None else rgb(m["color"]),
             "roughness":bitmap(m["roughTexture"],repeat,True) if "roughTexture" in m else m["roughness"],"metallic":bitmap(m["metalTexture"],repeat,True) if "metalTexture" in m else m["metalness"]}
+        if m.get("renderFiber"):
+            bs.update(eta=m["fiberIOR"],anisotropic=m["fiberAnisotropy"])
         if "openPBR" in m:
             p=m["openPBR"]
             bs.update(eta=p["specular_ior"],clearcoat=p["coat_weight"],clearcoat_gloss=1-p["coat_roughness"],
@@ -324,7 +326,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                     faces=p["indices"]
                     if plan:
                         dense=posed_mesh(o,0,v,plan);v,faces,uv=dense["vertices"],dense["indices"],dense["uv"]
-                        style=fiber_style(style);style.pop("normalTexture",None);style.pop("normalImage",None)
+                        style=fiber_style(style);style.pop("normalTexture",None);style.pop("normalImage",None);style.pop("metalTexture",None);style.pop("metalImage",None)
                     render_faces[key]=faces
                     base[key]=mesh_object(key,v,faces,style,uv)
                 dynamic.append((o,names,cloth))

@@ -16,7 +16,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import lom
-from film import lii, lii_setup
+from film import lii, lii_setup, lii_library
 from film.lii_v1.lii import core, ops, store, schema
 from film.lii_v1.lii.service import Service
 from film.lii_v1.lii.core import need, LIIError
@@ -340,7 +340,7 @@ class Studio(Service):
         )
         need(
             "mask" not in spec
-            and spec["guidance"] == 7
+            and spec["guidance"] in (1, 7)
             and not spec.get("negativePromptRef")
             and not spec.get("style")
             and not spec.get("controls")
@@ -357,6 +357,20 @@ class Studio(Service):
         )
         if "initImage" in spec:
             self.rec(spec["initImage"], "reference", "artwork")
+        if spec.get("ext"):
+            need(
+                spec["ext"] == {"lii.lcm": lii_library.CATALOG["fast"][5]}
+                and spec["kind"] == "text_to_image"
+                and spec["steps"] <= 8
+                and spec["guidance"] == 1
+                and spec["sampler"] == spec["scheduler"] == "lcm"
+                and lii_library.ready("fast"),
+                "LII_NO_EVIDENCE",
+                "Verify LCM before selecting fast drafts",
+            )
+            self.check_set(spec["modelSet"])
+            return self.queue(spec, [], "generate")
+        need(spec["guidance"] == 7, "LII_INPUT", "Unsupported guidance")
         return super()._generate(spec)
 
     def _edit(self, kind, a, extra=None):
@@ -477,7 +491,23 @@ def run_one(db, p, job, fence):
                 reference=url(pixels(source, dict(kind="fit", size=size))),
                 redraw=round(spec["strength"] * 100),
             )
-        data = read_png(lii.generate(req, root=folder, recipe=True)["art"])
+        if spec.get("ext", {}).get("lii.lcm"):
+            need(
+                lii_library.ready("fast")
+                and spec["ext"]["lii.lcm"] == lii_library.CATALOG["fast"][5],
+                "LII_NO_EVIDENCE",
+                "Adapter changed",
+            )
+            data = lii_library.fast(
+                folder,
+                req["prompt"],
+                req["seed"],
+                *size,
+                req["steps"],
+                lii.ROOT / "fast.safetensors"
+            )
+        else:
+            data = read_png(lii.generate(req, root=folder, recipe=True)["art"])
     else:
         need(
             spec.get("processor") == processor(),
@@ -512,6 +542,62 @@ def drain(p):
                     store.ticket(db, p, item[0], exc)
 
 
+def draft_preference(s, request=None):
+    """Learn a project preference only from approved, unreferenced local drafts."""
+    db = s.db
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS lii_draft_choices(project TEXT, digest TEXT, sampler TEXT, PRIMARY KEY(project,digest))"
+    )
+    if request is not None:
+        need(
+            s.role in ("artist", "librarian")
+            and request.get("mode") == "manual"
+            and request.get("confirmed") is True
+            and not request.get("dryRun"),
+            "LII_PERMISSION",
+            "Manual approval required",
+        )
+        pin = request["pin"]
+        s.visible(pin)
+        art = s.rec(pin, "artwork")
+        need(
+            art["origin"] == "local_generation" and not s.references_in([pin]),
+            "LII_PRIVATE",
+            "Choose an original local generation",
+        )
+        job = pin["id"].removeprefix("lii:artwork/").removesuffix("-0")
+        spec, operation = s.job_spec(job)
+        need(
+            operation == "generate"
+            and spec["kind"] == "text_to_image"
+            and spec["steps"] <= 8,
+            "LII_INPUT",
+            "Only 4–8 step text drafts qualify",
+        )
+        if request["operation"] == "library.prefer":
+            db.execute(
+                "INSERT OR IGNORE INTO lii_draft_choices VALUES(?,?,?)",
+                (s.p, art["blob"], spec["sampler"]),
+            )
+        else:
+            db.execute(
+                "DELETE FROM lii_draft_choices WHERE project=? AND digest=?",
+                (s.p, art["blob"]),
+            )
+    counts = dict(
+        db.execute(
+            "SELECT sampler,count(*) FROM lii_draft_choices WHERE project=? GROUP BY sampler",
+            (s.p,),
+        )
+    )
+    return dict(
+        approved=counts,
+        preferred=(
+            "euler_a" if counts.get("euler_a", 0) > counts.get("lcm", 0) else "lcm"
+        ),
+    )
+
+
 def recipe(s, b):
     prompt = b["prompt"]
     need(
@@ -542,6 +628,20 @@ def recipe(s, b):
         guidance=7,
         batch=1,
     )
+    if (
+        not b.get("reference")
+        and type(spec["steps"]) is int
+        and spec["steps"] <= 8
+        and b.get("autoModel", True)
+        and draft_preference(s)["preferred"] == "lcm"
+        and lii_library.ready("fast")
+    ):
+        spec.update(
+            ext={"lii.lcm": lii_library.CATALOG["fast"][5]},
+            guidance=1,
+            sampler="lcm",
+            scheduler="lcm",
+        )
     if b.get("reference"):
         spec.update(
             kind="image_to_image",
@@ -630,6 +730,38 @@ def dispatch(b):
     with closing(open_project(p)) as db:
         role = os.getenv("LIGHTEK_LII_ROLE", "artist")
         s = Studio(db, p, role)
+        if name == "library.sync":
+            need(
+                role in ("artist", "librarian")
+                and b.get("mode") == "manual"
+                and b.get("confirmed") is True
+                and not b.get("dryRun"),
+                "LII_PERMISSION",
+                "Confirm the local model download",
+            )
+            lii_library.launch(p)
+            return lii_library.status(p)
+        if name in ("library.prefer", "library.unprefer"):
+            return draft_preference(s, b)
+        if name == "library.status":
+            status = lii_library.status(p)
+            if not status["running"]:
+                try:
+                    pin = current(db, p)
+                    if pin:
+                        s.check_set(pin)
+                        status["states"].setdefault("sd15", "Registered")
+                except LIIError:
+                    status["states"]["sd15"] = "Check activation"
+            return dict(status, preference=draft_preference(s))
+        if name in ("library.clip", "library.learn", "library.forget", "library.grade"):
+            need(
+                role in ("artist", "librarian") and not b.get("dryRun"),
+                "LII_PERMISSION",
+                "Artist or librarian required",
+            )
+            with WORK:
+                return lii_library.media(s, b)
         if name == "gallery":
             if db.execute(
                 "SELECT 1 FROM lii_job WHERE tenant=? AND (state='queued' OR lease_expires<?)",

@@ -77,14 +77,14 @@ def material(style):
             links.new(bs.inputs['Normal'].links[0].from_socket,bump.inputs['Normal'])
         links.new(bump.outputs['Normal'],bs.inputs['Normal'])
     return m
-def mesh(id,verts,indices,style,uv=None):
+def mesh(id,verts,indices,style,uv=None,joined=False):
     data=bpy.data.meshes.new(id);data.from_pydata([xyz(v) for v in verts],[],[tuple(indices[i:i+3]) for i in range(0,len(indices),3)]);data.update()
     ob=bpy.data.objects.new(id,data);scene.collection.objects.link(ob);data.materials.append(material(style))
     for poly in data.polygons:poly.use_smooth=True
     if uv is not None:
         layer=data.uv_layers.new()
         for loop in data.loops:layer.data[loop.index].uv=uv[loop.vertex_index]
-    if style.get('subsurface'):
+    if style.get('subsurface') and not joined:
         smooth=ob.modifiers.new('Skin smoothing','SUBSURF');smooth.render_levels=1
     return ob
 def strand_material(style):
@@ -139,7 +139,7 @@ for part in p['parts']:
     id=part['id'];verts=frame_vertices(part,poses,0)
     if 'hairRender' in part and curve_api:
         objects[id],count,points=strand_object(part,verts);curves.add(id);curve_count+=count;curve_points+=points
-    else:objects[id]=mesh(id,verts,part['indices'],part['material'],renderer_uv(part))
+    else:objects[id]=mesh(id,verts,part['indices'],part['material'],renderer_uv(part),bool(part.get('joinedSurface')))
 if any('hairRender' in part for part in p['parts']):
     # Linear masters are denoised by the native OIDN finish pipeline. For
     # direct hosted strand previews use the executing local Cycles denoiser.
@@ -192,7 +192,44 @@ sc=shot.get('camera3d');c=s['filmCamera']
 if sc:
     az,el=map(math.radians,(sc['azimuth'],sc['elevation']));target=np.array([sc['targetX'],sc['targetY'],sc['targetZ']]);start=target+sc['distance']*np.array([math.sin(az)*math.cos(el),math.sin(el),math.cos(az)*math.cos(el)]);end=start+np.array([sc.get('travelX',0),sc.get('travelY',0),sc.get('travelZ',0)]);cam.dof.aperture_fstop=sc.get('aperture',5.6)
 else:target=np.array(c['target']);start=np.array(c['start']);end=np.array(c['end']);cam.dof.aperture_fstop=c['fstop']
-clock=time.monotonic();curve_pose_evidence=[]
+# Compute normals over canonical joined surfaces from the *posed* renderer
+# vertices. Independent per-part Catmull-Clark shrinks both sides of a seam;
+# disabling it and sharing the area-weighted normals preserves the LS weld
+# while leaving semantic objects editable in the canonical project.
+joined={}
+for part in p['parts']:
+    if part.get('joinedSurface'):
+        joined.setdefault(part['joinedSurface'],[]).append(part)
+def preserve_joined():
+    evidence=dict(parts=0,comparisons=0,maxGap=0.,independentSubdivision=0)
+    for group in joined.values():
+        points={};accum={};comp=[]
+        for part in group:
+            ob=objects[part['id']];data=ob.data;links=part['surfaceLinks']
+            assert len(links)==len(data.vertices),'Joined surface link count changed'
+            evidence['parts']+=1
+            evidence['independentSubdivision']+=sum(m.type=='SUBSURF' for m in ob.modifiers)
+            verts=np.empty(len(data.vertices)*3,np.float32);data.vertices.foreach_get('co',verts);verts=verts.reshape(-1,3).astype(np.float64)
+            tris=np.asarray(part['indices'],dtype=np.int64).reshape(-1,3)
+            a,b,c=verts[tris[:,0]],verts[tris[:,1]],verts[tris[:,2]]
+            cross=np.cross(b-a,c-a);norm=np.zeros_like(verts)
+            for col in range(3):np.add.at(norm,tris[:,col],cross)
+            for link,point,n in zip(links,verts,norm):
+                if link in points:
+                    evidence['comparisons']+=1
+                    evidence['maxGap']=max(evidence['maxGap'],float(np.linalg.norm(point-points[link])))
+                else:points[link]=point
+                accum[link]=accum.get(link,np.zeros(3))+n
+            comp.append((data,links))
+        normals={k:n/max(1e-20,float(np.linalg.norm(n))) for k,n in accum.items()}
+        for data,links in comp:
+            values=[tuple(normals[k]) for k in links]
+            data.normals_split_custom_set_from_vertices(values)
+    if evidence['independentSubdivision'] or evidence['maxGap']>2e-6:raise RuntimeError('Hosted Cycles joined surface opened: '+str(evidence))
+    # Every shared vertex is assigned the identical canonical normal vector.
+    # No independent normal calculation remains on either side of the seam.
+    return evidence
+clock=time.monotonic();curve_pose_evidence=[];joined_evidence=[]
 for frame in range(p['frames']):
     if frame in p.get('restored',[]):continue
     t=frame/max(1,p['frames']-1) if p['mode']=='clip' else .5;e=t*t*(3-2*t)
@@ -203,6 +240,8 @@ for frame in range(p['frames']):
         else:
             arr=np.column_stack((data[:,0],-data[:,2],data[:,1])).astype(np.float32).flatten()
             ob.data.vertices.foreach_set('co',arr);ob.data.update()
+    if joined:
+        joined_evidence.append(dict(frame=frame,**preserve_joined()))
     if curves and p.get('curvePoseEvidence'):
         digest=hashlib.sha256()
         for id in sorted(curves):
@@ -226,3 +265,6 @@ for frame in range(p['frames']):
 if curves and p.get('curvePoseEvidence'):
     hair_provider['actualCurvePoses']=curve_pose_evidence
     (out/'hair-provider.json').write_text(json.dumps(hair_provider))
+
+if joined_evidence:
+    (out/'joined-surface-provider.json').write_text(json.dumps(joined_evidence));print(json.dumps({'joinedSurfaces':joined_evidence}),flush=True)

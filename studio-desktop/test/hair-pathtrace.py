@@ -90,6 +90,11 @@ def run(source,out,angle=0,spp=8,width=1920,height=1080,frames=1,require_curves=
     if hair_provider['hairProvider']=='cycles-native-curves':
         assert hair_provider['curveCount']==sum(p['count'] for p in plans.values())
         assert len({p['positionsSHA256'] for p in hair_provider['actualCurvePoses']})==frames
+    joined=[p for p in parts if p.get('joinedSurface')]
+    if joined:
+        welds=json.loads((out/'joined-surface-provider.json').read_text())
+        assert len(welds)==frames and all(w['parts']==len(joined) and w['comparisons']>0 and w['maxGap']<2e-6 and w['independentSubdivision']==0 for w in welds)
+        hair_provider['joinedSurfaceEvidence']=welds
     receipt=dict(**hair_provider,provider='optional local hosted Cycles',scope='actual LS scene packet and hosted film worker only',width=width,height=height,spp=spp,angle=angle,frames=frames,frameSHA256=hashes,
                  fiberCount=sum(p['count'] for p in plans.values()),fiberTriangles=sum(p['triangles'] for p in plans.values()),sha256=hashlib.sha256(image.read_bytes()).hexdigest(),artistic='pending')
     (out/'receipt.json').write_text(json.dumps(receipt,indent=2));print(receipt,flush=True)

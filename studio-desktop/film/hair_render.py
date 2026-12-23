@@ -112,6 +112,10 @@ def frame_vertices(part,poses,frame):
 def render_packet(part,ident,style,uv,plan=None,bottom=0,top_left=False):
     # Shared by the film compiler and the low-level provider acceptance probe.
     packet={'id':ident,'indices':part['indices'],'uv':uv,'material':style}
+    if part.get('surfaceGroup') and part.get('surfaceLinks') is not None:
+        # Scope weld IDs to the actor; different actors reuse semantic names.
+        packet['joinedSurface']=ident.rsplit('-',1)[0]+'/'+part['surfaceGroup']
+        packet['surfaceLinks']=part['surfaceLinks']
     if top_left or plan:packet['uvOrigin']='top-left'
     if plan:
         dense=fiber_mesh(part['points'],plan)

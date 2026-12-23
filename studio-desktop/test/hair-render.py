@@ -117,6 +117,10 @@ def run(orbit,motion,out,geometry_only=False):
     packet['hairRender']['placements']=[m.tolist()]
     assert packet['uvOrigin']=='top-left' and np.allclose(np.asarray(renderer_uv(packet))[:,1],1-np.asarray(packet['uv'])[:,1])
     assert renderer_uv(dict(uv=[[.2,.3]],material={}))==[[.2,.3]]
+    head=next(p for p in obj['rig']['parts'] if p.get('surfaceGroup') and p['name']=='head')
+    joined=render_packet(head,'rig-0-head',{},head['uv'])
+    assert joined['joinedSurface']=='rig-0/'+head['surfaceGroup'] and joined['surfaceLinks']==head['surfaceLinks']
+    assert render_packet(head,'rig-1-head',{},head['uv'])['joinedSurface']!=joined['joinedSurface']
 
     payload=dict(scene=scene,assets={a['id']:a['id'] for a in scene['filmAssets']},parts=[packet],
                  frames=1,duration=bound['duration'],mode='still',shot=bound['shots'][0],width=1920,height=1080)

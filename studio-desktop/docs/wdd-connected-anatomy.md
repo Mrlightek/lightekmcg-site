@@ -53,3 +53,16 @@ ear details, hair occlusion, eye anatomy, wardrobe and lighting remain
 inferred. Hosted Cycles evidence is not standalone Cycles or Intel Big Sur
 verification. Never publish the private source, actor, or rendered likeness
 as a public CI fixture.
+
+## Hosted renderer boundary gate
+
+The original hosted Cycles skin mesh modifier subdivided each editable
+semantic section independently. That recreated visible cracks even where
+the LS posed weld coordinates agreed. The film packet now carries
+actor-scoped surface links. The hosted adapter keeps joined tessellation
+intact and calculates area-weighted normals across the posed canonical
+surface, assigning identical shared normals to both sections. Its receipt
+measures actual host vertex separation and rejects any independent skin
+subdivision on joined parts. This keeps editing partitions independent
+without allowing the renderer to reopen their borders. Standalone Cycles
+does not run that hosted modifier and remains a separate provider gate.

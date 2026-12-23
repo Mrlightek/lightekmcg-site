@@ -36,3 +36,16 @@ def export_maps(material, object_, out, ident):
                 path=out/(ident+'-tinted.png');write(oiio,path,np.clip(rgb*255+.5,0,255))
             results['image']=str(path.resolve());results['alpha']=alpha and spec.nchannels==4
     return results
+
+def physical_surface(material):
+    """One optical contract for both local Cycles providers. Surface maps
+    carry absolute roughness, not baked illumination or skin-tone defaults."""
+    profile=material.get('physicalSurface')
+    if profile=='ocular/1':
+        return {'physicalSurface':profile,'eye':{'cornea_ior':1.376,'wetness':.12,'specular_level':.20}}
+    if profile=='skin/1':
+        return {'physicalSurface':profile,'skin':{'spec_ior':1.42,'roughness':.53,'coat_weight':.06,
+                        'sss_weight':.095,'sss_scale':1.15,'sss_radius':[1,.43,.24],
+                        'pore_density':220,'pore_depth':.012,'micro_normal_strength':.075}}
+    if profile is not None:raise ValueError('Unknown physical surface profile.')
+    return {}

@@ -194,8 +194,9 @@ export function validateRig(r) {
   }
   for(const m of r.materials){
     if(!m||(m.weaveRepeat!==undefined&&(!numbers(m.weaveRepeat,2)||m.weaveRepeat.some(n=>n<=0||n>500)))||
-      (m.surfaceType!==undefined&&!['silver','linen','cotton','pinna','complexion','hair'].includes(m.surfaceType))||(m.traceUnlit!==undefined&&typeof m.traceUnlit!=="boolean")||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
+      (m.physicalSurface!==undefined&&!['skin/1','ocular/1'].includes(m.physicalSurface))||(m.surfaceType!==undefined&&!['silver','linen','cotton','pinna','complexion','hair'].includes(m.surfaceType))||(m.traceUnlit!==undefined&&typeof m.traceUnlit!=="boolean")||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
       ['baseMap','surfaceMap','normalMap'].some(key=>m[key]!==undefined&&!textureURL(m[key])))throw new Error('Invalid character material.');
+    if(m.physicalSurface&&(!m.baseMap||!m.surfaceMap||(m.physicalSurface==='skin/1'&&!m.normalMap)))throw new Error('Physical surface requires its embedded optical maps.');
   }
   if(!triangles||triangles>90_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||
       !Number.isFinite(r.fit.bottom)))throw new Error('Invalid character bounds.');

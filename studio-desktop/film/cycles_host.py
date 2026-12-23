@@ -53,9 +53,12 @@ def material(style):
         eye=style['eye']
         bs.inputs['IOR'].default_value=eye['cornea_ior']
         bs.inputs['Coat Weight' if bpy.app.version >= (4,0,0) else 'Clearcoat'].default_value=eye['wetness']*.34
+        if 'specular_level' in eye:bs.inputs['Specular IOR Level' if bpy.app.version >= (4,0,0) else 'Specular'].default_value=eye['specular_level']
     if style.get('skin'):
         skin=style['skin']
         bs.inputs['IOR'].default_value=skin['spec_ior']
+        if style.get('physicalSurface')=='skin/1':
+            bs.inputs['Coat Weight' if bpy.app.version >= (4,0,0) else 'Clearcoat'].default_value=skin['coat_weight']
         bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=skin['sss_weight']
         scale=.001*skin['sss_scale']
         if 'Subsurface Scale' in bs.inputs:
@@ -140,6 +143,23 @@ for part in p['parts']:
     if 'hairRender' in part and curve_api:
         objects[id],count,points=strand_object(part,verts);curves.add(id);curve_count+=count;curve_points+=points
     else:objects[id]=mesh(id,verts,part['indices'],part['material'],renderer_uv(part),bool(part.get('joinedSurface')))
+# Inspect the actual node connections installed by the executing provider,
+# not merely the requested style payload.
+optical_evidence=[]
+for part in p['parts']:
+    profile=part['material'].get('physicalSurface')
+    if profile not in ('skin/1','ocular/1'):continue
+    nodes=objects[part['id']].data.materials[0].node_tree.nodes
+    bs=next(n for n in nodes if n.type=='BSDF_PRINCIPLED')
+    record=dict(part=part['id'],profile=profile,ior=bs.inputs['IOR'].default_value,
+                colorLinked=bs.inputs['Base Color'].is_linked,roughnessLinked=bs.inputs['Roughness'].is_linked,
+                normalLinked=bs.inputs['Normal'].is_linked,coat=bs.inputs['Coat Weight' if bpy.app.version >= (4,0,0) else 'Clearcoat'].default_value,
+                specularLevel=bs.inputs['Specular IOR Level' if bpy.app.version >= (4,0,0) else 'Specular'].default_value,
+                scatter=bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value)
+    if not record['colorLinked'] or not record['roughnessLinked'] or (profile=='skin/1' and (not record['normalLinked'] or record['scatter']<=0)):
+        raise RuntimeError('Physical surface missing executing shader dependency: '+str(record))
+    optical_evidence.append(record)
+if optical_evidence:(out/'physical-surface-provider.json').write_text(json.dumps(optical_evidence,indent=2))
 if any('hairRender' in part for part in p['parts']):
     # Linear masters are denoised by the native OIDN finish pipeline. For
     # direct hosted strand previews use the executing local Cycles denoiser.

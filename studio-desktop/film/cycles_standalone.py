@@ -92,10 +92,11 @@ def write_scene(payload,poses,frame,path):
             params.update(ior=1.62,subsurface_weight=.22,subsurface_scale=.0008,coat_weight=.19,coat_roughness=.16)
         if m.get('skin'):
             skin=m['skin']
-            params.update(ior=skin['spec_ior'],roughness=skin['roughness'],coat_weight=skin['coat_weight'],subsurface_weight=skin['sss_weight'])
+            params.update(ior=skin['spec_ior'],roughness=skin['roughness'],coat_weight=skin['coat_weight'],subsurface_weight=skin['sss_weight'],subsurface_scale=.001*skin['sss_scale'],subsurface_radius=vals(skin['sss_radius']))
         if m.get('eye'):
             eye=m['eye']
             params.update(ior=eye['cornea_ior'],coat_weight=eye['wetness']*.34)
+            if 'specular_level' in eye:params['specular_ior_level']=eye['specular_level']
         if m.get('skinMaps'):params.update(subsurface_scale=.00032)
         node(a,'principled_bsdf',**params)
         if m.get('image') or m.get('texture'):

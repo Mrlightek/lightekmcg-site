@@ -98,6 +98,27 @@ if(reconstruction.facialAnatomy?.complexion){
  assert.ok(maxChromaDelta<.14&&maxNeckStep<14,'Inferred skin has foreign pigment or a hard neck stripe '+JSON.stringify({maxChromaDelta,maxNeckStep}));
  Object.assign(complexionEvidence,{samples,maxChromaDelta,maxNeckStep});
 }
+// Production optical acceptance: check actual mapped pixel channels, source
+// coverage, and semantic material independence after geometry assembly.
+const opticEvidence={};
+if(reconstruction.facialAnatomy?.opticalSurface?.schema==='wish-ocular-surface/1'){
+ const e=reconstruction.facialAnatomy.opticalSurface,iris=rig.parts.find(p=>p.name==='iris_R'),skin=rig.materials[rig.parts.find(p=>p.name==='head').material],eye=rig.materials[iris.material];
+ assert.equal(eye.physicalSurface,'ocular/1');assert.equal(skin.physicalSurface,'skin/1');
+ const original=skin.normalMap;delete skin.normalMap;assert.throws(()=>validateRig(rig),/requires its embedded optical maps/);skin.normalMap=original;
+ assert.notEqual(iris.material,rig.parts.find(p=>p.name==='head').material);
+ assert.ok(['eye_R','eye_L','iris_R','iris_L'].every(r=>rig.parts.find(p=>p.name===r).material===iris.material));
+ assert.ok(e.eyes.every(x=>x.measuredSamples>20&&x.mappedPixels>100));
+ for(const a of e.eyes)if(a.sourceHighlightSamples)assert.ok(a.mappedHighlightPixels>0);
+ const decoded=async url=>{const im=new Image();im.src=url;await im.decode();const g=createCanvas(im.width,im.height).getContext('2d');g.drawImage(im,0,0);return {w:im.width,h:im.height,p:g.getImageData(0,0,im.width,im.height).data};};
+ const sr=await decoded(skin.surfaceMap),nm=await decoded(skin.normalMap),er=await decoded(eye.surfaceMap),ep=await decoded(eye.baseMap);
+ assert.deepEqual([sr.w,sr.h],reconstruction.facialAnatomy.skinMicrostructure.atlas);
+ assert.deepEqual([ep.w,ep.h],e.atlas);
+ let lo=255,hi=0,nonflat=0,wet=0,matte=0;
+ for(let i=0;i<sr.p.length;i+=4){lo=Math.min(lo,sr.p[i+1]);hi=Math.max(hi,sr.p[i+1]);assert.equal(sr.p[i+2],0);if(Math.abs(nm.p[i]-128)>4||Math.abs(nm.p[i+1]-128)>4)nonflat++;}
+ for(let i=0;i<er.p.length;i+=4){if(er.p[i+1]<65)wet++;if(er.p[i+1]>140)matte++;}
+ assert.ok(lo<112&&hi>135&&nonflat>1000&&wet>100&&matte>1000);
+ Object.assign(opticEvidence,{roughnessByteRange:[lo,hi],nonflatNormals:nonflat,wetTexels:wet,matteTexels:matte,source:e.eyes});
+}
 const earEvidence={};
 for(const [role,e] of Object.entries(reconstruction.facialAnatomy?.earConstruction??{})){
  const p=rig.parts.find(p=>p.name===role),head=rig.parts.find(p=>p.name==='head'),i=rig.parts.indexOf(p),j=rig.nodes.findIndex(n=>n.name===role);
@@ -283,5 +304,5 @@ if(reconstruction.hairGroom){
  const hairMotion=structuredClone(performance);hairMotion.stage3d.objects[0].rig.clips.push(rig.clips.at(-1));hairMotion.stage3d.objects[0].clip=hairMotion.stage3d.objects[0].rig.clips.length-1;hairMotion.shots=[{...hairViews.shots[1],id:'groom-motion',name:'Groom inertia',start:0}];
  readProject(hairMotion);writeFileSync(output+'/hair-motion.ltkstudio',JSON.stringify(hairMotion));
 }
-writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,complexionEvidence,earEvidence,hairEvidence,surfaces:stats},null,2));
+writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,complexionEvidence,opticEvidence,earEvidence,hairEvidence,surfaces:stats},null,2));
 console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));

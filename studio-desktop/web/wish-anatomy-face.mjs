@@ -4,6 +4,7 @@
 // Hidden depth, dentition and the side/rear contour are inferred.
 import {chainProfile,normalField} from './wish-surface.mjs';
 import {connectedComplexion} from './wish-complexion.mjs';
+import {ocularSurface,skinMicrostructure} from './wish-face-optics.mjs';
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -307,10 +308,10 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
    // The exposed corneal/scleral lens curves forward under the lid rim.
    // Closing the lid reduces the exposed lens to a narrow slit.
    let previous=skinContour;
-   for(const t of [.70,.36]){
+   for(const t of [.78,.50,.25]){
     const r=innerContour.map(p=>{
      const u=mix(c[0],p.u,t),v=mix(c[1],p.v,t);
-     return add(u,v,baseDepth(u,v)+span*(.013+.025*(1-t*t)),skinUV(u,v),{eyeLens:side,seam:blinkSeam(side,u)});
+     return add(u,v,baseDepth(u,v)+span*(.013+.025*(Math.sqrt(1-.64*t*t)-.6)/.4),skinUV(u,v),{eyeLens:side,seam:blinkSeam(side,u)});
     });
     connect(previous,r,(i,j)=>guide.has(iris)&&inPoly(guide.get(iris),...src[r[i]])?iris:eye);previous=r;
    }
@@ -352,6 +353,8 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  const triangles=[...faces.values()].flat(),normals=normalField(pts,triangles),j=ids.get('head'),group='head+facial-anatomy+neck+trunk';
  const canonical=new Map([...seamCopies].map(([a,b])=>[b,a]));
  const {material,evidence:complexion}=await connectedComplexion(actor,profile,trunk,all.map(([r])=>r).filter(r=>r!=='head'),joinV);
+ const optics=await ocularSurface(actor,profile,guide),micro=skinMicrostructure(profile,guide);
+ Object.assign(material,{physicalSurface:'skin/1',roughness:1,normalMap:micro.normalMap,surfaceMap:micro.surfaceMap});
  function influence(i){
   const p=morphData[i],v=src[i][1];if(p.ear)return {joints:[j,ids.get(p.ear),j,j],weights:[1-p.earInfluence,p.earInfluence,0,0]};
   if(!p.body)return {joints:[j,j,j,j],weights:[1,0,0,0]};
@@ -365,7 +368,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  for(const [role,ind] of faces){
   const used=[...new Set(ind)],map=new Map(used.map((n,i)=>[n,i]));
   const morphs=morphNames.map(name=>({name,deltas:used.map(i=>delta(name,i).map(d=>round(d*(1-smooth((src[i][1]-neckStart)/Math.max(.0001,last-neckStart))))))})).filter(m=>m.deltas.some(d=>d.some(Boolean)));
-  result.push({part:{name:role,node:0,skin:0,surfaceGroup:group,surfaceLinks:used.map(i=>canonical.get(i)??i),points:used.map(i=>pts[i]),normals:used.map(i=>normals[i]),uv:used.map(i=>uv[i]),indices:ind.map(i=>map.get(i)),joints:used.map(i=>influence(i).joints),weights:used.map(i=>influence(i).weights),morphs},material:role==='mouth_interior'?dark:material});
+  result.push({part:{name:role,node:0,skin:0,surfaceGroup:group,surfaceLinks:used.map(i=>canonical.get(i)??i),points:used.map(i=>pts[i]),normals:used.map(i=>normals[i]),uv:used.map(i=>uv[i]),indices:ind.map(i=>map.get(i)),joints:used.map(i=>influence(i).joints),weights:used.map(i=>influence(i).weights),morphs},material:role==='mouth_interior'?dark:optics&&/^(eye_|iris_)/.test(role)?optics.material:material});
  }
  // A true closed oral assembly is independent of the facial shell.
  // Approximate enamel shapes remain behind the neutral slit, move with jaw.
@@ -388,7 +391,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   result.push(component('tongue',points,indices,{name:'Tongue',base:[.43,.10,.14,1],roughness:.47,metallic:0},j,[0,-span*.062,0]));
  }
  if(all.some(([role])=>!result.some(({part})=>part.name===role)))throw Error('Review the feature contours: every measured facial region requires editable geometry.');
- return {parts:result,earAnchors,consumed:[...all.map(([r])=>r),...earWindows.map(w=>w.role),...trunk.roles],metadata:{schema:'wish-face-anatomy/1',source:'measured facial contours',hidden:'inferred depth, oral anatomy and eye lens curvature',eyeConstruction:'welded lid and exposed lens, not full ocular globes',mouthConstruction:'welded lip rim and recessed cavity with independent dentition and tongue',neckConstruction:'continuous face-neck-trunk topology with anterolateral jaw transition and interpolated head-to-torso weights; inferred profile',earConstruction:earEvidence,complexion,controlNames:morphNames,artistic:'pending'}};
+ return {parts:result,earAnchors,consumed:[...all.map(([r])=>r),...earWindows.map(w=>w.role),...trunk.roles],metadata:{schema:'wish-face-anatomy/1',source:'measured facial contours',hidden:'inferred depth, oral anatomy and eye lens curvature',eyeConstruction:'welded lid and exposed lens, not full ocular globes',mouthConstruction:'welded lip rim and recessed cavity with independent dentition and tongue',neckConstruction:'continuous face-neck-trunk topology with anterolateral jaw transition and interpolated head-to-torso weights; inferred profile',earConstruction:earEvidence,complexion,opticalSurface:optics?.evidence??{status:'missing measured iris'},skinMicrostructure:micro.evidence,controlNames:morphNames,artistic:'pending'}};
 }
 function ellipsoid(points,indices,c,r,n,rows,power=1){
  const shape=v=>Math.sign(v)*Math.abs(v)**power;

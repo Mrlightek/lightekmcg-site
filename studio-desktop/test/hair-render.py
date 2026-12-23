@@ -131,6 +131,44 @@ def run(orbit,motion,out,geometry_only=False):
     assert len(mesh.attrib['verts'].split())==len(dense['indices'])
     shader=ET.parse(xml).getroot().find("./shader[@name='test-hair']/principled_bsdf")
     assert float(shader.attrib['anisotropic'])==mat['fiberAnisotropy'] and float(shader.attrib['ior'])==mat['fiberIOR']
+    # Execute the standalone scene compiler on the actual editable facial
+    # parts, not a synthetic shader description. Binary execution is a separate
+    # installation/verification gate.
+    if any(m.get('physicalSurface') for m in obj['rig']['materials']):
+        from film.character_materials import physical_surface
+        import base64
+        from PIL import Image
+        optical_parts=[];optical_poses={};profiles={}
+        for role in ('head','iris_R'):
+            pi=next(i for i,p in enumerate(obj['rig']['parts']) if p['name']==role)
+            part=obj['rig']['parts'][pi];material_=obj['rig']['materials'][part['material']]
+            style=dict(name=material_['name'],color=material_['base'][:3],roughness=material_['roughness'],metalness=material_['metallic'])
+            style.update(physical_surface(material_))
+            if not material_.get('physicalSurface'):continue
+            for key,target in (('baseMap','image'),('normalMap','normalImage'),('surfaceMap','roughImage')):
+                if key not in material_:continue
+                path=out/(role+'-'+key+'.png')
+                path.write_bytes(base64.b64decode(material_[key].split(',',1)[1],validate=True))
+                if key=='surfaceMap':
+                    with Image.open(path) as im:im.getchannel('G').save(path.with_name(role+'-rough.png'))
+                    path=path.with_name(role+'-rough.png')
+                style[target]=str(path)
+            optical_parts.append(render_packet(part,role,style,part['uv']))
+            optical_poses[role]=np.asarray([skin(obj,0)[pi]],dtype=np.float32)
+            profiles[role]=style['physicalSurface']
+        write_scene(dict(payload,parts=optical_parts),optical_poses,0,xml)
+        root=ET.parse(xml).getroot()
+        for role,profile in profiles.items():
+            graph=root.find("./shader[@name='"+role+"']")
+            bs=graph.find("./principled_bsdf")
+            assert graph.find("./connect[@to='surface roughness']") is not None
+            assert graph.find("./connect[@to='surface base_color']") is not None
+            if profile=='ocular/1':
+                assert abs(float(bs.get('ior'))-1.376)<1e-6 and abs(float(bs.get('specular_ior_level'))-.2)<1e-6
+            else:
+                assert abs(float(bs.get('subsurface_scale'))-.00115)<1e-7
+                assert graph.find("./connect[@to='surface normal']") is not None
+        data['physicalSurfaceXMLExport']=profiles
     data['cyclesXMLExport']='pass'
     data['archiveGuideVertices']=len(native);data['archiveExpandedVertices']=len(dense['vertices'])
     xml.unlink()

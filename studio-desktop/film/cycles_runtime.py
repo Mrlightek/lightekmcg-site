@@ -117,8 +117,9 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     continue
                 m=o['rig']['materials'][p.get('material',0)];mat={'name':m.get('name','Surface'),'color':m['base'][:3],'roughness':m['roughness'],'metalness':m['metallic']}
                 if 'skin' in m.get('name','').lower():mat['subsurface']=m.get('subsurface',.12)
-                from film.character_materials import export_maps
+                from film.character_materials import export_maps,physical_surface
                 mat.update(export_maps(m,o,out,f'rig-{oi}-{j}'))
+                mat.update(physical_surface(m))
                 if mat.get('image'):mat['color']=[1,1,1]
                 if standalone and m.get('photoPigment') is True and mat.get('image'):
                     mat.update(image=linear_pigment(mat['image'],out/f'rig-{oi}-{j}-pigment.exr'),linear=True,photoPigment=True)

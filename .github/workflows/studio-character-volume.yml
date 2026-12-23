@@ -7,6 +7,8 @@ on:
       - 'studio-desktop/web/wish-surface.mjs'
       - 'studio-desktop/web/wish-anatomy-face.mjs'
       - 'studio-desktop/web/wish-complexion.mjs'
+      - 'studio-desktop/web/wish-face-optics.mjs'
+      - 'studio-desktop/film/character_materials.py'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/wish-hair.mjs'
       - 'studio-desktop/web/hair-review.mjs'

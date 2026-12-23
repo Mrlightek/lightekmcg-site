@@ -78,6 +78,9 @@ def validate(doc):
             profile=o["characterDesign"];req(isinstance(profile,dict) and profile.get("version")==1 and num(profile.get("age"),0,1),"Invalid character design metadata.");design_profile({k:v for k,v in profile.items() if k not in ("version","age")})
         for m in mats:
             req(type(m.get("base")) is list and len(m["base"])==4 and all(num(x,0,1) for x in m["base"]) and num(m.get("roughness"),0,1) and num(m.get("metallic"),0,1),"Invalid character material.")
+            req("physicalSurface" not in m or m["physicalSurface"] in ("skin/1","ocular/1"),"Invalid physical surface profile.")
+            if m.get("physicalSurface"):
+                req(all(m.get(k) for k in ("baseMap","surfaceMap")+(("normalMap",) if m["physicalSurface"]=="skin/1" else ())),"Physical surface requires its embedded optical maps.")
             req(all(k not in m or valid_map(m[k]) for k in MAP_KEYS),"Invalid character material map.")
         for p in parts:
             req("material" not in p or idx(p["material"],len(mats)),"Invalid character material slot.")

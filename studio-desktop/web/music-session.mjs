@@ -1,6 +1,6 @@
 import {mixTracks} from './output-inputs.mjs';
 import {validateRhythm,rhythmEnd,rhythmEvents,copyRhythm,phraseBars} from './rhythm-pattern.mjs';
-import {getPatch,articulations,scheduleInstrument,liveRecordingVoice} from './acoustic-performance.mjs';
+import {getPatch,articulations,prepareInstrument,scheduleInstrument,liveRecordingVoice} from './acoustic-performance.mjs';
 import {validateMastering,connectMaster,applyMastering} from './music-mastering.mjs';
 import {defaultTrackFX,validateTrackProduction,validateArrangement,applyAutomation,createRoomBus,connectTrackEffects} from './music-production.mjs';
 // Native, offline stereo sessions. Project data owns source references, regions and mixer.
@@ -61,19 +61,24 @@ export function validateSession(s){
 }
 export function addRecording(s,source){
   let a=s.sources.find(x=>source.labelId&&x.labelId===source.labelId);
-  if(!a){a={...source,id:uid()};s.sources.push(a);}
-  const track=newTrack(a.title);track.clips.push(newClip(a));s.tracks.push(track);return validateSession(s);
+  const sources=a?s.sources:[...s.sources,a={...source,id:uid()}];
+  const track=newTrack(a.title);track.clips.push(newClip(a));const tracks=[...s.tracks,track];
+  validateSession({...s,sources,tracks});Object.assign(s,{sources,tracks});return s;
 }
 export function replaceClip(s,trackId,clipId,changes){
   const t=s.tracks.find(t=>t.id===trackId),c=t?.clips.find(c=>c.id===clipId);if(!c)fail('Select an audio region.');
-  Object.assign(c,changes);return validateSession(s);
+  const next={...c,...changes};
+  validateSession({...s,tracks:s.tracks.map(track=>track===t?{...t,clips:t.clips.map(clip=>clip===c?next:clip)}:track)});
+  Object.assign(c,changes);return s;
 }
 export function splitClip(s,trackId,clipId,at){
   const t=s.tracks.find(t=>t.id===trackId),c=t?.clips.find(c=>c.id===clipId);if(!c)fail('Select an audio region.');
   const src=c.in+(at-c.start)*c.rate;if(src<c.in+.01||src>c.out-.01)fail('Split inside the region.');
   const left=at-c.start,right=(c.out-src)/c.rate;
   const b={...c,id:uid(),start:at,in:src,fadeIn:0,fadeOut:Math.min(c.fadeOut,right)};
-  c.out=src;c.fadeIn=Math.min(c.fadeIn,left);c.fadeOut=0;t.clips.push(b);return validateSession(s);
+  const a={...c,out:src,fadeIn:Math.min(c.fadeIn,left),fadeOut:0};
+  validateSession({...s,tracks:s.tracks.map(track=>track===t?{...t,clips:[...t.clips.map(clip=>clip===c?a:clip),b]}:track)});
+  Object.assign(c,a);t.clips.push(b);return s;
 }
 const Cache=new Map();
 function decoder(){const C=window.AudioContext||window.webkitAudioContext;return new C({sampleRate:musicRate});}
@@ -82,7 +87,7 @@ function audioClock(){return clock||=(decoder());}
 const decodeBytes=bytes=>new Promise((ok,fail)=>audioClock().decodeAudioData(bytes,ok,fail));
 export async function sourceBytes(asset){
   if(asset.kind!=='embedded')fail('Unknown recording type.');
-  const r=await fetch(asset.data);return r.arrayBuffer();
+  const r=await fetch(asset.data);if(!r.ok)fail('The audio recording is unavailable.');return r.arrayBuffer();
 }
 export async function decodeMusicSource(asset){
   const key=asset.data;
@@ -111,8 +116,27 @@ export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}
   const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
   const tracks=mixTracks(s,onlyTrack);
   if(!Offline)fail("Offline audio rendering is unavailable on this device.");
-  const out=new Offline(2,Math.max(1,Math.round(renderSeconds*musicRate)),musicRate),master=out.createGain();master.gain.value=db(onlyTrack?0:s.masterDb);connectMaster(out,master,out.destination,onlyTrack?undefined:s.mastering);
+  // Resolve every audible source and instrument note before allocating the bounce.
   const sourceMap=new Map(s.sources.map(a=>[a.id,a]));
+  const settings={tempo:s.tempo??90,from,seconds:renderSeconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap};
+  const buffers=new Map(),prepared=new Map(),clipPlans=new Map();
+  const resolveClip=async c=>{
+    const asset=sourceMap.get(c.sourceId);
+    if(!buffers.has(c.sourceId))buffers.set(c.sourceId,decodeMusicSource(asset).catch(()=>{throw Error('Cannot decode recording '+asset.title+'.');}));
+    const audio=await buffers.get(c.sourceId);
+    if(c.out>audio.duration+2/audio.sampleRate||c.in>=audio.duration)
+      fail('Recording '+asset.title+' is shorter than the selected source range. Reimport or trim it.');
+    clipPlans.set(c.id,audio);
+  };
+  const rhythmTrack=(lane,notes)=>({performance:{patch:lane.patch,notes,...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null,sampleIn:lane.trimIn,sampleOut:lane.trimOut,sampleRate:lane.rate}:{})}});
+  for(const t of tracks){
+    await Promise.all(t.clips.filter(c=>c.start<from+renderSeconds&&c.start+(c.out-c.in)/c.rate>from).map(resolveClip));
+    if(t.rhythm){
+      const lanes=rhythmEvents(t.rhythm);
+      prepared.set(t.id,await Promise.all(lanes.map(async ({lane,notes})=>({lane,notes,notesPlan:await prepareInstrument(rhythmTrack(lane,notes),settings)}))));
+    }else prepared.set(t.id,await prepareInstrument(t,settings));
+  }
+  const out=new Offline(2,Math.max(1,Math.round(renderSeconds*musicRate)),musicRate),master=out.createGain();master.gain.value=db(onlyTrack?0:s.masterDb);connectMaster(out,master,out.destination,onlyTrack?undefined:s.mastering);
   const room=tracks.some(t=>t.fx?.reverb)?createRoomBus(out,master):null;
   function channel(t,destination,roomBus,level=1){
     const input=out.createGain(),gain=out.createGain();applyAutomation(gain.gain,t.automation?.gain,t.gainDb??0,s.tempo??90,from,renderSeconds,x=>db(x)*level);
@@ -123,22 +147,21 @@ export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}
   }
   for(const t of tracks){
     const input=channel(t,master,room);
-    const settings={tempo:s.tempo??90,from,seconds:renderSeconds,decodeBytes,decodeSource:decodeMusicSource,sources:sourceMap};
     if(t.rhythm){
       const p=t.rhythm.pattern,start=t.rhythm.startBeat,laneRoom=p.lanes.some(l=>l.mix?.fx?.reverb)?createRoomBus(out,input):null;
-      await Promise.all(rhythmEvents(t.rhythm).map(({lane,notes})=>{
+      await Promise.all(prepared.get(t.id).map(({lane,notes,notesPlan})=>{
         let mix={...lane.mix,pan:lane.pan,gainDb:lane.mix?.gainDb??0};
         if(mix.automation){
           const phrase=phraseBars(p)*4,stop=start+p.bars*4;
           mix.automation=Object.fromEntries(Object.entries(mix.automation).map(([key,points])=>{const values=new Map();for(let beat=start;beat<stop;beat+=phrase)for(const q of points)if(beat+q.beat<=stop)values.set(beat+q.beat,q.value);return [key,[...values].sort((a,b)=>a[0]-b[0]).map(([beat,value])=>({beat,value}))];}));
         }
         const dest=channel(mix,input,laneRoom,lane.level);
-        return scheduleInstrument(out,dest,{performance:{patch:lane.patch,notes,...(lane.patch==='custom'?{sourceId:lane.sourceId,root:null,sampleIn:lane.trimIn,sampleOut:lane.trimOut,sampleRate:lane.rate}:{})}},settings);
+        return scheduleInstrument(out,dest,rhythmTrack(lane,notes),{...settings,prepared:notesPlan});
       }));
-    }else await scheduleInstrument(out,input,t,settings);
+    }else await scheduleInstrument(out,input,t,{...settings,prepared:prepared.get(t.id)});
     for(const c of t.clips){
       const length=(c.out-c.in)/c.rate,end=c.start+length,first=Math.max(from,c.start),last=Math.min(from+renderSeconds,end);if(last<=first)continue;
-      const asset=sourceMap.get(c.sourceId),buffer=await decodeMusicSource(asset),src=out.createBufferSource(),envelope=out.createGain();
+      const buffer=clipPlans.get(c.id),src=out.createBufferSource(),envelope=out.createGain();
       const elapsed=first-c.start,at=first-from,finish=last-from;
       const env=t=>db(c.gainDb)*Math.min(1,c.fadeIn?t/c.fadeIn:1,c.fadeOut?(length-t)/c.fadeOut:1);
       src.buffer=buffer;src.playbackRate.value=c.rate;src.connect(envelope);envelope.connect(input);

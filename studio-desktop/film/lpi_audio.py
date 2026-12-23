@@ -1,9 +1,40 @@
 """Render local review stems from the active LMMI take and Studio beat lane."""
 
-import base64, io, wave
+import base64, wave
+from film.lpi_inputs import take_segments
 import numpy as np
 
 RATE = 48000
+
+
+def synthesize_dialogue(doc,frames):
+    """Produce one normalized, editable LMMI take for review and delivery."""
+    from dialogue.lmmi_portrait import render
+
+    b = doc.get("portraitBrief")
+    if not b or not b.get("text"):
+        raise ValueError("Add a portrait dialogue brief")
+    import lom_multimedia as lmmi
+
+    take = {}
+
+    def synthesize(cue):
+        data = render(cue, b)
+        take.update(data["mixed"])
+        return data["dry"]
+
+    scene = lmmi.apply(
+        dict(
+            format="lightek.studio", duration=frames / 24, shots=[dict(id="camera")]
+        ),
+        "LMMI.GlottalPhonationModel",
+        dict(b["voice"], text=b["text"], start=0.12),
+        "dialogue",
+        voice_source=synthesize,
+    )
+    if not take:
+        take = scene["lmmiTakes"]["dialogue"]
+    return take
 
 
 def stem(doc, ops, frames, folder):
@@ -11,31 +42,7 @@ def stem(doc, ops, frames, folder):
     mix = np.zeros((n, 2), np.float32)
     parts = []
     if "voice.synthesize" in ops:
-        from dialogue.lmmi_portrait import render
-
-        b = doc.get("portraitBrief")
-        if not b or not b.get("text"):
-            raise ValueError("Add a portrait dialogue brief")
-        import lom_multimedia as lmmi
-
-        take = {}
-
-        def synthesize(cue):
-            data = render(cue, b)
-            take.update(data["mixed"])
-            return data["dry"]
-
-        scene = lmmi.apply(
-            dict(
-                format="lightek.studio", duration=frames / 24, shots=[dict(id="camera")]
-            ),
-            "LMMI.GlottalPhonationModel",
-            dict(b["voice"], text=b["text"], start=0.12),
-            "dialogue",
-            voice_source=synthesize,
-        )
-        if not take:
-            take = scene["lmmiTakes"]["dialogue"]
+        take=synthesize_dialogue(doc,frames)
         pcm = base64.b64decode(take["pcm"], validate=True)
         lines = [(0.12, take["rate"], pcm)]
     elif {
@@ -45,33 +52,7 @@ def stem(doc, ops, frames, folder):
         "edit.caption",
         "episode.manage",
     } & ops:
-        lines = []
-        for line in doc.get("lines", []):
-            take = next(
-                (t for t in line.get("takes", []) if t["id"] == line.get("active")),
-                None,
-            )
-            if not take:
-                continue
-            data = take.get("audio", "")
-            if not data.startswith("data:audio/wav;base64,"):
-                raise ValueError("Choose an embedded WAV take")
-            with wave.open(
-                io.BytesIO(base64.b64decode(data.split(",")[1], validate=True))
-            ) as f:
-                if f.getnchannels() != 1 or f.getsampwidth() != 2:
-                    raise ValueError("Expected mono PCM16")
-                edit = line.get("edit", {})
-                first = round(edit.get("inFrame", 0) * f.getframerate() / 24)
-                count = (
-                    round(edit["length"] * f.getframerate() / 24)
-                    if "length" in edit
-                    else f.getnframes() - first
-                )
-                if not 0 <= first < first + count <= f.getnframes():
-                    raise ValueError("Invalid take trim")
-                f.setpos(first)
-                lines.append((line["start"], f.getframerate(), f.readframes(count)))
+        lines = take_segments(doc,frames)
     else:
         lines = []
     for start, rate, pcm in lines:

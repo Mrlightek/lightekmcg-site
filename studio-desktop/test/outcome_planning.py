@@ -54,7 +54,7 @@ def inventory():
     blocked(lambda: li.requirements(specs, "lmi.adEstimate", cap["parameters"]), "Circular")
     vector = lpi.REC["lpi.recipe.vector_illustration"]
     assert lpi.source_plan({}, vector)["blockers"]
-    assert not lpi.source_plan({"artistrySource":"drawing"}, vector)["blockers"]
+    assert not lpi.source_plan({"artistrySource":(ROOT/"examples/Granny-Artistry.ltkcharacter").read_text()}, vector)["blockers"]
 
 
 def film_targets():

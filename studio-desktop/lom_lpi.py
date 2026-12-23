@@ -250,14 +250,8 @@ def source_plan(doc, recipe):
         if not 0 < seconds <= 15:
             blockers.append("UHD review supports shots up to 15 seconds")
     else:
-        if delivery(recipe)["container"] not in ("png", "tiff") and not 1 <= seconds <= 60:
-            blockers.append("Choose a review shot between one and 60 seconds")
-        if "render.cycles_host" in operations and not scene.get("stageBinding"):
-            blockers.append("Bind a Cycles stage before rendering this recipe")
-        if {"paint.vector_raster", "rig.portrait_2_5d", "composite.multiplane"} & operations and not doc.get("artistrySource"):
-            blockers.append("Attach editable Artistry source for this recipe")
-        if "music.score" in operations and not doc.get("scoreNotes"):
-            blockers.append("Add notes to the Studio score lane")
+        from film.lpi_inputs import review_blockers
+        blockers.extend(review_blockers(doc,operations,delivery(recipe),recipe["media"]==["audio"]))
     return dict(outcomes=recipe["outputs"], inputs=recipe["requiredInputs"],
                 reverseOrder=list(reversed(order(edges))), bindings=bindings, blockers=blockers)
 
@@ -368,6 +362,21 @@ def run_recipe(ctx, recipe, master=False):
         return portrait(ctx)
     if "resource.admit" in ops and "render.cycles_host" in ops:
         return uhd(ctx)
+    from film.lpi_inputs import runtime_modules
+    from film.managed import acquire_runtime,CURRENT
+    modules=runtime_modules(ops,delivery(record),record["media"]==["audio"],master=master)
+    with acquire_runtime():
+        try:
+            python=film_jobs.command()[0]
+            if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+                raise ValueError("Install local FFmpeg and FFprobe before this recipe")
+            if "voice.synthesize" in ops and not (CURRENT/"bin/node").is_file() and not shutil.which("node"):
+                raise ValueError("Repair the local Node runtime before synthesizing dialogue")
+            subprocess.run([python,"-c","import sys,importlib; [importlib.import_module(m) for m in sys.argv[1:]]",*modules],
+                                 capture_output=True,text=True,timeout=45,check=True)
+        except (OSError,subprocess.SubprocessError) as exc:
+            detail=getattr(exc,"stderr",None) or str(exc)
+            raise ValueError("Install or repair the local film runtime before this recipe: "+(detail.strip().splitlines() or [type(exc).__name__])[-1]) from exc
     doc = ctx["doc"]
     seconds = doc.get("duration",0)
     p = plan(ctx, recipe)

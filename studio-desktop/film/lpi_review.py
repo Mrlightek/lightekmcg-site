@@ -9,14 +9,8 @@ import numpy as np
 import cv2
 from film.lpi_effects import Effects
 from film.lpi_audio import stem
-
-
-def digest(path):
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for block in iter(lambda: f.read(1048576), b""):
-            h.update(block)
-    return h.hexdigest()
+from film.lpi_inputs import build_board,review_blockers
+from film.lpi_media import digest,inspect_media
 
 
 def stamp(seconds):
@@ -57,50 +51,6 @@ def captions(doc, out):
     return (len(cues) - 2) // 3
 
 
-def inspect_media(path, frames, width, height, audio):
-    streams = json.loads(
-        subprocess.check_output(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-count_frames",
-                "-show_streams",
-                "-of",
-                "json",
-                str(path),
-            ],
-            timeout=180,
-        )
-    )["streams"]
-    tracks = {s["codec_type"]: s for s in streams}
-    if width:
-        v = tracks["video"]
-        if (v["width"], v["height"], int(v["nb_read_frames"])) != (
-            width,
-            height,
-            frames,
-        ):
-            raise ValueError("Unexpected picture format or frame count")
-        if frames > 1 and v["avg_frame_rate"] != "24/1":
-            raise ValueError("Wrong frame rate")
-    if audio and int(tracks["audio"]["sample_rate"]) != 48000:
-        raise ValueError("Expected 48 kHz mix")
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"],
-        check=True,
-        timeout=180,
-    )
-    return dict(
-        streams=list(tracks),
-        codecs={k: v["codec_name"] for k, v in tracks.items()},
-        pixelFormat=tracks.get("video", {}).get("pix_fmt"),
-        sha256=digest(path),
-        file=path.name,
-        bytes=path.stat().st_size,
-    )
-
-
 def plate(doc, w, h):
     from film_scene import decode_asset
 
@@ -135,36 +85,6 @@ def title(image, text, y, alpha=1):
         cv2.LINE_AA,
     )
     return cv2.addWeighted(tmp, alpha, image, 1 - alpha, 0)
-
-
-def build_board(doc, frames):
-    shots = sorted(
-        (s for s in doc.get("shots", []) if not s.get("timelineHidden")),
-        key=lambda s: s.get("start", 0),
-    )
-    if not shots or shots[0].get("start", 0) != 0:
-        raise ValueError("Start the first shot at zero")
-    board = []
-    for i, shot in enumerate(shots):
-        first = round(shot.get("start", 0) * 24)
-        end = round(shots[i + 1]["start"] * 24) if i + 1 < len(shots) else frames
-        edit = shot.get("edit", {})
-        if edit and edit["length"] != end - first:
-            raise ValueError("Resolve picture gaps or overlaps before review")
-        if not 0 <= first < end <= frames:
-            raise ValueError("Resolve overlapping shot boundaries")
-        board.append(
-            dict(
-                id=shot["id"],
-                name=shot["name"],
-                first=first,
-                end=end,
-                source=edit.get("inFrame", first),
-                camera=shot.get("camera3d"),
-                target=shot.get("target"),
-            )
-        )
-    return board
 
 
 def bind_reference(doc, record):
@@ -275,6 +195,8 @@ def execute(doc, out, task):
 
     ref = lpi.digest(doc)
     profile = lpi.delivery(recipe)
+    blockers=review_blockers(doc,ops,profile,recipe["media"]==["audio"])
+    if blockers:raise ValueError(" · ".join(blockers))
     master_mode = task.get("master", False)
     still = profile["container"] in ("png", "tiff")
     audio_only = recipe["media"] == ["audio"]

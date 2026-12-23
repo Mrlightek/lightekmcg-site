@@ -113,7 +113,19 @@ export function meshVertexNormals(mesh){
   const normalized=normals.map(unit);
   return triangles.flatMap(({ids})=>ids.flatMap(id=>normalized[id]));
 }
+const vector3=value=>Array.isArray(value)&&value.length===3&&value.every(Number.isFinite);
 export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mode = 'vertex', options = {}) {
+  if(!['point','connect','face','move','scale','scale-all','smooth','delete','extrude','subdivide','subdivide-all'].includes(operation))
+    throw new Error('Choose a supported mesh operation.');
+  if(!['vertex','edge','face'].includes(mode))throw new Error('Choose a vertex, edge or face selection mode.');
+  analyze(mesh);
+  if(['point','subdivide-all','scale-all'].includes(operation))selection=[];
+  const capacity=mode==='vertex'?mesh.points.length:mode==='edge'?meshEdges(mesh).length:mesh.faces.length;
+  if(!Array.isArray(selection)||selection.some(i=>!Number.isInteger(i)||i<0||i>=capacity))
+    throw new Error('Select existing '+mode+' elements before applying this operation.');
+  if(['point','move','scale','scale-all','extrude'].includes(operation)&&!vector3(values))
+    throw new Error('Enter three finite mesh coordinates or offset values.');
+
   if (operation === 'subdivide-all' || (operation === 'subdivide' && mode === 'face')) {
     const target = new Set(selection);
     const prepared = [], remapped = [];
@@ -140,7 +152,7 @@ export function meshEdit(mesh, operation, selection = [], values = [0, 0, 0], mo
     mode === 'face' ? selection.map(i => mesh.faces[i]) : selection.map(i => [i]);
   if (picks.some(part => !part)) throw new Error('Select mesh elements first.');
   const ids = [...new Set(picks.flat())];
-  const point = xyz => draft.points.push(xyz) - 1;
+  const point = xyz => draft.points.push([...xyz]) - 1;
   if (!ids.length && !['point', 'subdivide-all', 'scale-all'].includes(operation)) throw new Error('Select mesh elements first.');
   if (operation === 'point') point(values);
   if (operation === 'connect') {
@@ -302,6 +314,9 @@ function smooth(mesh, draft, weights) {
 }
 
 export function meshBrush(mesh, center, direction, radius, strength, mode, visible = () => true) {
+  if(!['raise','lower','smooth'].includes(mode)||!vector3(center)||!vector3(direction)||(mode!=='smooth'&&length(direction)<1e-8))
+    throw new Error('Choose a valid surface brush, center and direction.');
+  analyze(mesh);
   if (!Number.isFinite(radius) || radius <= 0 || !Number.isFinite(strength) || strength < 0 || strength > 1) {
     throw new Error('Use a positive brush radius and a strength from 0 to 1.');
   }

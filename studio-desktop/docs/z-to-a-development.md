@@ -32,3 +32,17 @@ From studio-desktop:
 This suite includes saved-project, recipe graph, asset metadata, dependency validation, independent layer motion, skeletal retargeting, dialogue and export preparation, reusable assembly resolution, native request preparation and actual FFmpeg delivery checks.
 
 The suite uses FFmpeg, Node.js and the configured film runtime (NumPy and Pillow for preview tests). The suite does not constitute a verification of the 14 native engines. Run the existing film provider exercises on each supported host and execute the applicable production recipes. A dependency graph or valid input does not establish the artistic quality or successful execution of every recipe. For an additional browser exercise, the existing runtime asset test accepts --browser in a full Studio installation.
+
+## Authoring and delivery contracts
+
+An editable facial performance needs its exact mouth, eye and head variant artwork on the target rig. Capture validates the source and independent pose keys, and installation validates the destination before committing. Geometry editing owns its coordinate inputs and only accepts real tool operations with valid selections. Its output is exercised through Studio's native mesh draw-packet producer.
+
+For music, the goal is the actual stereo master and isolated stems. Resolve the selected clips, decode the underlying recordings and selected instrument takes, and verify source ranges before creating the offline audio context. Invalid audio edits must preserve the previous editable session. The browser acceptance uses real Web Audio rendering, a sampled instrument, 24-bit WAV output and independently animated canvas pixels.
+
+LPI review planning now validates the actual review worker's required Artistry document, picture edit, plate, visible stage, rig/cloth, timed dialogue and selected audio sources. It checks generic review runtime imports before allocating a render job. Worker and launcher share the same preflight rules. Delivered audio must decode and match the expected scene clock at 48 kHz stereo. Human artistic approval, rights and publication remain explicit, separate gates.
+
+The default acceptance runner includes the existing mesh, rig, camera, character, creative composition, music, rhythm, motion effects and project regression suites. For actual media and 17 local non-Cycles/non-realtime review recipes:
+
+    python3 test/run_z_to_a.py --browser --recipes
+
+The browser exercise requires Playwright and a local Chromium installation (or `LTK_CHROMIUM`). The recipe exercise requires the configured film Python with NumPy, Pillow, OpenCV, Skia, OCIO, OTIO and OIIO, plus FFmpeg/FFprobe and Node.js. The recipe test builds a selected dialogue take using the existing LMMI producer, then verifies the actual artifacts and revision ownership. These are review-resolution outputs. They do not establish the full native-engine build, artistic quality, rights clearance, delivery-profile masters or acceptance on Intel macOS Big Sur. The Linux Actions workflow runs both the regular and extended acceptance paths.

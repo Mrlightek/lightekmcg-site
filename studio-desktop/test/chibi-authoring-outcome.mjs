@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import {validateChibiRig,setChibiKey,captureMotion,installMotion,chibiMatrices,chibiPoses} from '../web/chibi-rig.mjs';
+const art='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==';
+const base={art,x:0,y:0,w:16,h:16};
+const source={format:'chibirig',version:1,mode:'authored',canvas:{w:100,h:100},
+ bones:[{name:'root',parent:null,pivot:[50,50]},{name:'mouth',parent:'root',pivot:[50,55]}],
+ parts:[{name:'mouth',bone:'mouth',...base,depth:.5,z:0,variants:{smile:{...base}}}],clips:[],animations:{}};
+validateChibiRig(source);
+setChibiKey(source,'mouth','translate',1,[20,10]);
+setChibiKey(source,'mouth','shape',1,[1]);
+const original=JSON.stringify(source);
+assert.throws(()=>setChibiKey(source,'mouth','shape',2,[3]),/open|artwork|variant/i);
+assert.equal(JSON.stringify(source),original,'invalid key must not alter the rig');
+assert.throws(()=>setChibiKey(source,'missing','rotate',1,[90]),/bone/i);
+assert.equal(JSON.stringify(source),original);
+const motion=captureMotion(source,'smile',0,1,false);
+const target={...structuredClone(source),canvas:{w:200,h:200},manual:undefined};
+target.bones=target.bones.map(b=>({...b,pivot:b.pivot.map(x=>x*2)}));
+delete target.animations;
+const authored=installMotion(target,motion);
+authored.clips=[{name:'smile',start:0,duration:1.1}];
+assert.deepEqual(chibiPoses(authored,.5).get('mouth').translate,[20,10]);
+assert.equal(chibiPoses(authored,.75).get('mouth').shape,1);
+assert.deepEqual(chibiMatrices(authored,1).get('mouth').slice(4),[40,20]);
+const incomplete=structuredClone(target);
+delete incomplete.parts[0].variants;
+assert.throws(()=>installMotion(incomplete,motion),/artwork|variant|shape/i);
+const damaged=structuredClone(source);damaged.manual.mouth.shape=[[0,3],[1,3]];
+assert.throws(()=>captureMotion(damaged,'bad',0,1),/open|artwork|variant/i);
+assert.equal(JSON.stringify(source),original);
+console.log('Editable captured facial motion, target variant requirements and cross-canvas posing passed.');

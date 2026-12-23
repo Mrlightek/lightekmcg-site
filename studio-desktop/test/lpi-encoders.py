@@ -33,7 +33,7 @@ def check(out):
         subprocess.run(
             args
             + movie_args(p)
-            + ["-threads", "2", "-c:a", p["audioCodec"], str(path)],
+            + ["-threads", "2", "-ac", "2", "-c:a", p["audioCodec"], str(path)],
             check=True,
             timeout=120,
         )

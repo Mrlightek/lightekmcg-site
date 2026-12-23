@@ -36,18 +36,26 @@ async function decoded(s,decodeBytes){
   }
   return audioCache.get(key);
 }
-export async function scheduleInstrument(out,input,track,{tempo,from,seconds,decodeBytes,decodeSource,sources}){
-  const perf=track.performance;if(!perf)return;
+export async function prepareInstrument(track,{tempo,from,seconds,decodeBytes,decodeSource,sources}){
+  const perf=track.performance;if(!perf)return [];
   const clock=60/tempo,noteStart=n=>Math.max(0,n.beat*clock+(n.offsetMs??0)/1000),selected=perf.notes.map((note,index)=>({note,index})).filter(({note})=>noteStart(note)+note.length*clock>from&&noteStart(note)<from+seconds);
-  // Decode each selected source once before scheduling. Repeated notes use recorded round robins.
-  await Promise.all(selected.map(async({note,index})=>{
+  return Promise.all(selected.map(async({note,index})=>{
     const patch=perf.patch==='custom'?null:getPatch(note.articulation||perf.patch);
     const rec=patch?chooseRecording(patch,note.pitch,note.velocity,index):{root:perf.root};
     const audio=patch?await decoded(rec,decodeBytes):await decodeSource(sources.get(perf.sourceId));
     const ratio=(rec.root===null?1:2**((note.pitch-rec.root)/12))*(perf.sampleRate??1);
-    const sourceStart=patch?0:Math.max(0,perf.sampleIn??0),sourceEnd=patch?audio.duration:Math.min(audio.duration,perf.sampleOut??audio.duration);
-    const start=noteStart(note),noteDuration=note.length*clock,actual=Math.min(noteDuration,(sourceEnd-sourceStart)/ratio);
-    const first=Math.max(from,start),last=Math.min(from+seconds,start+actual);if(last<=first)return;
+    const sourceStart=patch?0:Math.max(0,perf.sampleIn??0),requestedEnd=patch?audio.duration:(perf.sampleOut??audio.duration);
+    if(!audio.length||!Number.isFinite(ratio)||ratio<=0||sourceStart>=audio.duration||requestedEnd>audio.duration+2/audio.sampleRate||requestedEnd<=sourceStart)
+      throw Error('Instrument recording cannot supply its selected sample range.');
+    const sourceEnd=Math.min(audio.duration,requestedEnd),start=noteStart(note),noteDuration=note.length*clock,actual=Math.min(noteDuration,(sourceEnd-sourceStart)/ratio);
+    const first=Math.max(from,start),last=Math.min(from+seconds,start+actual);
+    return {note,patch,audio,ratio,sourceStart,sourceEnd,start,actual,first,last};
+  }));
+}
+export async function scheduleInstrument(out,input,track,settings){
+  const {from}=settings,prepared=settings.prepared??await prepareInstrument(track,settings);
+  for(const {note,patch,audio,ratio,sourceStart,sourceEnd,start,actual,first,last} of prepared){
+    if(last<=first)continue;
     const elapsed=first-start,at=first-from,finish=last-from;
     const env=out.createGain(),src=out.createBufferSource(),velocity=Math.max(.02,note.velocity);
     // Preserve recorded dynamic differences; velocity scales them without individual peak normalization.
@@ -59,7 +67,7 @@ export async function scheduleInstrument(out,input,track,{tempo,from,seconds,dec
     for(const point of [attack,actual-release,actual])if(point>elapsed&&point<last-start)env.gain.linearRampToValueAtTime(value(point),start+point-from);
     env.gain.linearRampToValueAtTime(value(last-start),finish);
     const avail=Math.min((last-first)*ratio,sourceEnd-sourceStart-elapsed*ratio);if(avail>0)src.start(at,sourceStart+elapsed*ratio,avail);
-  }));
+  }
 }
 
 // A live recorded voice shares the very same patch selection and decoded buffers as the bounce.

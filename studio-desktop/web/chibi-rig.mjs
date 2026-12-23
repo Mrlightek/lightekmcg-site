@@ -3,7 +3,7 @@ import {mouthShapes} from './performance-library.mjs';
 import {validateHumanGraph} from './human-character-graph.mjs';
 // Studio implementation of the supplied ChibiRig 1.0 canvas transform contract.
 const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
-const name=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(v);
+const name=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
 const png=v=>typeof v==='string'&&v.length<16_000_000&&/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(v);
 const identity=[1,0,0,1,0,0];
 const neutral=()=>({rotate:0,translate:[0,0],scale:[1,1],shape:0,gaze:0,morph:0});
@@ -51,10 +51,20 @@ export function validateChibiRig(r){
     for(const [bone,v] of Object.entries(t)){
       if(!by.has(bone)||!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid animation bone.');
       for(const [k,keys] of Object.entries(v)){
-        const dims=k==='morph'&&bone==='head'&&r.parts.some(p=>p.bone==='head'&&p.variants?.lift)?1:k==='gaze'&&/^eye_[lr]$/.test(bone)&&r.parts.some(p=>p.bone===bone&&p.variants?.left)?1:k==='shape'&&bone==='mouth'&&r.parts.some(p=>p.bone==='mouth'&&p.variants)?1:k==='rotate'?1:k==='translate'||k==='scale'?2:0;
+        const dims=k==='morph'&&bone==='head'?1:k==='gaze'&&/^eye_[lr]$/.test(bone)?1:k==='shape'&&bone==='mouth'?1:k==='rotate'?1:k==='translate'||k==='scale'?2:0;
         if(!dims||!Array.isArray(keys)||keys.length>240||!keys.length||
           keys.some((row,i)=>!Array.isArray(row)||row.length!==dims+1||!finite(row[0],0,duration)||(i&&row[0]<=keys[i-1][0])||
             row.slice(1).some(n=>k==='morph'?!finite(n,-1,1):k==='gaze'?(!Number.isInteger(n)||n<0||n>3):k==='shape'?(!Number.isInteger(n)||n<0||n>=mouthShapes.length):!finite(n,k==='scale'?.02:-2000,k==='scale'?4:2000))))throw Error('Invalid animation keyframes.');
+        // A keyed expression must have the exact editable artwork its painter uses.
+        if(['shape','gaze','morph'].includes(k)){
+          const part=r.parts.find(p=>p.name===bone&&p.bone===bone);
+          if(!part)throw Error('Add the '+bone+' expression artwork layer.');
+          for(const [,value] of keys){
+            const variant=k==='shape'?mouthShapes[value]:k==='gaze'?['normal','left','right','down'][value]:value>0?'lift':'tension';
+            if(value!==0&&!Object.prototype.hasOwnProperty.call(part.variants??{},variant))
+              throw Error('Add '+variant+' artwork to '+bone+' before keying the expression.');
+          }
+        }
       }
     }
   }
@@ -172,12 +182,15 @@ export function drawChibi(c,r,images,w,h,t,options={}){
   c.restore();
 }
 export function setChibiKey(r,bone,kind,t,values){
-  const manual=r.manual??={};const tracks=manual[bone]??={};const keys=tracks[kind]??=[];
+  validateChibiRig(r);
+  if(!r.bones.some(b=>b.name===bone))throw Error('Select a bone before keying the pose.');
+  if(!['rotate','translate','scale','morph','gaze','shape'].includes(kind))throw Error('Choose an editable pose channel.');
+  const manual=JSON.parse(JSON.stringify(r.manual??{}));const tracks=manual[bone]??={};const keys=tracks[kind]??=[];
   const zero=kind==='rotate'||kind==='shape'||kind==='gaze'||kind==='morph'?[0]:kind==='translate'?[0,0]:[1,1];
   if(!keys.length&&t>0)keys.push([0,...zero]);
   const index=keys.findIndex(k=>Math.abs(k[0]-t)<.0001);
   if(index>=0)keys[index]=[t,...values];else keys.push([t,...values]);
-  keys.sort((a,b)=>a[0]-b[0]);validateChibiRig(r);
+  keys.sort((a,b)=>a[0]-b[0]);validateChibiRig({...r,manual});r.manual=manual;
 }
 
 // Import the supplied engine's portable rig directory, without executing it.
@@ -205,11 +218,12 @@ export async function importChibiDirectory(files,readData){
 
 // Versioned, editable motion components. They retain actual bone keyframes.
 export function motionFile(r,id){
- validateChibiRig(r);if(!Object.prototype.hasOwnProperty.call(r.animations,id))throw Error('Select an animation.');
+ validateChibiRig(r);if(!Object.prototype.hasOwnProperty.call(r.animations??{},id))throw Error('Select an animation.');
  return {format:'lightek.motion',version:1,name:id,referenceHeight:r.canvas.h,animation:JSON.parse(JSON.stringify(r.animations[id]))};
 }
 export function captureMotion(r,id,start,duration,loop=false){
- if(!name(id)||!finite(start,0,600)||!finite(duration,.01,120)||start+duration>600||!Object.keys(r.manual??{}).length)throw Error('Choose a valid motion name and a range of manual pose keys.');
+ validateChibiRig(r);
+ if(typeof loop!=='boolean'||!name(id)||!finite(start,0,600)||!finite(duration,.01,120)||start+duration>600||!Object.keys(r.manual??{}).length)throw Error('Choose a valid motion name and a range of manual pose keys.');
  const tracks={};
  for(const [bone,source] of Object.entries(r.manual))for(const [kind,keys] of Object.entries(source)){
   const fallback=kind==='rotate'||kind==='shape'||kind==='gaze'||kind==='morph'?[0]:kind==='scale'?[1,1]:[0,0];
@@ -217,15 +231,19 @@ export function captureMotion(r,id,start,duration,loop=false){
   const values=[[0,...sample(start)],...keys.filter(k=>k[0]>start&&k[0]<start+duration).map(k=>[k[0]-start,...k.slice(1)]),[duration,...sample(start+duration)]];
   (tracks[bone]??={})[kind]=values;
  }
- return {format:'lightek.motion',version:1,name:id,referenceHeight:r.canvas.h,animation:{duration,loop,tracks}};
+ const animation={duration,loop,tracks};
+ if(!Object.keys(tracks).length)throw Error('Key an editable pose before capturing motion.');
+ validateChibiRig({...r,animations:{...r.animations,[id]:animation}});
+ return {format:'lightek.motion',version:1,name:id,referenceHeight:r.canvas.h,animation};
 }
 export function installMotion(r,doc){
+ validateChibiRig(r);
  if(doc?.format!=='lightek.motion'||doc.version!==1||!name(doc.name)||['__proto__','constructor','prototype'].includes(doc.name)||!doc.animation)throw Error('Invalid motion component.');
- if(Object.prototype.hasOwnProperty.call(r.animations,doc.name))throw Error('This motion name already exists on the rig.');
+ if(Object.prototype.hasOwnProperty.call(r.animations??{},doc.name))throw Error('This motion name already exists on the rig.');
  const next=JSON.parse(JSON.stringify(r)),anim=JSON.parse(JSON.stringify(doc.animation));
  if(doc.referenceHeight!==undefined){if(!finite(doc.referenceHeight,64,1700))throw Error('Invalid motion reference height.');
    const factor=r.canvas.h/doc.referenceHeight;
    for(const tr of Object.values(anim.tracks??{}))if(tr.translate)tr.translate=tr.translate.map(([t,x,y])=>[t,x*factor,y*factor]);
  }
- next.animations[doc.name]=anim;return validateChibiRig(next);
+ (next.animations??={})[doc.name]=anim;return validateChibiRig(next);
 }

@@ -30,10 +30,10 @@ const chosen=await selectHairStudy(async profile=>{
   actual.push(profile);
  });
 });
-assert.deepEqual(actual,['sculpted','contour']);
+assert.deepEqual(actual,['layered','sculpted','contour']);
 const selection=chosen.reconstruction.hairProfileSelection;
-assert(selection.candidates.every(c=>c.review),'Both real profile reviews must succeed');
-assert.equal(selection.candidates[0].review.sourceHash,selection.candidates[1].review.sourceHash);
+assert(selection.candidates.every(c=>c.review),'All real profile reviews must succeed');
+assert.equal(new Set(selection.candidates.map(c=>c.review.sourceHash)).size,1);
 const scored=selection.candidates.map(c=>c.review.approximateFrontSilhouetteIoU);
 assert.equal(chosen.reconstruction.hairReview.approximateFrontSilhouetteIoU,Math.max(...scored));
 if(prior)assert(compareHairReviews(JSON.parse(readFileSync(prior)),chosen.reconstruction.hairReview).automaticReplacement,'Profile selection regressed against the prior measured study');

@@ -5,7 +5,7 @@ from copy import deepcopy
 import numpy as np
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from film.hair_render import stage_plans,posed_mesh,material,frame_vertices,render_packet,renderer_uv
+from film.hair_render import stage_plans,posed_mesh,material,frame_vertices,render_packet,renderer_uv,curve_geometry
 from film.rig_runtime import skin,placement,hair_driver
 from film.stage_preview import render
 import lom
@@ -20,7 +20,7 @@ def run(orbit,motion,out,geometry_only=False):
     assert data['guideTriangles']<=60000
     assert data['fiberTriangles']<=1200000
     max_error=0.;normal_error=0.;uv_error=0.;motion_delta=0.
-    first={}
+    first={};curve_first={};curve_max_motion=0.;curve_count=curve_points=0
     for time in [0,.9,2.3]:
         vertices=skin(obj,time);m=placement(obj,time)
         for s in (p for p in data['samples'] if p['time']==time):
@@ -40,10 +40,21 @@ def run(orbit,motion,out,geometry_only=False):
             assert len(vertices[i])<len(archived)
             assert mesh['indices'][-12:].tolist()==s['indices']
             assert np.isfinite(mesh['vertices']).all()
+            packet.update(uv=mesh['uv'].tolist(),uvOrigin='top-left',material={})
+            curve=curve_geometry(packet,mesh['vertices'])
+            assert np.all(curve['radius']>0)
+            assert np.allclose(curve['positions'],mesh['vertices'].reshape(-1,4,3).mean(axis=1),atol=1e-7)
+            assert np.allclose(curve['uv'][:,1],1-mesh['uv'].reshape(-1,4,2).mean(axis=1)[:,1],atol=1e-6)
+            if time==0:
+                curve_first[i]=curve['positions'];curve_count+=curve['count'];curve_points+=len(curve['positions'])
+            else:curve_max_motion=max(curve_max_motion,float(np.linalg.norm(curve['positions']-curve_first[i],axis=1).max()))
+
             if time==0:first[i]=local
             else:motion_delta=max(motion_delta,float(np.linalg.norm(local-first[i],axis=1).max()))
     assert max_error<2e-6 and uv_error<2e-6 and normal_error<2e-5,(max_error,uv_error,normal_error)
     assert motion_delta>.001,motion_delta
+    assert curve_max_motion>.001 and curve_count==data['fiberCount']
+    data.update(nativeCurveCount=curve_count,nativeCurvePoints=curve_points,curveMotionMetres=curve_max_motion)
     assert material(dict(roughness=.2,metalness=.6))['metalness']==0
     assert material(dict(roughness=.2))['roughness']==.34
     assert material(dict(roughness=.8))['roughness']==.8
@@ -77,6 +88,20 @@ def run(orbit,motion,out,geometry_only=False):
     assert pose_error<1e-7 and pose_min_margin>=-1e-10
     assert pose_count==data['posedBodyChecks']
     data.update(posedBodyParity=pose_error,nativePosedBodyMinMargin=pose_min_margin)
+    if docs[1]['reconstruction']['hairGroom'].get('geometryProfile')=='layered':
+        groom=docs[1]['reconstruction']['hairGroom']
+        custom=deepcopy(obj);custom['clip']=0
+        custom['rig']['clips']=[dict(name='Primary hair layer rotation',channels=[
+            dict(node=node,path='rotation',mode='LINEAR',times=[0,1],
+                 values=[[0,0,0,1],[0,0,float(np.sin(.13)),float(np.cos(.13))]])
+            for node in sorted({lock['rootJoint'] for lock in groom['locks']})])]
+        a,b=skin(custom,0),skin(custom,1)
+        indices={p['name']:i for i,p in enumerate(custom['rig']['parts'])}
+        root_gap=max(float(np.linalg.norm(a[indices[l['part']]][0]-b[indices[l['part']]][0])) for l in groom['locks'])
+        edit=max(float(np.linalg.norm(a[indices[l['part']]]-b[indices[l['part']]],axis=1).max()) for l in groom['locks'])
+        assert root_gap<1e-7 and edit>.001,(root_gap,edit)
+        data.update(nativePrimaryEditRootGapMetres=root_gap,nativePrimaryEditMotionMetres=edit)
+
 
     # Exercise the actual standalone XML emitter with a compact guide archive.
     from film_binding import bind_stage

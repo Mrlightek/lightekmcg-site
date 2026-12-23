@@ -131,3 +131,34 @@ def renderer_uv(part):
         repeat=part['material'].get('repeat',1)
         return [[u,repeat-v] for u,v in uv]
     return uv
+
+
+def curve_geometry(part, vertices):
+    """Recover exact posed fiber centerlines/radii from the shared LS sweep.
+
+    The mesh provider builds four vertices per fiber sample. Native curve
+    renderers can consume that same geometry as circular curve primitives,
+    rather than lighting the polygonal proxy. The canonical rig and dense
+    mesh packet are unchanged; only the provider representation differs.
+    """
+    plan = part["hairRender"]["plan"]
+    count, points = int(plan["count"]), int(plan["segments"]) + 1
+    v = np.asarray(vertices, dtype=np.float32)
+    if v.shape != (count * points * 4, 3) or not np.isfinite(v).all():
+        raise ValueError("Invalid posed fiber rings for curve renderer.")
+    rings = v.reshape(count, points, 4, 3)
+    centers = rings.mean(axis=2)
+    # Geometric mean of the two opposing radii supports the same
+    # placement transform (including nonuniform actor scale).
+    a = np.linalg.norm(rings[:, :, 0] - rings[:, :, 2], axis=-1) * .5
+    b = np.linalg.norm(rings[:, :, 1] - rings[:, :, 3], axis=-1) * .5
+    radius = np.sqrt(a * b)
+    if not np.isfinite(radius).all() or np.any(radius <= 0):
+        raise ValueError("Degenerate posed fiber radius.")
+    uv = np.asarray(renderer_uv(part), dtype=np.float32)
+    if uv.shape != (count * points * 4, 2) or not np.isfinite(uv).all():
+        raise ValueError("Invalid curve pigment coordinates.")
+    uv = uv.reshape(count, points, 4, 2).mean(axis=2)
+    uv = np.concatenate([uv, np.zeros((count, points, 1), dtype=np.float32)], axis=-1)
+    return dict(count=count, pointsPerCurve=points, positions=centers.reshape(-1, 3),
+                radius=radius.reshape(-1), uv=uv.reshape(-1, 3))

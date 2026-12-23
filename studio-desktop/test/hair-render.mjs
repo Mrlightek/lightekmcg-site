@@ -72,6 +72,49 @@ if(doc.reconstruction.hairGroom.sculptedCurls==='grouped-depth-relief/1'){
  }
  assert(sculpted.edgeFilaments>=12);
 }
+// The layered profile additionally promises physical root attachment and
+// independently editable upper/middle/long layers. Prove these from the
+// mesh, not from a metadata string or merely a secondary-motion control.
+const layered={rootCount:0,rootTriangleMaxGap:0,posedRootMaxGap:0,primaryEditDisplacement:0,layerCounts:{upper:0,middle:0,long:0},layerSpans:{}};
+if(doc.reconstruction.hairGroom.layeredLocks==='measured-area-quantiles/1'){
+ const scalp=obj.rig.parts.find(p=>p.name==='hair_scalp'),partsByName=new Map(obj.rig.parts.map((p,i)=>[p.name,{p,i}]));
+ const triangles=new Set();for(let i=0;i<scalp.indices.length;i+=3)triangles.add(scalp.indices.slice(i,i+3).join(','));
+ const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+ for(const lock of locks){
+  const {p}=partsByName.get(lock.part),anchor=lock.scalpAnchor;
+  assert(anchor&&anchor.joint===cfg.driver&&triangles.has(anchor.triangle.join(',')));
+  assert.deepEqual(p.points[0],anchor.point);
+  assert.equal(p.joints[0][3],cfg.driver);assert.equal(p.weights[0][3],1);
+  const [a,b,c]=anchor.triangle.map(i=>scalp.points[i]),v0=sub(b,a),v1=sub(c,a),v2=sub(p.points[0],a);
+  const d00=dot(v0,v0),d01=dot(v0,v1),d11=dot(v1,v1),d20=dot(v2,v0),d21=dot(v2,v1),den=d00*d11-d01*d01;
+  assert(den>0);const v=(d11*d20-d01*d21)/den,w=(d00*d21-d01*d20)/den;
+  assert(v>=-.001&&w>=-.001&&v+w<=1.001,'Root lies outside its physical scalp triangle');
+  const projected=a.map((x,i)=>x+v*v0[i]+w*v1[i]);
+  layered.rootTriangleMaxGap=Math.max(layered.rootTriangleMaxGap,Math.hypot(...sub(projected,p.points[0])));
+  layered.rootCount++;
+  if(lock.role!=='hair_back'){
+   const ys=lock.centerline.map(x=>x[1]),span=Math.max(...ys)-Math.min(...ys);
+   layered.layerCounts[lock.layer]++;(layered.layerSpans[lock.layer]??=[]).push(span);
+  }
+ }
+ assert(layered.rootCount===locks.length&&layered.rootTriangleMaxGap<2e-6);
+ if(fronts.length&&curls.length){
+  assert(layered.layerCounts.upper>=2&&layered.layerCounts.middle>=2&&layered.layerCounts.long>=2);
+  assert(Math.max(...layered.layerSpans.upper)<Math.min(...layered.layerSpans.long)-.04);
+  assert(Math.max(...layered.layerSpans.middle)<Math.min(...layered.layerSpans.long)-.015);
+ }
+ // Author a new primary hair-only rotation. The root must stay welded
+ // to the head while the independently editable free locks respond.
+ const custom=structuredClone(obj.rig),channels=[...new Set(locks.map(l=>l.rootJoint))].map(node=>({node,path:'rotation',mode:'LINEAR',times:[0,1],values:[[0,0,0,1],[0,0,Math.sin(.13),Math.cos(.13)]]}));
+ custom.clips=[{name:'Primary hair layer rotation',channels}];
+ const o={...obj,rig:custom,clip:0},first=poseRigForObject(o,0),last=poseRigForObject(o,1);
+ for(const lock of locks){
+  const {p,i}=partsByName.get(lock.part),j=p.indices.indexOf(0)*3;
+  layered.posedRootMaxGap=Math.max(layered.posedRootMaxGap,Math.hypot(...sub(first[i].positions.slice(j,j+3),last[i].positions.slice(j,j+3))));
+  layered.primaryEditDisplacement=Math.max(layered.primaryEditDisplacement,...first[i].positions.map((v,k)=>Math.abs(v-last[i].positions[k])));
+ }
+ assert(layered.posedRootMaxGap<1e-7&&layered.primaryEditDisplacement>.001,'Primary hair edit slid a scalp root or failed to deform the free lock');
+}
 let contactChecks=0,contactMinMargin=1,guardInterventions=0;
 const contactSamples=[];
 if(contacts.length){
@@ -111,4 +154,4 @@ if(cfg.profileJoints){
  assert.throws(()=>validateHairDynamics({...cfg,profileJoints:[-1]},obj.rig.nodes));
 }
 assert.equal(JSON.stringify(obj.rig),before);
-fs.writeFileSync(process.argv[3],JSON.stringify({plans,sculpted,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));
+fs.writeFileSync(process.argv[3],JSON.stringify({plans,sculpted,layered,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));

@@ -218,6 +218,16 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
     receipt['materials']=common.material_receipt(compiled,mx)
     receipt['denoiser']=denoiser
+    if any('hairRender' in part for part in payload['parts']):
+        if standalone:
+            receipt['hairProvider']={'hairProvider':'standalone-anisotropic-mesh'}
+        else:
+            info=json.loads((out/'hair-provider.json').read_text())
+            expected=sum(part['hairRender']['plan']['count'] for part in payload['parts'] if 'hairRender' in part)
+            req(info.get('hairProvider') in ('cycles-native-curves','anisotropic-mesh-fallback'),'Invalid hosted hair provider receipt.')
+            if info['hairProvider']=='cycles-native-curves':req(info.get('curveCount')==expected,'Hosted hair curve count mismatch.')
+            receipt['hairProvider']=info
+            if info.get('denoiser'):receipt['denoiser']=info['denoiser']
     if resume_from is not None:
         restored=payload['restored']
         receipt['restoredFrames']=sorted(int(k) for k in restored if k.isdecimal()) if isinstance(restored,dict) else restored

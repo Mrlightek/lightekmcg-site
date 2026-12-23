@@ -10,9 +10,9 @@ import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight} from '../web/r
 const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};
 globalThis.Image=Image;
-const [input,output]=process.argv.slice(2);
+const [input,output,hairProfile='sculpted']=process.argv.slice(2);
 const actor=JSON.parse(readFileSync(input)).character;
-const doc=await wishVolumeProject(actor,'wish-volume'),{reconstruction}=doc,rig=doc.stage3d.objects[0].rig;
+const doc=await wishVolumeProject(actor,'wish-volume',actor.name,{hairProfile}),{reconstruction}=doc,rig=doc.stage3d.objects[0].rig;
 assert.ok(actor.modelGuide.visible.every(role=>rig.parts.some(p=>p.name===role)), "Every measured region remains editable");
 if(reconstruction.facialAnatomy?.mouthConstruction)assert.ok(["mouth_interior","teeth_upper","teeth_lower","tongue"].every(role=>rig.parts.some(p=>p.name===role)));
 assert.equal(reconstruction.approval,'pending');

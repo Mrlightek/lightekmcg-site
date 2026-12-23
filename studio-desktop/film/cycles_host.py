@@ -1,12 +1,12 @@
 """Fixed local rendering worker for the optional Cycles host.
 Only job-generated geometry and validated scene JSON are consumed; no user scripts.
 """
-import bpy,json,math,sys,time,shutil
+import bpy,json,math,sys,time,shutil,hashlib
 import numpy as np
 from pathlib import Path
 from mathutils import Vector, Matrix
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from film.hair_render import frame_vertices,renderer_uv
+from film.hair_render import frame_vertices,renderer_uv,curve_geometry
 out=Path(sys.argv[sys.argv.index('--')+1]);p=json.loads((out/'cycles-scene.json').read_text());s=p['scene'];assets=p['assets'];poses=np.load(out/'cycles-poses.npz',allow_pickle=False)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
@@ -87,9 +87,74 @@ def mesh(id,verts,indices,style,uv=None):
     if style.get('subsurface'):
         smooth=ob.modifiers.new('Skin smoothing','SUBSURF');smooth.render_levels=1
     return ob
-objects={};parts={part['id']:part for part in p['parts']}
+def strand_material(style):
+    # Actual Cycles longitudinal/radial strand scattering. The UV attribute
+    # comes from the canonical posed strand packet, so root pigment remains
+    # attached to the same fiber through animation.
+    m=bpy.data.materials.new(style.get('name','Hair')+' / native fiber');m.use_nodes=True
+    n=m.node_tree.nodes;l=m.node_tree.links;n.clear()
+    hair=n.new('ShaderNodeBsdfHairPrincipled');hair.parametrization='COLOR'
+    if hasattr(hair,'model'):hair.model='CHIANG'
+    hair.inputs['Color'].default_value=(*style['color'],1)
+    hair.inputs['Roughness'].default_value=style['roughness']
+    hair.inputs['Radial Roughness'].default_value=max(.25,min(.55,style['roughness']*.92))
+    hair.inputs['IOR'].default_value=style['fiberIOR']
+    hair.inputs['Offset'].default_value=math.radians(2)
+    hair.inputs['Random Roughness'].default_value=.08
+    info=n.new('ShaderNodeHairInfo');l.new(info.outputs['Random'],hair.inputs['Random'])
+    if style.get('image') or style.get('texture'):
+        t=n.new('ShaderNodeTexImage');t.image=bpy.data.images.load(style.get('image') or assets[style['texture']],check_existing=True)
+        t.extension='EXTEND'
+        uv=n.new('ShaderNodeAttribute');uv.attribute_name='lsFiberUV'
+        l.new(uv.outputs['Vector'],t.inputs['Vector']);l.new(t.outputs['Color'],hair.inputs['Color'])
+    output=n.new('ShaderNodeOutputMaterial');l.new(hair.outputs['BSDF'],output.inputs['Surface'])
+    return m
+
+def curve_update(data,geometry):
+    pos=geometry['positions']
+    arr=np.column_stack((pos[:,0],-pos[:,2],pos[:,1])).astype(np.float32).ravel()
+    data.attributes['position'].data.foreach_set('vector',arr)
+    data.attributes['radius'].data.foreach_set('value',geometry['radius'])
+    data.update_tag()
+
+def strand_object(part,vertices):
+    geometry=curve_geometry(part,vertices)
+    data=bpy.data.hair_curves.new(part['id'])
+    data.add_curves([geometry['pointsPerCurve']]*geometry['count'])
+    if data.attributes.get('radius') is None:data.attributes.new('radius','FLOAT','POINT')
+    data.attributes.new('lsFiberUV','FLOAT_VECTOR','POINT').data.foreach_set('vector',geometry['uv'].ravel())
+    curve_update(data,geometry)
+    ob=bpy.data.objects.new(part['id'],data);scene.collection.objects.link(ob)
+    data.materials.append(strand_material(part['material']))
+    return ob,geometry['count'],len(geometry['positions'])
+
+objects={};parts={part['id']:part for part in p['parts']};curves=set();curve_count=curve_points=0
+# Modern hosted Cycles can render actual strand primitives. Older hosts
+# retain the tested anisotropic polygon renderer; disclose the fallback.
+curve_api=False
+if hasattr(bpy.data,'hair_curves'):
+    probe=bpy.data.hair_curves.new('LS curve capability probe')
+    curve_api=hasattr(probe,'add_curves');bpy.data.hair_curves.remove(probe)
 for part in p['parts']:
-    id=part['id'];objects[id]=mesh(id,frame_vertices(part,poses,0),part['indices'],part['material'],renderer_uv(part))
+    id=part['id'];verts=frame_vertices(part,poses,0)
+    if 'hairRender' in part and curve_api:
+        objects[id],count,points=strand_object(part,verts);curves.add(id);curve_count+=count;curve_points+=points
+    else:objects[id]=mesh(id,verts,part['indices'],part['material'],renderer_uv(part))
+if any('hairRender' in part for part in p['parts']):
+    # Linear masters are denoised by the native OIDN finish pipeline. For
+    # direct hosted strand previews use the executing local Cycles denoiser.
+    denoise_unavailable=None
+    if curves and not p.get('linearPass'):
+        try:
+            scene.cycles.denoiser='OPENIMAGEDENOISE'
+            scene.cycles.use_denoising=True
+        except (TypeError,ValueError):
+            # Some local Cycles builds omit OIDN entirely. Render the
+            # requested samples without claiming denoising occurred.
+            scene.cycles.use_denoising=False
+            denoise_unavailable='This hosted Cycles build has no OIDN.'
+    hair_provider=dict(denoiser='Cycles OIDN' if scene.cycles.use_denoising else None,denoiserUnavailable=denoise_unavailable,hairProvider='cycles-native-curves' if curves else 'anisotropic-mesh-fallback',curveCount=curve_count,curvePoints=curve_points,curveParts=len(curves))
+    (out/'hair-provider.json').write_text(json.dumps(hair_provider));print(json.dumps(hair_provider),flush=True)
 mats={m['id']:m for m in s['filmMaterials']}
 for o in s['filmObjects']:
     # Bake validated set transforms into the mesh vertices; do not depend on
@@ -127,14 +192,25 @@ sc=shot.get('camera3d');c=s['filmCamera']
 if sc:
     az,el=map(math.radians,(sc['azimuth'],sc['elevation']));target=np.array([sc['targetX'],sc['targetY'],sc['targetZ']]);start=target+sc['distance']*np.array([math.sin(az)*math.cos(el),math.sin(el),math.cos(az)*math.cos(el)]);end=start+np.array([sc.get('travelX',0),sc.get('travelY',0),sc.get('travelZ',0)]);cam.dof.aperture_fstop=sc.get('aperture',5.6)
 else:target=np.array(c['target']);start=np.array(c['start']);end=np.array(c['end']);cam.dof.aperture_fstop=c['fstop']
-clock=time.monotonic()
+clock=time.monotonic();curve_pose_evidence=[]
 for frame in range(p['frames']):
     if frame in p.get('restored',[]):continue
     t=frame/max(1,p['frames']-1) if p['mode']=='clip' else .5;e=t*t*(3-2*t)
     location=start+(end-start)*e;camera.location=xyz(location);camera.rotation_euler=(Vector(xyz(target))-camera.location).to_track_quat('-Z','Y').to_euler();cam.dof.focus_distance=(Vector(xyz(target))-camera.location).length
     for id,ob in objects.items():
-        data=frame_vertices(parts[id],poses,frame);arr=np.column_stack((data[:,0],-data[:,2],data[:,1])).astype(np.float32).flatten()
-        ob.data.vertices.foreach_set('co',arr);ob.data.update()
+        data=frame_vertices(parts[id],poses,frame)
+        if id in curves:curve_update(ob.data,curve_geometry(parts[id],data))
+        else:
+            arr=np.column_stack((data[:,0],-data[:,2],data[:,1])).astype(np.float32).flatten()
+            ob.data.vertices.foreach_set('co',arr);ob.data.update()
+    if curves and p.get('curvePoseEvidence'):
+        digest=hashlib.sha256()
+        for id in sorted(curves):
+            data=objects[id].data
+            coords=np.empty(len(data.points)*3,dtype=np.float32)
+            data.attributes['position'].data.foreach_get('vector',coords)
+            digest.update(coords.tobytes())
+        curve_pose_evidence.append({'frame':frame,'positionsSHA256':digest.hexdigest()})
     if p.get('linearPass'):
         scene.render.image_settings.file_format='OPEN_EXR'
         scene.render.filepath=str(out/('linear-%04d.exr'%frame))
@@ -146,3 +222,7 @@ for frame in range(p['frames']):
     if frame==p['frames']//2:
         shutil.copyfile(filepath,out/'preview.png');scene.render.image_settings.file_format='OPEN_EXR';bpy.data.images['Render Result'].save_render(str(out/'master.exr'),scene=scene);scene.render.image_settings.file_format='PNG'
     print(json.dumps({'frame':frame+1,'frames':p['frames'],'seconds':round(time.monotonic()-clock,2)}),flush=True)
+
+if curves and p.get('curvePoseEvidence'):
+    hair_provider['actualCurvePoses']=curve_pose_evidence
+    (out/'hair-provider.json').write_text(json.dumps(hair_provider))

@@ -74,6 +74,8 @@ jobs:
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
           node test/hair-profile.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-hair-profile"
+          node test/character-wish-volume.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-layered-volume" layered
+          python test/hair-render.py --orbit "$RUNNER_TEMP/character-layered-volume/hair-views.ltkstudio" --motion "$RUNNER_TEMP/character-layered-volume/hair-motion.ltkstudio" --output "$RUNNER_TEMP/character-layered-geometry" --geometry-only
           python test/hair-render.py --orbit "$RUNNER_TEMP/character-volume/hair-views.ltkstudio" --motion "$RUNNER_TEMP/character-volume/hair-motion.ltkstudio" --output "$RUNNER_TEMP/character-dense-hair"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -98,6 +100,8 @@ jobs:
             ${{ runner.temp }}/character-volume/production-hair-review/*.png
             ${{ runner.temp }}/character-hair-profile/receipt.json
             ${{ runner.temp }}/character-hair-profile/selected.ltkstudio
+            ${{ runner.temp }}/character-hair-profile/layered/*.png
+            ${{ runner.temp }}/character-layered-geometry/receipt.json
             ${{ runner.temp }}/character-hair-profile/sculpted/*.png
             ${{ runner.temp }}/character-hair-profile/contour/*.png
             ${{ runner.temp }}/character-dense-hair/receipt.json

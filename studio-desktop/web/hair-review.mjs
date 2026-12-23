@@ -86,13 +86,13 @@ export function compareHairReviews(previous,candidate){
  return {automaticReplacement:delta>=-1e-9,delta,reason:delta>=-1e-9?'Contour did not regress.':'Rendered contour regressed; prior study retained.'};
 }
 
-// Build both editable geometry profiles and compare actual rendered source
+// Build the editable geometry profiles and compare actual rendered source
 // evidence. Keep failures visible, never assign a fabricated score, and
-// prefer the sculpted profile on a true tie. The selected canonical
+// prefer the layered profile on a true tie. The selected canonical
 // document is the only one persisted; artwork and rig are not duplicated.
 export async function selectHairStudy(build,review){
  const candidates=[];let selected=null;
- for(const profile of ['sculpted','contour']){
+ for(const profile of ['layered','sculpted','contour']){
   let doc;
   try{doc=await build(profile);}
   catch(error){candidates.push({profile,error:String(error.message??error)});continue;}
@@ -114,7 +114,7 @@ export async function selectHairStudy(build,review){
    selected??=doc;
   }
  }
- if(!selected)throw Error('Both groom geometry profiles failed: '+candidates.map(c=>c.profile+': '+c.error).join('; '));
+ if(!selected)throw Error('All groom geometry profiles failed: '+candidates.map(c=>c.profile+': '+c.error).join('; '));
  selected.reconstruction.hairProfileSelection={selected:selected.reconstruction.hairGroom.geometryProfile,candidates};
  return selected;
 }

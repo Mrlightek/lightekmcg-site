@@ -106,7 +106,8 @@ async function measuredFrontEnvelope(actor,roles){
  const measured=rows.flatMap((q,i)=>q?[i]:[]);
  if(!measured.length)return null;
  const top=measured[0]/h,bottom=(measured.at(-1)+1)/h;
- return {top,bottom,at(v,fallback){
+ const masses=Array.from({length:h},(_,y)=>mask.subarray(y*w,(y+1)*w).reduce((n,v)=>n+v,0)),mass=masses.reduce((a,b)=>a+b,0);
+ return {top,bottom,quantile(q){let n=0;for(let y=0;y<h;y++){n+=masses[y];if(n>=q*mass)return (y+.5)/h;}return bottom;},at(v,fallback){
   const y=clamp(Math.round(v*h-.5),0,h-1),values=[];
   for(let d=-3;d<=3;d++){const q=rows[clamp(y+d,0,h-1)];if(q)values.push([q,4-Math.abs(d)]);}
   if(!values.length)return fallback;
@@ -128,9 +129,9 @@ function proxy(shapes,aspect){
 }
 // A closed fitted scalp with a measured crown and an asymmetric front
 // hairline. Its upper surface remains under the separate sculpted locks.
-function crownSurface(head,rear,aspect){
+function crownSurface(head,rear,aspect,fit=1){
  const [hl,ht,hr,hb]=head.box,box=rear?.box??head.box,top=Math.min(box[1]+(hb-ht)*.036,ht-.018),center=((hl+hr)*.5-.5)*aspect;
- const rx=Math.max((hr-hl)*aspect*.49,(box[2]-box[0])*aspect*.35),rz=Math.max(.035,(hr-hl)*aspect*.46),depth=(hb-top)*.54;
+ const rx=Math.max((hr-hl)*aspect*.49,(box[2]-box[0])*aspect*.35)*fit,rz=Math.max(.035,(hr-hl)*aspect*.46)*Math.sqrt(fit),depth=(hb-top)*.54;
  function limit(theta){
   const front=Math.max(0,Math.cos(theta)),back=Math.max(0,-Math.cos(theta));
   return .91+.50*(1-front)+.34*back+.12*Math.sin(theta)+.055*Math.sin(theta*5);
@@ -168,6 +169,36 @@ function scalp(cap,j){
  }
  return finish('hair_scalp',points,indices,uv,joints,weights);
 }
+// Exact closest point on the actual triangulated outer scalp. The anchor
+// is not a guessed world coordinate or a nearest-vertex approximation.
+function rootOnScalp(part,p){
+ let best=null,distance=Infinity;
+ const base=part.points.length-1;
+ function project(a,b,c){
+  const ab=sub(b,a),ac=sub(c,a),ap=sub(p,a),d1=dot(ab,ap),d2=dot(ac,ap);
+  if(d1<=0&&d2<=0)return a;
+  const bp=sub(p,b),d3=dot(ab,bp),d4=dot(ac,bp);
+  if(d3>=0&&d4<=d3)return b;
+  const vc=d1*d4-d3*d2;
+  if(vc<=0&&d1>=0&&d3<=0)return add(a,ab,d1/(d1-d3));
+  const cp=sub(p,c),d5=dot(ab,cp),d6=dot(ac,cp);
+  if(d6>=0&&d5<=d6)return c;
+  const vb=d5*d2-d1*d6;
+  if(vb<=0&&d2>=0&&d6<=0)return add(a,ac,d2/(d2-d6));
+  const va=d3*d6-d5*d4;
+  if(va<=0&&d4-d3>=0&&d5-d6>=0)return add(b,sub(c,b),(d4-d3)/(d4-d3+d5-d6));
+  const denom=va+vb+vc;
+  if(Math.abs(denom)<1e-15)return a;
+  return add(add(a,ab,vb/denom),ac,vc/denom);
+ }
+ for(let i=0;i<part.indices.length;i+=3){
+  const face=part.indices.slice(i,i+3);if(face.includes(base))continue;
+  const q=project(...face.map(j=>part.points[j])),d=dot(sub(q,p),sub(q,p));
+  if(d<distance){distance=d;best={p:q,triangle:face};}
+ }
+ if(!best)throw Error('No outer scalp anchor.');
+ return best;
+}
 // Low-pass the measured scanline envelope before sweeping. This suppresses
 // guide polygon corners and abrupt proxy-depth transitions without moving
 // the root or hem. All actual mesh rings sample the continuous centerline.
@@ -184,7 +215,7 @@ function smoothPath(samples){
 // A swept closed solid, with an elliptical cross-section and separate
 // longitudinal fiber tubes. Each lock has one editable mesh and two
 // articulated bend joints. Fiber UV.v follows the actual strand direction.
-function swept(name,samples,root,mid,tip,side,fibers=2,coreSides=8){
+function swept(name,samples,root,mid,tip,side,fibers=2,coreSides=8,pinJoint=root){
  const points=[],indices=[],uv=[],joints=[],weights=[],frames=samples.map((s,i)=>{
   const t=norm(sub(samples[Math.min(samples.length-1,i+1)].p,samples[Math.max(0,i-1)].p));
   const normal=norm(s.n??[0,0,side]),a=norm(cross(t,normal)),b=norm(cross(a,t));
@@ -193,7 +224,8 @@ function swept(name,samples,root,mid,tip,side,fibers=2,coreSides=8){
  function put(p,u,t){
   const i=points.length;points.push(p.map(round));uv.push([u,t]);
   const a=root===mid?0:smooth((t-.22)/.37),b=root===tip?0:smooth((t-.57)/.39);
-  joints.push([root,mid,tip,root]);weights.push([1-a,a*(1-b),a*b,0]);return i;
+  const pin=pinJoint===root?0:(1-a)*(1-smooth((t-.035)/.105));
+  joints.push([root,mid,tip,pinJoint]);weights.push([1-a-pin,a*(1-b),a*b,pin]);return i;
  }
  function tube(path,radii,sides,step=1){
   const count=path.length-1,start=put(path[0],.5,0),rings=[];
@@ -223,8 +255,8 @@ function swept(name,samples,root,mid,tip,side,fibers=2,coreSides=8){
  return finish(name,points,indices,uv,joints,weights);
 }
 export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,headPivot,profile='sculpted'){
- if(!['sculpted','contour'].includes(profile))throw Error('Unknown groom geometry profile.');
- const sculpted=profile==='sculpted';
+ if(!['layered','sculpted','contour'].includes(profile))throw Error('Unknown groom geometry profile.');
+ const layered=profile==='layered',sculpted=profile!=='contour';
  const roles=['hair_back','hair_front','hair_curl'].filter(r=>shapes.has(r)&&ids.has(r)&&!actor.layers[r].controlOnly);
  if(!roles.length)return null;
  const head=shapes.get('head'),rear=shapes.get('hair_back'),clearance=proxy(shapes,aspect),tones=await palette(actor,regions,shapes);
@@ -239,16 +271,31 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
   const p=chainProfile(g.filter(r=>shapes.has(r)),shapes,aspect);
   return Array.from({length:33},(_,i)=>{const v=mix(p.box[1]+.00001,p.box[3]-.00001,i/32),q=p.section(v);return [.5-v,(q.center-.5)*aspect,Math.max(.0001,q.rx*aspect),q.z,Math.max(.0001,q.rz)].map(round);});
  });
- const scalpj=ids.get('head'),cap=crownSurface(head,rear??shapes.get(roles[0]),aspect);parts.push({part:scalp(cap,scalpj),material:materials[0]});
+ const scalpj=ids.get('head'),cap=crownSurface(head,rear??shapes.get(roles[0]),aspect,layered?.95:1);
  // The crown is covered by overlapping curved locks radiating away from a
  // swept part rather than left as an exposed smooth helmet. Root pigment
  // and direction continue onto the long sections.
  const frontShape=shapes.get('hair_front')??shapes.get(roles[0]),sweep=section(frontShape,frontShape.box[1]+(frontShape.box[3]-frontShape.box[1])*.50).center<center?1:-1;
- const flow=await flowField(actor,'hair_front',regions.get('hair_front'));
+ const flow=await flowField(actor,'hair_front',regions.get('hair_front')),lowerFlow=layered?await flowField(actor,'hair_curl',regions.get('hair_curl')):null;
  const visibleEnvelope=await measuredFrontEnvelope(actor,roles.filter(r=>r!=='hair_back'));
  const nearPart=section(frontShape,frontShape.box[1]+(frontShape.box[3]-frontShape.box[1])*.095),
   measuredPart=(nearPart.center+sweep*nearPart.width*.18-.5)*aspect;
  const partTheta=sweep*clamp(Math.abs(Math.asin(clamp((measuredPart-cap.center)/cap.rx,-.8,.8))),.29,.62),partLine=[];
+ const upperEnvelope=layered?await measuredFrontEnvelope(actor,['hair_front']):null,
+  lowerEnvelope=layered?await measuredFrontEnvelope(actor,['hair_curl']):null;
+ const scalpPart=scalp(cap,scalpj);
+ if(layered){
+  // Orient root pigment across the measured side part, not concentric
+  // rings across the forehead. The cap remains a closed rigid surface.
+  scalpPart.uv=scalpPart.points.map(p=>{
+   const x=(p[0]-cap.center)/cap.rx,y=(p[1]-(.5-cap.top-cap.depth))/cap.depth,z=(p[2]+.004)/cap.rz;
+   const angle=Math.atan2(x,z),a=Math.acos(clamp(y,-1,1)),fromPart=Math.abs(Math.sin(angle-partTheta))*Math.sin(a);
+   return [clamp(.5+y*.46+.12*Math.sin(angle-partTheta)),clamp(fromPart*1.25)];
+  });
+  const rootTip=deep.map((v,k)=>mix(v,blonde[k],.36));
+  materials.push(fiberMaterial('Combed root bed',deep,rootTip,1));
+ }
+ parts.push({part:scalpPart,material:layered?materials.at(-1):materials[0]});
  // Parallel roots begin along the observed off-centre part. Curve across
  // the cap toward the temples, instead of radiating from a single pole.
  const crownCount=10;
@@ -257,15 +304,15 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
    q=(rank+.5)/total,thetaEnd=side*mix(.24,PI*.98,q),
    root=cap.direction(partTheta,mix(.82,.025,q)),end=cap.direction(thetaEnd,cap.limit(thetaEnd)*1.10),samples=[],steps=15;
   for(let j=0;j<=steps;j++){
-   const t=j/steps,dir=norm(root.map((v,i)=>mix(v,end[i],t))),bend=Math.sin(PI*t)*.13;
+   const t=j/steps,dir=norm(root.map((v,i)=>mix(v,end[i],t))),bend=Math.sin(PI*t)*(layered?.06:.13);
    dir[0]+=side*bend;dir[1]+=(sculpted?.095:.06)*Math.sin(PI*t);
-   const {p,n}=cap.fromDirection(dir,sculpted?.0014+.004*Math.sin(PI*t)+.00065*(rank%3):.0022+.002*Math.sin(PI*t)+.0008*(rank%3)),taper=sculpted?Math.max(.18,Math.min(1,Math.sqrt(smooth(t/.08)),Math.sqrt(smooth((1-t)/.11)))):Math.max(.11,Math.min(1,smooth(t/.09),smooth((1-t)/.12)));
-   const rx=(sculpted?.015+.015*Math.sin(PI*t)+.005*q:.012+.014*Math.sin(PI*t)+.005*q)*taper,rz=(sculpted?.002+.0023*Math.sin(PI*t):.0021+.0016*Math.sin(PI*t))*taper;
+   const {p,n}=cap.fromDirection(dir,layered?.0014+.0028*Math.sin(PI*t)+.0003*(rank%3):sculpted?.0014+.004*Math.sin(PI*t)+.00065*(rank%3):.0022+.002*Math.sin(PI*t)+.0008*(rank%3)),taper=layered?Math.max(.20,Math.min(1,Math.sqrt(smooth(t/.045)),Math.sqrt(smooth((1-t)/.065)))):sculpted?Math.max(.18,Math.min(1,Math.sqrt(smooth(t/.08)),Math.sqrt(smooth((1-t)/.11)))):Math.max(.11,Math.min(1,smooth(t/.09),smooth((1-t)/.12)));
+   const rx=(layered?.015+.012*Math.sin(PI*t)+.003*q:sculpted?.015+.015*Math.sin(PI*t)+.005*q:.012+.014*Math.sin(PI*t)+.005*q)*taper,rz=(layered?.002+.0012*Math.sin(PI*t):sculpted?.002+.0023*Math.sin(PI*t):.0021+.0016*Math.sin(PI*t))*taper;
    samples.push({p,n,rx,rz});
   }
   if(k<6)partLine.push(samples[0].p.map(round));
   const name='hair_crown_'+String(k+1).padStart(2,'0'),part=swept(name,samples,scalpj,scalpj,scalpj,1,2,10);
-  parts.push({part,material:materials[k<6?6:k%2?1:6]});
+  parts.push({part,material:materials[layered?(k<6?6:1):k<6?6:k%2?1:6]});
  }
  // Short temple sweep bridges the measured side part to the opposite
  // temple, following the scalp rather than projecting over the eye.
@@ -278,7 +325,7 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
    const fade=sculpted?Math.max(.18,Math.min(1,Math.sqrt(smooth(t/.1)),Math.sqrt(smooth((1-t)/.11)))):Math.max(.12,Math.min(1,smooth(t/.15),smooth((1-t)/.14)));
    samples.push({p,n,rx:(sculpted?.010+.006*Math.sin(PI*t):.009+.007*Math.sin(PI*t))*fade,rz:(sculpted?.0023:.0036)*fade});
   }
-  parts.push({part:swept('hair_temple_sweep_'+k,samples,scalpj,scalpj,scalpj,1,1),material:materials[k===0?6:1]});
+  parts.push({part:swept('hair_temple_sweep_'+k,samples,scalpj,scalpj,scalpj,1,1),material:layered?materials.at(-1):materials[k===0?6:1]});
  }
  // Individually tapered short growth along the irregular frontal hairline.
  // They are separate, editable closed geometry, rigidly pinned to the scalp.
@@ -302,6 +349,13 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
   const frontLaneCount=roles.includes('hair_front')&&roles.includes('hair_curl')?14:count;
   // Interleave the four curl-control lanes through the ten original lanes.
   const curlLanes=[2,5,8,11],mainLanes=Array.from({length:14},(_,i)=>i).filter(i=>!curlLanes.includes(i));
+  const lengths=Array.from({length:frontLaneCount},(_,i)=>{
+   const fallback=b-Math.min(span*.023,.009)*((i*3)%11)/10;
+   if(!layered||isRear||!upperEnvelope||!lowerEnvelope||frontLaneCount!==14)return fallback;
+   if([1,4,7,10].includes(i))return clamp(upperEnvelope.quantile([.88,.92,.94,.96][[1,4,7,10].indexOf(i)]),t+span*.30,b-span*.15);
+   if([2,5].includes(i))return clamp(lowerEnvelope.quantile(i===2?.70:.82),t+span*.52,b-span*.065);
+   return fallback;
+  });
   const scan=v=>{
    if(isRear)return section(s,v);
    const core=section(main,clamp(v,main.box[1]+.00001,main.box[3]-.00001));
@@ -318,12 +372,12 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
   for(let k=0;k<count;k++){
    const lane=isRear||frontLaneCount===count?k:(curl?curlLanes[k]:mainLanes[k]),frac=(lane+.5)/(isRear?count:frontLaneCount),phase=lane*(isRear?.36:.075),samples=[];let drift=0;
    for(let j=0;j<=steps;j++){
-    const u=j/steps,start=t+Math.min(span*.025,.005)*(lane%4)/3,end=b-Math.min(span*(isRear?.12:.023),isRear?.039:.009)*((lane*3)%11)/10;
+    const u=j/steps,start=t+Math.min(span*.025,.005)*(lane%4)/3,end=layered&&!isRear?lengths[lane]:b-Math.min(span*(isRear?.12:.023),isRear?.039:.009)*((lane*3)%11)/10;
     // The lower swept lock ends coil back into the silhouette instead of
     // terminating in a row of straight pointed ribbons.
-    const curlEnd=sculpted&&!isRear&&lane%3!==0,hook=curlEnd?smooth((u-.87)/.13):0,
-      travel=curlEnd?mix(u,Math.min(1,u/.91),smooth((u-.7)/.17)):u;
-    const v=mix(start,end,travel)-hook*Math.min(.019,span*.034)*(lane%3===1?.78:1),q=isRear?section(s,v):envelopeAt(v),width=q.width*aspect;
+    const curlEnd=sculpted&&!isRear&&(layered?([1,4,7,10,2,5,8,11].includes(lane)):lane%3!==0),hook=curlEnd?smooth((u-.87)/.13):0,
+      travel=curlEnd?(layered?(u<=.82?u/.82*.91:.91+.09*Math.sin(PI/2*clamp((u-.82)/.09))):mix(u,Math.min(1,u/.91),smooth((u-.7)/.17))):u;
+    const v=mix(start,end,travel)-hook*Math.min(layered?.035:.019,span*(layered?.066:.034))*(lane%3===1?.78:1),q=isRear?section(s,v):envelopeAt(v),width=q.width*aspect;
     let x,z,rx,rz,n=[0,0,side];
     const taper=isRear?Math.max(.12,Math.min(1,smooth(u/.09),smooth((1-u)/.22))):Math.max(.18,Math.min(1,Math.sqrt(smooth(u/.065)),Math.sqrt(smooth((1-u)/.065))));
     if(isRear){
@@ -338,44 +392,56 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
      rx=Math.max(.0014,radial*PI/count*.77)*taper;rz=rx*.72;
      n=norm([Math.sin(theta)*.73,0,Math.cos(theta)]);
     }else{
-     const baseX=q.center+(frac-.5)*q.width,field=flow(baseX,v);
+     const active=layered?lengths.map((length,i)=>{
+      const hero=[1,4,7,10,2,5,8,11].includes(i),base=hero?1.38:.88;
+      return base*(.015+.985*smooth((length-v+span*.045)/(span*.12)));
+     }):null;
+     const total=active?.reduce((a,b)=>a+b,0)??1;
+     const slotLeft=active?active.slice(0,lane).reduce((a,b)=>a+b,0)/total:Math.max(0,frac-.5/frontLaneCount);
+     const slotRight=active?slotLeft+active[lane]/total:Math.min(1,frac+.5/frontLaneCount);
+     const slot=(slotLeft+slotRight)/2;
+     const baseX=q.center+(slot-.5)*q.width,field=layered&&lowerEnvelope?mix(flow(baseX,v),lowerFlow(baseX,v),smooth((v-lowerEnvelope.top)/(span*.12))):flow(baseX,v);
      drift=clamp(drift*.82+field*.006,-.025,.025);
      // Coherent broad S-curls: stronger in the middle, tapered at the
      // scalp and ends; phase variation leaves individual sweeping lanes.
-     const wphase=sculpted?u*TAU*2.65-.55:u*TAU*1.7+phase-.4;
+     const waveU=layered?clamp((v-t)/span):u;
+     const wphase=sculpted?waveU*TAU*2.65-.55:u*TAU*1.7+phase-.4;
      // Four coherent sculptural groups. Each centerline remains individually
      // editable; the group induces wide, phase-offset reversal of curvature.
      const groups=Math.max(1,Math.round(frontLaneCount/3.5)),g=frac*groups,
        group=Math.min(groups-1,Math.floor(g)),local=g-group,
-       ridge=Math.sin(PI*local),curlPhase=u*TAU*2.65+group*.86-.7;
+       ridge=Math.sin(PI*local),curlPhase=waveU*TAU*2.65+group*.86-.7;
      const envelope=smooth(u/.16)*smooth((1-u)/.09);
      // Keep the outer envelope fixed: bend the interior lane coordinate
      // monotonically, so a broad S-curve cannot shift the whole hairstyle.
      const warp=f=>f+(sculpted?Math.sin(TAU*f)*.078*Math.sin(wphase)+Math.sin(PI*f)*.12*Math.sin(wphase+.7)+.018*Math.sin(TAU*f*2)*Math.sin(wphase+f*4):Math.sin(TAU*f)*.09*Math.sin(wphase)+Math.sin(PI*f)*.095*Math.sin(wphase+.7))*envelope;
-     const margin=sculpted?.042:.04;
+     const margin=layered?.057:sculpted?.042:.04;
      // Stagger the prominent lock crests laterally across their backing
      // fibers. Curved groups can overlap in 3-D, but never leave the
      // measured outer contour.
      const hero=Math.pow(ridge,3);
      const weave=sculpted?(.16*Math.sin(curlPhase+.45)*hero*envelope+.09*hook*Math.sin(group*2.1+.65))*Math.sin(PI*frac):0;
-     const f=clamp(warp(frac)+weave+drift/Math.max(q.width,.04)*.06,margin,1-margin);
-     const left=warp(Math.max(0,frac-.5/frontLaneCount)),right=warp(Math.min(1,frac+.5/frontLaneCount));
+     const broad=layered&&[1,4,7,10,2,5,8,11].includes(lane);
+     const turn=layered?(.11*Math.sin(TAU*(2.4*waveU)+group*.95-.85)*smooth(u/.18)*smooth((1-u)/.15)+.20*hook*(.5-slot)*2)*Math.sin(PI*slot):0;
+     const f=clamp(warp(layered?slot:frac)+(layered?turn:weave)+drift/Math.max(q.width,.04)*.06,margin,1-margin);
+     const left=warp(slotLeft),right=warp(slotRight);
      const projectedWidth=width*(right-left);
      x=(q.center-.5)*aspect+(f-.5)*width;
      // Perspective-safe fit: a near-camera swept lock occupies more screen
      // space than the source facial surface. Contract the offset gently
      // toward the head axis, fading the compensation along the distal curl.
-     const correction=sculpted?.10*smooth(u/.10)*smooth((1-u)/.29)+.035*smooth((u-.6)/.35):.085*smooth(u/.10)*smooth((1-u)/.33);
+     const correction=layered?.15*smooth(u/.10)*smooth((1-u)/.25)+.055*smooth((u-.6)/.35):sculpted?.10*smooth(u/.10)*smooth((1-u)/.29)+.035*smooth((u-.6)/.35):.085*smooth(u/.10)*smooth((1-u)/.33);
      x=mix(x,(center-.5)*aspect,correction);
      // Overlapping rounded cross-sections keep the observed curl volume
      // through the lower hem. The silhouette itself narrows the ends.
-     rx=Math.max(.0011,projectedWidth*(sculpted?.79+.55*Math.pow(ridge,3):.92))*taper*(1-.18*correction);
+     rx=Math.max(.0011,projectedWidth*(layered?(broad?1.22:.99):sculpted?.79+.55*Math.pow(ridge,3):.92))*taper*(1-.18*correction);
+     if(layered)rx=Math.min(rx,Math.max(.0011,width*(Math.min(f,1-f)+.035)));
      // Curl groups alternately lift and nest away from the camera. The
      // spacing follows the same measured contour rather than a flat ribbon.
      const legacyPhase=u*TAU*2.35+Math.floor(lane/3)*.94-.35;
-     rz=Math.max(.0008,rx*(sculpted?.78+.72*Math.pow(ridge,3)+.32*Math.cos(curlPhase):.9+.17*Math.cos(legacyPhase)));
+     rz=Math.max(.0008,rx*(layered?(broad?1.16:.72)+.35*Math.cos(curlPhase):sculpted?.78+.72*Math.pow(ridge,3)+.32*Math.cos(curlPhase):.9+.17*Math.cos(legacyPhase)));
      z=.025+.028*smooth((v-ht)/.13)+(sculpted?0:.015*Math.sin(legacyPhase)*envelope)+.0035*Math.sin(phase)+.005*Math.sin(PI*frac);
-     if(sculpted)n=norm([.15*Math.sin(curlPhase)*envelope,0,1]);
+     if(sculpted)n=norm([(layered?.28:.15)*Math.sin(curlPhase)*envelope,0,1]);
      z=Math.max(z,cap.frontAt(x,v)+rz+.0018);
      if(v<ht)z=Math.max(z,headWidth*.37*smooth((v-t)/Math.max(.012,ht-t)));
     }
@@ -386,16 +452,29 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
     // Otherwise the projected body envelope flattens the sculpted wave.
     if(sculpted&&!isRear){
      const g=frac*Math.max(1,Math.round(frontLaneCount/3.5)),group=Math.floor(g),ridge=Math.sin(PI*(g-group));
-     const phase=u*TAU*2.65+group*.86-.7,gate=smooth(u/.13)*smooth((1-u)/.095);
-     z+=(.003+.031*Math.pow(ridge,3))*(.67+.33*Math.cos(phase))*gate+.005*hook;
+     const phase=(layered?clamp((v-t)/span):u)*TAU*2.65+group*.86-.7,gate=smooth(u/.13)*smooth((1-u)/.095);
+     if(layered){
+      const broad=[1,4,7,10,2,5,8,11].includes(lane);
+      const relief=(broad?.022:.004)+(.007+(broad?.007:0))*Math.cos(phase);
+      // Graduated layers emerge from under the upper sweep, rather than
+      // having every lock equally exposed from its root to the hem.
+      const reveal=lengths[lane]<t+(b-t)*.66?1:smooth((v-(upperEnvelope?.quantile(.75)??t))/(span*.20));
+      z+=Math.max(0,relief)*gate*(broad?mix(.38,1,reveal):1)+.004*Math.sin(PI*hook);
+     }else z+=(.003+.031*Math.pow(ridge,3))*(.67+.33*Math.cos(phase))*gate+.005*hook;
     }
     samples.push({p:[x,.5-v,z],rx,rz,n});
    }
-   const smoothed=isRear?smoothPath(smoothPath(samples)):smoothPath(samples);
+   let scalpAnchor=null;
+   if(layered){
+    scalpAnchor=rootOnScalp(scalpPart,samples[0].p);
+    const offset=sub(scalpAnchor.p,samples[0].p);
+    for(let j=0;j<samples.length;j++)samples[j].p=add(samples[j].p,offset,1-smooth(j/steps/.16));
+   }
+   const smoothed=isRear||layered?smoothPath(smoothPath(samples)):smoothPath(samples);
    const serial=k+1,name=k===0?role:role+'_lock_'+String(serial).padStart(2,'0'),root=ids.get(role),midP=smoothed[Math.round(steps*.36)].p,tipP=smoothed[Math.round(steps*.72)].p;
    const mid=addJoint(name+'_bend',root,midP),tip=addJoint(name+'_tip',mid,tipP);
-   const material=isRear?(k%5===0?materials[2]:materials[4]):curl?materials[5]:materials[1+(k%5===0?0:k%3===0?2:1)];
-   const fibers=isRear?2:3,part=swept(name,smoothed,root,mid,tip,side,fibers,isRear||curl?8:10);
+   const material=isRear?(k%5===0?materials[2]:materials[4]):layered?materials[[1,4,7,10,2,5,8,11].includes(lane)?(lane%3===1?3:2):1]:curl?materials[5]:materials[1+(k%5===0?0:k%3===0?2:1)];
+   const fibers=isRear?2:3,part=swept(name,smoothed,root,mid,tip,side,fibers,isRear||curl?8:10,layered?scalpj:root);
    parts.push({part,material});
    dynamics.push({mid,tip,midP:midP.map(round),tipP:tipP.map(round),stiffness:isRear?42:35+k%4*2,damping:9,inertia:6.5+k%3*.8,
     samples:smoothed.flatMap((s,j)=>{
@@ -404,7 +483,7 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
      // Sample the body-facing surface and both side extents of the swept shell.
      return [s.p,add(s.p,b,-s.rz),add(s.p,a,s.rx),add(s.p,a,-s.rx)].map(p=>[j/steps,...p.map(round),hairIntrusion(p,profiles)]);
     })});
-   locks.push({part:name,role,rootJoint:root,bendJoint:mid,tipJoint:tip,centerline:smoothed.map(s=>s.p.map(round)),fiberCount:fibers,...(sculpted&&!isRear?{curlGroup:Math.floor(frac*Math.max(1,Math.round(frontLaneCount/3.5))),returningTip:lane%3!==0}: {})});
+   locks.push({part:name,role,rootJoint:root,bendJoint:mid,tipJoint:tip,centerline:smoothed.map(s=>s.p.map(round)),fiberCount:fibers,...(scalpAnchor?{scalpAnchor:{point:scalpAnchor.p.map(round),triangle:scalpAnchor.triangle,joint:scalpj}}:{}),...(sculpted&&!isRear?{curlGroup:Math.floor(frac*Math.max(1,Math.round(frontLaneCount/3.5))),returningTip:layered?([1,4,7,10,2,5,8,11].includes(lane)):lane%3!==0,...(layered?{layerEnd:round(lengths[lane]),layer:lengths[lane]<t+span*.66?'upper':lengths[lane]<b-span*.05?'middle':'long'}:{})}: {})});
   }
  }
  const contacts=[];
@@ -419,5 +498,5 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
   }
   if(best&&best.d>.004&&best.d<.028)contacts.push({a,b,ia:best.ia,ib:best.ib,min:round(best.d-.003)});
  }
- return {parts,consumed,dynamics:{schema:'ls-live-hair/1',driver:scalpj,profiles,profileJoints,locks:dynamics,contacts},metadata:{schema:'wish-hair-groom/1',status:'technical study',scalp:'fitted inferred mesh',crownLocks:crownCount,strandType:'closed tapered mesh locks with separate longitudinal fiber tubes',palettes:tones,locks,fiberCount:locks.reduce((n,l)=>n+l.fiberCount,0),crownFiberCount:crownCount*2+2,edgeFilaments:edge,partLine,flow:sculpted?'alpha-measured visible contour envelope with grouped three-dimensional sculpted S-wave crests, independent depth relief, continuous interleaved root-to-tip lanes and rounded ends':'alpha-measured visible contour envelope with continuous interleaved root-to-tip S-wave lanes and rounded ends',motion:'live deterministic fixed-step damped inertia, source animation driver, sampled joint-posed head/body/arm profiles and neighboring-lock collision guards',hidden:'inferred rear hair and scalp depth',artistic:'pending',geometryProfile:profile,...(sculpted?{sculptedCurls:'grouped-depth-relief/1'}:{})}};
+ return {parts,consumed,dynamics:{schema:'ls-live-hair/1',driver:scalpj,profiles,profileJoints,locks:dynamics,contacts},metadata:{schema:'wish-hair-groom/1',status:'technical study',scalp:'fitted inferred mesh',crownLocks:crownCount,strandType:'closed tapered mesh locks with separate longitudinal fiber tubes',palettes:tones,locks,fiberCount:locks.reduce((n,l)=>n+l.fiberCount,0),crownFiberCount:crownCount*2+2,edgeFilaments:edge,partLine,flow:sculpted?'alpha-measured visible contour envelope with grouped three-dimensional sculpted S-wave crests, independent depth relief, continuous interleaved root-to-tip lanes and rounded ends':'alpha-measured visible contour envelope with continuous interleaved root-to-tip S-wave lanes and rounded ends',motion:'live deterministic fixed-step damped inertia, source animation driver, sampled joint-posed head/body/arm profiles and neighboring-lock collision guards',hidden:'inferred rear hair and scalp depth',artistic:'pending',geometryProfile:profile,...(sculpted?{sculptedCurls:'grouped-depth-relief/1'}:{}),...(layered?{layeredLocks:'measured-area-quantiles/1'}:{})}};
 }

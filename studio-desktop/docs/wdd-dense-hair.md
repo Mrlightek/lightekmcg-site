@@ -166,3 +166,75 @@ node test/hair-profile.mjs /tmp/character.ltkactor /tmp/wdd-profile
 An optional third argument is the previous same-source review JSON. The
 gate asserts that the selected project does not regress against that
 receipt, and saves both measured results and the chosen editable document.
+
+## Layered curls, physical scalp attachment and native curve lighting
+
+The next wish is not satisfied by a long ribbon for each measured hair layer.
+The `layered` candidate derives robust vertical end ranges from the
+occupied-area quantiles of the **individual** upper sweep and lower curl
+alpha masks, excluding sparse distal flecks. A coherent wave uses the
+global measured fall; shorter locks no longer squeeze a full-length curl
+frequency into a small distance. Several independent upper locks and
+middle locks coil back into the lower layers. Long backing locks maintain
+the measured outline as the earlier layers end. Smooth active lane
+redistribution, bounded projected widths and alternating crest depth
+produce broader overlapping locks without raising the stored triangle cap.
+The hairline has a separate combed root pigment bed oriented relative to
+the side part, with scalp-conforming temple/edge geometry.
+
+Each long guide root now projects onto the nearest actual **outer scalp
+triangle**, rather than starting above an assumed cap. Its initial
+centerline blends smoothly to the free lock. The root is weighted fully
+to the head joint, transitioning to the editable hair role before the
+secondary bend and tip weights. The guide stores the anchor point and
+triangle in the reconstruction contract; independent primary hair-role
+rotation and secondary replay are verified against fixed head attachment.
+Direct topology/scalp remeshing still requires recreating the groom; this
+is not a surface-attachment constraint solver for arbitrary sculpt edits.
+
+Adapt to 3D renders three candidates in order (layered, sculpted, contour)
+and selects the strongest measured same-source contour. Neither old
+profile is replaced by a weaker new candidate. Root anchoring and
+stratification are verified using the actual authoring mesh, not only its
+metadata. To reproduce the layered candidate explicitly:
+
+```sh
+node test/character-wish-volume.mjs /tmp/character.ltkactor /tmp/layered-volume layered
+python test/hair-render.py --orbit /tmp/layered-volume/hair-views.ltkstudio \
+  --motion /tmp/layered-volume/hair-motion.ltkstudio --output /tmp/layered-geometry --geometry-only
+node test/hair-profile.mjs /tmp/character.ltkactor /tmp/three-profiles
+```
+
+Modern optional hosted Cycles now consumes the exact same posed LS fiber
+rings as actual native curve primitives. `curve_geometry` extracts the
+center of each four-vertex ring, the geometric mean of opposing radii,
+and its existing pigment UV. It rejects malformed rings and nonpositive
+radii. The host creates the curve positions, radius and point-domain UV
+attribute, attaches a Principled Hair (Chiang) BSDF with longitudinal and
+radial roughness, dielectric IOR, random roughness and the authored
+pigment map, then updates actual curve positions/radii on each frame.
+On an older host without the curve API, the original anisotropic mesh
+provider remains available and the receipt explicitly identifies the
+fallback. Direct hosted curve previews attempt locally available Cycles
+OIDN; unsupported builds render without it and record that condition.
+The full linear master path still uses LS's existing OIDN finishing gate.
+
+```sh
+LIGHTEK_CYCLES_HOST=/path/to/trusted/local/host \
+  python test/hair-pathtrace.py --source /tmp/layered-volume/hair-views.ltkstudio \
+  --output /tmp/native-strand-still --spp 16 --require-curves
+LIGHTEK_CYCLES_HOST=/path/to/trusted/local/host \
+  python test/hair-pathtrace.py --source /tmp/layered-volume/hair-motion.ltkstudio \
+  --output /tmp/native-strand-motion --frames 3 --width 960 --height 540 --spp 8 --require-curves
+```
+
+The second probe reads actual positions back from the executing host
+curve data and checks distinct deformation hashes, not just different
+render pixels. The strand representation still has a finite number of
+render microbundles driven by the editable guides, not a simulated
+strand-per-human-hair groom. Standalone Cycles scene export and Mitsuba
+continue using their polygon paths; the standalone binary, full native
+film dependencies, denoiser availability and Intel Big Sur execution
+must be certified independently. Artistic benchmark acceptance remains
+open (especially distinct curl volume, continuous side-part coverage,
+and inferred side/rear anatomy).

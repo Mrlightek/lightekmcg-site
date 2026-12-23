@@ -5,6 +5,7 @@ ltk_universal=false
 ltk_verify=false
 ltk_build_only=false
 ltk_film=auto
+ltk_lii=true
 ltk_strict=false
 ltk_repair=()
 python3 -c 'import sys
@@ -13,6 +14,7 @@ ltk_engine_cache=()
 ltk_opening_master=""
 for option in "$@"; do
   case "$option" in
+    --skip-lii) ltk_lii=false ;;
     --skip-film) ltk_film=no ;;
     --repair-film) [[ "$ltk_film" != no ]] || { echo "Cannot skip and repair film" >&2; exit 2; }; ltk_film=yes; ltk_repair=(--repair) ;;
     --require-all) ltk_strict=true ;;
@@ -21,9 +23,13 @@ for option in "$@"; do
     --build-only) ltk_build_only=true ;;
     --opening-master=*) ltk_opening_master="${option#*=}" ;;
     --engine-cache=*) ltk_engine_cache=(--cache "${option#*=}") ;;
-    *) printf 'Usage: %s [--skip-film | --repair-film] [--require-all] [--universal] [--verify-metal] [--build-only] [--engine-cache=/absolute/path] [--opening-master=/absolute/path/to/Opening-Master]\n' "$0" >&2; exit 2 ;;
+    *) printf 'Usage: %s [--skip-film | --repair-film] [--skip-lii] [--require-all] [--universal] [--verify-metal] [--build-only] [--engine-cache=/absolute/path] [--opening-master=/absolute/path/to/Opening-Master]\n' "$0" >&2; exit 2 ;;
   esac
 done
+if "$ltk_strict" && ! "$ltk_lii"; then
+  echo "Cannot combine --skip-lii with --require-all" >&2
+  exit 2
+fi
 # Normal source builds include the signed-off repository ident. Optional
 # explicit overrides remain available for development/private distributions.
 if [[ -z "$ltk_opening_master" ]]; then
@@ -147,6 +153,15 @@ elif [[ "$ltk_arch" == x86_64 || "$ltk_film" == yes || "$ltk_strict" == true ]];
     fi
   else
     echo "Nevaeh will verify and repair film engines when Studio opens."
+  fi
+fi
+if "$ltk_lii"; then
+  echo "Checking local image generation. First install downloads SD 1.5 (~4.27 GB) and builds the CPU engine."
+  echo "Model terms: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5"
+  if "$ltk_strict"; then
+    python3 -B -m film.lii_setup --strict
+  elif ! python3 -B -m film.lii_setup; then
+    echo "LII is unverified. Studio will still open. Rebuild to retry." >&2
   fi
 fi
 # Keep the editor and recovery panel independent of the runtime they may replace.

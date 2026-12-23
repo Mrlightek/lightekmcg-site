@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import json
-import os
 from pathlib import Path
 import struct
 import subprocess
@@ -55,6 +54,8 @@ def generate(req, root=None):
         "steps",
         "size",
         "reference",
+        "finish",
+        "redraw",
     }:
         raise ValueError("Invalid local generation request.")
     prompt = req.get("prompt")
@@ -80,6 +81,19 @@ def generate(req, root=None):
         not isinstance(ref, str) or not ref.startswith(PREFIX) or len(ref) > 3100000
     ):
         raise ValueError("Invalid local PNG reference.")
+    finish = req.get("finish", "plain")
+    if finish not in ("plain", "shelly") or (finish == "shelly" and not ref):
+        raise ValueError("The illustrated portrait needs a reference image.")
+    redraw = req.get("redraw", 46 if finish == "shelly" else 55)
+    if type(redraw) != int or not 25 <= redraw <= 75 or ("redraw" in req and not ref):
+        raise ValueError("Reference redraw must be between 25 and 75 percent.")
+    if finish == "shelly":
+        prompt = (
+            "polished stylized 3D animated movie character portrait, "
+            + prompt.strip()[:240]
+            + ", expressive luminous eyes, sculpted glossy hair, softly shaded skin, "
+            "rounded stylized proportions, rich warm color, gold rim lighting, detailed illustration"
+        )
     if not LOCK.acquire(False):
         raise ValueError("An image is already rendering. Try again when it finishes.")
     try:
@@ -128,7 +142,21 @@ def generate(req, root=None):
                 source = work / "source.png"
                 source.write_bytes(base64.b64decode(ref[len(PREFIX) :], validate=True))
                 verify_png(source, (w, h))
-                args.extend(["--init-img", source.name, "--strength", "0.55"])
+                args.extend(
+                    [
+                        "--init-img",
+                        source.name,
+                        "--strength",
+                        str(redraw / 100),
+                    ]
+                )
+                if finish == "shelly":
+                    args.extend(
+                        [
+                            "--negative-prompt",
+                            "photograph, clay, doll, plastic, blurry, text, watermark, distorted eyes",
+                        ]
+                    )
             try:
                 subprocess.run(
                     args,
@@ -161,6 +189,8 @@ def generate(req, root=None):
                 size=size,
                 steps=steps,
                 seed=seed,
+                finish=finish,
+                redraw=redraw if ref else None,
                 mode="img2img" if ref else "txt2img",
                 sha256=hashlib.sha256(data).hexdigest(),
             )

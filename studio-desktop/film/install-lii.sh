@@ -1,10 +1,10 @@
 #!/bin/bash
-# Explicit opt-in, separate from the 14 required film engines.
+# Provisioned by the Mac build, independently of the film runtime.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
 root="$HOME/.lightek-studio/lii"
-revision=addada676a2a1f23b49c69ad416185b72b74084d
+revision=$(python3 -c 'from film.lii_setup import REVISION; print(REVISION)')
 if [[ $# == 1 && $1 == --download-sd15 ]]; then
   expected=$(python3 -c 'from film.lii import DEFAULT_MODEL;print(DEFAULT_MODEL)')
 elif [[ $# == 2 && $1 == /*.safetensors && -f $1 && $2 =~ ^[a-f0-9]{64}$ ]]; then
@@ -13,12 +13,30 @@ else
   echo 'Usage: bash film/install-lii.sh /absolute/model.safetensors SHA256  or  --download-sd15 (review model license first)' >&2
   exit 2
 fi
-for cmd in cmake curl tar python3; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }; done
 mkdir -p "$root"
+if ! command -v cmake >/dev/null; then
+  export PATH="$PATH:$HOME/.lightek-studio/film-managed/current/bin:$root/tools/cmake/data/bin"
+fi
+if ! command -v cmake >/dev/null && [[ "$(uname)" == Darwin ]]; then
+  grep '^cmake==' film/wheels-intel.lock > "$root/cmake.lock"
+  python3 -m pip install --target "$root/tools" --no-deps --only-binary=:all: --require-hashes -r "$root/cmake.lock"
+fi
+for cmd in cmake curl tar python3; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }; done
 candidate=$(mktemp -d "$root/runtime.XXXXXXXX")
 trap 'if [[ "$(readlink "$root/current" || true)" != "$candidate" ]]; then rm -rf "$candidate"; fi' EXIT
 if [[ $1 == --download-sd15 ]]; then
-  curl --fail --location --retry 2 --proto '=https' --output "$candidate/model.safetensors" https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors
+  cache="$root/sd15.safetensors"
+  if [[ ! -f "$cache" ]] || ! python3 -c 'from film.lii import digest,Path,DEFAULT_MODEL; import sys;sys.exit(digest(Path(sys.argv[1]))!=DEFAULT_MODEL)' "$cache"; then
+    rm -f "$cache"
+    weights=https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5/resolve/main/v1-5-pruned-emaonly.safetensors
+    if ! curl --fail --location --retry 2 --proto '=https' --continue-at - --output "$cache.part" "$weights"; then
+      echo "Could not resume the model transfer. Retrying from the beginning."
+      curl --fail --location --retry 2 --proto '=https' --output "$candidate/weights" "$weights"
+      mv "$candidate/weights" "$cache.part"
+    fi
+    mv "$cache.part" "$cache"
+  fi
+  ln "$cache" "$candidate/model.safetensors"
 else
   cp "$1" "$candidate/model.safetensors"
 fi
@@ -48,15 +66,13 @@ cmake --build "$candidate/build" --target sd-cli --parallel 1
 cp "$candidate/build/bin/sd-cli" "$candidate/"
 rm -rf "$candidate/src" "$candidate/build"
 python3 - "$candidate" "$expected" "$revision" <<'PY'
-from film.lii import Path,digest,generate,ROOT
+from film.lii import Path,digest,ROOT
+from film.lii_setup import probe
 import sys,json,os
 p=Path(sys.argv[1])
 config=dict(engine=digest(p/'sd-cli'),model=sys.argv[2],revision=sys.argv[3])
 (p/'install.json').write_text(json.dumps(config))
-request=dict(prompt="a blue ceramic bowl on a wooden table",size="256x320",steps=4,seed=42)
-first=generate(request,p)
-second=generate(dict(request,reference=first['art']),p)
-(p/'probe.json').write_text(json.dumps([first['receipt'],second['receipt']]))
+probe(p)
 link=ROOT/(p.name+'.link')
 link.symlink_to(p)
 os.replace(link,ROOT/'current')

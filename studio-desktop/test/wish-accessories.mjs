@@ -45,3 +45,17 @@ for(const {part} of a.parts){
  assert.equal(euler,part.name.startsWith('ear_')||part.name.endsWith('_pendant')?2:0);
 }
 console.log('PASS: measured pinna, hoop/stud discrimination, solid cross, bracelet, sampled metal and closed mesh topology');
+// Joined lobe mode must produce a smoothly tilted, planar and closed hoop,
+// not a per-ring collision offset that introduces a kink in rendered metal.
+const lobe=[.095,.30,.02],joined=await buildAnatomicalAccessories({layers,modelGuide:{guide:{regions}}},shapes,.7,ids,new Map([['ear_L',lobe]]));
+assert.ok(!joined.consumed.includes('ear_L'));
+const hoop=joined.parts.find(({part})=>part.name==='earring_L').part;
+assert.deepEqual(joined.anchors.get('earring_L'),lobe);
+const centers=Array.from({length:48},(_,i)=>[0,1,2].map(k=>hoop.points.slice(i*10,i*10+10).reduce((a,v)=>a+v[k],0)/10));
+const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const x=sub(centers[12],centers[36]),y=sub(centers[0],centers[24]),normal=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];
+assert.ok(Math.hypot(...sub(centers[0],lobe))<1e-6);
+assert.ok(centers.every(p=>Math.abs(dot(sub(p,lobe),normal))/Math.hypot(...normal)<2e-6),'Hoop centerline is not planar');
+const turns=centers.map((p,i)=>{const a=sub(p,centers[(i+47)%48]),b=sub(centers[(i+1)%48],p);return Math.acos(Math.max(-1,Math.min(1,dot(a,b)/(Math.hypot(...a)*Math.hypot(...b)))));});
+assert.ok(Math.max(...turns)<.6,'Rigid hoop centerline has a kink');
+console.log('PASS: joined lobe, smooth planar metal hoop, peak turn degrees',Math.max(...turns)*180/Math.PI);

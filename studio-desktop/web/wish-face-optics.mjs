@@ -46,10 +46,18 @@ export async function ocularSurface(actor,face,guide){
   }
   if(valid.length<20)throw Error('Insufficient measured iris pigment for optical reconstruction: '+s);
   // Include antialiased highlight fringes, but not the white sclera.
+  // The finished close-up exposed gray reflection fringes on dark pupils.
+  // Only in a measured *dark* central iris, expand to compact neutral
+  // midtone highlights. Do not apply this darker-pupil rule to pale irises.
+  const core=valid.filter(a=>a.r<.57).map(a=>lum(a.c)).sort((a,b)=>a-b);
+  const median=core.length?core[Math.floor(core.length/2)]:255;
+  if(median<85)for(const a of valid){
+   if(a.r<.76&&lum(a.c)>Math.max(100,median*1.7)&&Math.max(...a.c.slice(0,3))-Math.min(...a.c.slice(0,3))<69)highlights.add(a.y*w+a.x);
+  }
   const removed=new Set(highlights);
   for(const key of highlights){const x=key%w,y=Math.floor(key/w);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
    const X=x+dx,Y=y+dy,[u,v]=uv(X,Y),c=source(X,Y);
-   if(radial(u,v)<.88&&c[3]>120&&lum(c)>100&&Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))<82)removed.add(Y*w+X);
+   if(radial(u,v)<.88&&c[3]>120&&lum(c)>(median<85?Math.max(74,median*1.45):100)&&Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))<82)removed.add(Y*w+X);
   }}
   const corrected=new Map();
   for(const key of removed){const x=key%w,y=Math.floor(key/w),r=radial(...uv(x,y)),best=[];

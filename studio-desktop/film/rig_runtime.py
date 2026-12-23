@@ -146,11 +146,23 @@ def placement(obj,time):
     if "drop" in obj:p[1]=max(0,obj["y"]-.5*obj["drop"]["gravity"]*max(0,time-obj["drop"]["start"])**2)
     return trs(p,axq([0,1,0],yaw),[obj["width"],obj["height"],obj["depth"]])
 
+def resolve_facial_gaze(weights):
+    out=dict(weights)
+    for side in ('R','L'):
+        def key(d):return 'Gaze '+side+' '+d
+        def value(d):return max(0,min(1,out.get(key(d),0)))
+        if not any(key(d) in out for d in ('left','right','up','down')):continue
+        x,y=value('right')-value('left'),value('up')-value('down')
+        f=(1-max(0,min(1,out.get('Blink '+side,0))))/max(1,math.hypot(x,y))
+        for d,a in (('left',-x),('right',x),('up',y),('down',-y)):out[key(d)]=max(0,a)*f
+    return out
+
 def skin(obj,time,worlds=None):
     rig=obj["rig"];worlds=world_poses(obj,time) if worlds is None else worlds
     palettes=[np.array([worlds[j]@np.array(s["bind"][i]).reshape(4,4).T for i,j in enumerate(s["joints"])]) for s in rig["skins"]]
     morphs=dict(obj.get("morphWeights",{}))
     for name,keys in obj.get("filmExpressions",{}).items():morphs[name]=float(np.interp(time,[k["time"] for k in keys],[k["value"] for k in keys]))
+    morphs=resolve_facial_gaze(morphs)
     fit=rig["fit"];m=placement(obj,time);result=[]
     for p in rig["parts"]:
         v=np.array(p["points"],dtype=float)

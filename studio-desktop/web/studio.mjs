@@ -64,7 +64,7 @@ import {blankRack,nativeRackAvailable,processRack,rackHasEffects,rackSpeedChange
 import {bindStoryboard,boardLineId,boardShotId,boardSpans,boundBlock,readyBlock,storyboardLimit,storyboardShots} from './storyboard.mjs';
 import {applyCutoutMotion,captureCutout} from './pose-capture.mjs';
 import {depthSamples,reliefMesh,reliefMorph} from './photo-relief.mjs';
-import {appendJoint,autoWeights,createMeshRig,exportMotion,keyJoint,meshRig,retargetMotion,setVertexWeight,syncJoinedSurface} from './rig-authoring.mjs';
+import {appendJoint,autoWeights,createMeshRig,exportMotion,keyJoint,meshRig,retargetMotion,setVertexWeight,syncJoinedSurface,setGazeAxis} from './rig-authoring.mjs';
 import {rigEditorState,rigInspector} from './rig-inspector.mjs';
 import {solveRigPose} from './stage3d-assets.mjs';
 import {graphDocument,pinTake,recoverTake,takeSchema} from './dialogue-graph.mjs';
@@ -3815,6 +3815,7 @@ async function startStudio() {
       else drawPanel();
       return;
     }
+    if(/^gaze-[RL]-[xy]$/.test(prop)){const [,side,axis]=prop.split('-');editRig(({draft})=>setGazeAxis(draft,side,axis,n));return;}
     if(/^bone[0-2]$/.test(prop)){state.bone[Number(prop.slice(-1))]=n;return;}
     editRig(({draft,part,vertex})=>{
       const axis=Number(prop.slice(-1)), morph=part.morphs?.[state.morph];

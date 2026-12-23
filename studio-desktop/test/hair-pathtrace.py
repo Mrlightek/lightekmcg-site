@@ -17,7 +17,7 @@ from film.rig_runtime import skin,placement
 from film.cycles_runtime import host
 from film.character_contract import valid_map
 
-def run(source,out,angle=0,spp=8,width=1920,height=1080,frames=1,require_curves=False,relight=False):
+def run(source,out,angle=0,spp=8,width=1920,height=1080,frames=1,require_curves=False,relight=False,pose_time=0):
     out=Path(out).resolve();out.mkdir(parents=True,exist_ok=True)
     doc=bind_stage(prepare_cast(json.loads(Path(source).read_text())))
     o=doc['stage3d']['objects'][0];o['hairFinal']='cinematic'
@@ -71,7 +71,8 @@ def run(source,out,angle=0,spp=8,width=1920,height=1080,frames=1,require_curves=
             if k in m:m[target]=assets[m[k]]
     plans=stage_plans([o])[o['id']]
     assert 1<=frames<=12
-    times=[0] if frames==1 else [min(doc['duration']-.001,i*.9) for i in range(frames)]
+    assert 0<=pose_time<doc['duration'],'Pose time must be inside the source performance.'
+    times=[pose_time] if frames==1 else [min(doc['duration']-.001,pose_time+i*.9) for i in range(frames)]
     vertices=[skin(o,t) for t in times];matrices=[placement(o,t).tolist() for t in times]
     parts=[];poses={}
     for j,p in enumerate(o['rig']['parts']):
@@ -106,12 +107,12 @@ def run(source,out,angle=0,spp=8,width=1920,height=1080,frames=1,require_curves=
     if requested:
         optical=json.loads((out/'physical-surface-provider.json').read_text())
         assert len(optical)==len(requested) and all(r['colorLinked'] and r['roughnessLinked'] for r in optical)
-        assert all(r['normalLinked'] and r['scatter']>0 for r in optical if r['profile']=='skin/1')
+        assert all(r['normalLinked'] and r['scatter']>0 for r in optical if r['profile'] in ('skin/1','lip/1'))
         hair_provider['physicalSurfaces']=optical
-    receipt=dict(**hair_provider,provider='optional local hosted Cycles',scope='actual LS scene packet and hosted film worker only',width=width,height=height,spp=spp,angle=angle,relight=relight,frames=frames,frameSHA256=hashes,
+    receipt=dict(**hair_provider,provider='optional local hosted Cycles',scope='actual LS scene packet and hosted film worker only',width=width,height=height,spp=spp,angle=angle,relight=relight,poseTimes=times,frames=frames,frameSHA256=hashes,
                  fiberCount=sum(p['count'] for p in plans.values()),fiberTriangles=sum(p['triangles'] for p in plans.values()),sha256=hashlib.sha256(image.read_bytes()).hexdigest(),artistic='pending')
     (out/'receipt.json').write_text(json.dumps(receipt,indent=2));print(receipt,flush=True)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('--source',required=True);p.add_argument('--output',required=True);p.add_argument('--angle',type=float,default=0);p.add_argument('--spp',type=int,default=8);p.add_argument('--width',type=int,default=1920);p.add_argument('--height',type=int,default=1080)
-    p.add_argument('--frames',type=int,default=1);p.add_argument('--require-curves',action='store_true');p.add_argument('--relight',action='store_true');a=p.parse_args();run(a.source,a.output,a.angle,a.spp,a.width,a.height,a.frames,a.require_curves,a.relight)
+    p.add_argument('--frames',type=int,default=1);p.add_argument('--require-curves',action='store_true');p.add_argument('--relight',action='store_true');p.add_argument('--time',type=float,default=0);a=p.parse_args();run(a.source,a.output,a.angle,a.spp,a.width,a.height,a.frames,a.require_curves,a.relight,a.time)

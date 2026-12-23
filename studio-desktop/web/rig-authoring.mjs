@@ -114,6 +114,24 @@ export function syncJoinedSurface(rig,previous,partIndex){
    m.deltas[i]=value.slice();
   }
  }
+ // Lash strands are a dependent editable part. Carry authored lid changes
+ // to the entire associated closed fiber while preserving its own curvature.
+ for(const q of rig.parts.filter(q=>q.lidAttachments?.surfaceGroup===p.surfaceGroup)){
+  for(const a of q.lidAttachments.roots){
+   const edit=edits.get(a.lidLink);if(!edit)continue;
+   const oldIndex=old.surfaceLinks.indexOf(a.lidLink);if(oldIndex<0)throw Error('Attached lid vertex is missing from prior mesh.');
+   for(let v=a.rootVertices[0];v<=a.tipVertex;v++){
+    if(edit.point)q.points[v]=q.points[v].map((x,k)=>x+edit.point[k]-old.points[oldIndex][k]);
+    if(edit.joints){q.joints[v]=edit.joints.slice();q.weights[v]=edit.weights.slice();}
+    for(const [name,value] of Object.entries(edit.morphs??{})){
+     const before=old.morphs?.find(m=>m.name===name)?.deltas[oldIndex]??[0,0,0];
+     let m=q.morphs?.find(m=>m.name===name);
+     if(!m){m={name,deltas:q.points.map(()=>[0,0,0])};(q.morphs??=[]).push(m);}
+     m.deltas[v]=m.deltas[v].map((x,k)=>x+value[k]-before[k]);
+    }
+   }
+  }
+ }
  if(geometry){
   const normals=new Map([...linked.keys()].map(k=>[k,[0,0,0]]));
   for(const q of peers)for(let j=0;j<q.indices.length;j+=3){
@@ -145,6 +163,40 @@ export function validateJoinedSurfaces(rig){
    }else found.set(k,{part:p,index:i});
   }
  }
+ // Validate the canonical dependent root graph before accepting edits.
+ for(const p of rig.parts)if(p.lidAttachments!==undefined){
+  const a=p.lidAttachments;
+  if(!a||typeof a.surfaceGroup!=='string'||!Array.isArray(a.roots)||!a.roots.length||a.roots.length>64||!p.joints||!p.weights)
+   throw Error('Invalid eyelash surface attachment.');
+  const occupied=new Set();
+  for(const r of a.roots){
+   if(!r||!Array.isArray(r.rootVertices)||r.rootVertices.length!==3||!r.rootVertices.every((k,i)=>natural(k,p.points.length)&&k===r.rootVertices[0]+i)||
+     !natural(r.tipVertex,p.points.length)||r.tipVertex!==r.rootVertices[0]+9)throw Error('Invalid eyelash strand attachment indices.');
+   const anchor=found.get(a.surfaceGroup+'|'+r.lidLink);if(!anchor)throw Error('Eyelash attachment requires its measured lid vertex.');
+   const {part:q,index:j}=anchor;
+   const mean=values=>[0,1,2].map(k=>r.rootVertices.reduce((sum,v)=>sum+values[v][k],0)/3);
+   if(pointLength(mean(p.points),q.points[j])>3e-6)throw Error('Eyelash root must remain on its measured lid.');
+   for(let k=r.rootVertices[0];k<=r.tipVertex;k++){
+    if(occupied.has(k)||!same(p.joints[k],q.joints[j])||!same(p.weights[k],q.weights[j]))throw Error('Eyelash attachment weights must follow the lid.');
+    occupied.add(k);
+   }
+   const names=new Set([...(p.morphs??[]).map(m=>m.name),...(q.morphs??[]).map(m=>m.name)]);
+   for(const name of names){
+    const m=p.morphs?.find(m=>m.name===name),n=q.morphs?.find(m=>m.name===name),actual=m?mean(m.deltas):[0,0,0];
+    if(pointLength(actual,n?.deltas[j]??[0,0,0])>3e-6)throw Error('Eyelash root morph must follow the lid.');
+   }
+  }
+  if(occupied.size!==p.points.length)throw Error('Every eyelash fiber requires its lid attachment.');
+ }
+
+}
+
+export function setGazeAxis(object,side,axis,value){
+ if(!['R','L'].includes(side)||!['x','y'].includes(axis)||!Number.isFinite(value)||value<-1||value>1)throw Error('Invalid gaze axis.');
+ const prefix='Gaze '+side+' ',dirs=axis==='x'?['left','right']:['down','up'];
+ if(!dirs.every(d=>object.rig?.parts.some(p=>p.morphs?.some(m=>m.name===prefix+d))))throw Error('Character is missing measured gaze geometry.');
+ (object.morphWeights??={})[prefix+dirs[0]]=Math.max(0,-value);
+ object.morphWeights[prefix+dirs[1]]=Math.max(0,value);
 }
 
 export function validateRigEdits(object){

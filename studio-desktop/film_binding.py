@@ -29,6 +29,26 @@ def validate_surface_links(rig):
             req(all(pm.get(name, [0, 0, 0]) == qm.get(name, [0, 0, 0]) for name in pm.keys() | qm.keys()),
                 "Joined surface morph must move together.")
 
+    for p in rig.get("parts",[]):
+        if "lidAttachments" not in p:continue
+        a=p["lidAttachments"]
+        req(type(a) is dict and type(a.get("surfaceGroup")) is str and type(a.get("roots")) is list and 0<len(a["roots"])<=64 and "joints" in p and "weights" in p,"Invalid eyelash surface attachment.")
+        occupied=set()
+        for r in a["roots"]:
+            req(type(r) is dict and type(r.get("rootVertices")) is list and len(r["rootVertices"])==3 and all(type(k) is int and 0<=k<len(p["points"]) for k in r["rootVertices"]) and type(r.get("lidLink")) is int,"Invalid eyelash strand attachment indices.")
+            roots=r["rootVertices"];tip=r.get("tipVertex")
+            req(roots==list(range(roots[0],roots[0]+3)) and type(tip) is int and tip==roots[0]+9 and tip<len(p["points"]),"Invalid eyelash strand attachment indices.")
+            key=(a["surfaceGroup"],r["lidLink"]);req(key in found,"Eyelash attachment requires its measured lid vertex.")
+            q,j=found[key]
+            mean=lambda values:[sum(values[v][k] for v in roots)/3 for k in range(3)]
+            req(math.dist(mean(p["points"]),q["points"][j])<=3e-6,"Eyelash root must remain on its measured lid.")
+            for k in range(roots[0],tip+1):
+                req(k not in occupied and p["joints"][k]==q["joints"][j] and p["weights"][k]==q["weights"][j],"Eyelash attachment weights must follow the lid.")
+                occupied.add(k)
+            pm={m["name"]:mean(m["deltas"]) for m in p.get("morphs",[])};qm={m["name"]:m["deltas"][j] for m in q.get("morphs",[])}
+            req(all(math.dist(pm.get(n,[0,0,0]),qm.get(n,[0,0,0]))<=3e-6 for n in pm.keys()|qm.keys()),"Eyelash root morph must follow the lid.")
+        req(len(occupied)==len(p["points"]),"Every eyelash fiber requires its lid attachment.")
+
 
 def validate(doc):
     s=doc.get("filmScene",{})
@@ -78,9 +98,9 @@ def validate(doc):
             profile=o["characterDesign"];req(isinstance(profile,dict) and profile.get("version")==1 and num(profile.get("age"),0,1),"Invalid character design metadata.");design_profile({k:v for k,v in profile.items() if k not in ("version","age")})
         for m in mats:
             req(type(m.get("base")) is list and len(m["base"])==4 and all(num(x,0,1) for x in m["base"]) and num(m.get("roughness"),0,1) and num(m.get("metallic"),0,1),"Invalid character material.")
-            req("physicalSurface" not in m or m["physicalSurface"] in ("skin/1","ocular/1"),"Invalid physical surface profile.")
+            req("physicalSurface" not in m or m["physicalSurface"] in ("skin/1","ocular/1","lip/1"),"Invalid physical surface profile.")
             if m.get("physicalSurface"):
-                req(all(m.get(k) for k in ("baseMap","surfaceMap")+(("normalMap",) if m["physicalSurface"]=="skin/1" else ())),"Physical surface requires its embedded optical maps.")
+                req(all(m.get(k) for k in ("baseMap","surfaceMap")+(("normalMap",) if m["physicalSurface"] in ("skin/1","lip/1") else ())),"Physical surface requires its embedded optical maps.")
             req(all(k not in m or valid_map(m[k]) for k in MAP_KEYS),"Invalid character material map.")
         for p in parts:
             req("material" not in p or idx(p["material"],len(mats)),"Invalid character material slot.")

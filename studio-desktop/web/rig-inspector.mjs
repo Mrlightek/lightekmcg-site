@@ -14,7 +14,14 @@ export function rigInspector(ui,object,state) {
   const chain=object.ik?.[0], morph=part.morphs?.[Math.min(state.morph,part.morphs.length-1)];
   const vector=(label,key,values,min,max)=>'<div class="group">'+['X','Y','Z'].map((axis,i)=>
     field(label+' '+axis,key+i,values[i],min,max,.01)).join('')+'</div>';
-  return heading('Mesh and skeleton',
+  const names=new Set(rig.parts.flatMap(p=>(p.morphs??[]).map(m=>m.name)));
+  const gaze=['R','L'].filter(s=>['left','right','up','down'].every(d=>names.has('Gaze '+s+' '+d)));
+  const gazeFields=gaze.map(s=>{
+    const v=d=>object.morphWeights?.['Gaze '+s+' '+d]??0;
+    return '<div class="group">'+field((s==='R'?'Right':'Left')+' eye horizontal','rigedit-gaze-'+s+'-x',v('right')-v('left'),-1,1,.05)+
+      field((s==='R'?'Right':'Left')+' eye vertical','rigedit-gaze-'+s+'-y',v('up')-v('down'),-1,1,.05)+'</div>';
+  }).join('');
+  return (gaze.length?heading('Eye direction',gazeFields):'')+heading('Mesh and skeleton',
     select('Mesh surface','rigedit-part',parts,Math.min(state.part,rig.parts.length-1))+
     field('Vertex index','rigedit-vertex',point,0,part.points.length-1,1)+
     vector('Vertex','rigedit-point',part.points[point],-12,12)+

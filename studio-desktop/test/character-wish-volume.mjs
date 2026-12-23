@@ -6,7 +6,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {wishVolumeProject} from '../web/cast-volume.mjs';
 import {validateRig,poseRigForObject,solveRigPose} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
-import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight} from '../web/rig-authoring.mjs';
+import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight,setGazeAxis} from '../web/rig-authoring.mjs';
 const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};
 globalThis.Image=Image;
@@ -161,6 +161,69 @@ doc.shots=[0,45,90,180].map((a,i)=>({id:'view-'+i,name:['Front','Three-quarter',
 readProject(doc);
 const restored=readProject(JSON.parse(JSON.stringify(doc))),o=restored.stage3d.objects[0];
 const rest=poseRigForObject(o,0),motion=poseRigForObject({...o,clip:0},1);
+// Verify all gaze directions act only on the chosen eye, maintain the
+// opening's orientation, cancel opposing commands, and cannot reopen a blink.
+const detailEvidence={};
+if(reconstruction.facialAnatomy?.gazeConstruction?.controls?.length){
+ const neutral=poseRigForObject({...o,clip:-1},0),idx=name=>rig.parts.findIndex(p=>p.name===name);
+ const pose=weights=>poseRigForObject({...o,clip:-1,morphWeights:weights},0);
+ const gap=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
+ const eyelid=side=>rig.parts.map((p,i)=>({p,i})).filter(({p})=>['eye_'+side,'iris_'+side].includes(p.name));
+ let minAreaRatio=1,irisMotion={},lashRootGap=0;
+ for(const side of ['R','L']){
+  const other=side==='R'?'L':'R',i=idx('iris_'+side);
+  if(i<0)continue;
+  const prefix='Gaze '+side+' ';
+  const combos=[...['left','right','up','down'].map(d=>[d]),...['left','right'].flatMap(x=>['up','down'].map(y=>[x,y]))];
+  for(const dirs of combos){
+   const posed=pose(Object.fromEntries(dirs.map(d=>[prefix+d,1]))),delta=gap(posed[i].positions,neutral[i].positions);
+   assert.ok(delta>.001,side+' gaze did not move iris-bearing vertices');irisMotion[side+' '+dirs.join('+')]=delta;
+   assert.equal(gap(posed[idx('iris_'+other)].positions,neutral[idx('iris_'+other)].positions),0,'Gaze affected opposite eye');
+   for(const {i} of eyelid(side))for(let k=0;k<neutral[i].positions.length;k+=9){
+    const area=a=>(a[k+3]-a[k])*(a[k+7]-a[k+1])-(a[k+4]-a[k+1])*(a[k+6]-a[k]);
+    const a=area(neutral[i].positions),b=area(posed[i].positions);
+    if(Math.abs(a)>1e-8){assert.ok(a*b>0,'Gaze inverted an anterior surface triangle');minAreaRatio=Math.min(minAreaRatio,b/a);}
+   }
+  }
+  const closed=pose({['Blink '+side]:1}),closedGaze=pose({['Blink '+side]:1,[prefix+'right']:1,[prefix+'up']:1});
+  for(const {i} of eyelid(side))assert.equal(gap(closed[i].positions,closedGaze[i].positions),0,'Gaze reopened a fully closed lid');
+  const cancel=pose({[prefix+'left']:1,[prefix+'right']:1});
+  assert.equal(gap(cancel[i].positions,neutral[i].positions),0,'Opposing gaze commands do not cancel');
+ }
+ // The actual lash root (centroid of its first triangular section) must
+ // remain at its measured canonical lid vertex under combined expression.
+ for(const [side,e] of Object.entries(reconstruction.facialAnatomy.lashConstruction??{})){
+  const fi=idx('eyelash_fibers_'+side),fiber=rig.parts[fi],poseVectors=pose({'Jaw open':.6,'Lip round':.5,'Brow R':.4,'Brow L':.7,['Blink '+side]:.85});
+  const at=(part,index,posed)=>{const k=part.indices.indexOf(index);assert.ok(k>=0);return posed.positions.slice(k*3,k*3+3);};
+  for(const root of e.roots){
+   const host=rig.parts.findIndex(p=>p.surfaceLinks?.includes(root.lidLink)),hp=rig.parts[host];
+   const k=hp.surfaceLinks.indexOf(root.lidLink);
+   const mean=[0,1,2].map(axis=>root.rootVertices.reduce((sum,v)=>sum+at(fiber,v,poseVectors[fi])[axis],0)/3),target=at(hp,k,poseVectors[host]);
+   lashRootGap=Math.max(lashRootGap,Math.hypot(...mean.map((v,i)=>v-target[i])));
+  }
+  assert.ok(e.fibers>=4&&gap(poseVectors[fi].positions,neutral[fi].positions)>.001);
+ }
+ assert.ok(lashRootGap<3e-6,'Lash strands detached from the skinned upper lid: '+lashRootGap);
+ const lips=rig.parts.filter(p=>['upper_lip','lower_lip'].includes(p.name));
+ assert.ok(lips.every(p=>rig.materials[p.material].physicalSurface==='lip/1'));
+ // Exercise actual rig editor transaction: moving a lid vertex moves the
+ // whole dependent fiber; weight and morph edits do not detach the root.
+ const draft=structuredClone(rig),fi=draft.parts.findIndex(p=>p.lidAttachments);
+ if(fi>=0){
+  const fiber=draft.parts[fi],root=fiber.lidAttachments.roots[0],pi=draft.parts.findIndex(p=>p.surfaceGroup===fiber.lidAttachments.surfaceGroup&&p.surfaceLinks.includes(root.lidLink)),host=draft.parts[pi],vi=host.surfaceLinks.indexOf(root.lidLink),before=structuredClone(draft);
+  host.points[vi][2]+=.0008;
+  setVertexWeight(host,vi,0,.92);
+  const m=host.morphs.find(m=>m.name==='Blink '+fiber.name.at(-1));m.deltas[vi][1]+=.0004;
+  assert.throws(()=>validateJoinedSurfaces(draft));
+  syncJoinedSurface(draft,before,pi);validateJoinedSurfaces(draft);
+  assert.ok(Math.abs(fiber.points[root.tipVertex][2]-before.parts[fi].points[root.tipVertex][2]-.0008)<1e-8);
+  const missing=structuredClone(draft);missing.parts[fi].lidAttachments.roots[0].lidLink=90001;
+  assert.throws(()=>validateJoinedSurfaces(missing),/requires its measured lid/);
+ }
+ const axisObject={rig,morphWeights:{}};setGazeAxis(axisObject,'R','x',-.8);setGazeAxis(axisObject,'L','y',.5);
+ assert.equal(axisObject.morphWeights['Gaze R left'],.8);assert.equal(axisObject.morphWeights['Gaze R right'],0);assert.equal(axisObject.morphWeights['Gaze L up'],.5);
+ Object.assign(detailEvidence,{irisMotion,minAreaRatio,lashRootGap,lashFibers:Object.values(reconstruction.facialAnatomy.lashConstruction??{}).reduce((n,v)=>n+v.fibers,0),blinkGaze:'pass',opposingGaze:'pass',lipProfile:'lip/1',linkedLidEdit:'pass',directGazeControls:'pass'});
+}
 // Pose the actual rig, then measure the distance along duplicated section
 // border vertices instead of merely asserting that some positions moved.
 let seamVertices=0,maxPosedGap=0;
@@ -274,6 +337,17 @@ if(reconstruction.facialAnatomy?.mouthConstruction){
   'Brow R':keys([[0,0],[2.25,0],[3,.45],[4,0]]),
   'Brow L':keys([[0,0],[2.25,0],[3,.45],[4,0]])};
  readProject(expressions);writeFileSync(output+'/face-performance.ltkstudio',JSON.stringify(expressions));
+ if(reconstruction.facialAnatomy?.gazeConstruction?.controls?.length){
+  const gaze=structuredClone(portrait);gaze.duration=6;gaze.shots=[{...portrait.shots[0],id:'gaze',name:'Independent eye and lash performance',start:0,camera3d:close(0)}];
+  gaze.stage3d.objects[0].filmExpressions={
+   'Gaze R left':keys([[0,0],[1,1],[2,0],[3,1],[4,1],[5,0],[6,0]]),
+   'Gaze L right':keys([[0,0],[1,0],[2,1],[3,0],[4,0],[5,0],[6,0]]),
+   'Gaze L left':keys([[0,0],[2,0],[3,1],[4,1],[5,0],[6,0]]),
+   'Blink R':keys([[0,0],[3.5,0],[4,1],[4.35,0],[6,0]]),
+   'Blink L':keys([[0,0],[3.5,0],[4,1],[4.35,0],[6,0]])};
+  readProject(gaze);writeFileSync(output+'/gaze-performance.ltkstudio',JSON.stringify(gaze));
+ }
+
  // Confirm the real viewport can pull the oral rim apart and close exposed
  // eye lenses without changing the canonical link identity.
  const faceObject=expressions.stage3d.objects[0],keySet=new Map(rig.parts.map((p,i)=>[p.name,{p,i}]));
@@ -304,5 +378,5 @@ if(reconstruction.hairGroom){
  const hairMotion=structuredClone(performance);hairMotion.stage3d.objects[0].rig.clips.push(rig.clips.at(-1));hairMotion.stage3d.objects[0].clip=hairMotion.stage3d.objects[0].rig.clips.length-1;hairMotion.shots=[{...hairViews.shots[1],id:'groom-motion',name:'Groom inertia',start:0}];
  readProject(hairMotion);writeFileSync(output+'/hair-motion.ltkstudio',JSON.stringify(hairMotion));
 }
-writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,complexionEvidence,opticEvidence,earEvidence,hairEvidence,surfaces:stats},null,2));
+writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,complexionEvidence,opticEvidence,detailEvidence,earEvidence,hairEvidence,surfaces:stats},null,2));
 console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));

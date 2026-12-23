@@ -47,5 +47,9 @@ def physical_surface(material):
         return {'physicalSurface':profile,'skin':{'spec_ior':1.42,'roughness':.53,'coat_weight':.06,
                         'sss_weight':.095,'sss_scale':1.15,'sss_radius':[1,.43,.24],
                         'pore_density':220,'pore_depth':.012,'micro_normal_strength':.075}}
+    if profile=='lip/1':
+        return {'physicalSurface':profile,'skin':{'spec_ior':1.43,'roughness':.41,'coat_weight':.10,
+                        'sss_weight':.065,'sss_scale':.76,'sss_radius':[1,.39,.22],
+                        'pore_density':220,'pore_depth':0,'micro_normal_strength':0}}
     if profile is not None:raise ValueError('Unknown physical surface profile.')
     return {}

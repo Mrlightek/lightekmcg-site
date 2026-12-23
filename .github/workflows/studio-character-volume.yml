@@ -8,6 +8,8 @@ on:
       - 'studio-desktop/web/wish-anatomy-face.mjs'
       - 'studio-desktop/web/wish-complexion.mjs'
       - 'studio-desktop/web/wish-face-optics.mjs'
+      - 'studio-desktop/web/wish-face-detail.mjs'
+      - 'studio-desktop/test/wish-facial-detail.py'
       - 'studio-desktop/film/character_materials.py'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/wish-hair.mjs'
@@ -77,6 +79,7 @@ jobs:
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
           node test/character-wish-volume.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-joined-ears" curl-ridge public-ears
+          python test/wish-facial-detail.py --source "$RUNNER_TEMP/character-joined-ears/gaze-performance.ltkstudio" --output "$RUNNER_TEMP/character-facial-detail" --geometry-only
           node test/hair-profile.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-hair-profile"
           node test/character-wish-volume.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-ridge-volume" curl-ridge
           python test/hair-render.py --orbit "$RUNNER_TEMP/character-ridge-volume/hair-views.ltkstudio" --motion "$RUNNER_TEMP/character-ridge-volume/hair-motion.ltkstudio" --output "$RUNNER_TEMP/character-ridge-geometry" --geometry-only
@@ -88,6 +91,7 @@ jobs:
         with:
           name: character-volume-live-evidence
           path: |
+            ${{ runner.temp }}/character-facial-detail/detail-receipt.json
             ${{ runner.temp }}/character-volume/receipt.json
             ${{ runner.temp }}/character-volume/volume.ltkstudio
             ${{ runner.temp }}/character-volume/articulation.ltkstudio

@@ -57,7 +57,7 @@ def material(style):
     if style.get('skin'):
         skin=style['skin']
         bs.inputs['IOR'].default_value=skin['spec_ior']
-        if style.get('physicalSurface')=='skin/1':
+        if style.get('physicalSurface') in ('skin/1','lip/1'):
             bs.inputs['Coat Weight' if bpy.app.version >= (4,0,0) else 'Clearcoat'].default_value=skin['coat_weight']
         bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value=skin['sss_weight']
         scale=.001*skin['sss_scale']
@@ -148,7 +148,7 @@ for part in p['parts']:
 optical_evidence=[]
 for part in p['parts']:
     profile=part['material'].get('physicalSurface')
-    if profile not in ('skin/1','ocular/1'):continue
+    if profile not in ('skin/1','ocular/1','lip/1'):continue
     nodes=objects[part['id']].data.materials[0].node_tree.nodes
     bs=next(n for n in nodes if n.type=='BSDF_PRINCIPLED')
     record=dict(part=part['id'],profile=profile,ior=bs.inputs['IOR'].default_value,
@@ -156,7 +156,7 @@ for part in p['parts']:
                 normalLinked=bs.inputs['Normal'].is_linked,coat=bs.inputs['Coat Weight' if bpy.app.version >= (4,0,0) else 'Clearcoat'].default_value,
                 specularLevel=bs.inputs['Specular IOR Level' if bpy.app.version >= (4,0,0) else 'Specular'].default_value,
                 scatter=bs.inputs['Subsurface Weight' if bpy.app.version >= (4,0,0) else 'Subsurface'].default_value)
-    if not record['colorLinked'] or not record['roughnessLinked'] or (profile=='skin/1' and (not record['normalLinked'] or record['scatter']<=0)):
+    if not record['colorLinked'] or not record['roughnessLinked'] or (profile in ('skin/1','lip/1') and (not record['normalLinked'] or record['scatter']<=0)):
         raise RuntimeError('Physical surface missing executing shader dependency: '+str(record))
     optical_evidence.append(record)
 if optical_evidence:(out/'physical-surface-provider.json').write_text(json.dumps(optical_evidence,indent=2))

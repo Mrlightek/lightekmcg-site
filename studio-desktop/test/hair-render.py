@@ -139,7 +139,7 @@ def run(orbit,motion,out,geometry_only=False):
         import base64
         from PIL import Image
         optical_parts=[];optical_poses={};profiles={}
-        for role in ('head','iris_R'):
+        for role in ('head','iris_R','upper_lip'):
             pi=next(i for i,p in enumerate(obj['rig']['parts']) if p['name']==role)
             part=obj['rig']['parts'][pi];material_=obj['rig']['materials'][part['material']]
             style=dict(name=material_['name'],color=material_['base'][:3],roughness=material_['roughness'],metalness=material_['metallic'])
@@ -166,7 +166,7 @@ def run(orbit,motion,out,geometry_only=False):
             if profile=='ocular/1':
                 assert abs(float(bs.get('ior'))-1.376)<1e-6 and abs(float(bs.get('specular_ior_level'))-.2)<1e-6
             else:
-                assert abs(float(bs.get('subsurface_scale'))-.00115)<1e-7
+                assert abs(float(bs.get('subsurface_scale'))-(.00076 if profile=='lip/1' else .00115))<1e-7
                 assert graph.find("./connect[@to='surface normal']") is not None
         data['physicalSurfaceXMLExport']=profiles
     data['cyclesXMLExport']='pass'

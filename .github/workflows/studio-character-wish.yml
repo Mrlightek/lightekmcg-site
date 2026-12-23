@@ -1,0 +1,90 @@
+name: Studio character WDD
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/web/character-wish-guide.mjs'
+      - 'studio-desktop/web/semantic-artwork.mjs'
+      - 'studio-desktop/web/illustration.mjs'
+      - 'studio-desktop/web/wish-photo.mjs'
+      - 'studio-desktop/web/lii.mjs'
+      - 'studio-desktop/film/lii.py'
+      - 'studio-desktop/test/character-wish*'
+      - 'studio-desktop/test/character-photo*'
+      - '.github/workflows/studio-character-wish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  rig:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install real media and browser runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          python -m pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium
+      - name: Validate editable LOM character and produce 1080p performance
+        run: |
+          node test/cutout-outcome.mjs
+          node test/rig-outcome.mjs
+          python test/lii.py
+          python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: character-rig-live-evidence
+          path: |
+            ${{ runner.temp }}/character-rig/receipt.json
+            ${{ runner.temp }}/character-rig/character.ltkactor
+            ${{ runner.temp }}/character-rig/performance.ltkstudio
+            ${{ runner.temp }}/character-rig/rest.png
+            ${{ runner.temp }}/character-rig/expression.png
+            ${{ runner.temp }}/character-rig/performance.mp4
+  photo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install conditioning renderer and pinned native CPU diffusion
+        run: |
+          python -m pip install pillow scikit-image
+          npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
+          bash film/install-lii.sh --download-sd15
+      - name: Render an actual photo-conditioned candidate from a public test photograph
+        run: |
+          python -c 'from skimage import data; from PIL import Image; import os; Image.fromarray(data.astronaut()).save(os.environ["RUNNER_TEMP"]+"/public-astronaut.png")'
+          python test/character-photo-live.py --photo "$RUNNER_TEMP/public-astronaut.png" --output "$RUNNER_TEMP/photo-wish"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-conditioned-candidate
+          path: |
+            ${{ runner.temp }}/photo-wish/candidate.png
+            ${{ runner.temp }}/photo-wish/photo-receipt.json

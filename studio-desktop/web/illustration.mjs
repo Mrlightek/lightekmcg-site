@@ -13,7 +13,8 @@ export function illustrationBrief(direction,identity='photo'){
 }
 
 import {createCharacter} from './characters.mjs';
-import {artworkRoles,orderedLayers} from './artwork.mjs';
+import {artworkRoles,bodyArtworkRoles,orderedLayers} from './artwork.mjs';
+import {inspectWishSource,separateWishArtwork,decodeWishArtwork,drawWishArtwork} from './semantic-artwork.mjs';
 
 // The source is an upright illustration. Estimate horizontal cut positions from
 // opaque runs, then split each row exactly once so the rest pose has no seams.
@@ -55,7 +56,7 @@ export async function separateIllustration(url,name,id,options={}){
  const hip=waist+.062;
  if(!(neck>.16&&neck<waist&&waist<wrist&&wrist<knee&&ankle<1&&ankle>knee))throw Error('Check the head, waist, wrist and ankle guides.');
  const mid=r=>r.length?(r[0][0]+r[r.length-1][1])/2:w/2;
- const cx=mid(at(waist)),roles=Object.keys(artworkRoles),index=Object.fromEntries(roles.map((v,i)=>[v,i]));
+ const cx=mid(at(waist)),roles=Object.keys(bodyArtworkRoles),index=Object.fromEntries(roles.map((v,i)=>[v,i]));
  const owners=new Uint8Array(w*h),bounds=roles.map(()=>[w,h,0,0,0]);
  for(let y=0;y<h;y++){
    const runs=rows[y],t=(y-top)/H,lo=runs[0]?.[0]??0,hi=runs[runs.length-1]?.[1]??w;
@@ -104,6 +105,7 @@ export async function proof(actor,canvas,pan=0){
  const [w,h]=actor.modelGuide.sourceSize;
  canvas.width=w;canvas.height=h;
  const c=canvas.getContext('2d');
+ if(actor.modelGuide.schema==='character-wish-rig/1'){drawWishArtwork(c,actor,await decodeWishArtwork(actor),w,h,0,{},[0,1],pan);return;}
  for(const l of orderedLayers(actor.layers)){
    const image=new Image();image.src=l.art;await image.decode();
    c.drawImage(image,actor.layerMode==='depth'?pan*l.depth:0,0,w,h);
@@ -115,20 +117,30 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  <small>Use a transparent full-length painting, or add a reference above to commission one.</small>
  <div class="lc-bar"><label>Identity <select data-id><option value="photo">New character</option><option value="alternate">Shelly · alternate look</option></select></label>
  <button type="button" data-load>Import artwork</button><input type="file" hidden accept="image/png,image/webp"></div>
+ <label>Rig type <select data-rig-type><option value="wish">WDD · editable face, hair, clothing and body</option><option value="legacy">15-part body cutout (legacy)</option></select></label>
  <details data-local-images></details>
  <details><summary>Nevaeh · illustration brief</summary>
  <textarea readonly rows="6" aria-label="Illustration brief"></textarea>
  <small>Optional external rendering uses OPENAI_API_KEY and may incur charges. Only the selected reference, Shelly artwork and brief are sent to OpenAI. Importing artwork stays local.</small>
  <button type="button" data-send>Review & send to OpenAI</button></details>
  <div data-proof hidden><canvas style="width:100%;max-height:360px;object-fit:contain;background:#112235" aria-label="Character layer preview"></canvas>
- <small>Cut positions · percent of figure height</small>
+ <div data-wish-guide hidden><small>Review individual boundaries and joints. Drag a cyan vertex or gold pivot, or choose another feature. Proposed regions are not detected landmarks.</small><div class="lc-bar"><label>Region <select data-region></select></label><button data-add-region type="button">Add region</button><button data-delete-region type="button">Remove region</button><button data-add-vertex type="button">Add vertex</button></div><label><input type="checkbox" data-reviewed-guide> I reviewed the visible region boundaries</label><div class="lc-bar"><button type="button" data-motion-proof>Preview animation</button><button type="button" data-guide-view>Show guides</button></div><small data-rig-report></small></div>
+ <div data-legacy-guide><small>Cut positions · percent of figure height</small>
  <div class="lc-grid">${[['neck','Head',19,40],['waist','Waist',41,56],['wrist','Wrists',57,69],['ankle','Ankles',84,97]].map(([key,title,min,max])=>`<label>${title}<input data-cut="${key}" type="range" min="${min}" max="${max}" step=".1"></label>`).join('')}</div>
- <div class="lc-bar"><button type="button" data-fit>Rebuild layers</button><button type="button" data-keep>Add illustrated actor</button></div></div>
+ </div><div class="lc-bar"><button type="button" data-fit>Rebuild layers</button><button type="button" data-keep>Add illustrated actor</button></div></div>
  <small role="status"></small>`;
  const q=s=>host.querySelector(s),inputs=[...host.querySelectorAll('[data-cut]')],view=q('[data-proof] canvas');
  const status=t=>{q('small[role]').textContent=t;label(t);};
  const brief=()=>illustrationBrief(direction(),q('[data-id]').value);
- let source,actor,busy=false;
+ let source,actor,busy=false,guide=null,drag=null,previewToken=0;
+ const wished=()=>q('[data-rig-type]').value==='wish';
+ const currentRegion=()=>guide?.regions.find(r=>r.role===q('[data-region]').value);
+ function refreshRegions(){
+   const old=q('[data-region]').value;
+   q('[data-region]').replaceChildren(...Object.entries(artworkRoles).map(([id,label])=>{const o=document.createElement('option');o.value=id;o.textContent=label+(guide?.regions.some(r=>r.role===id)?' · Mapped':'');return o;}));
+   q('[data-region]').value=old||guide?.regions[0]?.role||'head';
+ }
+ function dirtyGuide(){actor=null;guide.source='artist-adjusted';guide.review='pending';q('[data-reviewed-guide]').checked=false;drawGuides();status('Region changed · rebuild layers before casting.');}
  function refresh(){q('textarea[readonly]').value=brief();}
  host.ontoggle=refresh;q('textarea[readonly]').closest('details').ontoggle=refresh;
  q('[data-id]').onchange=()=>{refresh();if(actor)actor.modelGuide.look=q('[data-id]').value==='alternate'?'alternate':'original';};
@@ -141,6 +153,13 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    if(!source)return;
    const c=view.getContext('2d');c.clearRect(0,0,view.width,view.height);
    c.drawImage(source,0,0);
+   if(wished()&&guide){
+     const r=currentRegion();if(!r)return;
+     c.beginPath();r.polygon.forEach(([x,y],i)=>c[i?'lineTo':'moveTo'](x*view.width,y*view.height));c.closePath();
+     c.fillStyle='rgba(0,210,255,.14)';c.fill();c.strokeStyle='#61eaff';c.lineWidth=Math.max(2,view.width/250);c.stroke();
+     for(const [x,y] of r.polygon){c.fillStyle='#61eaff';c.beginPath();c.arc(x*view.width,y*view.height,view.width/120,0,Math.PI*2);c.fill();}
+     c.fillStyle='#ffd26e';c.beginPath();c.arc(r.pivot[0]*view.width,r.pivot[1]*view.height,view.width/90,0,Math.PI*2);c.fill();return;
+   }
    const data=c.getImageData(0,0,view.width,view.height).data;
    let i=3,j=data.length-1;
    while(i<data.length&&data[i]<128)i+=4;
@@ -150,16 +169,47 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  }
  for(const field of inputs)field.oninput=()=>{actor=null;drawGuides();status('Rebuild layers to apply the guides.');};
  async function build(url){
-   actor=null;status('Separating the artwork…');
+   actor=null;previewToken++;status('Separating the artwork…');
    const options=url?{}:Object.fromEntries(inputs.map(f=>[f.dataset.cut,+f.value/100]));
    if(url){
      source=new Image();source.src=url;await source.decode();
-     view.width=source.width;view.height=source.height;
+     view.width=source.width;view.height=source.height;guide=null;q('[data-reviewed-guide]').checked=false;
    }
-   actor=await separateIllustration(source.src,name()||'Character',studio.id(),{...options,flat:flat(),alternate:q('[data-id]').value==='alternate'});
-   for(const f of inputs)f.value=actor.modelGuide.cuts[f.dataset.cut]*100;
-   q('[data-proof]').hidden=false;drawGuides();status('15 layers ready · inspect the cuts before casting.');
+   if(!source)throw Error('Import a full-body artwork first.');
+   if(wished()){
+     if(!guide){guide=(await inspectWishSource(source.src)).guide;refreshRegions();}
+     guide.review=q('[data-reviewed-guide]').checked?'reviewed':'pending';
+     actor=await separateWishArtwork(source.src,createCharacter(studio.id(),name()||'Character',source.src),guide);
+     actor.layerMode=flat()?'flat':'depth';
+     const g=actor.modelGuide;
+     q('[data-rig-report]').textContent=g.visible.length+' visible editable parts · '+g.controlOnly.length+' hidden joint controls · '+g.inferredUnderpaint.length+' inferred local underpaints. Missing face: '+(g.missingFace.join(', ')||'none')+'. Hidden surfaces and artistic quality require review.';
+   }else{
+     actor=await separateIllustration(source.src,name()||'Character',studio.id(),{...options,flat:flat(),alternate:q('[data-id]').value==='alternate'});
+     for(const f of inputs)f.value=actor.modelGuide.cuts[f.dataset.cut]*100;
+   }
+   q('[data-wish-guide]').hidden=!wished();q('[data-legacy-guide]').hidden=wished();
+   q('[data-proof]').hidden=false;drawGuides();status(wished()?'Semantic rig ready · review regions before casting.':'15 layers ready · inspect the cuts before casting.');
  }
+ q('[data-rig-type]').onchange=()=>{if(source)run(()=>build(source.src));};
+ q('[data-region]').onchange=()=>{previewToken++;drawGuides();};
+ q('[data-reviewed-guide]').onchange=()=>{if(guide){guide.review=q('[data-reviewed-guide]').checked?'reviewed':'pending';if(actor)actor.modelGuide.guide=guide;}};
+ q('[data-add-region]').onclick=()=>{if(!guide||currentRegion())return;const role=q('[data-region]').value;guide.regions.push({role,pivot:[.5,.5],polygon:[[.43,.43],[.57,.43],[.57,.57],[.43,.57]]});refreshRegions();dirtyGuide();};
+ q('[data-delete-region]').onclick=()=>{if(!currentRegion())return;guide.regions=guide.regions.filter(r=>r!==currentRegion());refreshRegions();dirtyGuide();};
+ q('[data-add-vertex]').onclick=()=>{const r=currentRegion();if(!r||r.polygon.length>=128)return;let idx=0,d=-1;for(let i=0;i<r.polygon.length;i++){const a=r.polygon[i],b=r.polygon[(i+1)%r.polygon.length],n=Math.hypot(a[0]-b[0],a[1]-b[1]);if(n>d){d=n;idx=i;}}const a=r.polygon[idx],b=r.polygon[(idx+1)%r.polygon.length];r.polygon.splice(idx+1,0,[(a[0]+b[0])/2,(a[1]+b[1])/2]);dirtyGuide();};
+ const pointer=e=>{const box=view.getBoundingClientRect();const scale=Math.min(box.width/view.width,box.height/view.height);const w=view.width*scale,h=view.height*scale;return [Math.max(0,Math.min(1,(e.clientX-box.left-(box.width-w)/2)/w)),Math.max(0,Math.min(1,(e.clientY-box.top-(box.height-h)/2)/h))];};
+ view.style.touchAction='none';
+ view.onpointerdown=e=>{if(!wished()||!currentRegion())return;previewToken++;const r=currentRegion(),p=pointer(e),all=[r.pivot,...r.polygon];const distances=all.map(v=>Math.hypot((v[0]-p[0])*view.width,(v[1]-p[1])*view.height));const i=distances.indexOf(Math.min(...distances));if(distances[i]>view.width*.055)return;drag={r,i};view.setPointerCapture(e.pointerId);};
+ view.onpointermove=e=>{if(!drag)return;const p=pointer(e);if(drag.i===0)drag.r.pivot=p;else drag.r.polygon[drag.i-1]=p;dirtyGuide();};
+ view.onpointerup=view.onpointercancel=()=>{drag=null;};
+ q('[data-guide-view]').onclick=()=>{previewToken++;drawGuides();};
+ q('[data-motion-proof]').onclick=()=>run(async()=>{
+   if(!actor||!wished())throw Error('Rebuild the rig first.');
+   const running=++previewToken,images=await decodeWishArtwork(actor),start=performance.now(),c=view.getContext('2d');
+   function frame(now){if(running!==previewToken)return;const t=(now-start)/1000;c.clearRect(0,0,view.width,view.height);
+     drawWishArtwork(c,actor,images,view.width,view.height,t,{blink:Math.max(0,1-Math.abs(t%2-1)/.12),gaze:Math.sin(t*2)*.7,brow:Math.sin(t*2)*.35},[Math.max(0,Math.sin(t*9))*.65,1]);
+     if(t<4)requestAnimationFrame(frame);else drawGuides();
+   }requestAnimationFrame(frame);
+ });
  mountLocalImages(q('[data-local-images]'),{studio,photo,direction,run,build,status});
  q('[data-load]').onclick=()=>q('input[type=file]').click();
  q('input[type=file]').onchange=e=>run(async()=>{
@@ -179,6 +229,9 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  });
  q('[data-keep]').onclick=()=>run(async()=>{
    if(!actor||!name())throw Error('Enter a name and rebuild the layers first.');
+   if(wished()&&!q('[data-reviewed-guide]').checked)throw Error('Review the visible regions before casting.');
+   if(wished()&&(actor.modelGuide.missingFace.length||actor.modelGuide.missingBody.length))throw Error('Map the missing facial parts and body joints before casting.');
+   previewToken++;
    actor.name=name();await commit(actor);actor=null;source=null;view.width=1;q('[data-proof]').hidden=true;
  });
 }

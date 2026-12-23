@@ -82,17 +82,37 @@ def generate(req, root=None, *, recipe=False):
     ):
         raise ValueError("Invalid local PNG reference.")
     finish = req.get("finish", "plain")
-    if finish not in ("plain", "shelly") or (finish == "shelly" and not ref):
+    if finish not in ("plain", "shelly", "wdd-full", "wdd-detail") or (finish != "plain" and not ref):
         raise ValueError("The illustrated portrait needs a reference image.")
+    if (finish == "wdd-full" and size != "512x768") or (finish == "wdd-detail" and size != "512x512"):
+        raise ValueError("Use the full-body or detail canvas assigned to this production pass.")
     redraw = req.get("redraw", 46 if finish == "shelly" else 55)
     if type(redraw) != int or not 25 <= redraw <= 75 or ("redraw" in req and not ref):
         raise ValueError("Reference redraw must be between 25 and 75 percent.")
+    if finish == "wdd-detail" and redraw > 40:
+        raise ValueError("Detail refinement must retain at least 60 percent of the draft.")
     if finish == "shelly":
         prompt = (
             "polished stylized 3D animated movie character portrait, "
             + prompt.strip()[:240]
             + ", expressive luminous eyes, sculpted glossy hair, softly shaded skin, "
             "rounded stylized proportions, rich warm color, gold rim lighting, detailed illustration"
+        )
+    elif finish == "wdd-full":
+        prompt = (
+            "one polished full-length stylized cinematic character, head to shoes in frame, "
+            "upright front three-quarter view, arms separated from waist, hands and feet visible, "
+            "plain solid contrasting background, "
+            + prompt.strip()[:550]
+            + ", specific source identity and complexion, expressive eyes with catchlights, dimensional skin, "
+            "sculpted strand-group hair, richly detailed textiles, refined jewelry, natural hands, "
+            "proportional stylized anatomy, warm key light and golden rim, high-end dimensional illustration"
+        )
+    elif finish == "wdd-detail":
+        prompt = (
+            "retain composition, framing, silhouette and identity of this illustrated detail, "
+            + prompt.strip()[:550]
+            + ", improve coherent fine texture, realistic material response, clean stylized edges, no new objects"
         )
     if not LOCK.acquire(False):
         raise ValueError("An image is already rendering. Try again when it finishes.")
@@ -152,11 +172,11 @@ def generate(req, root=None, *, recipe=False):
                         str(redraw / 100),
                     ]
                 )
-                if finish == "shelly":
+                if finish in ("shelly","wdd-full","wdd-detail"):
                     args.extend(
                         [
                             "--negative-prompt",
-                            "photograph, clay, doll, plastic, blurry, text, watermark, distorted eyes",
+                            "clay, plastic, blurry, text, watermark, distorted eyes, extra fingers, extra limbs, duplicate person, cropped head, cropped feet",
                         ]
                     )
             try:
@@ -195,6 +215,7 @@ def generate(req, root=None, *, recipe=False):
                 redraw=redraw if ref else None,
                 mode="img2img" if ref else "txt2img",
                 sha256=hashlib.sha256(data).hexdigest(),
+                referenceSHA256=hashlib.sha256(source.read_bytes()).hexdigest() if ref else None,
             )
             return dict(art=PREFIX + base64.b64encode(data).decode(), receipt=receipt)
     finally:

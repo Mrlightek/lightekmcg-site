@@ -14,6 +14,7 @@ import {loadStageTextures} from './stage3d-assets.mjs';
 import {stormFlash} from './stage3d-motion.mjs';
 import {renderStage3D} from './stage3d-render.mjs';
 import {artworkRoles,cutoutChain,orderedLayers} from './artwork.mjs';
+import {drawWishArtwork,wishArtSources} from './semantic-artwork.mjs';
 import {focusAmount} from './cinematography.mjs';
 import {effectLayer,portraitLight,practicalLight,softLayer} from './shot-effects.mjs';
 import {drawLanternAction,drawQuay} from './quay-stage.mjs';
@@ -37,7 +38,7 @@ const floorEnd = 1360;
 export async function loadArt(project) {
   if(project.motionGraphics){await loadMotionGraphics(project.motionGraphics);return;}
   await loadStageTextures(project.stage3d);
-  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...chibiArtSources(actor.chibiRig),...orderedLayers(actor.layers).flatMap(layer=>layer.mask?[layer.art,layer.mask]:[layer.art])])]);
+  const sources = new Set([chairAtlas, ...project.actors.filter(actor=>!actor.voiceOnly).flatMap(actor => [actor.art,...chibiArtSources(actor.chibiRig),...wishArtSources(actor)])]);
   const entries=await Promise.all([...sources].map(async url => {
     if(images.has(url))return [url,images.get(url)];
     const image=new Image();
@@ -234,11 +235,12 @@ function warpPortrait(c,img,w,h,angle) {
   }
 }
 
-function layeredPortrait(actor,base,view,time) {
+function layeredPortrait(actor,base,view,time,face={},speech=[0,1]) {
   const layers=Object.keys(artworkRoles).filter(role=>actor.layers?.[role]);
   if(!layers.length)return base;
   const c=effectLayer('character-artwork',base.naturalWidth,base.naturalHeight);
   const {width,height}=c.canvas;
+  if(actor.modelGuide?.schema==='character-wish-rig/1'){drawWishArtwork(c,actor,images,width,height,time,face,speech,(640-view.x)*.002/1280*width);return c.canvas;}
   if(actor.modelGuide?.schema!=='character-guide/1')c.drawImage(base,0,0);
   for(const role of layers){
     const layer=actor.layers[role];
@@ -286,7 +288,6 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
     if(target!==c)c.drawImage(softLayer(target.canvas,softness*12),-16,-16);
     return;
   }
-  const img=layeredPortrait(a,base,view,time);
   const poseTransform=actorPose(a,time);
   const [x,y,w,h]=actorFrame({...a,...poseTransform});
   const reaction=dialogueReaction(p,a,time);
@@ -294,6 +295,7 @@ function drawActor(c,a,p,time,showRig,light,softness,view) {
   const lineY=h*.48;
   const pose=applyMouthReaction(speechPose(p,a,time),reaction);
   const face=upperFacePose(p,a,time,reaction);
+  const img=layeredPortrait(a,base,view,time,face,pose);
   const portrait=a.illustrated?img:animateUpperFace(speakingPortrait(img,a,pose),a,face);
   const isolated=light||softness>0?effectLayer('portrait',1312,752):null;
   const target=isolated ?? c;

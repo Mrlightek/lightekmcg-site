@@ -3589,7 +3589,7 @@ async function startStudio() {
       select('Artwork layer','artwork-role',Object.entries(artworkRoles).map(([role,name])=>[
         role,actor.layers?.[role]?name+' · Added':name]),artworkRole)+
       '<div class="actions">'+button(layer?'Replace layer PNG':'Import layer PNG','data-action="artwork-layer"')+
-      (layer?button('Remove layer','data-action="artwork-remove"')+
+      (layer?button(actor.modelGuide?.schema==='character-wish-rig/1'?'Hide layer':'Remove layer','data-action="artwork-remove"')+
         button(layer.mask?'Replace wardrobe mask':'Import wardrobe mask','data-action="artwork-mask"')+
         (layer.mask?button('Clear wardrobe mask','data-action="artwork-unmask"'):'')+
         (layer.joint?button('Key limb at playhead','data-action="artwork-key"')+button('Clear limb keys','data-action="artwork-unkey"'):
@@ -3597,6 +3597,7 @@ async function startStudio() {
       (layer?'<div class="group">'+field('Layer X (%)','artwork-x',layer.x*100,-50,50,1)+
         field('Layer Y (%)','artwork-y',layer.y*100,-50,50,1)+
         field('Layer opacity (%)','artwork-opacity',layer.opacity*100,0,100,1)+
+        (actor.modelGuide?.schema==='character-wish-rig/1'?field('Layer scale X (%)','artwork-scaleX',(layer.scaleX??1)*100,5,400,1)+field('Layer scale Y (%)','artwork-scaleY',(layer.scaleY??1)*100,5,400,1):'')+
         (actor.layerMode==='depth'?field('Layer depth','artwork-depth',layer.depth,-100,100,1):'')+
         (layer.joint?field('Joint pivot X (%)','artwork-pivotX',layer.joint.pivot[0]*100,0,100,.5)+
           field('Joint pivot Y (%)','artwork-pivotY',layer.joint.pivot[1]*100,0,100,.5)+
@@ -3665,7 +3666,8 @@ async function startStudio() {
     }else if(key==='artwork-remove'){
       const actor=selectedActor();
       if(!actor?.layers?.[artworkRole])return;
-      delete actor.layers[artworkRole];
+      if(actor.modelGuide?.schema==='character-wish-rig/1')actor.layers[artworkRole].opacity=0;
+      else delete actor.layers[artworkRole];
       stop();mark();redraw();
     }
   }
@@ -7268,6 +7270,11 @@ async function startStudio() {
       if(!hasCutout(await loadPortrait(art)))throw new Error('Use a transparent PNG or WebP for each artwork layer.');
       if(current!==project||revision!==projectRevision||exporting)return;
       const layers={...actor.layers,[role]:{x:0,y:0,opacity:1,depth:defaultDepth(role),...actor.layers?.[role],art}};
+      if(actor.modelGuide?.schema==='character-wish-rig/1'){
+        if(!actor.layers[role])throw new Error('Add a new semantic region in the character builder before replacing its artwork.');
+        if(actor.layers[role].controlOnly)throw new Error('Map visible artwork for this control in the character builder first.');
+        readProject({...current,actors:current.actors.map(item=>item===actor?{...actor,layers}:item)});
+      }
       await loadWorkspaceArt({...current,actors:current.actors.map(item=>item===actor?{...actor,layers}:item)});
       if(current!==project||revision!==projectRevision||exporting){await loadWorkspaceArt();return;}
       actor.layers=layers;stop();mark();redraw();status(artworkRoles[role]+' layer ready');

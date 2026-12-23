@@ -16,6 +16,7 @@ import {validateProduction} from './production-format.mjs';
 import {validateCamera3D,validateStage3D} from './stage3d-project.mjs';
 import {validPortraitTrace} from './portrait-mesh.mjs';
 import {validArtwork,validLipMarks} from './artwork.mjs';
+import {validWishRig} from './semantic-artwork.mjs';
 import {validFocus,validLighting} from './cinematography.mjs';
 import {validateSet} from './measured-set.mjs';
 import {validateChibiRig} from './chibi-rig.mjs';
@@ -199,7 +200,7 @@ export function validateActor(a) {
       (a.voiceOnly!==undefined&&typeof a.voiceOnly!=='boolean')||
       (a.voiceOnly?(a.art!==undefined||a.layers!==undefined):!image(a.art))||!point(a.mouth)
       || (a.illustrated!==undefined&&typeof a.illustrated!=='boolean')
-      || (a.layers!==undefined&&!validArtwork(a.layers,image))
+      || (a.layers!==undefined&&!validArtwork(a.layers,image))||!validWishRig(a)
       || (a.layerMode!==undefined&&!['flat','depth'].includes(a.layerMode))
       || (a.portraitTrace!==undefined&&!validPortraitTrace(a.portraitTrace))
       || (a.lipMarks!==undefined&&!validLipMarks(a.lipMarks))

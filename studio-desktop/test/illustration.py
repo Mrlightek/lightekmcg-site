@@ -53,6 +53,7 @@ def build(page, file=None, name="Example", alternate=False):
         photo:()=>null,direction:()=>'',label:()=>{},flat:()=>false,commit:actor=>{window.savedActor=actor;}});
       window.savedActor=null;
       if(alt)host.querySelector('select').value='alternate';
+      host.querySelector('[data-rig-type]').value='legacy';
     }""",
         [name, alternate],
     )

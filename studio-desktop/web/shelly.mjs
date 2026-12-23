@@ -1,5 +1,5 @@
 import {createCharacter} from './characters.mjs';
-import {artworkRoles,lipGuide} from './artwork.mjs';
+import {artworkRoles,bodyArtworkRoles,lipGuide} from './artwork.mjs';
 
 export const reference=new URL('./assets/production/shelly.webp',import.meta.url).href;
 export const criteria=[
@@ -46,7 +46,7 @@ export async function shelly(id){
  rest.globalCompositeOperation='source-in';rest.drawImage(img,0,0);
  rest.globalCompositeOperation='source-over';
  const actor=createCharacter(id,'Shelly',rest.canvas.toDataURL('image/webp',.97));
- const layers={},part=canvas(),roles=Object.keys(artworkRoles);
+ const layers={},part=canvas(),roles=Object.keys(bodyArtworkRoles);
  const owner=new Uint8Array(w*h);
  // Resolve uncovered slivers by body region, then apply the authored masks.
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){

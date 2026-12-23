@@ -1,5 +1,6 @@
 import {illustrationPanel} from './illustration.mjs';
 import {orderedLayers} from './artwork.mjs';
+import {drawWishArtwork,wishArtSources} from './semantic-artwork.mjs';
 import {assetWorkspace} from './asset-workspace.mjs';
 import {partProfile} from './anatomy-library.mjs';
 import {reference as portraitExample,shelly,criteria} from './shelly.mjs';
@@ -312,7 +313,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   async function preload(actor){
     if(!actor)return;
-    const urls=[actor.art,actor.castStudy?.preview,...Object.values(actor.layers||{}).map(l=>l.art),...chibiArtSources(actor.chibiRig)].filter(Boolean);
+    const urls=[actor.art,actor.castStudy?.preview,...wishArtSources(actor),...chibiArtSources(actor.chibiRig)].filter(Boolean);
     await Promise.all([...new Set(urls)].map(async url=>{if(!pics.has(url))pics.set(url,await image(url));}));
   }
   function review(a){
@@ -405,6 +406,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   const studyRequest=a=>({raw:a.castIdentity?.raw,brief:a.castIdentity?.portrait});
   async function adapt(independent=false,a=selected,graph=null,previewOnly=false){
     if(!a)actorRequired();
+    if(!independent&&a.modelGuide?.schema==='character-wish-rig/1')throw Error('This is an editable 2.5D character. A verified 3D reconstruction still needs profile, back and occluded surfaces.');
     if(!independent&&a.modelGuide?.schema==='character-guide/1'){
       const study=await volumeStudy({studio,name:a.name,cutout:a,depth:+field('volumeDepth').value});
       studies.set(a.id,study);screen='Compare';show('Identity');
@@ -526,6 +528,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const speech=cue&&cue.value!=='X'?(cue.value==='D'?.95:.4):0;
       drawChibi(c,active,pics,dw,dh,t,{headAngle:a.rig.headAngle,parallax:val('medium')==='2.5D'?Math.sin(t*1.6)*16:0,
         reaction:{smile,brow,lookDown,inner:brow},speech,speechShape:[0,1,speech,0,0]});
+    }else if(a.modelGuide?.schema==='character-wish-rig/1'){
+      const cue=audio&&take?.cues.find(v=>audio.currentTime>=v.start&&audio.currentTime<v.end);
+      const speech=cue&&cue.value!=='X'?(cue.value==='D'?.95:.4):0;
+      const blink=Math.max(0,1-Math.abs((t%3.6)-1.7)/.085);
+      drawWishArtwork(c,a,pics,dw,dh,t,{blink,gaze:Math.sin(t*.9)*.4,brow:Math.sin(t*1.4)*.25},[speech,1]);
     }else if(Object.keys(a.layers||{}).length){
       for(const l of orderedLayers(a.layers)){const layer=pics.get(l.art);if(layer){
         const pan=val('medium')==='2.5D'&&a.layerMode==='depth'?Math.sin(t*1.6)*l.depth*dw*.0006:0;
@@ -618,7 +625,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const correction=r.document.neutralCorrection;
       const report=correction?.provider==='Mitsuba'?`Mitsuba · ${correction.trials} trials · fit error ${correction.history[0].toFixed(3)} → ${correction.loss.toFixed(3)} · review likeness · `:'';
       q('[data-report]').textContent=report+(built?'LMMI · '+built.surfaces+' surfaces · '+built.joints+' joints · estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
-    }else q('[data-report]').textContent=selected?.modelGuide?'Layered character · ready for a 3D study':selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
+    }else q('[data-report]').textContent=selected?.modelGuide?.schema==='character-wish-rig/1'?'Semantic 2.5D character · artistic and hidden-surface review pending':selected?.modelGuide?'Layered character · ready for a 3D study':selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
   }
   function animate(){
     cancelAnimationFrame(frame);last=performanceNow();

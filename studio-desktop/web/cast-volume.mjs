@@ -143,7 +143,7 @@ export async function referencePreview(studio,doc){
 // Loft the visible pieces independently. Preserve the drawn pose, source UVs
 // and cutout parent hierarchy. Depth and hidden surfaces remain provisional.
 export async function loftCutout(actor,depth){
-  const {artworkRoles,cutoutParents}=await import('./artwork.mjs');
+  const {artworkRoles,bodyArtworkRoles,cutoutParents}=await import('./artwork.mjs');
   const nodes=[],bind=[],materials=[],parts=[],anchors=[],ids=new Map();
   const [width,height]=actor.modelGuide.sourceSize,aspect=width/height;
   if(!Number.isFinite(aspect)||aspect<=0||aspect>2)throw Error("Invalid illustration size.");
@@ -162,6 +162,8 @@ export async function loftCutout(actor,depth){
     return id;
   }
   for(const role of Object.keys(artworkRoles)){
+    if(!actor.layers[role]&&!Object.prototype.hasOwnProperty.call(bodyArtworkRoles,role))continue;
+    if(actor.layers[role]?.controlOnly){joint(role);continue;}
     const layer=actor.layers[role];
     if(!layer?.joint)throw Error('Restore all character layers and pivots before adapting.');
     const id=joint(role),image=new Image();image.src=layer.art;await image.decode();

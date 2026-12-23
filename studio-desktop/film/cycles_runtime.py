@@ -75,6 +75,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
         if not standalone:return
         if material.get('optics') in ('cornea/1','enamel/1'):
             mat['optics']=material['optics']
+            if material.get('photoLens') is True:mat['photoLens']=True
         if material.get('skinLayers')=='pigment-perfusion/2' and mat.get('image') and not mat.get('metalness'):
             from film.lai_v1.optical_face import skin_maps
             layers=skin_maps(mat['image'],out,ident,mat.get('linear',False))

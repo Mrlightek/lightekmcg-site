@@ -74,6 +74,8 @@ def write_scene(payload,poses,frame,path):
         if m.get('photoPigment'):params.update(ior=1.18)
         if m.get('optics')=='cornea/1':
             params.update(ior=1.376,transmission_weight=1.0,roughness=.027)
+            # The photographed eye already contains a specular reflection.
+            if m.get("photoLens"):params.update(alpha=.12,roughness=.006)
         if m.get('optics')=='enamel/1':
             params.update(ior=1.62,subsurface_weight=.22,subsurface_scale=.0008,coat_weight=.19,coat_roughness=.16)
         if m.get('skinMaps'):params.update(subsurface_scale=.00032)

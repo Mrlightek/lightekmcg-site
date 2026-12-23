@@ -27,6 +27,7 @@ rig = raster_character(url, fit)
 parts = rig["parts"]
 assert len(parts) == 4 and sum(len(p["indices"]) for p in parts) <= 90000 * 3
 assert rig["materials"][1]["optics"] == "cornea/1"
+assert rig["materials"][1]["photoLens"] is True
 for p in parts:
     xyz = np.array(p["points"])
     faces = np.array(p["indices"]).reshape(-1, 3)
@@ -59,3 +60,56 @@ except ValueError:
 else:
     raise AssertionError("Invalid contour accepted")
 print("Portrait topology, projection, controls and input checks passed")
+
+
+def check_auto_fit():
+    from PIL import ImageDraw
+    from film.portrait_auto import analyse, pigment, prepare
+
+    for offset in (-12, 0, 15):
+        im = Image.new("RGB", (256, 256), "#dddddd")
+        draw = ImageDraw.Draw(im)
+        draw.ellipse((50 + offset, 20, 206 + offset, 218), fill="#945730")
+        for x in (96 + offset, 160 + offset):
+            draw.ellipse((x - 11, 89, x + 11, 101), fill="white")
+            draw.ellipse((x - 5, 89, x + 5, 101), fill="black")
+        draw.line((110 + offset, 161, 146 + offset, 161), fill="#432010", width=3)
+        buf = BytesIO()
+        im.save(buf, "PNG")
+        raw = "data:image/png;base64," + b64encode(buf.getvalue()).decode()
+        texture, detected = prepare(raw, {"mode": "portrait-bust"})
+        assert detected["method"] == "local-photo/1"
+        np.testing.assert_allclose(
+            np.asarray(detected["points"][:2]) * 256,
+            [[96 + offset, 95], [160 + offset, 95]],
+            atol=4,
+        )
+        assert len(raster_character(raw, detected)["parts"]) == 4
+        assert prepare(raw, detected) == (texture, detected)
+        manual = dict(mode="portrait-bust", points=detected["points"], method="manual")
+        assert prepare(raw, manual) == (raw, manual)
+        assert (
+            prepare(raw, dict(manual, method="native"))[1]["portrait"]
+            == detected["portrait"]
+        )
+    shade = np.linspace(0.6, 1.3, 256)[None, :, None]
+    img = Image.fromarray((np.array(im) * shade).clip(0, 255).astype("uint8"))
+    corrected = np.array(pigment(img, detected))
+
+    def contrast(a):
+        return np.abs(np.diff(a[132, [103, 183], :].astype(float), axis=0)).mean()
+
+    assert contrast(corrected) < 0.8 * contrast(np.array(img))
+    np.testing.assert_array_equal(corrected[95, 111], np.array(img)[95, 111])
+    try:
+        analyse(Image.new("RGB", (256, 256), "grey"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Featureless image accepted")
+    print(
+        "Automatic fit, skin illumination, iris preservation and manual override passed"
+    )
+
+
+check_auto_fit()

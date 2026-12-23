@@ -257,6 +257,7 @@ def build(url, fit, w, h):
         )
     lens = dict(
         name="Corneal interface",
+        photoLens=True,
         base=[1, 1, 1, 1],
         metallic=0,
         roughness=0.027,

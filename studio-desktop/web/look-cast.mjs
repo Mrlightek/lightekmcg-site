@@ -178,7 +178,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   field('bust').onchange=()=>{trial=null;example=false;paint();};
   function attach(a){
     if(!referenceImage)return;
-    const fitted=fit?{...fit}:null;
+    const fitted=fit?{...fit}:field('bust').checked?{}:null;
     if(fitted){
       if(field('bust').checked)fitted.mode='portrait-bust';
       else delete fitted.mode;
@@ -399,6 +399,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       label(r.document.reconstruction?'LMMI reference preview · create to keep this rig.':'Cycles preview · create to keep this model.');return;
     }
     trial=null;
+    if(r.document?.referenceFit?.method==='local-photo/1'){
+      a.castIdentity.fit=r.document.referenceFit;
+      if(referenceImage===request.referenceImage)pin(referenceImage,a.castIdentity.fit);
+    }
     if(graph&&!all().includes(a))add(a);
     studies.set(a.id,r);
     if(a===selected){screen='Compare';input('frame','Portrait');show('Identity');canvas.scrollIntoView({block:'center'});label(r.document.reconstruction?'LMMI · source-built rig · inspect the estimated depth before approval.':'Native Cycles study · review required. Save the editable study to keep it.');}
@@ -763,6 +767,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(referenceImage!==url||marks||fit)return;
     const features=trace?.features;
     applyFit(features?[...trace.eyes,...features.cheeks,...features.jaw,...features.nose]:[],features?.method,features?.ratios);
+    if(!fit){
+      field('bust').checked=true;
+      q('[data-guide]').textContent='Preview 3D to fit this portrait locally. Use Adjust points for a manual fit.';
+    }
     label('Reference pinned · pick colours from the image.');
   });
   field('file').onchange=()=>job('Reading local artwork…',async()=>{

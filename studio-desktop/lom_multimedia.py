@@ -221,7 +221,13 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
     if image:
         from film.reference_rig import raster_character
 
+        pigment = image
+        if (fit or {}).get("mode") == "portrait-bust":
+            from film.portrait_auto import prepare
+            pigment, fit = prepare(image, fit)
         rig = raster_character(image, fit)
+        if pigment != image:
+            rig["materials"][0]["baseMap"] = pigment
         height = 1.7
         raw = image
     else:

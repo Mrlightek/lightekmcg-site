@@ -311,9 +311,25 @@ with (
             import base64
             original=json.loads((ROOT/"examples/Granny-Artistry.ltkcharacter").read_text())
             plate=base64.b64decode(compile_character(original)["art"].split(",")[1])
+            local_photo=os.getenv("LS_TEST_AUTO_PHOTO")=="1"
+            if local_photo:
+                from io import BytesIO
+                from PIL import Image,ImageDraw
+                # Exercise the local fallback when the host cannot supply points.
+                page.route("**/portrait/trace",lambda route: route.fulfill(json={"trace":None}),times=1)
+                fixture=Image.new("RGB",(256,256),"#dddddd")
+                pen=ImageDraw.Draw(fixture)
+                pen.ellipse((65,20,221,218),fill="#945730")
+                for x in (111,175):
+                    pen.ellipse((x-11,89,x+11,101),fill="white")
+                    pen.ellipse((x-5,89,x+5,101),fill="black")
+                pen.line((125,161,161,161),fill="#432010",width=3)
+                buf=BytesIO()
+                fixture.save(buf,"PNG")
+                plate=buf.getvalue()
             form.locator("[data-field=refFile]").set_input_files(dict(name="granny.png",mimeType="image/png",buffer=plate))
-            form.locator("[data-guide]").filter(has_text="fitted").wait_for()
-            assert form.locator("[data-fit-image] i").count()==8
+            form.locator("[data-guide]").filter(has_text="fit this portrait" if local_photo else "fitted").wait_for()
+            assert form.locator("[data-fit-image] i").count()==(0 if local_photo else 8)
             form.locator("[data-field=bust]").check()
             click("Preview 3D")
             form.locator("[data-badge]").filter(has_text="DRAFT").wait_for(timeout=180000)
@@ -344,6 +360,7 @@ with (
         form.get_by_role("button", name="Add Mara", exact=False).first.click()
         form.get_by_text("Added to draft.").wait_for()
         click("Save Draft")
+        form.locator("footer [role=status]").filter(has_text="Working…").wait_for(state="hidden",timeout=90000)
         rail.wait_for()
         form.get_by_text("Cycles Standalone", exact=False).first.wait_for()
         assert field("mode").input_value() == "Autonomous"
@@ -380,10 +397,14 @@ with (
             assert design["referenceFit"]["mode"]=="portrait-bust"
             assert design["reconstruction"]["surfaces"]==4
             points=nia["castIdentity"]["fit"]["points"]
-            assert abs(points[0][0]-.47)<.02 and abs(points[1][0]-.65)<.02
-            assert all(abs(y-.24)<.03 for _,y in points[:2])
-            ratio=abs(points[4][0]-points[5][0])/abs(points[0][0]-points[1][0])
-            assert design["referenceFit"]["values"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
+            if local_photo:
+                assert design["referenceFit"]["method"]=="local-photo/1"
+                assert len(points)==8 and design["referenceFit"]["points"]==points
+            else:
+                assert abs(points[0][0]-.47)<.02 and abs(points[1][0]-.65)<.02
+                assert all(abs(y-.24)<.03 for _,y in points[:2])
+                ratio=abs(points[4][0]-points[5][0])/abs(points[0][0]-points[1][0])
+                assert design["referenceFit"]["values"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
             assert design["referenceImage"]==nia["castIdentity"]["reference"]
             assert design["reconstruction"]["schema"]=="portrait-volume/1"
             assert "castDesign" not in design

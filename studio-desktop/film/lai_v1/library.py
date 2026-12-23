@@ -783,6 +783,9 @@ def operate(doc, request):
         from .anatomy import anatomy
 
         anatomy(doc, request["actor"])
+    elif op == "volumes":
+        from .facial_volume import fit
+        fit(doc, request["actor"])
     elif op == "install":
         install(doc, request)
     elif op == "photo":

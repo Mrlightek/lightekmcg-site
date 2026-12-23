@@ -34,3 +34,15 @@ Run in the managed film environment with the CPU renderer. The browser suite add
     python3 test/film-openpbr.py --browser --photos --render
     python3 test/film-surfaces.py --granny --photos
     python3 film/verify_runtime.py
+
+## Fitting facial volumes
+
+After Detail anatomy, return to Nevaeh and choose Fit facial volumes. An existing artistry-contours/1 study can start at this second step. Save the resulting study separately to keep the contour pass available for comparison.
+
+The volumes action uses the selected actor's rest coordinates. The skull, jaw, two cheek muscles and two eye globes are closed meshes. The painted eye surface carries the iris. Three curved strips represent the oral recess, upper incisors and tongue. The mouth opens with Jaw open and both muscles contract with Smile lift. The model estimates depth from one drawing. It has no measured profile, collision solver or anatomical tissue simulation. The Cycles adapter carries the rig's skin scattering weight through nonmetal film overrides. The existing material maps supply the surface colour and normal detail.
+
+Run the regression with an existing contour study in the managed runtime.
+
+    python3 test/facial-volumes.py /path/to/Granny-Anatomy.ltkstudio
+
+The test checks closed topology, articulation, stationary cranial geometry and rejection of a second fit. The native browser suite builds its own study from the original Artistry character.

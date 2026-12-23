@@ -90,6 +90,9 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 override=bound.get((o['id'],p.get('material')))
                 if override:
                     mat=dict(compiled[override])
+                    scatter=o['rig']['materials'][p['material']].get('subsurface')
+                    if type(scatter) in (int,float) and 0<scatter<=1 and not mat.get('metalness'):
+                        mat.setdefault('subsurface',scatter)
                     if o['rig']['materials'][p['material']].get('traceUnlit') and mat.get('texture'):mat['alpha']=True
                     ident=f'rig-{oi}-{j}';slot.append(ident)
                     if uv and mat.get('repeat',1)!=1:uv=(np.asarray(uv)*mat['repeat']).tolist()

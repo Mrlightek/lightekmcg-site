@@ -46,3 +46,15 @@ Run the regression with an existing contour study in the managed runtime.
     python3 test/facial-volumes.py /path/to/Granny-Anatomy.ltkstudio
 
 The test checks closed topology, articulation, stationary cranial geometry and rejection of a second fit. The native browser suite builds its own study from the original Artistry character.
+
+## Facial tissue and independent features
+
+Select a volume study and choose Nevaeh → Build eyes, teeth and tissue. The tissue action upgrades artistry-volumes/2 to artistry-tissue/3. It removes the painted eye bindings, retains the eyelids, fits curved sclera, limbal ring, iris, pupil and highlight surfaces, and builds eight upper and eight lower visible crowns. Use Look Left, Look Right, Blink L, Blink R, Jaw open and Smile lift in filmExpressions. The glint follows the pupil. The crowns are a stylized approximation of the visible arch. Their shape and location are estimated from the lip seam.
+
+The native rig evaluator uses seven position-based constraint iterations on the head with rest-edge distances, expression targets and one frame of drive history. This is a surface simulation. There is no volumetric tissue collision model. It samples the previous drive by time so frames can render in any order. The browser viewport shows the morph targets. Check final tissue movement in native output.
+
+Cycles Standalone layers two Principled closures over the same albedo and alpha with different scattering scales. The surface uses the normal map where available. Other renderers keep their existing surface path. The skin weights are artistic defaults. The study is intended for visual review.
+
+Run in the managed film environment with a saved volume study.
+
+    python3 test/facial-tissue.py /path/to/Granny-Volumes.ltkstudio

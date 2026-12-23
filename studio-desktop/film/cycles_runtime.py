@@ -93,6 +93,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     scatter=o['rig']['materials'][p['material']].get('subsurface')
                     if type(scatter) in (int,float) and 0<scatter<=1 and not mat.get('metalness'):
                         mat.setdefault('subsurface',scatter)
+                        if o['rig']['materials'][p['material']].get('skinLayers')=='epidermis-dermis/1':
+                            mat['layeredSkin']=True
                     if o['rig']['materials'][p['material']].get('traceUnlit') and mat.get('texture'):mat['alpha']=True
                     ident=f'rig-{oi}-{j}';slot.append(ident)
                     if uv and mat.get('repeat',1)!=1:uv=(np.asarray(uv)*mat['repeat']).tolist()
@@ -103,6 +105,9 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 from film.character_materials import export_maps
                 mat.update(export_maps(m,o,out,f'rig-{oi}-{j}'))
                 if mat.get('image'):mat['color']=[1,1,1]
+                if m.get('skinLayers')=='epidermis-dermis/1' and mat.get('image') and not mat['metalness']:
+                    mat.update(layeredSkin=True,subsurface=.09)
+                    if m.get('traceUnlit'):mat['alpha']=True
                 ident=f'rig-{oi}-{j}';slot.append(ident)
                 if 'subsurface' in mat and 'SkinMaterial' in controls:
                     mat['skin']=controls['SkinMaterial']

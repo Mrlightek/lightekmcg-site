@@ -84,7 +84,15 @@ def write_scene(payload,poses,frame,path):
                 if key=='normalImage':
                     node(a,'normal_map',name='normalmap',strength=1.0);connect(a,imgname+' color','normalmap color');connect(a,'normalmap normal','surface normal')
                 else:connect(a,imgname+' color','surface '+socket)
-        connect(a,'surface BSDF','output surface')
+        if m.get('layeredSkin') and (m.get('texture') or m.get('image')):
+            node(a,'principled_bsdf',name='dermis',roughness=.68,subsurface_weight=1,subsurface_scale=.0032,subsurface_radius='1 .41 .19')
+            connect(a,'tex color','dermis base_color')
+            if m.get('alpha') or m.get('cutout'):connect(a,'tex alpha','dermis alpha')
+            node(a,'mix_closure',name='layers',fac=.24)
+            connect(a,'surface BSDF','layers closure1')
+            connect(a,'dermis BSDF','layers closure2')
+            connect(a,'layers closure','output surface')
+        else:connect(a,'surface BSDF','output surface')
     for part in p['parts']:
         name=part['id'];material(name,part['material']);mesh(root,name,poses[name][frame],part['indices'],part['uv'])
     mats={m['id']:m for m in s['filmMaterials']}

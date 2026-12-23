@@ -111,3 +111,58 @@ The public acceptance worker exercises the same production review scene and
 measurement with real EGL pixels, and measures pose-aware sample margins,
 actual guard interventions and JS/Python depth parity. It also verifies
 that a lower-scoring candidate cannot automatically replace a stronger one.
+
+## Sculpted curl and root material pass
+
+The output dependency is a visible, editable hairstyle that remains attached
+through articulation. The production groom now separates the front curtain
+into phase-offset sculptural groups **without merging the independently
+editable locks**. Each group uses a broad S-wave warp, staggered lateral
+weave, variable elliptical cross sections, and a depth crest applied
+*after* rest body clearance. The latter is essential: the earlier max-depth
+clearance operation suppressed the authored relief. Nine of the fourteen
+front lanes in the full reference fixture return upward at their distal
+ends, instead of having only a monotone declining centerline. The rear
+sweep remains inferred and contracts toward the skull on the lighter side.
+
+The side-part temple sweeps now follow the asymmetric scalp hairline
+parametrically, rather than interpolating a straight chord across it.
+The short individual hairline growth guides follow a more pronounced
+sweeping arc; they are scalp pinned. Masked root/mid/tip swatches drive
+longitudinal procedural pigment; material roughness affects the width of
+the raster reflection/transmission lobes. Hair is dielectric (IOR 1.55),
+with actual geometry normals on the render microbundles and increased
+anisotropy in the native scene packet. This is a mesh-based directional
+surface shading approximation, not an independently simulated physical
+cylindrical scattering model for human hairs.
+
+The acceptance test measures mesh ring centroids, signed changes in
+lateral and depth direction, actual upward returns at the physical tips,
+and pinned edge geometry. It rejects metadata-only claims, malformed
+guides, topology changes, and motion/clearance regressions. The same
+private/public fixture test exercises the production native skinning,
+standalone scene XML serialization, and JS/Python render-fiber parity.
+Scene review retains the prior guide if a same-source candidate scores
+lower; the actual benchmark still requires a human artistic review.
+The sculpted-groom integration is production code, but **artistic
+benchmark quality is not yet demonstrated**: the sweep needs broader,
+more separated curls, smoother continuous side-part coverage and more
+realistic light scattering. Side/rear artistic likeness, standalone
+Cycles execution and Big Sur runtime performance remain unverified.
+
+A single fixed profile is not appropriate for all measured sources. Adapt
+to 3D now builds the sculpted and contour geometry profiles sequentially,
+renders both diagnostic candidates through the existing Studio thumbnail
+provider, and keeps the higher measured overlap for the same source hash
+(tie: sculpted). Only the selected project is persisted. Review failures
+are recorded and cannot score above a valid rendered candidate; the
+pre-existing same-source revision gate still rejects a result weaker
+than an already saved study. Run the actual two-profile build/render gate:
+
+```sh
+node test/hair-profile.mjs /tmp/character.ltkactor /tmp/wdd-profile
+```
+
+An optional third argument is the previous same-source review JSON. The
+gate asserts that the selected project does not regress against that
+receipt, and saves both measured results and the chosen editable document.

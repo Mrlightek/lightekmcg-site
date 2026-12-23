@@ -253,15 +253,19 @@ void main(){
     if(surfaceType>5.5){
       // Longitudinal reflection and pigmented internal transmission.
       // This is an energy-bounded raster approximation, not a path tracer.
-      float primary=exp(-pow((strand-.075)/.19,2.0));
-      float secondary=exp(-pow((strand+.15)/.34,2.0));
-      float fresnel=.045+.955*pow(1.0-vh,5.0);
+      float primary=exp(-pow((strand-.075)/mix(.105,.22,r),2.0));
+      float secondary=exp(-pow((strand+.16)/mix(.23,.40,r),2.0));
+      float fresnel=.046+.954*pow(1.0-vh,5.0);
       float wrap=sqrt(max(0.0,1.0-pow(dot(fiberTangent,light),2.0)));
       vec3 attenuation=pow(max(film,vec3(.001)),vec3(.65));
       float visible=depthVisibility(lightSpace)*pattern*(key+flash);
-      direct=visible*wrap*(film*(.22+.38*nl)+
-        vec3(.97,.87,.74)*primary*(.035+.14*fresnel)+attenuation*secondary*.095);
-      ambient=film*.24+attenuation*.018;
+      // Cylindrical azimuthal response distinguishes lit curl crests
+      // from the recessed neighboring locks; roughness controls the lobe.
+      float azimuth=sqrt(max(0.0,nl*nv));
+      direct=visible*wrap*(film*(.16+.44*nl)+
+        vec3(.99,.93,.84)*primary*(.04+.16*fresnel)*(.28+.72*azimuth)+
+        attenuation*secondary*.14*(.35+.65*azimuth));
+      ambient=film*.22+attenuation*.021;
     }else direct+=mix(film,vec3(.52,.30,.17),.35)*pow(max(0.0,1.0-strand*strand),36.0)*key*.62;
   }
   if(surfaceType>.5&&surfaceType<1.5){

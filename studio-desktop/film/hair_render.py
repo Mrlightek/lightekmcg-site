@@ -97,9 +97,9 @@ def placed_mesh(vertices,plan,m,bottom):
 def material(style):
     """Fine cylinders supply true surface normals; do not reapply the proxy
     ribbon's bump map. Keep authored pigment, dielectric and roughness."""
-    return {**style,'roughness':max(.43,style.get('roughness',.43)),'metalness':0,
+    return {**style,'roughness':max(.34,style.get('roughness',.43)),'metalness':0,
             **({'normalImage':None} if 'normalImage' in style else {}),
-            **({'normalTexture':None} if 'normalTexture' in style else {}),'renderFiber':True,'fiberAnisotropy':.58,'fiberIOR':1.55}
+            **({'normalTexture':None} if 'normalTexture' in style else {}),'renderFiber':True,'fiberAnisotropy':.70,'fiberIOR':1.55}
 
 def frame_vertices(part,poses,frame):
     # The archive stores compact posed guides, not millions of final vertices.

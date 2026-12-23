@@ -85,3 +85,36 @@ export function compareHairReviews(previous,candidate){
  const delta=candidate.approximateFrontSilhouetteIoU-previous.approximateFrontSilhouetteIoU;
  return {automaticReplacement:delta>=-1e-9,delta,reason:delta>=-1e-9?'Contour did not regress.':'Rendered contour regressed; prior study retained.'};
 }
+
+// Build both editable geometry profiles and compare actual rendered source
+// evidence. Keep failures visible, never assign a fabricated score, and
+// prefer the sculpted profile on a true tie. The selected canonical
+// document is the only one persisted; artwork and rig are not duplicated.
+export async function selectHairStudy(build,review){
+ const candidates=[];let selected=null;
+ for(const profile of ['sculpted','contour']){
+  let doc;
+  try{doc=await build(profile);}
+  catch(error){candidates.push({profile,error:String(error.message??error)});continue;}
+  if(!doc.reconstruction?.hairGroom)return doc;
+  try{
+   const score=await review(doc);
+   if(!compareHairReviews(null,score).automaticReplacement)throw Error('Invalid rendered contour evidence.');
+   // Different content hashes are not comparable: never choose a candidate
+   // measured against a different image.
+   if(selected?.reconstruction.hairReview&&selected.reconstruction.hairReview.sourceHash!==score.sourceHash)
+    throw Error('Candidate source changed during review.');
+   doc.reconstruction.hairReview=score;
+   candidates.push({profile,review:score});
+   if(!selected?.reconstruction.hairReview||score.approximateFrontSilhouetteIoU>selected.reconstruction.hairReview.approximateFrontSilhouetteIoU)
+    selected=doc;
+  }catch(error){
+   doc.reconstruction.hairReviewUnavailable=String(error.message??error);
+   candidates.push({profile,error:doc.reconstruction.hairReviewUnavailable});
+   selected??=doc;
+  }
+ }
+ if(!selected)throw Error('Both groom geometry profiles failed: '+candidates.map(c=>c.profile+': '+c.error).join('; '));
+ selected.reconstruction.hairProfileSelection={selected:selected.reconstruction.hairGroom.geometryProfile,candidates};
+ return selected;
+}

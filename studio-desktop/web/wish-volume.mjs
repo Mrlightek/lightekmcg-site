@@ -217,7 +217,7 @@ function mesh(region,g,s,aspect,head,torso,anchors,ids,support){
  const normals=keys.map(k=>{const n=sums.get(k),length=Math.hypot(...n);return length?n.map(v=>round(v/length)):[0,0,1];});
  return {name:role,node:0,skin:0,points,normals,uv,indices,joints,weights,...(morphs.length?{morphs}:{})};
 }
-export async function buildWishVolume(actor){
+export async function buildWishVolume(actor,{hairProfile='sculpted'}={}){
  if(actor.modelGuide?.schema!=='character-wish-rig/1'||!validWishRig(actor))throw Error('Choose a measured semantic character.');
  const [w,h]=actor.modelGuide.sourceSize,aspect=w/h;
  const regions=new Map(actor.modelGuide.guide.regions.map(r=>[r.role,r]));
@@ -263,7 +263,7 @@ export async function buildWishVolume(actor){
   const a=p.map(round),id=nodes.length;nodes.push({name,parent,translation:a.map((x,i)=>x-anchors[parent][i])});anchors.push(a);
   bind.push([1,0,0,0,0,1,0,0,0,0,1,0,-a[0],-a[1],-a[2],1]);return id;
  };
- const groom=await buildWishHair(actor,shapes,regions,aspect,ids,appendJoint,anchors[ids.get('head')]);
+ const groom=await buildWishHair(actor,shapes,regions,aspect,ids,appendJoint,anchors[ids.get('head')],hairProfile);
  const consumed=new Set([...(anatomical?.consumed??[]),...accessories.consumed,...(groom?.consumed??[])]);
  const groups=surfaceChains(visibleShapes).filter(group=>!group.some(r=>consumed.has(r))),built=new Set(),profiles=new Map();
  for(const role of accessories.consumed)built.add(role);

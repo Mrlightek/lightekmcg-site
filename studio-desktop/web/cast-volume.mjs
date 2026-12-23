@@ -2,7 +2,7 @@ import {blankProject} from './project.mjs';
 import {blankStage3D,newObject3D,validateStage3D,parseOBJ} from './stage3d-project.mjs';
 import {loadStageTextures,parseGLB} from './stage3d-assets.mjs';
 import {buildWishVolume} from './wish-volume.mjs';
-import {reviewHairGroom} from './hair-review.mjs';
+import {reviewHairGroom,selectHairStudy} from './hair-review.mjs';
 
 // Distance to the nearest transparent pixel controls loft radius. Retain holes
 // and disjoint islands. Front and back share a perimeter through a side wall.
@@ -88,9 +88,9 @@ export function bindVolume(mesh){
 }
 
 // A single canonical, serializable document for the UI, LOM and native workers.
-export async function wishVolumeProject(actor,id,name=actor.name){
+export async function wishVolumeProject(actor,id,name=actor.name,options={}){
   const doc=blankProject({title:name+' · Inferred 3D study'}),stage=doc.stage3d=blankStage3D();
-  const {rig,reconstruction}=await buildWishVolume(actor);
+  const {rig,reconstruction}=await buildWishVolume(actor,options);
   const model={...newObject3D('character',id,name),rig,modelGuide:actor.modelGuide,performer:true,clip:-1,color:'#ffffff',width:1.8,height:1.8,depth:1.8};
   stage.objects.push(model);doc.reconstruction=reconstruction;doc.use3D=true;
   doc.shots[0].camera3d={azimuth:0,elevation:0,distance:5.2,targetX:0,targetY:.9,targetZ:0};
@@ -102,11 +102,12 @@ export async function wishVolumeProject(actor,id,name=actor.name){
 
 export async function volumeStudy({studio,name,file,image,color,depth,cutout}){
   if(cutout?.modelGuide?.schema==='character-wish-rig/1'){
-    const doc=await wishVolumeProject(cutout,studio.id(),name);await loadStageTextures(doc.stage3d);
-    if(doc.reconstruction.hairGroom){
-      try{doc.reconstruction.hairReview=await reviewHairGroom(cutout,doc,(canvas,scene)=>studio.thumbnail(canvas,0,scene));}
-      catch(error){doc.reconstruction.hairReviewUnavailable=error.message;}
-    }
+    const id=studio.id();
+    const doc=await selectHairStudy(
+      profile=>wishVolumeProject(cutout,id,name,{hairProfile:profile}),
+      candidate=>reviewHairGroom(cutout,candidate,(canvas,scene)=>studio.thumbnail(canvas,0,scene))
+    );
+    await loadStageTextures(doc.stage3d);
     const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;
     studio.thumbnail(canvas,0,doc);
     return {document:doc,preview:canvas.toDataURL(),image:canvas};

@@ -376,7 +376,7 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
       }else p=transform(placement,point);
       return rig.fit?p.map((v,axis)=>(v-rig.fit.center[axis])/rig.fit.size):p;
     });
-    if(plans.has(partIndex))return {fiberMesh:fiberMesh(points,plans.get(partIndex)),material:{...rig.materials[part.material],normalMap:undefined,roughness:Math.max(.43,rig.materials[part.material].roughness)},slot:part.material};
+    if(plans.has(partIndex))return {fiberMesh:fiberMesh(points,plans.get(partIndex)),material:{...rig.materials[part.material],normalMap:undefined,roughness:Math.max(.34,rig.materials[part.material].roughness)},slot:part.material};
     let directions=null;
     if(part.normals&&activeMorphs.length){
       // Positions already include skinning. Retain smooth shared vertices on

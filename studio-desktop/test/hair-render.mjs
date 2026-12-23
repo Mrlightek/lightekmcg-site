@@ -39,6 +39,39 @@ if(contacts.length&&fronts.length&&curls.length){
  const minRoot=Math.min(...fronts.map(l=>l.centerline[0][1]));
  assert(curls.every(l=>l.centerline[0][1]>=minRoot-.015),'Overlay curl must start at the swept root rather than mid-length');
 }
+// Measure the actual mesh rings (not merely authored metadata). A
+// sculpted S-lock has lateral and depth reversals, plus distinct returning
+// tips. The rings must reproduce its editable guide to quantization error.
+const sculpted={groups:0,meshCenterlineMaxError:0,depthReversalLocks:0,lateralReversalLocks:0,returningTips:0,edgeFilaments:0};
+if(doc.reconstruction.hairGroom.sculptedCurls==='grouped-depth-relief/1'){
+ const frontLocks=locks.filter(l=>l.role!=='hair_back'),groups=new Set(frontLocks.map(l=>l.curlGroup));
+ sculpted.groups=groups.size;
+ assert(groups.size>=Math.min(3,frontLocks.length));
+ function reversals(rows,axis){
+  const sign=[];for(let j=1;j<rows.length;j++){const d=rows[j][axis]-rows[j-1][axis];if(Math.abs(d)>1e-5)sign.push(Math.sign(d));}
+  return sign.slice(1).filter((v,i)=>v!==sign[i]).length;
+ }
+ for(const l of frontLocks){
+  const plan=plans.find(q=>obj.rig.parts[q.index].name===l.part),p=obj.rig.parts[plan.index];
+  const rows=[p.points[plan.guide.start],...plan.guide.rows.map(ids=>[0,1,2].map(k=>ids.reduce((v,j)=>v+p.points[j][k],0)/ids.length)),p.points[plan.guide.end]];
+  assert.equal(rows.length,l.centerline.length);
+  for(let j=0;j<rows.length;j++)sculpted.meshCenterlineMaxError=Math.max(sculpted.meshCenterlineMaxError,...rows[j].map((v,k)=>Math.abs(v-l.centerline[j][k])));
+  if(reversals(rows,0)>=2)sculpted.lateralReversalLocks++;
+  if(reversals(rows,2)>=2)sculpted.depthReversalLocks++;
+  const rise=rows.at(-1)[1]-Math.min(...rows.map(r=>r[1]));
+  if(l.returningTip){assert(rise>.0008,'Returning tip must curl upward on the physical mesh');sculpted.returningTips++;}
+ }
+ assert(sculpted.meshCenterlineMaxError<2e-6);
+ assert(sculpted.lateralReversalLocks>=Math.ceil(frontLocks.length*.70));
+ assert(sculpted.depthReversalLocks>=Math.ceil(frontLocks.length*.70));
+ assert(sculpted.returningTips>=Math.floor(frontLocks.length*.5));
+ for(const name of doc.reconstruction.hairGroom.edgeFilaments){
+  const p=obj.rig.parts.find(p=>p.name===name),plan=plans.find(q=>obj.rig.parts[q.index]===p);
+  assert(plan&&p.joints.every(row=>row[0]===cfg.driver));
+  assert(p.points.length>10);sculpted.edgeFilaments++;
+ }
+ assert(sculpted.edgeFilaments>=12);
+}
 let contactChecks=0,contactMinMargin=1,guardInterventions=0;
 const contactSamples=[];
 if(contacts.length){
@@ -78,4 +111,4 @@ if(cfg.profileJoints){
  assert.throws(()=>validateHairDynamics({...cfg,profileJoints:[-1]},obj.rig.nodes));
 }
 assert.equal(JSON.stringify(obj.rig),before);
-fs.writeFileSync(process.argv[3],JSON.stringify({plans,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));
+fs.writeFileSync(process.argv[3],JSON.stringify({plans,sculpted,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));

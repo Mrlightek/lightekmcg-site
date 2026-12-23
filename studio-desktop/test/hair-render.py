@@ -45,6 +45,9 @@ def run(orbit,motion,out,geometry_only=False):
     assert max_error<2e-6 and uv_error<2e-6 and normal_error<2e-5,(max_error,uv_error,normal_error)
     assert motion_delta>.001,motion_delta
     assert material(dict(roughness=.2,metalness=.6))['metalness']==0
+    assert material(dict(roughness=.2))['roughness']==.34
+    assert material(dict(roughness=.8))['roughness']==.8
+    assert material(dict())['fiberAnisotropy']==.70
     from film.hair_dynamics import angles,contact_gap,validate,sample_position
     cfg=obj['rig']['hairDynamics'];validate(cfg,obj['rig']['nodes'])
     contact_error=0.;min_margin=1.

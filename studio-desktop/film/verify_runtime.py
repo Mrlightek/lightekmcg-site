@@ -121,16 +121,31 @@ bpy.ops.render.render(write_still=True)""" % png
         return io.ImageBuf(png).get_pixels(io.UINT8)[:,:,:3].std() > 0
 
     def probe_standalone():
-        from film.cycles_standalone import binary
+        from film.cycles_standalone import binary, write_light
         import OpenEXR
+        from xml.etree import ElementTree as ET
         xml = root / "scene.xml"
-        xml.write_text('<cycles><camera type="perspective"/><background><background name="bg" color="0.2 0.3 0.4" strength="1"/><connect from="bg background" to="output surface"/></background></cycles>')
-        subprocess.run([binary(),"--background","--device","CPU","--threads","1","--width","16","--height","16",
-                        "--samples","1","--output",exr,str(xml)], check=True)
-        channels = OpenEXR.File(exr).channels()
-        key = next(k for k in channels if k in ("RGB", "RGBA") or k.endswith((".RGB", ".RGBA")))
-        a = channels[key].pixels[:,:,:3]
-        return a.shape==(16,16,3) and np.isfinite(a).all() and a.mean() > 0
+        scene=ET.fromstring('<cycles><camera camera_type="perspective"/><background><background name="bg" color="0.2 0.3 0.4" strength="1"/><connect from="bg background" to="output surface"/></background></cycles>')
+        def render(name):
+            out=str(root/(name+'.exr'))
+            ET.ElementTree(scene).write(xml,encoding='utf-8')
+            subprocess.run([binary(),"--background","--device","CPU","--threads","1","--width","16","--height","16",
+                            "--samples","4","--output",out,str(xml)], check=True)
+            channels=OpenEXR.File(out).channels()
+            key=next(k for k in channels if k in ("RGB","RGBA") or k.endswith((".RGB",".RGBA")))
+            a=channels[key].pixels[:,:,:3]
+            if a.shape!=(16,16,3) or not np.isfinite(a).all():raise RuntimeError('Invalid Cycles probe image')
+            return a
+        baseline=render('baseline')
+        # A real area emitter placed directly in front of the camera. The
+        # production exporter must hide the fixture, while the positive control
+        # proves a visible fixture would actually change the photographed plate.
+        light=write_light(scene,dict(id='fixture',position=[0,0,2],target=[0,0,0],size=4,color=[1,1,1],power=40))
+        hidden=render('hidden')
+        light.set('use_camera','true')
+        visible=render('visible')
+        return (baseline.mean()>0 and np.allclose(baseline,hidden,atol=.001,rtol=.001)
+                and np.abs(visible-baseline).mean()>.01)
     probes = {k[6:]:v for k,v in locals().items() if k.startswith("probe_")}
     return probes[TOOLS[name]["probe"]]()
 

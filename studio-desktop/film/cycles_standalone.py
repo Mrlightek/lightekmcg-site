@@ -43,6 +43,17 @@ def mesh(parent,name,verts,indices,uv=None,smooth=True):
     if uv is not None:kw['UV']=vals(np.asarray(uv)[idx.ravel()])
     node(state,'mesh',**kw)
 
+def write_light(root,light):
+    name='light-'+light['id'];a=node(root,'shader',name=name);node(a,'emission',name='em',color='1 1 1',strength=1)
+    connect(a,'em emission','output surface')
+    matrix=pose(np.array(light['position']),np.array(light['target']))
+    matrix[:3,2]*=-1
+    l=node(root,'state',shader=name)
+    # Studio lighting fixtures illuminate the scene, not the camera plate.
+    # Cycles' native use_camera socket excludes primary rays while keeping
+    # reflected, diffuse and volume illumination enabled.
+    return node(l,'light',light_type='area',tfm=vals(matrix[:3].ravel()),size=light['size'],sizeu=1,sizev=1,strength=vals(np.array(light['color'])*light['power']*4),use_mis='true',use_camera='false')
+
 def write_scene(payload,poses,frame,path):
     p=payload;s=p['scene'];assets=p['assets'];root=ET.Element('cycles');n=p['frames'];duration=p['duration']
     t=frame/max(1,n-1) if p['mode']=='clip' else .5
@@ -142,14 +153,7 @@ def write_scene(payload,poses,frame,path):
         verts=(rz@ry@rx@(np.array(verts)*np.array(o['size'])/2).T).T+o['position']
         mesh(root,name,verts,indices,uv,smooth=False)
     for light in s['filmLights']:
-        name='light-'+light['id'];a=node(root,'shader',name=name);node(a,'emission',name='em',color='1 1 1',strength=1)
-        connect(a,'em emission','output surface')
-        # Native light nodes use a transform and a strength socket; no luminous
-        # rectangle appears in the photographed scene.
-        matrix=pose(np.array(light['position']),np.array(light['target']))
-        matrix[:3,2]*=-1
-        l=node(root,'state',shader=name)
-        node(l,'light',light_type='area',tfm=vals(matrix[:3].ravel()),size=light['size'],sizeu=1,sizev=1,strength=vals(np.array(light['color'])*light['power']*4),use_mis='true')
+        write_light(root,light)
     at=s.get('filmAtmosphere')
     if at and at['density']>0:
         a=node(root,'shader',name='atmosphere');node(a,'principled_volume',name='fog',density=at['density'],color=vals(at['color']),anisotropy=at.get('anisotropy',0),density_attribute='density' if p.get('vdb') else '')

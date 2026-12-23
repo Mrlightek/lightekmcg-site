@@ -19,6 +19,12 @@ def reject(fn,*args):
 
 
 def exercise():
+    from xml.etree import ElementTree as ET
+    from film.cycles_standalone import write_light
+    lighting=ET.Element('cycles')
+    fixture=write_light(lighting,dict(id='softbox',position=[0,0,2],target=[0,0,0],size=4,color=[1,1,1],power=40))
+    assert fixture.get('use_camera')=='false' and fixture.get('use_mis')=='true'
+    assert fixture.get('strength')=='160 160 160'
     # Real mono PCM bytes, not the generic project's nominal duration.
     take=dict(rate=24000,pcm=base64.b64encode(bytes(24000*2)).decode())
     frames=portrait_frames(take)

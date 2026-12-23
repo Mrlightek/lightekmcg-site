@@ -5,6 +5,7 @@ on:
     paths:
       - 'studio-desktop/web/wish-volume.mjs'
       - 'studio-desktop/web/wish-surface.mjs'
+      - 'studio-desktop/web/wish-anatomy-face.mjs'
       - 'studio-desktop/web/rig-authoring.mjs'
       - 'studio-desktop/web/rig-inspector.mjs'
       - 'studio-desktop/web/studio.mjs'
@@ -58,3 +59,8 @@ jobs:
             ${{ runner.temp }}/character-volume/articulation.ltkstudio
             ${{ runner.temp }}/character-volume/views/*.png
             ${{ runner.temp }}/character-volume/motion/*.png
+            ${{ runner.temp }}/character-volume/face-views.ltkstudio
+            ${{ runner.temp }}/character-volume/face-performance.ltkstudio
+            ${{ runner.temp }}/character-volume/face-views/*.png
+            ${{ runner.temp }}/character-volume/face-expressions/*.png
+            ${{ runner.temp }}/character-volume/enamel-occlusion/*.png

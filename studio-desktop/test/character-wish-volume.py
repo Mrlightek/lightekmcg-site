@@ -26,7 +26,9 @@ def run(actor, output, motion_frames=4):
     with tempfile.TemporaryDirectory() as tmp:
         engine = lom.Engine(Path(tmp)/'acceptance.db')
         docs = []
-        for name in ('volume', 'articulation'):
+        for name in ('volume', 'articulation', 'face-views', 'face-performance'):
+            if not (output/f'{name}.ltkstudio').exists():
+                continue
             doc = json.loads((output/f'{name}.ltkstudio').read_text())
             record = engine.action(dict(action='import', document=doc))['project']
             reopened = engine.action(dict(action='open', project=record['id']))['document']
@@ -55,9 +57,82 @@ def run(actor, output, motion_frames=4):
     receipt.update(nativeFilmBinding='pass', nativeSkinBorderComparisons=compared, nativeSkinMaxGapMetres=max_gap)
     views = render(docs[0], output/'views', [0, 2, 4, 6], 1920, 1080)
     motion = render(docs[1], output/'motion', [4*i/motion_frames for i in range(motion_frames)], 1920, 1080)
+    if len(docs) == 4:
+        receipt['facialOutcome'] = verify_face(docs[2], docs[3], output)
     verify(output, receipt, views, motion)
     print('PASS: native four-view render, animated frames and LOM revision roundtrip', flush=True)
 
+
+def verify_face(portrait, performance, output):
+    """Render actual close-ups and check visible enamel occlusion in the stage."""
+    obj = bind_stage(prepare_cast(deepcopy(performance)))['stage3d']['objects'][0]
+    validate_surface_links(obj['rig'])
+    parts = obj['rig']['parts']
+    by_name = {p['name']: i for i, p in enumerate(parts)}
+    posed = [skin(obj, t) for t in (0, 1, 2)]
+    oral = set(parts[by_name['mouth_interior']]['surfaceLinks'])
+    def lip_gap(frame):
+        p, q = (parts[by_name[n]] for n in ('upper_lip', 'lower_lip'))
+        a, b = (posed[frame][by_name[n]] for n in ('upper_lip', 'lower_lip'))
+        upper, lower = set(p['surfaceLinks']), set(q['surfaceLinks'])
+        uy = [v[1] for v, k in zip(a, p['surfaceLinks']) if k in oral and k not in lower]
+        ly = [v[1] for v, k in zip(b, q['surfaceLinks']) if k in oral and k not in upper]
+        assert uy and ly
+        return float(np.mean(uy) - np.mean(ly))
+    opened = lip_gap(1) - lip_gap(0)
+    assert opened > .003, f'Native mouth rim failed to separate: {opened}'
+    def lens_area(frame, side):
+        # Project the *actual* exposed lens triangles into the front plane.
+        # A curved, tilted closing seam may retain Y span while its exposed
+        # area correctly collapses; bounding-box height cannot detect this.
+        area = 0.0
+        for role in ('eye', 'iris'):
+            i = by_name[f'{role}_{side}']
+            t = posed[frame][i][np.asarray(parts[i]['indices']).reshape(-1, 3), :2]
+            a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
+            area += float(np.abs(a[:,0]*b[:,1] - a[:,1]*b[:,0]).sum()*.5)
+        return area
+    closure = {side: 1-lens_area(2, side)/lens_area(0, side) for side in ('R', 'L')}
+    assert min(closure.values()) > .85, f'Native blink did not close lens: {closure}'
+    count, gap = 0, 0.0
+    for frame in posed:
+        seen = {}
+        for p, vertices in zip(parts, frame):
+            if p.get('surfaceGroup') != 'head+facial-anatomy':
+                continue
+            for link, point in zip(p['surfaceLinks'], vertices):
+                if link in seen:
+                    count += 1
+                    gap = max(gap, float(np.linalg.norm(point-seen[link])))
+                else:
+                    seen[link] = point
+    assert count and gap < 1e-7
+    views = render(portrait, output/'face-views', [0, 2, 4], 1920, 1080)
+    expressions = render(performance, output/'face-expressions', [0, 1, 2, 3], 1920, 1080)
+    # Render an instrumented *copy* of the identical scene: enamel green,
+    # all other opaque geometry black. Pixel count measures true depth
+    # occlusion instead of mistaking light-colored lip texture for teeth.
+    diagnostic = deepcopy(performance)
+    diagnostic['stage3d']['sky'] = '#000000'
+    rig = diagnostic['stage3d']['objects'][0]['rig']
+    tooth_slots = {p['material'] for p in rig['parts'] if p['name'].startswith('teeth_')}
+    for i, m in enumerate(rig['materials']):
+        m.clear()
+        m.update(base=[0, 1, 0, 1] if i in tooth_slots else [0, 0, 0, 1],roughness=.6,metallic=0,traceUnlit=True)
+    masks = render(diagnostic, output/'enamel-occlusion', [0, 1], 1280, 720)
+    def marker(path):
+        a = np.asarray(Image.open(path).convert('RGB'))
+        return int(np.count_nonzero((a[:,:,1] > 180) & (a[:,:,0] < 35) & (a[:,:,2] < 35)))
+    closed, opened_pixels = map(marker, masks)
+    assert opened_pixels > 20 and closed <= 5 and closed < opened_pixels*.05, (closed, opened_pixels)
+    digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
+    assert len({digest(p) for p in views}) == len(views)
+    assert len({digest(p) for p in expressions}) == len(expressions)
+    return dict(technical='pass', artistic='pending', nativeMouthRimIncreaseMetres=opened,
+                nativeEyeApertureReduction=closure, nativeFacialWeldComparisons=count, nativeMaxGapMetres=gap,
+                closedEnamelPixels=closed, openEnamelPixels=opened_pixels,
+                views=[digest(p) for p in views], expressions=[digest(p) for p in expressions],
+                occlusion=[digest(p) for p in masks])
 
 def verify(output, receipt, views, motion):
     def check_frames(paths, minimum):

@@ -174,3 +174,49 @@ photo-to-3D likeness model. Fine hair strands, accurate profile anatomy,
 mouth interior/teeth/tongue, rear footwear, garment simulation and cinematic
 material fidelity remain artistic/production gates. The private example
 must not reside in Git.
+
+## WDD iteration: connected facial anatomy and oral performance
+
+**Wish:** orbit a recognizable face and animate its lids and lips without
+floating, separately capped facial stickers; actual teeth must be hidden by
+closed lips and exposed by an open mouth.
+
+The production Adapt to 3D path now assembles a single closed facial skin
+shell. Landmark-driven bridge, tip, alar, cheek and chin relief is geometry
+rather than a painted or extruded facial decal. Structured shell windows
+connect exact boundary vertices to measured eye contours and upper/lower lip
+contours. Existing semantic names become separate editable face sets with
+common weld IDs, compatible morphs and a shared complexion/feature atlas.
+No independent facial layer can open a seam when the joined-surface edit
+transaction is used.
+
+The mouth rim leads to a recessed closed oral wall with independent upper
+and lower dentition and tongue meshes. Teeth follow each measured lip crease
+and the lower oral components follow the jaw control. Blink morphs reduce
+the curved exposed lens against the measured, inclined lid seam. Brow,
+round, spread, seal and opening morph names remain canonical across the
+viewport and native film binding. The lips do not need a painted mouth card
+or an opacity toggle to reveal enamel. The provider retains its 60,000
+triangle ceiling. The explicit face metadata distinguishes the inferred
+anatomy from a verified multiview reconstruction. Incomplete facial guides
+retain the older detail provider with an explicit status; ambiguous or
+overlapping opening contours require correction instead of fabricated
+geometry.
+
+The volume acceptance command above now also persists close-up views and
+an expression project through LOM. Both evaluators exercise the actual jaw
+opening. The Python film binding measures native rim separation, aperture
+reduction for each eye and zero separation at welded facial control borders.
+An actual EGL depth-occlusion test renders a diagnostic copy with green
+enamel and all other opaque materials black: the closed mouth must hide
+enamel, and the open mouth must reveal it. The regular output renders front,
+three-quarter, profile and independent expression states at 1080p.
+
+These checks establish functional topology and expression behavior, **not**
+the desired artistic quality. The head still depends on frontal image
+pigment, explicit inferred depth, an exposed ocular lens rather than full
+ocular globes, estimated dentition, and simplified ear/hair/neck geometry.
+There is no anatomical muscle simulation, collision-tested dentition,
+verified side/rear likeness, or evidence of a successfully generated
+benchmark-quality character from the original photographs. Native Cycles
+rendering and the Intel Big Sur execution environment remain separate gates.

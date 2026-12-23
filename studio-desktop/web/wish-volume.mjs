@@ -5,6 +5,7 @@ import {artworkRoles,cutoutParents} from './artwork.mjs';
 import {validWishRig} from './semantic-artwork.mjs';
 import {validateRig} from './stage3d-assets.mjs';
 import {surfaceChains,joinedSurface,chainProfile} from './wish-surface.mjs';
+import {buildAnatomicalFace} from './wish-anatomy-face.mjs';
 
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const round=n=>Math.round(n*1e6)/1e6;
@@ -254,7 +255,15 @@ export async function buildWishVolume(actor){
  }
  for(const role of Object.keys(actor.layers))joint(role);
  const visibleShapes=new Map([...shapes].filter(([role])=>actor.layers[role]&&!actor.layers[role].controlOnly));
- const groups=surfaceChains(visibleShapes),built=new Set(),profiles=new Map();
+ const anatomical=await buildAnatomicalFace(actor,shapes,regions,aspect,ids);
+ const groups=surfaceChains(visibleShapes).filter(group=>!anatomical||group[0]!=='head'),built=new Set(),profiles=new Map();
+ if(anatomical){
+  anatomical.consumed.forEach(role=>built.add(role));
+  for(const {part,material} of anatomical.parts){
+   let slot=materials.indexOf(material);if(slot<0){slot=materials.length;materials.push(material);}
+   part.material=slot;parts.push(part);
+  }
+ }
  for(const group of groups){
   const profile=chainProfile(group,shapes,aspect);
   for(const role of group)profiles.set(role,profile);
@@ -269,7 +278,7 @@ export async function buildWishVolume(actor){
   const p=mesh(r,g,s,aspect,shapes.get('head'),shapes.get('garment_bodice')??shapes.get('torso'),anchors,ids,profiles.get(role.replace(/^shoe_/,'foot_')));
   p.material=materials.length;parts.push(p);materials.push(await texture(actor,role,s.box));
  }
- if(parts.length!==actor.modelGuide.visible.length)throw Error('Measure every visible semantic part before making a 3D study.');
+ if(actor.modelGuide.visible.some(r=>!parts.some(p=>p.name===r)))throw Error('Measure every visible semantic part before making a 3D study.');
  const channels=[['head',.10,1],['forearm_R',-.14,2],['forearm_L',.10,2],['hair_front',.04,2],['torso',.025,2]]
   .filter(([k])=>ids.has(k)).map(([k,a,axis])=>({node:ids.get(k),path:'rotation',mode:'LINEAR',times:[0,1,2,3,4],
    values:[0,a,0,-a,0].map(t=>[0,1,2,3].map(i=>i===3?Math.cos(t/2):i===axis?Math.sin(t/2):0))}));
@@ -278,6 +287,6 @@ export async function buildWishVolume(actor){
  const triangles=validateRig(rig);
  if(triangles>60000)throw Error('Volume exceeds the film binding triangle budget.');
  return {rig,reconstruction:{schema:'wish-character-volume/1',provider:'LS semantic volume',surfaces:parts.length,joints:nodes.length,triangles,
-  front:'measured semantic guide and visible artwork',hidden:'inferred anatomical depth and rear pigment',surfaceAssembly:'shared-ring/1',surfaceGroups:groups,rearHair:shapes.get('hair_back')!==rear?'inferred from front lock length':'measured scalp envelope',missingViews:['profile','back','occluded surfaces'],
+  front:'measured semantic guide and visible artwork',hidden:'inferred anatomical depth and rear pigment',surfaceAssembly:'shared-ring/1',surfaceGroups:anatomical?[...groups,anatomical.parts.filter(({part})=>part.surfaceGroup==='head+facial-anatomy').map(({part})=>part.name)]:groups,...(anatomical?{facialAnatomy:anatomical.metadata}:{facialAnatomy:{schema:'wish-face-anatomy/1',status:'incomplete measured guide; legacy detail geometry',artistic:'pending'}}),rearHair:shapes.get('hair_back')!==rear?'inferred from front lock length':'measured scalp envelope',missingViews:['profile','back','occluded surfaces'],
   approval:'pending',sourceGuide:actor.modelGuide.guide.source}};
 }

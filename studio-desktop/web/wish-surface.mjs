@@ -102,6 +102,13 @@ export function chainProfile(roles,shapes,aspect){
     z=mix(z,q.z+(z-q.z)*.54,covered);
    }
   }
+  if(/^ear_/.test(kind)&&Math.cos(theta)>0){
+   const progress=(v-y0)/span,sideOffset=Math.sin(theta);
+   // The front pinna is cupped around a concha with a helix and a lobe,
+   // instead of a uniformly convex plug. Hidden depth remains inferred.
+   const cup=Math.exp(-3*((sideOffset-.12)/.65)**2-3*((progress-.48)/.34)**2);
+   z-=q.rz*.69*cup*Math.cos(theta);
+  }
   if(hair.test(kind)){
    // Scalp connection is inferred from the actual head cross-section.
    // The anterior lock follows the curved scalp rather than floating at a
@@ -136,12 +143,15 @@ async function drawLayer(g,url,box,w,h){
 
 // A periodic angular chart blends measured frontal artwork toward inferred
 // side and back pigment. No hard front/back image seam remains on the profile.
-async function material(actor,profile){
- const {roles,box,section}=profile,kind=roles[0],w=384,h=384,source=makeCanvas(w,h),g=source.getContext('2d',{willReadFrequently:true});
+const rankFace=r=>r.startsWith('eye_')?0:r.startsWith('iris_')?1:r.startsWith('lash_')?3:2;
+export const headSurfaceMaterial=(actor,profile,faceRoles)=>material(actor,profile,faceRoles);
+async function material(actor,profile,faceRoles=[]){
+ const {roles,box,section}=profile,kind=roles[0],w=faceRoles.length?768:384,h=w,source=makeCanvas(w,h),g=source.getContext('2d',{willReadFrequently:true});
  for(const role of roles){
   for(const [child,layer] of Object.entries(actor.layers))if(cutoutParents[child]===role&&layer.underpaint)await drawLayer(g,layer.underpaint,box,w,h);
  }
  for(const role of roles)await drawLayer(g,actor.layers[role].art,box,w,h);
+ for(const role of faceRoles.sort((a,b)=>rankFace(a)-rankFace(b)))await drawLayer(g,actor.layers[role].art,box,w,h);
  const image=g.getImageData(0,0,w,h).data,nearest=new Int32Array(w*h).fill(-1),queue=new Int32Array(w*h);
  let end=0,head=0;const sum=[0,0,0],rows=Array.from({length:h},()=>[0,0,0,0]);
  for(let i=0;i<w*h;i++)if(image[4*i+3]>140){
@@ -149,7 +159,14 @@ async function material(actor,profile){
   for(let k=0;k<3;k++){sum[k]+=image[4*i+k];row[k]+=image[4*i+k];}row[3]++;
  }
  if(!end)throw Error('No measured pigment for '+kind);
- const mean=sum.map(v=>v/end);
+ let mean=sum.map(v=>v/end);
+ const complexion=faceRoles.length||/^ear_/.test(kind);
+ const isSkin=i=>image[i+3]>140&&image[i]>65&&image[i]>image[i+1]*1.06&&image[i]>image[i+2]*1.11;
+ if(complexion){
+  const tones=[0,0,0];let count=0;
+  for(let i=0;i<image.length;i+=4)if(isSkin(i)){for(let k=0;k<3;k++)tones[k]+=image[i+k];count++;}
+  if(count>100)mean=tones.map(v=>v/count);
+ }
  let endPigment=null;
  if(kind==='hair_back'&&actor.layers.hair_front){
   const c=makeCanvas(96,96),s=c.getContext('2d',{willReadFrequently:true});
@@ -164,7 +181,14 @@ async function material(actor,profile){
  while(head<end){const i=queue[head++];for(const j of [i%w?i-1:-1,i%w<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<w*h&&nearest[j]<0){nearest[j]=nearest[i];queue[end++]=j;}}
  const chart=makeCanvas(w,h),ctx=chart.getContext('2d'),data=ctx.createImageData(w,h);
  const [x0,y0,x1,y1]=box;
- const color=(x,y,k)=>image[nearest[clamp(Math.round(y),0,h-1)*w+clamp(Math.round(x),0,w-1)]*4+k];
+ const color=(x,y,k)=>{
+  const at=clamp(Math.round(y),0,h-1)*w+clamp(Math.round(x),0,w-1),i=nearest[at]*4;
+  // Missing pigment on the head/ear cannot inherit a hair or eye stripe.
+  // Keep every known frontal texel but fill unknown pigment with measured
+  // complexion, not a repeated row of a neighboring accessory.
+  if(complexion&&image[at*4+3]<140)return isSkin(i)?mix(mean[k],image[i+k],.40):mean[k];
+  return image[i+k];
+ };
  let patch=[w*.35,h*.30,w*.26,h*.22],score=-1;
  if(fabric(kind)){
   const pw=Math.round(w*.23),ph=Math.round(h*.27);
@@ -183,9 +207,9 @@ async function material(actor,profile){
  for(let y=0;y<h;y++){
   const v=mix(y0,y1,y/(h-1)),q=section(v),local=[0,0,0];let count=0;
   for(let j=Math.max(0,y-13);j<=Math.min(h-1,y+13);j++){for(let k=0;k<3;k++)local[k]+=rows[j][k];count+=rows[j][3];}
-  for(let k=0;k<3;k++)local[k]=count?mix(mean[k],local[k]/count,.45):mean[k];
+  for(let k=0;k<3;k++)local[k]=count?mix(mean[k],local[k]/count,complexion?.10:.45):mean[k];
   for(let x=0;x<w;x++){
-   const theta=(x/(w-1)*2-1)*Math.PI,front=smooth((Math.cos(theta)-.05)/.62);
+   const theta=(x/(w-1)*2-1)*Math.PI,front=smooth((Math.cos(theta)-.02)/(faceRoles.length?.24:.62));
    const px=(q.center+q.rx*Math.sin(theta)-x0)/(x1-x0)*(w-1);
    const wave=hair.test(kind)?1+.115*Math.sin(theta*14+v*36)+.055*Math.sin(theta*29-v*22):
     fabric(kind)?1+.035*Math.sin(theta*34+y*.21):1+.022*Math.sin(theta*4+y*.1);
@@ -212,7 +236,7 @@ async function material(actor,profile){
  return {baseMap:chart.toDataURL('image/png'),base:[1,1,1,1],metallic:fabric(kind)?.06:0,roughness:hair.test(kind)?.45:fabric(kind)?.57:.64};
 }
 
-function normalField(points,indices){
+export function normalField(points,indices){
  const sums=new Map(),keys=points.map(p=>p.join(','));
  for(const key of keys)if(!sums.has(key))sums.set(key,[0,0,0]);
  for(let i=0;i<indices.length;i+=3){

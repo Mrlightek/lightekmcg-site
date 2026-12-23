@@ -13,7 +13,8 @@ globalThis.Image=Image;
 const [input,output]=process.argv.slice(2);
 const actor=JSON.parse(readFileSync(input)).character;
 const doc=await wishVolumeProject(actor,'wish-volume'),{reconstruction}=doc,rig=doc.stage3d.objects[0].rig;
-assert.equal(rig.parts.length,actor.modelGuide.visible.length);
+assert.ok(actor.modelGuide.visible.every(role=>rig.parts.some(p=>p.name===role)), "Every measured region remains editable");
+if(reconstruction.facialAnatomy?.mouthConstruction)assert.ok(["mouth_interior","teeth_upper","teeth_lower","tongue"].every(role=>rig.parts.some(p=>p.name===role)));
 assert.equal(reconstruction.approval,'pending');
 assert.deepEqual(reconstruction.missingViews,['profile','back','occluded surfaces']);
 const triangles=validateRig(rig),stats=[];
@@ -111,5 +112,41 @@ performance.stage3d.objects[0].clip=0;
 performance.stage3d.objects[0].filmExpressions={'Jaw open':[{time:0,value:0},{time:1,value:1},{time:2,value:0},{time:3,value:.8},{time:4,value:0}]};
 readProject(performance);
 writeFileSync(output+'/articulation.ltkstudio',JSON.stringify(performance));
+if(reconstruction.facialAnatomy?.mouthConstruction){
+ const facial=rig.parts.filter(p=>p.surfaceGroup==='head+facial-anatomy');
+ const positions=facial.flatMap(p=>p.points),lo=[0,1,2].map(k=>Math.min(...positions.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...positions.map(p=>p[k]))),o=restored.stage3d.objects[0];
+ const center=lo.map((v,i)=>(v+hi[i])/2);
+ const close=a=>({azimuth:a,elevation:0,distance:Math.max(1.45,(hi[1]-lo[1])*o.height*4.0),targetX:center[0]*o.width,targetY:(center[1]-rig.fit.bottom)*o.height,targetZ:hi[2]*o.depth*.35});
+ const portrait=structuredClone(restored);portrait.duration=6;
+ portrait.shots=[0,38,90].map((a,i)=>({...portrait.shots[0],id:'face-'+i,name:['Front','Three-quarter','Profile'][i],start:i*2,focal:55,camera3d:close(a)}));
+ readProject(portrait);writeFileSync(output+'/face-views.ltkstudio',JSON.stringify(portrait));
+ const expressions=structuredClone(portrait);expressions.duration=4;expressions.shots=[{...expressions.shots[0],id:'expressions',name:'Facial performance',start:0,camera3d:close(0)}];
+ const keys=values=>values.map(([time,value])=>({time,value}));
+ expressions.stage3d.objects[0].filmExpressions={
+  'Jaw open':keys([[0,0],[.45,0],[1,1],[1.6,0],[2.4,0],[3,.65],[3.6,0],[4,0]]),
+  'Blink R':keys([[0,0],[1.65,0],[2,1],[2.25,0],[4,0]]),
+  'Blink L':keys([[0,0],[1.65,0],[2,1],[2.25,0],[4,0]]),
+  'Lip round':keys([[0,0],[2.4,0],[3,.75],[3.6,0],[4,0]]),
+  'Brow R':keys([[0,0],[2.25,0],[3,.45],[4,0]]),
+  'Brow L':keys([[0,0],[2.25,0],[3,.45],[4,0]])};
+ readProject(expressions);writeFileSync(output+'/face-performance.ltkstudio',JSON.stringify(expressions));
+ // Confirm the real viewport can pull the oral rim apart and close exposed
+ // eye lenses without changing the canonical link identity.
+ const faceObject=expressions.stage3d.objects[0],keySet=new Map(rig.parts.map((p,i)=>[p.name,{p,i}]));
+ function uniquePose(name,t){
+  const {p,i}=keySet.get(name),arr=poseRigForObject(faceObject,t)[i].positions,seen=new Map();
+  p.indices.forEach((n,k)=>{if(!seen.has(p.surfaceLinks[n]))seen.set(p.surfaceLinks[n],arr.slice(k*3,k*3+3));});return seen;
+ }
+ const mouthLinks=new Set(keySet.get('mouth_interior').p.surfaceLinks);
+ function gap(t){
+  const a=uniquePose('upper_lip',t),b=uniquePose('lower_lip',t);
+  const upper=[...a].filter(([id])=>mouthLinks.has(id)&&!b.has(id)),lower=[...b].filter(([id])=>mouthLinks.has(id)&&!a.has(id));
+  assert.ok(upper.length>3&&lower.length>3);
+  const mean=items=>items.reduce((s,[,p])=>s+p[1],0)/items.length;
+  return mean(upper)-mean(lower);
+ }
+ assert.ok(gap(1)-gap(0)>.002,'Viewport lip rim did not open');
+}
+
 writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',surfaces:stats},null,2));
 console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));

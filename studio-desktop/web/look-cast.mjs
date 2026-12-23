@@ -409,7 +409,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(!independent&&['character-wish-rig/1','character-guide/1'].includes(a.modelGuide?.schema)){
       const study=await volumeStudy({studio,name:a.name,cutout:a,depth:+field('volumeDepth').value});
       studies.set(a.id,study);screen='Compare';show('Identity');
-      label(study.document.reconstruction?.schema==='wish-character-volume/1'?'Inferred 3D volume · front registered · sides and back unverified.':'Layered 3D study · profile and hidden surfaces need review.');return;
+      const reconstruction=study.document.reconstruction;
+      label(reconstruction?.facialAnatomy?.mouthConstruction?'Connected facial anatomy · editable lids, lips and oral geometry · inferred depth and unverified hidden surfaces.':reconstruction?.schema==='wish-character-volume/1'?'Inferred 3D volume · front registered · sides and back unverified.':'Layered 3D study · profile and hidden surfaces need review.');return;
     }
     const params=studyRequest(a);
     if(!independent&&!params.raw)throw Error('Choose a measured Artistry portrait in My cast, or use New 3D concept.');
@@ -623,7 +624,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const built=r.document.reconstruction;
       const correction=r.document.neutralCorrection;
       const report=correction?.provider==='Mitsuba'?`Mitsuba · ${correction.trials} trials · fit error ${correction.history[0].toFixed(3)} → ${correction.loss.toFixed(3)} · review likeness · `:'';
-      q('[data-report]').textContent=report+(built?(built.schema==='wish-character-volume/1'?'LS inferred volume · side/rear unverified · ':'LMMI · ')+built.surfaces+' surfaces · '+built.joints+' joints · estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
+      q('[data-report]').textContent=report+(built?(built.schema==='wish-character-volume/1'?'LS inferred volume · side/rear unverified · ':'LMMI · ')+built.surfaces+' surfaces · '+built.joints+' joints · '+(built.facialAnatomy?.mouthConstruction?'connected face and oral rig · ':'')+'estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
     }else q('[data-report]').textContent=selected?.modelGuide?.schema==='character-wish-rig/1'?'Semantic 2.5D character · artistic and hidden-surface review pending':selected?.modelGuide?'Layered character · ready for a 3D study':selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
   }
   function animate(){

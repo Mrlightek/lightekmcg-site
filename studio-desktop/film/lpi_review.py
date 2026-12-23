@@ -9,7 +9,7 @@ import numpy as np
 import cv2
 from film.lpi_effects import Effects
 from film.lpi_audio import stem
-from film.lpi_inputs import build_board,review_blockers
+from film.lpi_inputs import build_board,review_blockers,review_renderer
 from film.lpi_media import digest,inspect_media
 
 
@@ -445,7 +445,7 @@ def stage(doc, ops, out, w, h, frames, still, record):
     scene = doc["filmScene"]
     if not scene.get("stageBinding"):
         raise ValueError("Bind your stage first")
-    scene["renderer"] = "cycles-host"
+    scene["renderer"] = review_renderer(doc)
     objects = doc["stage3d"]["objects"]
     if "physics.cloth" in ops and not any(o.get("filmCloth") for o in objects):
         raise ValueError("Bind a garment and pin its cloth vertices")

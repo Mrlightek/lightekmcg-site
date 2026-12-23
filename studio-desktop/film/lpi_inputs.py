@@ -8,6 +8,10 @@ import wave
 
 from film_scene import decode_asset
 
+def review_renderer(doc):
+    """Native by default; the optional hosted provider requires explicit selection."""
+    return "cycles-host" if (doc.get("filmScene") or {}).get("renderer")=="cycles-host" else "cycles"
+
 RATE=48000
 LAYER_OPS={"paint.vector_raster","rig.portrait_2_5d","composite.multiplane"}
 IDENTITY_OPS={"identity.landmarks","identity.measure_ratios","identity.correspond","identity.similarity","anatomy.fit_landmarks"}
@@ -127,8 +131,21 @@ def review_blockers(doc,ops,profile,audio_only):
         for asset in assets:
             try:decode_asset(asset)
             except ValueError as exc:errors.append(str(exc))
-    if "render.cycles_host" in ops and not scene.get("stageBinding"):
-        errors.append("Bind a Cycles stage before rendering this recipe")
+    if "render.cycles_host" in ops:
+        if not scene.get("stageBinding"):
+            errors.append("Bind a Cycles stage before rendering this recipe")
+        else:
+            try:
+                from film_scene import validate
+                from film_binding import validate as validate_binding
+                validate(scene,doc["shots"],duration)
+                validate_binding(doc)
+                if any(o["kind"]!="character" for o in objects):
+                    raise ValueError("Cycles requires rigged stage characters; construct set geometry in the film scene")
+                if any(o["shape"] not in ("cube","rectangle","billboard") or o.get("filmMotion") for o in scene["filmObjects"]):
+                    raise ValueError("Cycles requires static film-set cubes and planes")
+            except (ValueError,KeyError,TypeError,ArithmeticError) as exc:
+                errors.append("Cycles stage: "+str(exc)[:180])
     if "render.realtime_preview" in ops and not LAYER_OPS & ops and not objects:
         errors.append("Author a visible 3D stage for realtime preview")
     if "physics.cloth" in ops and not any(o.get("filmCloth") for o in objects):
@@ -164,10 +181,37 @@ def review_blockers(doc,ops,profile,audio_only):
     return list(dict.fromkeys(errors))
 
 
-def runtime_modules(ops,profile,audio_only,master=False):
+def runtime_modules(ops,profile,audio_only,master=False,doc=None):
     modules={"numpy","cv2"}
     if LAYER_OPS & ops:modules.add("skia")
     if "color.transform" in ops:modules.add("PyOpenColorIO")
     if master and profile["container"]=="exr_sequence":modules.add("OpenImageIO")
     if not audio_only and profile["container"] not in ("png","tiff"):modules.add("opentimelineio")
+    if "render.cycles_host" in ops:
+        modules.update(("MaterialX","opentimelineio","OpenImageIO"))
+        objects=((doc or {}).get("stage3d") or {}).get("objects",[])
+        if any(o.get("filmCloth") and o["filmCloth"].get("solver")!="pbd" for o in objects):
+            modules.add("pybullet")
+    if "render.cycles_host" in ops and {"light.reference_check","experiment.compare"} & ops:
+        modules.update(("mitsuba","OpenEXR","PyOpenColorIO","MaterialX","opentimelineio","OpenImageIO"))
     return sorted(modules)
+
+
+def verify_runtime_inputs(modules,renderer=None,volume=False,sparse_stage=False):
+    """Called in the exact configured worker interpreter before allocating a job."""
+    import importlib
+    for name in modules:
+        importlib.import_module(name)
+    if renderer:
+        provider=importlib.import_module("film."+("cycles_standalone" if renderer=="cycles" else "cycles_runtime"))
+        probe=provider.inventory()
+        if probe["status"]!="available":
+            raise RuntimeError(probe.get("reason","Selected Cycles renderer unavailable"))
+    if volume:
+        try:importlib.import_module("openvdb")
+        except ImportError:importlib.import_module("pyopenvdb")
+    if sparse_stage:
+        from film.openvdb_runtime import inventory
+        probe=inventory()
+        if probe["status"]!="available":
+            raise RuntimeError(probe.get("reason","OpenVDB runtime unavailable"))

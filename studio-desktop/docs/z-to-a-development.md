@@ -46,3 +46,7 @@ The default acceptance runner includes the existing mesh, rig, camera, character
     python3 test/run_z_to_a.py --browser --recipes
 
 The browser exercise requires Playwright and a local Chromium installation (or `LTK_CHROMIUM`). The recipe exercise requires the configured film Python with NumPy, Pillow, OpenCV, Skia, OCIO, OTIO and OIIO, plus FFmpeg/FFprobe and Node.js. The recipe test builds a selected dialogue take using the existing LMMI producer, then verifies the actual artifacts and revision ownership. These are review-resolution outputs. They do not establish the full native-engine build, artistic quality, rights clearance, delivery-profile masters or acceptance on Intel macOS Big Sur. The Linux Actions workflow runs both the regular and extended acceptance paths.
+
+## Native review renderer selection
+
+A Cycles recipe defaults to standalone Cycles. It only uses the optional hosted provider when the saved film scene explicitly selects `cycles-host`; it never silently replaces standalone with the host. Before a generic recipe or UHD review allocates a job, Studio checks the selected provider in the configured worker interpreter, the imported libraries used by that path, and any required sparse-volume runtime. A missing runtime is an actionable repair requirement, not a failed production render. The saved scene must provide valid rigged character geometry and supported set geometry. The hosted integration fixture opts into that provider explicitly; its results are not standalone evidence.

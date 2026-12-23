@@ -346,6 +346,31 @@ def master_recipe(ctx, recipe):
     return run_recipe(ctx, recipe, master=True)
 
 
+def check_recipe_runtime(doc,ops,profile,audio_only=False,master=False):
+    """Check the selected provider and its real worker dependencies before allocation."""
+    import film_jobs
+    from film.lpi_inputs import runtime_modules,review_renderer
+    from film.managed import acquire_runtime,CURRENT
+    modules=runtime_modules(ops,profile,audio_only,master=master,doc=doc)
+    renderer=review_renderer(doc) if "render.cycles_host" in ops else None
+    scene=doc.get("filmScene") or {}
+    atmosphere=scene.get("filmAtmosphere") or {}
+    options=dict(modules=modules,renderer=renderer,volume="volume.store" in ops,
+                 sparse_stage=bool(renderer and atmosphere.get("density",0)>0 and atmosphere.get("field")))
+    with acquire_runtime():
+        try:
+            python=film_jobs.command()[0]
+            if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+                raise ValueError("Install local FFmpeg and FFprobe before this recipe")
+            if "voice.synthesize" in ops and not (CURRENT/"bin/node").is_file() and not shutil.which("node"):
+                raise ValueError("Repair the local Node runtime before synthesizing dialogue")
+            subprocess.run([python,"-c","import sys,json; from film.lpi_inputs import verify_runtime_inputs; verify_runtime_inputs(**json.loads(sys.argv[1]))",json.dumps(options)],
+                           cwd=ROOT.parent.parent,capture_output=True,text=True,timeout=90,check=True)
+        except (OSError,subprocess.SubprocessError) as exc:
+            detail=getattr(exc,"stderr",None) or str(exc)
+            raise ValueError("Install or repair the local film runtime before this recipe: "+(detail.strip().splitlines() or [type(exc).__name__])[-1]) from exc
+
+
 def run_recipe(ctx, recipe, master=False):
     """Start one local review job. Release and approval remain separate operations."""
     import film_jobs
@@ -362,22 +387,8 @@ def run_recipe(ctx, recipe, master=False):
         return portrait(ctx)
     if "resource.admit" in ops and "render.cycles_host" in ops:
         return uhd(ctx)
-    from film.lpi_inputs import runtime_modules
-    from film.managed import acquire_runtime,CURRENT
-    modules=runtime_modules(ops,delivery(record),record["media"]==["audio"],master=master)
-    with acquire_runtime():
-        try:
-            python=film_jobs.command()[0]
-            if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
-                raise ValueError("Install local FFmpeg and FFprobe before this recipe")
-            if "voice.synthesize" in ops and not (CURRENT/"bin/node").is_file() and not shutil.which("node"):
-                raise ValueError("Repair the local Node runtime before synthesizing dialogue")
-            subprocess.run([python,"-c","import sys,importlib; [importlib.import_module(m) for m in sys.argv[1:]]",*modules],
-                                 capture_output=True,text=True,timeout=45,check=True)
-        except (OSError,subprocess.SubprocessError) as exc:
-            detail=getattr(exc,"stderr",None) or str(exc)
-            raise ValueError("Install or repair the local film runtime before this recipe: "+(detail.strip().splitlines() or [type(exc).__name__])[-1]) from exc
-    doc = ctx["doc"]
+    doc=ctx["doc"]
+    check_recipe_runtime(doc,ops,delivery(record),record["media"]==["audio"],master)
     seconds = doc.get("duration",0)
     p = plan(ctx, recipe)
     profile=delivery(record)
@@ -857,6 +868,7 @@ def uhd(ctx):
     frames = round(24 * doc["duration"])
     if frames < 1 or hw["freeMiB"] < 1024 + frames * 96 or (hw["ceilingMiB"] or 0) < 4096:
         raise ValueError("UHD review needs 4 GiB memory and 96 MiB scratch per frame plus 1 GiB")
+    check_recipe_runtime(doc,{"render.cycles_host"},{"container":"mp4"},master=True)
     return film_jobs.direct(ctx["engine"], ctx["row"], doc, dict(mode="clip", lpi=True, uhdReview=True))
 
 

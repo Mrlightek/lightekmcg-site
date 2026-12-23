@@ -93,3 +93,48 @@ python test/character-photo-live.py --photo wardrobe.jpg --marks marks.json --fa
 ```
 
 The runner uses a public photograph, never the private benchmark photos.
+
+## WDD iteration: inferred 3D character volume
+
+**Wish:** turn a measured semantic character into a saved, editable 3D cast
+study that can rotate to the profile and rear and perform actual joint and
+facial deformation. An inferred study is not a verified multi-view reconstruction.
+
+In Look & Cast select a semantic character, then **Adapt to 3D**, review the
+comparison, and save the editable study in Projects. Open that project in the
+3D stage; the existing Character performance and rig inspector expose its
+separate joints, surface meshes, materials and expression morphs. The same
+canonical project runs in the viewport and native stage worker.
+
+- Measured guide polygons constrain the frontal silhouette. Large parts form
+  rounded elliptical cross-sections; fine features use closed alpha-guided
+  surfaces retaining jewelry openings where the grid resolves them.
+- Every visible measured region has a separate named mesh and material; hidden
+  body regions are approximated. Front textures reuse the visible artwork and
+  infer missing pigment; rear materials are separate inferred colors and
+  wardrobe swatches, not a mirrored face. All volume depths are estimated.
+- Welded surfaces have consistently wound closed edges; UV seams intentionally
+  duplicate vertices. Limb weights blend across joints. Brow, eye and lip
+  morphs and a short articulation clip deform actual mesh positions. Occluded
+  anatomy, fingers, hair strands, mouth interior, clothing topology and
+  photorealistic side/back likeness are **not** established by these checks.
+- The study persists as a normal LOM project with the source guide and explicit
+  `wish-character-volume/1` reconstruction metadata. Its missing views and
+  pending artistic status remain visible even after the user reviews the study.
+  The production code respects the 60,000-triangle film binding budget.
+
+Reproducible technical acceptance (Linux EGL; the desktop viewport uses its
+normal WebGL runtime):
+
+```bash
+npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
+python test/character-wish-volume.py --actor /path/to/semantic.ltkactor --output /tmp/wdd-volume
+```
+
+The command exercises the same project builder as Adapt to 3D, verifies closed
+oriented meshes, positive enclosed volume, weights, morph and animation changes,
+imports/reopens the actual LOM revision, and renders four 1080p camera angles
+and distinct motion frames in the real EGL stage. It emits project files and a
+receipt with hashes. CI uses the public Studio cast only. Private benchmarks
+must stay local; automated tests do not certify artistic production quality,
+true photo-to-3D generation, or Intel Big Sur compatibility.

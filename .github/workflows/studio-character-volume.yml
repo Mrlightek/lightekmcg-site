@@ -1,0 +1,55 @@
+name: Studio character 3D volume WDD
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/web/wish-volume.mjs'
+      - 'studio-desktop/web/cast-volume.mjs'
+      - 'studio-desktop/web/look-cast.mjs'
+      - 'studio-desktop/web/stage3d-assets.mjs'
+      - 'studio-desktop/test/character-wish-volume*'
+      - '.github/workflows/studio-character-volume.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  volume:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install local raster and EGL stage
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
+          python -m pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium
+          npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
+      - name: Generate the public semantic fixture, then render inferred native volume
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
+          python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: character-volume-live-evidence
+          path: |
+            ${{ runner.temp }}/character-volume/receipt.json
+            ${{ runner.temp }}/character-volume/volume.ltkstudio
+            ${{ runner.temp }}/character-volume/articulation.ltkstudio
+            ${{ runner.temp }}/character-volume/views/*.png
+            ${{ runner.temp }}/character-volume/motion/*.png

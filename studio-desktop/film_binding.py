@@ -4,6 +4,32 @@ import math
 import re
 from film_scene import num,vec,req,preset
 
+def validate_surface_links(rig):
+    """The native film boundary must preserve the same welded edit contract."""
+    found = {}
+    for p in rig.get("parts", []):
+        if "surfaceLinks" not in p:
+            continue
+        group, links = p.get("surfaceGroup"), p["surfaceLinks"]
+        req(isinstance(group, str) and 0 < len(group) <= 160 and isinstance(links, list)
+            and len(links) == len(p["points"]) and all(type(i) is int and 0 <= i <= 90000 for i in links)
+            and "joints" in p and "weights" in p, "Invalid welded surface links.")
+        for i, link in enumerate(links):
+            key = group, link
+            if key not in found:
+                found[key] = p, i
+                continue
+            q, j = found[key]
+            req(p["points"][i] == q["points"][j] and p["joints"][i] == q["joints"][j]
+                and p["weights"][i] == q["weights"][j], "Joined surface border must move and bind together.")
+            if p.get("normals") is not None and q.get("normals") is not None:
+                req(p["normals"][i] == q["normals"][j], "Joined surface normals must match.")
+            pm = {m["name"]: m["deltas"][i] for m in p.get("morphs", [])}
+            qm = {m["name"]: m["deltas"][j] for m in q.get("morphs", [])}
+            req(all(pm.get(name, [0, 0, 0]) == qm.get(name, [0, 0, 0]) for name in pm.keys() | qm.keys()),
+                "Joined surface morph must move together.")
+
+
 def validate(doc):
     s=doc.get("filmScene",{})
     if not s.get("stageBinding"):return
@@ -53,6 +79,7 @@ def validate(doc):
                 req(idx(p["skin"],len(skins)) and len(p["joints"])==len(v)==len(p["weights"]) and all(len(j)==4 and all(idx(i,len(skins[p["skin"]]["joints"])) for i in j) for j in p["joints"]) and all(len(w)==4 and all(num(x,0,1) for x in w) for w in p["weights"]),"Invalid skin influences.")
             if "morphs" in p:
                 req(len(p["morphs"])<=32 and all(len(m["deltas"])==len(v) and all(vec(d,-2,2) for d in m["deltas"]) for m in p["morphs"]),"Invalid facial target.")
+        validate_surface_links(r)
         req(o.get("clip",-1)==-1 or idx(o["clip"],len(clips)),"Invalid selected animation.")
         for c in clips:
             req(len(c["channels"])<=256,"Animation channel limit.")
@@ -71,6 +98,7 @@ def validate(doc):
             for keys in expressions.values():curve(keys)
         if "filmCloth" in o:
             c=o["filmCloth"];req(c.get("solver","bullet") in ("bullet","pbd"),"Unknown cloth solver.");req(idx(c.get("part"),len(parts)),"Choose a garment mesh part.")
+            req("+" not in parts[c["part"]].get("surfaceGroup",""),"Joined garment requires a group-wide cloth solve.")
             n=len(parts[c["part"]]["points"]);pins=c.get("pins")
             req(n<=2000 and type(pins) is list and 1<=len(pins)<n and len(set(pins))==len(pins) and all(idx(i,n) for i in pins) and num(c.get("mass",.18),.01,5) and num(c.get("stiffness",35),1,100),"Invalid cloth pins or material.")
             req(len(c.get("colliders",[]))<=24 and all(idx(k.get("joint"),len(nodes)) and num(k.get("radius"),.01,1) and ("toJoint" not in k or idx(k["toJoint"],len(nodes))) and vec(k.get("offset",[0,0,0]),-2,2) for k in c.get("colliders",[])),"Invalid cloth collider.")

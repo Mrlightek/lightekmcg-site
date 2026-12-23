@@ -138,3 +138,39 @@ and distinct motion frames in the real EGL stage. It emits project files and a
 receipt with hashes. CI uses the public Studio cast only. Private benchmarks
 must stay local; automated tests do not certify artistic production quality,
 true photo-to-3D generation, or Intel Big Sur compatibility.
+
+## WDD iteration: continuous editable surface assembly
+
+**Wish:** the measured character keeps the same silhouette while rotating and
+performing, without the artificial cuffs created by independently capped body
+segments.
+
+- The native semantic volume provider now builds adjacent anatomical and
+  garment segments using shared rounded cross-sections. Every source region
+  still has a named material, mesh section and joint, but the complete surface
+  group is the closed manifold. Sections intentionally share open boundaries.
+- A periodic angular texture chart blends measured front pigment into
+  explicitly inferred side/rear materials. Rear clothing uses mirrored
+  repeats of a sampled fabric swatch instead of a warped frontal projection.
+  Rear hair length and highlights are inferred from the visible front locks;
+  its geometry carries longitudinal sculpted ridges. The original guide is
+  preserved. The sleeve and underlying skin are fitted to avoid penetration.
+- Persistent group-local vertex identities make position, joint influence
+  and morph edits propagate across every duplicated seam vertex in the real
+  rig inspector. Normals are accumulated across the complete surface group
+  at rest and during active geometric morphs. Imported mismatched borders
+  fail the stage/film contract. Raw topology edits on joined sections and
+  independent cloth simulation of a joined garment are blocked until a
+  group-aware remesh/cloth solve exists, rather than silently opening seams.
+- Reproduce using the same `test/character-wish-volume.py` command. The
+  gate now checks closed oriented **groups**, shared border normals,
+  positions and skin weights, actual posed gaps in JS and native Python,
+  edit propagation including morphs, native film binding, LOM persistence,
+  and actual 1080p four-view and motion frames. A public fixture runs in CI.
+  The 60,000-triangle study budget remains in force.
+
+This is an inferred volumetric reconstruction, not an automated, verified
+photo-to-3D likeness model. Fine hair strands, accurate profile anatomy,
+mouth interior/teeth/tongue, rear footwear, garment simulation and cinematic
+material fidelity remain artistic/production gates. The private example
+must not reside in Git.

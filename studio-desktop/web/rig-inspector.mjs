@@ -18,10 +18,10 @@ export function rigInspector(ui,object,state) {
     select('Mesh surface','rigedit-part',parts,Math.min(state.part,rig.parts.length-1))+
     field('Vertex index','rigedit-vertex',point,0,part.points.length-1,1)+
     vector('Vertex','rigedit-point',part.points[point],-12,12)+
-    textField('Triangle vertex indices','rigedit-face',state.face,40)+
+    (part.surfaceLinks?'<p>Joined surface · shared vertices, weights and morphs stay synchronized. Remesh as a group to change topology.</p>':textField('Triangle vertex indices','rigedit-face',state.face,40)+
     '<div class="actions">'+button('Add vertex','data-action="rigedit-vertex"')+
     button('Add triangle','data-action="rigedit-face"')+
-    button('Remove last triangle','data-action="rigedit-unface"')+'</div>'+
+    button('Remove last triangle','data-action="rigedit-unface"')+'</div>')+
     (skin?select('Bind joint','rigedit-joint',joints,activeJoint)+
       textField('New joint name','rigedit-boneName',state.boneName,100)+
       vector('Joint offset','rigedit-bone',state.bone,-12,12)+

@@ -4,6 +4,7 @@
 import {artworkRoles,cutoutParents} from './artwork.mjs';
 import {validWishRig} from './semantic-artwork.mjs';
 import {validateRig} from './stage3d-assets.mjs';
+import {surfaceChains,joinedSurface,chainProfile} from './wish-surface.mjs';
 
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const round=n=>Math.round(n*1e6)/1e6;
@@ -16,7 +17,7 @@ const facial=/^(brow_|eye_|iris_|lash_|nose$|upper_lip$|lower_lip$)/;
 const jewelry=/^(earring_|necklace$|bracelet_|rings_)/;
 const hair=/^hair_/;
 const clothing=/^(garment_|sleeve_|shoe_)/;
-const detail=role=>facial.test(role)||jewelry.test(role);
+const detail=role=>facial.test(role)||jewelry.test(role)||/^shoe_/.test(role);
 const segment=/^(upper_arm_|forearm_|thigh_|shin_|foot_|hand_|sleeve_|shoe_)/;
 const childFor={upper_arm_R:'forearm_R',upper_arm_L:'forearm_L',forearm_R:'hand_R',forearm_L:'hand_L',
  thigh_R:'shin_R',thigh_L:'shin_L',shin_R:'foot_R',shin_L:'foot_L'};
@@ -111,13 +112,17 @@ function grid(region,aspect,alpha){
  if(!mask.some(Boolean))throw Error('No resolvable surface for '+region.role);
  return {nx,ny,dx,dy,mask,x0,y0,x1,y1,has:(x,y)=>x>=0&&y>=0&&x<nx&&y<ny&&mask[y*nx+x]};
 }
-function mesh(region,g,s,aspect,head,torso,anchors,ids){
+function mesh(region,g,s,aspect,head,torso,anchors,ids,support){
  const role=region.role,id=ids.get(role),points=[],uv=[],indices=[],lookup=new Map();
  const bounds=s.box;
  function depth(x,y,side){
   if(facial.test(role)){
-   const front=head.front(x,y),offset=/^nose$/.test(role)?.013:/lip$/.test(role)?.006:/^iris_/.test(role)?.006:/^lash_/.test(role)?.007:.003;
-   return front+offset+(side?Math.max(.0009,s.radius(x,y)*.32):.0005);
+   const front=head.front(x,y),offset=/^nose$/.test(role)?.006:/lip$/.test(role)?.003:/^iris_/.test(role)?.0025:/^lash_/.test(role)?.003:.0015;
+   return front+(side?offset+Math.max(.0007,s.radius(x,y)*.22):-.0008);
+  }
+  if(/^shoe_/.test(role)&&support){
+   const q=support.section(y),t=clamp((x-q.center)/Math.max(.0001,q.rx),-1,1);
+   return q.z+q.rz*Math.sqrt(Math.max(.005,1-t*t))+(side?.0015:-.0013);
   }
   if(jewelry.test(role)){
    const base=role==='necklace'?torso.front(x,y)+.005:/^earring_/.test(role)?.044:.025;
@@ -215,6 +220,28 @@ export async function buildWishVolume(actor){
  const regions=new Map(actor.modelGuide.guide.regions.map(r=>[r.role,r]));
  if(!regions.has('head')||!regions.has('torso'))throw Error('Measure the head and torso before building volume.');
  const shapes=new Map([...regions].map(([k,v])=>[k,shape(v,aspect)]));
+ // The rear hairstyle is not photographed. Infer a connected fall using the
+ // measured front lock length, keeping the source guide immutable.
+ const rear=shapes.get('hair_back'),front=shapes.get('hair_front'),torso=shapes.get('torso');
+ if(rear&&front&&torso&&front.box[3]>rear.box[3]+.06){
+  const [x0,y0,x1,y1]=rear.box,span=x1-x0,center=(x0+x1)/2;
+  const end=Math.min(front.box[3]-.012,torso.box[3]+.025);
+  if(end>y1+.04){
+   // Preserve the crown above the neck, replace only the unobserved rear
+   // hem with an inferred taper that stays inside the torso width.
+   const cut=y1-(y1-y0)*.22,[lo,hi]=rear.slice(cut);
+   const [left,right]=torso.slice(Math.min(end,torso.box[3]-.0001));
+   const c=Math.max(left+.03,Math.min(right-.03,center));
+   // Build a new guide by sampling the original measured scalp boundary
+   // above the cut, then continue its two sides to a rounded lower hem.
+   const rows=[];for(let j=0;j<18;j++){const y=y0+.0005+(cut-y0-.0005)*j/17;const [a,b]=rear.slice(y);rows.push([a,b,y]);}
+   rows.push([lo*.55+(c-span*.27)*.45,hi*.55+(c+span*.27)*.45,cut+(end-cut)*.40],
+    [c-span*.24,c+span*.23,cut+(end-cut)*.73],[c-span*.14,c+span*.13,end-.012],[c-.025,c+.025,end]);
+   const inferred=[...rows.map(([a,b,y])=>[a,y]),...rows.slice().reverse().map(([a,b,y])=>[b,y])];
+   shapes.set('hair_back',shape({...regions.get('hair_back'),polygon:inferred},aspect));
+  }
+ }
+
  const nodes=[],anchors=[],bind=[],parts=[],materials=[],ids=new Map();
  function joint(role){
   if(ids.has(role))return ids.get(role);
@@ -226,11 +253,20 @@ export async function buildWishVolume(actor){
   ids.set(role,id);anchors.push(a);bind.push([1,0,0,0,0,1,0,0,0,0,1,0,-a[0],-a[1],-a[2],1]);return id;
  }
  for(const role of Object.keys(actor.layers))joint(role);
+ const visibleShapes=new Map([...shapes].filter(([role])=>actor.layers[role]&&!actor.layers[role].controlOnly));
+ const groups=surfaceChains(visibleShapes),built=new Set(),profiles=new Map();
+ for(const group of groups){
+  const profile=chainProfile(group,shapes,aspect);
+  for(const role of group)profiles.set(role,profile);
+  for(const {part,material} of await joinedSurface(actor,group,shapes,aspect,ids)){
+   part.material=materials.length;parts.push(part);materials.push(material);built.add(part.name);
+  }
+ }
  for(const [role,r] of regions){
-  if(!actor.layers[role]||actor.layers[role].controlOnly)continue;
+  if(!actor.layers[role]||actor.layers[role].controlOnly||built.has(role))continue;
   const s=shapes.get(role),alpha=detail(role)?await pixels(actor.layers[role].art,128,128,s.box):null;
   const g=grid(r,aspect,alpha);
-  const p=mesh(r,g,s,aspect,shapes.get('head'),shapes.get('garment_bodice')??shapes.get('torso'),anchors,ids);
+  const p=mesh(r,g,s,aspect,shapes.get('head'),shapes.get('garment_bodice')??shapes.get('torso'),anchors,ids,profiles.get(role.replace(/^shoe_/,'foot_')));
   p.material=materials.length;parts.push(p);materials.push(await texture(actor,role,s.box));
  }
  if(parts.length!==actor.modelGuide.visible.length)throw Error('Measure every visible semantic part before making a 3D study.');
@@ -242,6 +278,6 @@ export async function buildWishVolume(actor){
  const triangles=validateRig(rig);
  if(triangles>60000)throw Error('Volume exceeds the film binding triangle budget.');
  return {rig,reconstruction:{schema:'wish-character-volume/1',provider:'LS semantic volume',surfaces:parts.length,joints:nodes.length,triangles,
-  front:'measured semantic guide and visible artwork',hidden:'inferred anatomical depth and rear pigment',missingViews:['profile','back','occluded surfaces'],
+  front:'measured semantic guide and visible artwork',hidden:'inferred anatomical depth and rear pigment',surfaceAssembly:'shared-ring/1',surfaceGroups:groups,rearHair:shapes.get('hair_back')!==rear?'inferred from front lock length':'measured scalp envelope',missingViews:['profile','back','occluded surfaces'],
   approval:'pending',sourceGuide:actor.modelGuide.guide.source}};
 }

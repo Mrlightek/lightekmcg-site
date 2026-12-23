@@ -13,6 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import lom
 from film.stage_preview import render
+from film.rig_runtime import skin
+from film_binding import bind_stage, validate_surface_links
+from film.lai_v1.library import prepare_cast
+from copy import deepcopy
 
 
 def run(actor, output, motion_frames=4):
@@ -29,6 +33,26 @@ def run(actor, output, motion_frames=4):
             assert reopened == doc
             assert engine.action(dict(action='castRevision', project=record['id'], commit=record['head']))['document'] == doc
             docs.append(reopened)
+    # Native cinema uses a distinct Python skin evaluator. Verify the same
+    # canonical border under that evaluator and the actual film binding.
+    bound = bind_stage(prepare_cast(deepcopy(docs[1])))
+    obj = bound['stage3d']['objects'][0]
+    validate_surface_links(obj['rig'])
+    max_gap = 0.0
+    compared = 0
+    for t in (0.5, 1, 2.5, 3):
+        posed = skin(obj, t)
+        seen = {}
+        for part, vertices in zip(obj['rig']['parts'], posed):
+            for v, link in zip(vertices, part.get('surfaceLinks', [])):
+                key = part['surfaceGroup'], link
+                if key in seen and seen[key][0] != part['name']:
+                    max_gap = max(max_gap, float(np.linalg.norm(v - seen[key][1])))
+                    compared += 1
+                elif key not in seen:
+                    seen[key] = part['name'], v
+    assert compared > 0 and max_gap < 1e-7, 'Native cinema evaluator separated a joined surface'
+    receipt.update(nativeFilmBinding='pass', nativeSkinBorderComparisons=compared, nativeSkinMaxGapMetres=max_gap)
     views = render(docs[0], output/'views', [0, 2, 4, 6], 1920, 1080)
     motion = render(docs[1], output/'motion', [4*i/motion_frames for i in range(motion_frames)], 1920, 1080)
     verify(output, receipt, views, motion)

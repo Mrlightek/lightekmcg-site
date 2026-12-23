@@ -63,7 +63,7 @@ import {blankRack,nativeRackAvailable,processRack,rackHasEffects,rackSpeedChange
 import {bindStoryboard,boardLineId,boardShotId,boardSpans,boundBlock,readyBlock,storyboardLimit,storyboardShots} from './storyboard.mjs';
 import {applyCutoutMotion,captureCutout} from './pose-capture.mjs';
 import {depthSamples,reliefMesh,reliefMorph} from './photo-relief.mjs';
-import {appendJoint,autoWeights,createMeshRig,exportMotion,keyJoint,meshRig,retargetMotion,setVertexWeight} from './rig-authoring.mjs';
+import {appendJoint,autoWeights,createMeshRig,exportMotion,keyJoint,meshRig,retargetMotion,setVertexWeight,syncJoinedSurface} from './rig-authoring.mjs';
 import {rigEditorState,rigInspector} from './rig-inspector.mjs';
 import {solveRigPose} from './stage3d-assets.mjs';
 import {graphDocument,pinTake,recoverTake,takeSchema} from './dialogue-graph.mjs';
@@ -3795,6 +3795,7 @@ async function startStudio() {
     const part=rig.parts[Math.min(state.part,rig.parts.length-1)], vertex=Math.min(state.vertex,part.points.length-1);
     const skin=rig.skins[part.skin], joint=skin?.joints.includes(state.joint)?state.joint:skin?.joints[0];
     const result=edit({draft,rig,part,skin,joint,vertex,state});
+    syncJoinedSurface(rig,object.rig,Math.min(state.part,rig.parts.length-1));
     const world=project.stage3d;
     validateStage3D({...world,objects:world.objects.map(entry=>entry===object?draft:entry)},project.duration);
     Object.assign(object,draft);
@@ -5508,6 +5509,7 @@ async function startStudio() {
       if(key==='film-cloth'){
         if(!obj?.rig)throw Error('Select a rig and its garment surface in Mesh and skeleton.');
         const part=Math.min(rigState(obj).part,obj.rig.parts.length-1),mesh=obj.rig.parts[part];
+        if(mesh.surfaceGroup?.includes('+'))throw Error('Choose a separate garment. A joined garment needs a group-wide cloth solve to preserve its seam.');
         if(mesh.points.length>2000)throw Error('Choose a separate garment with up to 2,000 vertices.');
         const ys=mesh.points.map(p=>p[1]),top=Math.max(...ys),bottom=Math.min(...ys);
         const pins=ys.map((y,i)=>[y,i]).filter(([y])=>y>=top-(top-bottom)*.08).map(([,i])=>i);

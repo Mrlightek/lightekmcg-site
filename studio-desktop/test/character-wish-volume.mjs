@@ -6,6 +6,7 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {wishVolumeProject} from '../web/cast-volume.mjs';
 import {validateRig,poseRigForObject} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
+import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight} from '../web/rig-authoring.mjs';
 const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};
 globalThis.Image=Image;
@@ -17,27 +18,44 @@ assert.equal(reconstruction.approval,'pending');
 assert.deepEqual(reconstruction.missingViews,['profile','back','occluded surfaces']);
 const triangles=validateRig(rig),stats=[];
 let multi=0,morphs=0;
+const groups=new Map(),seams=new Map();
 for(const part of rig.parts){
  assert.ok(part.weights.every(row=>Math.abs(row.reduce((a,b)=>a+b,0)-1)<1e-6));
  multi+=part.weights.filter(row=>row.filter(n=>n>0).length>1).length;
  morphs+=part.morphs?.length??0;
- // The UV seam duplicates vertices; check the actual welded surface.
- const edge=new Map(),oriented=new Map(),p=part.points.map(v=>v.join(','));
- let volume=0;
+ // Weld an entire continuous surface, including the shared borders of its
+ // editable semantic sections. A section is intentionally open at a join.
+ const group=part.surfaceGroup??part.name;
+ if(!groups.has(group))groups.set(group,{edge:new Map(),oriented:new Map(),volume:0,triangles:0,parts:[]});
+ const gate=groups.get(group),{edge,oriented}=gate,p=part.points.map(v=>v.join(','));
+ for(let j=0;j<p.length;j++){
+  const key=group+'|'+p[j],prior=seams.get(key),f={part:part.name,normal:part.normals[j],uv:part.uv[j],joints:part.joints[j],weights:part.weights[j]};
+  if(prior&&prior.part!==part.name){
+   assert.deepEqual(f.normal,prior.normal,key+' normal split');
+   assert.ok(Math.abs(f.uv[1]-prior.uv[1])<1e-8&&(Math.abs(f.uv[0]-prior.uv[0])<1e-8||Math.abs(Math.abs(f.uv[0]-prior.uv[0])-1)<1e-8),key+' texture split');
+   assert.deepEqual(f.joints,prior.joints,key+' joint split');
+   assert.deepEqual(f.weights,prior.weights,key+' weight split');
+  }
+  if(!prior)seams.set(key,f);
+ }
  for(let i=0;i<part.indices.length;i+=3){
   const face=part.indices.slice(i,i+3),[a,b,c]=face.map(k=>p[k]);
   assert.equal(new Set([a,b,c]).size,3,part.name+' degenerate face');
-  const [x,y,z]=face.map(k=>part.points[k]);volume+=(x[0]*(y[1]*z[2]-y[2]*z[1])+x[1]*(y[2]*z[0]-y[0]*z[2])+x[2]*(y[0]*z[1]-y[1]*z[0]))/6;
+  const [x,y,z]=face.map(k=>part.points[k]);gate.volume+=(x[0]*(y[1]*z[2]-y[2]*z[1])+x[1]*(y[2]*z[0]-y[0]*z[2])+x[2]*(y[0]*z[1]-y[1]*z[0]))/6;
   for(let j=0;j<3;j++){
    const a=face[j],b=face[(j+1)%3],key=[p[a],p[b]].sort().join('|');
    edge.set(key,(edge.get(key)??0)+1);oriented.set(key,(oriented.get(key)??0)+(p[a]<p[b]?1:-1));
   }
  }
- assert.ok([...edge.values()].every(n=>n===2),part.name+' open/nonmanifold edge');
- assert.ok([...oriented.values()].every(n=>n===0),part.name+' inconsistent winding');
- assert.ok(volume>0,part.name+' nonpositive enclosed volume '+volume);
- stats.push({role:part.name,triangles:part.indices.length/3,volume});
+ gate.triangles+=part.indices.length/3;gate.parts.push(part.name);
 }
+for(const [name,g] of groups){
+ assert.ok([...g.edge.values()].every(n=>n===2),name+' open/nonmanifold edge');
+ assert.ok([...g.oriented.values()].every(n=>n===0),name+' inconsistent winding');
+ assert.ok(g.volume>0,name+' nonpositive enclosed volume '+g.volume);
+ stats.push({role:name,parts:g.parts,triangles:g.triangles,volume:g.volume});
+}
+assert.ok(stats.some(g=>g.parts.length>1),'Expected continuous multi-section anatomy');
 assert.ok(multi>0&&morphs>0);
 doc.duration=8;
 const camera=a=>({azimuth:a,elevation:0,distance:5.2,targetX:0,targetY:.9,targetZ:0});
@@ -45,6 +63,42 @@ doc.shots=[0,45,90,180].map((a,i)=>({id:'view-'+i,name:['Front','Three-quarter',
 readProject(doc);
 const restored=readProject(JSON.parse(JSON.stringify(doc))),o=restored.stage3d.objects[0];
 const rest=poseRigForObject(o,0),motion=poseRigForObject({...o,clip:0},1);
+// Pose the actual rig, then measure the distance along duplicated section
+// border vertices instead of merely asserting that some positions moved.
+let seamVertices=0,maxPosedGap=0;
+for(const time of [.5,1,2.5,3]){
+ const posed=poseRigForObject({...o,clip:0},time),seen=new Map();
+ for(const [i,p] of rig.parts.entries())if(p.surfaceGroup){
+  for(const [k,j] of p.indices.entries()){
+   const key=p.surfaceGroup+'|'+p.points[j].join(','),v=posed[i].positions.slice(k*3,k*3+3),prior=seen.get(key);
+   if(prior&&prior.part!==p.name){seamVertices++;maxPosedGap=Math.max(maxPosedGap,Math.hypot(...v.map((n,j)=>n-prior.v[j])));}
+   else if(!prior)seen.set(key,{part:p.name,v});
+  }
+ }
+}
+assert.ok(seamVertices>0&&maxPosedGap<1e-7,'Joined anatomy separated under motion: '+maxPosedGap);
+// Exercise the same transactional update used by the production rig inspector.
+const editRig=structuredClone(rig);
+const [partIndex,border]=(()=>{for(const [i,p] of rig.parts.entries())if(p.surfaceLinks){
+ for(const [j,link] of p.surfaceLinks.entries())if(rig.parts.some((q,k)=>k!==i&&q.surfaceGroup===p.surfaceGroup&&q.surfaceLinks.includes(link)))return [i,j];
+}throw Error('No editable shared border');})();
+const editPart=editRig.parts[partIndex],link=editPart.surfaceLinks[border],before=structuredClone(editRig);
+editPart.points[border][2]+=.002;
+setVertexWeight(editPart,border,0,.73);
+editPart.morphs??=[];
+editPart.morphs.push({name:'Border study',deltas:editPart.points.map(()=>[0,0,0])});
+editPart.morphs.at(-1).deltas[border]=[0,.003,0];
+assert.throws(()=>validateJoinedSurfaces(editRig),/Joined surface/);
+syncJoinedSurface(editRig,before,partIndex);validateJoinedSurfaces(editRig);
+const moved=poseRigForObject({...o,rig:editRig,clip:0,morphWeights:{'Border study':1}},1);
+const linked=[];
+for(const [i,p] of editRig.parts.entries())if(p.surfaceGroup===editPart.surfaceGroup){
+ for(const [k,j] of p.indices.entries())if(p.surfaceLinks[j]===link)linked.push({position:moved[i].positions.slice(k*3,k*3+3),normal:moved[i].normals.slice(k*3,k*3+3)});
+}
+assert.ok(linked.length>2&&linked.every(x=>JSON.stringify(x)===JSON.stringify(linked[0])),'Inspector edit/morph opened a seam');
+const alteredTopology=structuredClone(editRig);alteredTopology.parts[partIndex].indices.pop();
+assert.throws(()=>syncJoinedSurface(alteredTopology,editRig,partIndex),/group remesh/);
+
 const changed=rest.filter((r,i)=>r.positions.some((v,j)=>Math.abs(v-motion[i].positions[j])>1e-5)).length;
 assert.ok(changed>=3,'3D animation must deform multiple meshes');
 const expression=poseRigForObject({...o,morphWeights:{'Jaw open':1,'Blink R':1,'Blink L':1}},0);
@@ -57,5 +111,5 @@ performance.stage3d.objects[0].clip=0;
 performance.stage3d.objects[0].filmExpressions={'Jaw open':[{time:0,value:0},{time:1,value:1},{time:2,value:0},{time:3,value:.8},{time:4,value:0}]};
 readProject(performance);
 writeFileSync(output+'/articulation.ltkstudio',JSON.stringify(performance));
-writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,surfaces:stats},null,2));
-console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,parts:rig.parts.length}));
+writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',surfaces:stats},null,2));
+console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));

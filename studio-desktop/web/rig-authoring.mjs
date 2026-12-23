@@ -54,8 +54,8 @@ export function appendJoint(rig,skinIndex,parent,label,tip){
 
 export function autoWeights(rig,part){
   const skin=rig.skins[part.skin];
-  if(!skin||rig.nodes[part.node].parent!==-1||rig.nodes[part.node].translation||
-    rig.nodes[part.node].matrix||rig.nodes[part.node].rotation||rig.nodes[part.node].scale)
+  if(!skin||(!part.surfaceLinks&&(rig.nodes[part.node].parent!==-1||rig.nodes[part.node].translation||
+    rig.nodes[part.node].matrix||rig.nodes[part.node].rotation||rig.nodes[part.node].scale)))
     throw new Error('Auto weights require a Studio-authored mesh and skeleton.');
   const centers=skin.joints.map(index=>restPoint(rig,index));
   const ranked=part.points.map(p=>centers.map((point,index)=>[index,1/(.0004+pointLength(p,point)**4)])
@@ -74,8 +74,82 @@ export function setVertexWeight(part,point,slot,value){
   part.weights[point]=weights.map((w,i)=>i===slot?value:other?w*(1-value)/other:(i===(slot+1)%4?1-value:0));
 }
 
+
+// Explicit welded vertex identities persist independently of coordinates.
+// Synchronize edits before validation so mesh, weights, normals and morph
+// deltas cannot drift on either side of an editable anatomical section.
+export function syncJoinedSurface(rig,previous,partIndex){
+ const p=rig.parts[partIndex],old=previous.parts[partIndex];
+ if(!p?.surfaceLinks)return;
+ if(!old?.surfaceLinks||p.points.length!==old.points.length||JSON.stringify(p.indices)!==JSON.stringify(old.indices))
+  throw Error('Joined surfaces require a group remesh before changing topology.');
+ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const peers=rig.parts.filter(q=>q.surfaceGroup===p.surfaceGroup),linked=new Map();
+ for(const q of peers)for(let i=0;i<q.points.length;i++){
+  const key=q.surfaceLinks[i];if(!linked.has(key))linked.set(key,[]);linked.get(key).push([q,i]);
+ }
+ const edits=new Map();let geometry=false;
+ for(let i=0;i<p.points.length;i++){
+  const delta={};
+  if(!equal(p.points[i],old.points[i])){delta.point=p.points[i].slice();geometry=true;}
+  if(!equal(p.joints[i],old.joints[i])||!equal(p.weights[i],old.weights[i])){
+   delta.joints=p.joints[i].slice();delta.weights=p.weights[i].slice();
+  }
+  for(const morph of p.morphs??[]){
+   const origin=old.morphs?.find(m=>m.name===morph.name)?.deltas[i]??[0,0,0];
+   if(!equal(morph.deltas[i],origin))(delta.morphs??={})[morph.name]=morph.deltas[i].slice();
+  }
+  if(Object.keys(delta).length){
+   const key=p.surfaceLinks[i],prior=edits.get(key);
+   if(prior&&!equal(prior,delta))throw Error('Conflicting changes to a welded surface vertex.');
+   edits.set(key,delta);
+  }
+ }
+ for(const [key,delta] of edits)for(const [q,i] of linked.get(key)){
+  if(delta.point)q.points[i]=delta.point.slice();
+  if(delta.joints){q.joints[i]=delta.joints.slice();q.weights[i]=delta.weights.slice();}
+  for(const [name,value] of Object.entries(delta.morphs??{})){
+   let m=q.morphs?.find(m=>m.name===name);
+   if(!m){m={name,deltas:q.points.map(()=>[0,0,0])};(q.morphs??=[]).push(m);}
+   m.deltas[i]=value.slice();
+  }
+ }
+ if(geometry){
+  const normals=new Map([...linked.keys()].map(k=>[k,[0,0,0]]));
+  for(const q of peers)for(let j=0;j<q.indices.length;j+=3){
+   const tri=q.indices.slice(j,j+3),[a,b,c]=tri.map(i=>q.points[i]),u=b.map((v,k)=>v-a[k]),v=c.map((v,k)=>v-a[k]);
+   const n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+   for(const i of tri){const sum=normals.get(q.surfaceLinks[i]);n.forEach((v,k)=>sum[k]+=v);}
+  }
+  for(const q of peers)q.normals=q.surfaceLinks.map(k=>{const n=normals.get(k),d=Math.hypot(...n);return d?n.map(v=>v/d):[0,0,1];});
+ }
+}
+
+export function validateJoinedSurfaces(rig){
+ const found=new Map(),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ for(const p of rig.parts)if(p.surfaceLinks!==undefined){
+  if(typeof p.surfaceGroup!=='string'||!p.surfaceGroup||p.surfaceGroup.length>160||!Array.isArray(p.surfaceLinks)||
+    p.surfaceLinks.length!==p.points.length||p.surfaceLinks.some(k=>!Number.isInteger(k)||k<0||k>90000)||!p.joints||!p.weights)
+   throw Error('Invalid welded surface links.');
+  for(let i=0;i<p.points.length;i++){
+   const k=p.surfaceGroup+'|'+p.surfaceLinks[i],prior=found.get(k);
+   if(prior){
+    const {part:q,index:j}=prior;
+    if(!same(p.points[i],q.points[j])||!same(p.joints[i],q.joints[j])||!same(p.weights[i],q.weights[j]))throw Error('Joined surface border must move and bind together.');
+    if(p.normals&&q.normals&&!same(p.normals[i],q.normals[j]))throw Error('Joined surface normals must match.');
+    const names=new Set([...(p.morphs??[]).map(m=>m.name),...(q.morphs??[]).map(m=>m.name)]);
+    for(const name of names){
+     const delta=(part,k)=>part.morphs?.find(m=>m.name===name)?.deltas[k]??[0,0,0];
+     if(!same(delta(p,i),delta(q,j)))throw Error('Joined surface morph must move together.');
+    }
+   }else found.set(k,{part:p,index:i});
+  }
+ }
+}
+
 export function validateRigEdits(object){
   const rig=object.rig;
+  validateJoinedSurfaces(rig);
   for(const part of rig.parts)if(part.morphs!==undefined){
     if(!Array.isArray(part.morphs)||part.morphs.length>32||part.morphs.some(m=>!m||!name(m.name)||!Array.isArray(m.deltas)||
       m.deltas.length!==part.points.length||!m.deltas.every(delta=>vec(delta,-2,2))))throw new Error('Invalid mesh morph target.');
@@ -89,7 +163,7 @@ export function validateRigEdits(object){
     Object.entries(object.filmExpressions).some(([name,keys])=>!rig.parts.some(p=>p.morphs?.some(m=>m.name===name))||!curve(keys))))throw Error('Invalid timed facial expressions.');
   if(object.filmCloth!==undefined){
     const c=object.filmCloth,p=rig.parts[c?.part];
-    if(!p||!["bullet","pbd"].includes(c.solver??"bullet")||!Array.isArray(c.pins)||!c.pins.length||c.pins.length>=p.points.length||new Set(c.pins).size!==c.pins.length||c.pins.some(i=>!natural(i,p.points.length))||
+    if(!p||p.surfaceGroup?.includes('+')||!["bullet","pbd"].includes(c.solver??"bullet")||!Array.isArray(c.pins)||!c.pins.length||c.pins.length>=p.points.length||new Set(c.pins).size!==c.pins.length||c.pins.some(i=>!natural(i,p.points.length))||
       p.points.length>2000||!Number.isFinite(c.mass)||c.mass<.01||c.mass>5||!Number.isFinite(c.stiffness)||c.stiffness<1||c.stiffness>100||
       !Array.isArray(c.colliders??[])||(c.colliders??[]).length>24||(c.colliders??[]).some(k=>!natural(k.joint,rig.nodes.length)||(k.toJoint!==undefined&&!natural(k.toJoint,rig.nodes.length))||!Number.isFinite(k.radius)||k.radius<.01||k.radius>1))
       throw Error('Invalid cloth configuration.');

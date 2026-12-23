@@ -308,7 +308,7 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
   const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws,blend);
   const world=i=>matrices[i];
   const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
-  return rig.parts.map(part=>{
+  const result=rig.parts.map(part=>{
     const placement=world(part.node),palette=palettes[part.skin];
     const activeMorphs=(part.morphs??[]).filter(target=>morphWeights[target.name]>0);
     const lips=rig.nodes[part.node].name?.startsWith('Lip ')&&morphWeights.mouth;
@@ -373,6 +373,22 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
       part.indices.flatMap(i=>[i%31/30,Math.floor(i/31)/6]):part.uv?part.indices.flatMap(i=>part.uv[i]):null,
       normals:directions?part.indices.flatMap(i=>directions[i]):null,material:cavity?{...rig.materials[part.material],oralOpening:lips.jaw}:rig.materials[part.material],slot:part.material};
   });
+  // Morph normals must be accumulated across every welded section, not on
+  // individual material patches. This uses actually deformed triangles.
+  const groups=new Set(rig.parts.filter(p=>p.surfaceLinks&&p.morphs?.some(m=>morphWeights[m.name]>0)).map(p=>p.surfaceGroup));
+  for(const group of groups){
+    const sums=new Map(),members=rig.parts.map((p,i)=>({p,i})).filter(({p})=>p.surfaceGroup===group&&p.surfaceLinks);
+    for(const {p,i} of members){
+      const positions=result[i].positions;
+      for(let j=0;j<p.indices.length;j+=3){
+        const a=positions.slice(j*3,j*3+3),b=positions.slice(j*3+3,j*3+6),c=positions.slice(j*3+6,j*3+9);
+        const u=b.map((v,k)=>v-a[k]),v=c.map((v,k)=>v-a[k]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+        for(let k=0;k<3;k++){const link=p.surfaceLinks[p.indices[j+k]],sum=sums.get(link)??[0,0,0];n.forEach((v,i)=>sum[i]+=v);sums.set(link,sum);}
+      }
+    }
+    for(const {p,i} of members)result[i].normals=p.indices.flatMap(j=>{const n=sums.get(p.surfaceLinks[j]),d=Math.hypot(...n);return d?n.map(v=>v/d):[0,0,1];});
+  }
+  return result;
 }
 
 export function curveAt(keys,time){

@@ -4,6 +4,11 @@ on:
     branches: [develop]
     paths:
       - 'studio-desktop/web/wish-volume.mjs'
+      - 'studio-desktop/web/wish-surface.mjs'
+      - 'studio-desktop/web/rig-authoring.mjs'
+      - 'studio-desktop/web/rig-inspector.mjs'
+      - 'studio-desktop/web/studio.mjs'
+      - 'studio-desktop/film_binding.py'
       - 'studio-desktop/web/cast-volume.mjs'
       - 'studio-desktop/web/look-cast.mjs'
       - 'studio-desktop/web/stage3d-assets.mjs'

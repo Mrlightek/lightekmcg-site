@@ -1,3 +1,4 @@
+import {illustrationPanel} from './illustration.mjs';
 import {orderedLayers} from './artwork.mjs';
 import {assetWorkspace} from './asset-workspace.mjs';
 import {partProfile} from './anatomy-library.mjs';
@@ -81,6 +82,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <div class="lc-bar">${btn('ref','Add reference')}${btn('model','Import GLB / OBJ')}
       <input type="file" hidden data-field="refFile" accept="image/png,image/jpeg,image/webp">
       <input type="file" hidden data-field="modelFile" accept=".glb,.obj"></div>
+      <details data-illustrate></details>
       <details data-composer></details>
       <details data-volume><summary>3D from a silhouette</summary><small>Use the selected cutout or transparent reference to build a solid mesh.</small>
       <div class="lc-bar"><input aria-label="Model colour" type="color" data-field="volumeColor" value="#458184">${slider('volumeDepth','Depth',.1,1,.05)}${btn('volume','Build volume')}</div></details>
@@ -210,6 +212,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     }
     Object.assign(identify(a),{reference:referenceImage,fit:fitted});
   }
+  illustrationPanel(q('[data-illustrate]'),{studio,photo:()=>referenceImage,name:()=>field('name').value.trim(),
+    direction:()=>field('description').value,flat:()=>val('medium')==='2D',label,
+    commit:async actor=>{
+      await preload(actor);show('My cast');add(actor);input('frame','Full body');paint();
+    }});
   const human=composer(q('[data-composer]'),{
     measurements:()=>fit?.values,
     onPreview:c=>{draftImage=c;if(composing())paint();},notify:label,description:()=>field('description').value||val('vision'),

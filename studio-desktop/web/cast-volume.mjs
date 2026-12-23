@@ -145,6 +145,8 @@ export async function referencePreview(studio,doc){
 export async function loftCutout(actor,depth){
   const {artworkRoles,cutoutParents}=await import('./artwork.mjs');
   const nodes=[],bind=[],materials=[],parts=[],anchors=[],ids=new Map();
+  const [width,height]=actor.modelGuide.sourceSize,aspect=width/height;
+  if(!Number.isFinite(aspect)||aspect<=0||aspect>2)throw Error("Invalid illustration size.");
   const n=112,canvas=document.createElement('canvas');canvas.width=canvas.height=n;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});
   function joint(role){
@@ -152,7 +154,7 @@ export async function loftCutout(actor,depth){
     const layer=actor.layers[role],parentRole=cutoutParents[role];
     const parent=parentRole?joint(parentRole):-1;
     const [u,v]=layer.joint.pivot;
-    const x=(u-.5)*.75,y=.5-v,z=layer.depth*.002;
+    const x=(u-.5)*aspect,y=.5-v,z=layer.depth*.002;
     const point=[x,y,z],id=nodes.length;
     nodes.push({name:role,parent,translation:point.map((q,i)=>q-(anchors[parent]?.[i]??0))});
     anchors.push(point);ids.set(role,id);
@@ -169,7 +171,7 @@ export async function loftCutout(actor,depth){
     for(let i=0;i<mesh.length;i+=3){
       const [x,y,z]=mesh.slice(i,i+3),key=[x,y,z].join(',');
       if(!unique.has(key)){
-        unique.set(key,points.length);points.push([x*.75,y,z+anchors[id][2]]);
+        unique.set(key,points.length);points.push([x*aspect,y,z+anchors[id][2]]);
         uv.push([.5+x,.5-y]);
       }
       indices.push(unique.get(key));

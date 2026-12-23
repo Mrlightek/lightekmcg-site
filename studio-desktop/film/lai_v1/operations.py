@@ -594,6 +594,7 @@ class Work:
             return dict(artifact=self.output["sha256"], losses=[])
         if op in ("simulate", "preview"):
             from film_jobs import run_native
+            from film.native_contracts import prepare
 
             payload = r["payload"]
             kind = r["type"]
@@ -606,9 +607,10 @@ class Work:
                     "Choose facial curves for local simulation",
                     "LAI_UNSUPPORTED",
                 )
+                request=prepare(dict(operation="laiCurves", args=a, payload=payload))
                 if q["dryRun"]:
                     return {}
-                out = run_native(dict(operation="laiCurves", args=a, payload=payload))
+                out = run_native(request)
                 self.output = artifact(c.canonical(out), "application/json")
                 return dict(cache=self.output["sha256"])
             if kind in ("texture", "decal", "plane25d", "brush"):
@@ -618,15 +620,10 @@ class Work:
                     else payload.get("imageDigest", payload.get("tipDigest"))
                 )
                 image = self.blob(h)
+                request=prepare(dict(operation="laiImage",data=base64.b64encode(image).decode(),size=min(512,a["maxEdgePx"])))
                 if q["dryRun"]:
                     return {}
-                out = run_native(
-                    dict(
-                        operation="laiImage",
-                        data=base64.b64encode(image).decode(),
-                        size=min(512, a["maxEdgePx"]),
-                    )
-                )
+                out = run_native(request)
             elif kind == "object3d":
                 digest = payload["meshDigest"]
                 if q["dryRun"] and digest not in self.available and digest not in self.blobs:
@@ -635,16 +632,10 @@ class Work:
                           "Missing mesh source", "LAI_NO_EVIDENCE")
                     return {}
                 mesh = json.loads(self.blob(digest))
+                request=prepare(dict(operation="laiMesh",mesh=mesh,size=min(512,a["maxEdgePx"]),lighting=a.get("lightingProfile","neutral")))
                 if q["dryRun"]:
                     return {}
-                out = run_native(
-                    dict(
-                        operation="laiMesh",
-                        mesh=mesh,
-                        size=min(512, a["maxEdgePx"]),
-                        lighting=a.get("lightingProfile", "neutral"),
-                    )
-                )
+                out = run_native(request)
             else:
                 fail("No local preview for " + kind)
             self.output = artifact(base64.b64decode(out["data"]), "image/png")

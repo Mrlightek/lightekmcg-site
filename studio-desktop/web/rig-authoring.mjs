@@ -107,6 +107,7 @@ export function ancestor(rig,tip,root){
 
 export const motionFormat='lightek.desktop.rig-motion';
 export function exportMotion(rig,clip){
+  validateRig(rig);
   if(!clip?.channels.length)throw new Error('Select an animation clip with keys.');
   return {format:motionFormat,version:1,name:clip.name,channels:clip.channels.map(channel=>({
     ...copy(channel),node:rig.nodes[channel.node].name,rest:copy(rig.nodes[channel.node].translation??[0,0,0])
@@ -118,25 +119,45 @@ export function retargetMotion(rig,document,mapping={}){
   if(document?.format!==motionFormat||document.version!==1||!name(document.name)||
     !Array.isArray(document.channels)||!document.channels.length||document.channels.length>256)
     throw new Error('Choose a Studio rig motion.');
+  if(!mapping||typeof mapping!=='object'||Array.isArray(mapping)||
+    Object.values(mapping).some(value=>value!==null&&typeof value!=='string'))
+    throw new Error('Use joint names or null to omit a channel.');
+  validateRig(rig);
+  if(rig.clips.length>=24)throw new Error('Choose a rig with room for another clip.');
   const byName=new Map();
   for(const [index,node] of rig.nodes.entries()){
     const key=normalizedName(node.name);
     byName.set(key,byName.has(key)?-1:index);
   }
-  const motion={name:document.name,channels:[]};
+  const motion={name:document.name,channels:[]},seen=new Set(),missing=new Set(),used=new Set();
   for(const channel of document.channels){
     if(!channel||!name(channel.node))throw new Error('Invalid motion channel.');
-    const target=byName.get(normalizedName(mapping[channel.node]??channel.node));
-    if(target===undefined||target<0)continue;
-    const clean={...copy(channel),node:target};
-    delete clean.rest;
-    if(clean.path==='translation'&&vec(channel.rest)&&Array.isArray(clean.values)){
+    const joint=channel.node;
+    used.add(joint);
+    const {path,mode,times,values}=channel;
+    if(!['translation','rotation','scale'].includes(path)||!['STEP','LINEAR','CUBICSPLINE'].includes(mode)||
+      !Array.isArray(times)||!times.length||times.length>40000||times.some((t,i)=>!Number.isFinite(t)||t<0||t>3600||(i&&t<=times[i-1]))||
+      !Array.isArray(values)||values.length!==times.length*(mode==='CUBICSPLINE'?3:1)||
+      values.some(v=>!Array.isArray(v)||v.length!==(path==='rotation'?4:3)||v.some(x=>!Number.isFinite(x)||Math.abs(x)>10000)))
+      throw new Error('Invalid motion channel keys.');
+    if(Object.prototype.hasOwnProperty.call(mapping,joint)&&mapping[joint]===null)continue;
+    const target=byName.get(normalizedName(Object.prototype.hasOwnProperty.call(mapping,joint)?mapping[joint]:joint));
+    if(target===undefined||target<0){missing.add(joint);continue;}
+    const clean={path,mode,times:copy(times),values:copy(values),node:target};
+    const pair=target+' '+path;
+    if(seen.has(pair))throw new Error('Duplicate mapped motion channel.');
+    seen.add(pair);
+    if(clean.path==='translation'){
       const rest=rig.nodes[target].translation??[0,0,0], origin=channel.rest;
+      if(!vec(rest,-100,100)||!vec(origin,-100,100))throw Error('Provide source and target translation rest points.');
       clean.values=clean.values.map((v,index)=>clean.mode==='CUBICSPLINE'&&index%3!==1?v:
         v.map((n,axis)=>n-origin[axis]+rest[axis]));
+      if(clean.values.some(v=>!vec(v,-10000,10000)))throw Error('Retargeted key exceeds motion range.');
     }
     motion.channels.push(clean);
   }
+  if(Object.keys(mapping).some(key=>!used.has(key)))throw Error('Mapping contains an unknown source joint.');
+  if(missing.size)throw Error('Map or explicitly omit missing joints: '+[...missing].sort().join(', '));
   if(!motion.channels.length)throw new Error('No source motion joints matched this skeleton.');
   validateRig({...rig,clips:[...rig.clips,motion]});
   return motion;

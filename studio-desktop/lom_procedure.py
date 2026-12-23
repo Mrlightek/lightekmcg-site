@@ -536,8 +536,35 @@ def cache_put(k,value):
         while _BYTES>48_000_000 or len(_CACHE)>64:
             _,(_,s)=_CACHE.popitem(last=False);_BYTES-=s
 
+def prepare_graph(engine, db, graph):
+    """Walk the required output backwards and resolve every immutable input.
+
+    The result is a plan of exact node ports and saved sources. Derived node
+    results become available during evaluation; their content is not guessed.
+    """
+    graph, kinds = validate(graph)
+    sources, blockers, steps = {}, [], []
+    for node in reversed(graph["nodes"]):
+        key, kind = node["id"], node["type"]
+        required, optional = PARAMS[kind]
+        step = dict(id=key, type=kind, output=kinds[key],
+                    inputs={port: dict(node=source, type=kinds[source])
+                            for port, source in node["inputs"].items()},
+                    required=sorted(required), supplied=sorted(node["params"]))
+        if kind in ("Project.Source", "Object.Source"):
+            step["source"] = deepcopy(node["params"])
+            try:
+                sources[key] = pinned(engine, db, node["params"], kind=="Object.Source")
+            except (ValueError, KeyError, TypeError) as error:
+                blockers.append(dict(node=key, reason=str(error)))
+        steps.append(step)
+    return graph, kinds, sources, dict(output=graph["output"], steps=steps, blockers=blockers)
+
+
 def evaluate(engine,db,graph):
-    graph,kinds=validate(graph);values={};pins={};layers={};fingerprints={};trace=[]
+    graph,kinds,sources,source_plan=prepare_graph(engine,db,graph)
+    require(not source_plan["blockers"], " · ".join(x["reason"] for x in source_plan["blockers"]))
+    values={};pins={};layers={};fingerprints={};trace=[]
     for n in graph["nodes"]:
         k=n["id"];kind=n["type"];p=n["params"];inputs=n["inputs"]
         fingerprint=digest([VERSION,kind,p,{slot:fingerprints[src] for slot,src in inputs.items()}]);fingerprints[k]=fingerprint
@@ -611,7 +638,7 @@ def evaluate(engine,db,graph):
             value,changes=realism.apply_style(values[inputs["project"]],p)
             hit=False
         elif kind in ("Project.Source","Object.Source"):
-            value=pinned(engine,db,p,kind=="Object.Source")
+            value=sources[k]
             hit=False
         else:
             cachekey=(str(engine.path.resolve()),fingerprint)
@@ -772,6 +799,10 @@ def action(engine,request):
             graph,_=validate(graph)
             require(all(n["type"] in styles.SELECTORS or n["type"] in ("Project.Source","Production.Output")
                         for n in graph["nodes"]),"Choose sequence-compatible style nodes.")
+        if request.get("inspectInputs") is True:
+            require(not write, "Inspect inputs with a preview operation.")
+            _, _, _, source_plan = prepare_graph(engine, db, graph)
+            return dict(project=engine.info(row), sourcePlan=source_plan)
         doc,graph,trace=evaluate(engine,db,graph)
         require(doc["format"]==current["format"],"Workflow must preserve the production format.")
         if mode=="update":

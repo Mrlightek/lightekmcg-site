@@ -156,23 +156,45 @@ def save(conn, library, request):
     return {"resource": item}
 
 
-def recipe_options(source):
-    if source["kind"] == "assembly":
-        parts = source["data"].get("parts", {})
-        options = recipe_options(parts.get("recipe", {"kind": None}))
-        for slot, part in parts.items():
-            key = COMPONENTS.get(part.get("kind"))
+def recipe_options(source, sources=None, depth=0):
+    if sources is None:
+        sources=[]
+    if depth>32 or type(source) is not dict:
+        raise ValueError("Choose a saved still recipe or a bounded assembly.")
+    if "id" in source:
+        sources.append(dict(id=source["id"],revision=source["revision"]))
+    if source.get("kind") == "assembly":
+        parts=source.get("data",{}).get("parts",{})
+        if type(parts) is not dict or "recipe" not in parts:
+            raise ValueError("Choose an assembly with a recipe slot")
+        options=recipe_options(parts["recipe"],sources,depth+1)
+        assigned=set()
+        for slot,part in parts.items():
+            if slot=="recipe":
+                continue
+            if type(part) is not dict:
+                raise ValueError("Choose a saved component for "+slot)
+            key=COMPONENTS.get(part.get("kind"))
             if key:
-                options[key] = part["data"].get("key")
+                if key in assigned:
+                    raise ValueError("Choose one component for "+key)
+                value=part.get("data",{}).get("key")
+                if not isinstance(value,str) or not value.strip():
+                    raise ValueError("Provide the "+key+" selection for "+slot)
+                assigned.add(key)
+                options[key]=value
+                if "id" in part:
+                    sources.append(dict(id=part["id"],revision=part["revision"]))
         return options
-    if source["kind"] != "recipe" or not isinstance(source["data"].get("options"), dict):
+    if source.get("kind") != "recipe" or not isinstance(source.get("data",{}).get("options"), dict):
         raise ValueError("Choose a saved still recipe or an assembly with a recipe slot")
     return dict(source["data"]["options"])
 
 
-def generate(library, source, force):
-    options = recipe_options(source)
-    transparent = options.pop("transparent", False)
+def prepare_still(source):
+    sources=[]
+    options=recipe_options(source,sources)
+    transparent=options.pop("transparent",False)
     if (type(transparent) is not bool or not options.keys() <= OPTIONS or type(options.get("seed")) is not int or
             any(type(value) not in (str, int, float) or len(str(value)) > 300 for value in options.values())):
         raise ValueError("A still recipe needs a fixed integer seed and supported generator options")
@@ -181,6 +203,12 @@ def generate(library, source, force):
             raise ValueError(f"Invalid still {key}")
     if "cfg" in options and (type(options["cfg"]) not in (int, float) or not 1 <= options["cfg"] <= 20):
         raise ValueError("Choose CFG from 1 to 20")
+    return dict(options=options,transparent=transparent,sources=sources)
+
+
+def generate(library, source, force):
+    plan=prepare_still(source)
+    options,transparent=plan["options"],plan["transparent"]
     command = [os.environ.get("CHIBI_PYTHON") or sys.executable, str(GENERATOR), "gen", "--library",
                str(library.resolve()), "--name=" + source["name"]]
     command.extend("--" + key + "=" + str(value) for key, value in options.items())
@@ -252,6 +280,8 @@ def act(request, library=None):
             source = lookup(conn, ident)
         else:
             raise ValueError("Unknown Studio library action")
+    if request.get("inspectInputs") is True:
+        return {"plan":prepare_still(source)}
     return generate(library, source, request.get("force") is True)
 
 

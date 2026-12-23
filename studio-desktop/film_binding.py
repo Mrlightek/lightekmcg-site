@@ -131,34 +131,58 @@ def performance(doc,p):
             else:o[target]=deepcopy(p[source])
     validate(d);return d
 
-def retarget(doc,p):
-    """Transfer named local-space motion channels to the existing target skeleton.
-    Studio rig-motion v1 stores the source translation rest point; rotation uses
-    shared local-axis convention, not arbitrary FBX/BVH coordinate systems.
-    """
-    d=deepcopy(doc);o=next((o for o in d.get("stage3d",{}).get("objects",[]) if o["id"]==p["object"] and o["kind"]=="character"),None)
-    req(o is not None,"Select a rigged target character.")
-    source=p["motion"];req(type(source) is dict and source.get("format")=="lightek.desktop.rig-motion" and source.get("version")==1,"Choose a Studio motion.")
-    req(type(source.get("name")) is str and 0<len(source["name"])<=100 and type(source.get("channels")) is list and 0<len(source["channels"])<=256,"Invalid source motion.")
-    rig=o["rig"];mapping=p.get("mapping",{});req(type(mapping) is dict,"Invalid joint map.")
+def motion_clip(rig, source, mapping):
+    """Prepare exactly the channels the target can evaluate, in its local space."""
+    req(type(source) is dict and source.get("format")=="lightek.desktop.rig-motion" and source.get("version")==1,"Choose a Studio motion.")
+    req(type(source.get("name")) is str and 0<len(source["name"].strip())<=100 and type(source.get("channels")) is list and 0<len(source["channels"])<=256,"Invalid source motion.")
+    req(type(mapping) is dict and all(type(k) is str and (v is None or type(v) is str) for k,v in mapping.items()),"Use joint names or null to omit a channel.")
+    req(type(rig.get("nodes")) is list and 0<len(rig["nodes"])<=256 and type(rig.get("clips")) is list and len(rig["clips"])<24,"Choose a rig with room for another clip.")
     def normal(name):return re.sub("[^a-z0-9]","",name.lower()).removeprefix("mixamorig")
     names={}
-    for i,n in enumerate(rig["nodes"]):
-        k=normal(n["name"]);names[k]=i if k not in names else -1
-    result={"name":source["name"],"channels":[]};seen=set()
+    for i,node in enumerate(rig["nodes"]):
+        req(type(node.get("name")) is str and normal(node["name"]), "Invalid target joint name.")
+        k=normal(node["name"]);names[k]=i if k not in names else -1
+    result={"name":source["name"],"channels":[]};seen=set();missing=set()
+    used=set()
     for channel in source["channels"]:
-        req(type(channel.get("node")) is str,"Invalid source joint.")
-        key=names.get(normal(mapping.get(channel["node"],channel["node"])),-1)
-        if key<0:continue
-        c=deepcopy(channel);c["node"]=key;rest=c.pop("rest",None)
-        if c.get("path")=="translation" and vec(rest,-100,100):
+        req(type(channel) is dict and type(channel.get("node")) is str and 0<len(channel["node"].strip())<=100,"Invalid source joint.")
+        joint=channel["node"]
+        used.add(joint)
+        path,mode=channel.get("path"),channel.get("mode")
+        req(path in ("translation","rotation","scale") and mode in ("LINEAR","STEP","CUBICSPLINE"),"Invalid motion channel type.")
+        times,values=channel.get("times"),channel.get("values")
+        req(type(times) is list and 0<len(times)<=40000 and all(num(t,0,3600) for t in times) and all(b>a for a,b in zip(times,times[1:])),"Invalid motion time keys.")
+        req(type(values) is list and len(values)==len(times)*(3 if mode=="CUBICSPLINE" else 1) and all(type(v) is list and len(v)==(4 if path=="rotation" else 3) and all(num(x,-10000,10000) for x in v) for v in values),"Invalid motion key values.")
+        if joint in mapping and mapping[joint] is None:
+            continue
+        key=names.get(normal(mapping.get(joint,joint)),-1)
+        if key<0:
+            missing.add(joint)
+            continue
+        c={k:deepcopy(channel[k]) for k in ("path","mode","times","values")};c["node"]=key
+        if c["path"]=="translation":
+            rest=channel.get("rest")
             target=rig["nodes"][key].get("translation",[0,0,0])
+            req(vec(rest,-100,100) and vec(target,-100,100),"Provide the source and target translation rest points.")
             c["values"]=[v if c["mode"]=="CUBICSPLINE" and i%3!=1 else [x-y+z for x,y,z in zip(v,rest,target)] for i,v in enumerate(c["values"])]
-        pair=(c["node"],c.get("path"));req(pair not in seen,"Duplicate mapped motion channel.");seen.add(pair)
+            req(all(vec(v,-10000,10000) for v in c["values"]), "Retargeted key exceeds motion range.")
+        pair=(key,path);req(pair not in seen,"Duplicate mapped motion channel.");seen.add(pair)
         result["channels"].append(c)
+    req(set(mapping)<=used,"Mapping contains an unknown source joint.")
+    req(not missing,"Map or explicitly omit missing joints: "+", ".join(sorted(missing)))
     req(result["channels"],"No source motion joints matched this skeleton.")
+    return result
+
+
+def retarget(doc,p):
+    """Transfer named local-space motion channels to the existing target skeleton."""
+    d=deepcopy(doc);o=next((o for o in d.get("stage3d",{}).get("objects",[]) if o["id"]==p["object"] and o["kind"]=="character"),None)
+    req(o is not None,"Select a rigged target character.")
+    rig=o["rig"]
+    result=motion_clip(rig,p["motion"],p.get("mapping",{}))
     rig["clips"].append(result);o["clip"]=len(rig["clips"])-1
     validate(d);return d
+
 
 def human(doc,p):
     """Create an anatomical resource through the same engine used by the composer."""

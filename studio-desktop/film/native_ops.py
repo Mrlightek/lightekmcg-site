@@ -3,6 +3,7 @@ import argparse,json,math,os,re,subprocess,sys,tempfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import film_scene as fs
+from film.native_contracts import blend_source, physics_source, prepare
 
 def helper():
     p=os.environ.get("LIGHTEK_FILM_GEOMETRY")
@@ -39,23 +40,16 @@ def mesh(data=None,level=0):
         return out
 
 def blend(req):
-    a,b,w=req.get("a"),req.get("b"),req.get("weight")
-    fs.req(type(a) is list and type(b) is list and 0<len(a)==len(b)<=512 and fs.num(w,0,1),"Invalid pose blend.")
-    lines=[]
-    for x,y in zip(a,b):
-        for pose in (x,y):
-            fs.req(type(pose) is list and len(pose)==7 and all(fs.num(v,-1000,1000) for v in pose),"Invalid local joint transform.")
-            fs.req(abs(sum(q*q for q in pose[3:])-1)<.01,"Expected normalized quaternion.")
-            lines.append(" ".join(map(str,pose)))
-    out=native("blend",f"{len(a)} {w}\n"+"\n".join(lines)+"\n")
+    body=blend_source(req)
+    a=req["a"]
+    out=native("blend",body)
     poses=[[float(x) for x in line.split()] for line in out.splitlines()]
     fs.req(len(poses)==len(a) and all(len(p)==7 and all(math.isfinite(v) for v in p) for p in poses),"Invalid Ozz result.")
     return {"engine":"Ozz Animation","poses":poses}
 
 def physics(req):
+    o,seconds,mass=physics_source(req)
     import pybullet as pb
-    o=req["object"];seconds=req["duration"];mass=req.get("mass",1)
-    fs.req(o.get("shape")=="cube" and fs.vec(o.get("size"),.005,100) and fs.vec(o.get("position"),-100,100) and fs.num(mass,.01,100) and fs.num(seconds,1,15),"Unsupported physical object.")
     pid=pb.connect(pb.DIRECT)
     try:
         pb.setGravity(0,-9.81,0,physicsClientId=pid)
@@ -76,7 +70,7 @@ def physics(req):
     finally:pb.disconnect(pid)
 
 if __name__=="__main__":
-    q=json.load(sys.stdin);op=q.get("operation")
+    q=prepare(json.load(sys.stdin));op=q.get("operation")
     if op in ("laiImage","laiMesh","laiCurves"):
         from film.lai_v1.preview import run
         result=run(q)

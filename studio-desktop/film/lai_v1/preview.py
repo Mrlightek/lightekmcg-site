@@ -6,6 +6,8 @@ from PIL import Image, ImageDraw
 
 
 def run(q):
+    from film.native_contracts import preview_source
+    preview_source(q)
     mode = q["operation"]
     if mode == "laiCurves":
         a = q["args"]

@@ -93,4 +93,6 @@ def act(request,library=None,path=None):
             return {"resource":item}
         else:raise ValueError("Unknown Studio library operation")
     # Generation can take minutes: release the SQL transaction first.
+    if request.get("inspectInputs") is True:
+        return {"plan":legacy.prepare_still(source)}
     return legacy.generate(library,source,request.get("force") is True)

@@ -1303,6 +1303,7 @@ async function startStudio() {
         <option value="" selected disabled>Set queued jobs…</option>
         ${chunkQualities.map(([key,label])=>option(key,label,'')).join('')}
       </select></label>
+      ${button('Check queued inputs','data-action="chunks-check" '+(!jobs.some(job=>job.status==='queued')?'disabled':''))}
       ${button('Run Chunk Queue','data-action="chunks-run" '+(!jobs.some(job=>job.status==='queued')?'disabled':''))}
       ${button('Clear Completed','data-action="chunks-clear" '+(!jobs.some(job=>job.status==='completed')?'disabled':''))}
       ${button('Clear Physics Cache','data-action="chunks-clear-physics" '+(jobs.some(job=>job.status==='running')?'disabled':''))}
@@ -1376,7 +1377,11 @@ async function startStudio() {
     const episodeId=project.videoRender?.episodeId;
     if(!episodeId)return;
     const job=chunkJobs.find(job=>job.id===idValue&&job.episodeId===episodeId);
-    if(key==='clear-physics'){
+    if(key==='check'){
+      const plan=await chunkRequest(key,{episodeId});
+      if(!plan.ready)throw Error(plan.jobs.filter(x=>!x.ready).map(x=>x.id.slice(0,8)+' · '+x.reason).join('\n'));
+      status(plan.jobs.length+' queued chunks have their saved inputs and configured workers.');
+    }else if(key==='clear-physics'){
       await chunkRequest(key,{episodeId});
       status('Physics cache cleared');
     }else if(key==='run'||key==='clear')await chunkRequest(key,{episodeId});
@@ -7111,7 +7116,7 @@ async function startStudio() {
         if(!mapping||typeof mapping!=='object'||Array.isArray(mapping))throw new Error('Use a JSON object for joint names.');
         rig.clips.push(retargetMotion(rig,document,mapping));draft.clip=rig.clips.length-1;draft.clipStart=time();
       });
-      status('Motion retargeted to matching joints');
+      status('Motion retargeted to all required joints');
     }catch(error){report(error);}
   });
   for(const [idName,depth] of [['relief-photo-file',false],['relief-depth-file',true]]){

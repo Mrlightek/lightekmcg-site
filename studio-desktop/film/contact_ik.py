@@ -11,19 +11,7 @@ import numpy as np
 from film_scene import req,num,vec
 from film.rig_runtime import world_poses,placement,trs,quaternion
 
-def check(obj,request,duration):
-    nodes=obj['rig']['nodes'];names={n['name'] for n in nodes}
-    effectors=request.get('targets');joints=request.get('joints');root=request.get('root')
-    req(type(effectors) is list and 1<=len(effectors)<=8 and type(joints) is list and 1<=len(joints)<=32 and len(set(joints))==len(joints) and set(joints)<=names and root in names,'Invalid full-body contact rig.')
-    req(all(type(x) is dict and x.get('joint') in names and vec(x.get('offset',[0,0,0]),-.5,.5) and num(x.get('weight',1),.1,10) and type(x.get('keys')) is list and 1<=len(x['keys'])<=80 and all(num(k.get('time'),0,duration) and vec(k.get('position'),-30,30) for k in x['keys']) and all(a['time']<b['time'] for a,b in zip(x['keys'],x['keys'][1:])) for x in effectors),'Invalid world contact targets.')
-    req(num(request.get('maxRootShift',.12),0,.3) and num(request.get('maxCorrection',65),1,135),'Invalid contact limits.')
-    req(num(duration,1,60),'Bake up to 60 seconds.')
-    req(request.get('profile','free') in ('free','anatomical'),'Unknown contact profile.')
-    req(type(request.get('balance',False)) is bool,'Invalid balance option.')
-    for e in effectors:
-        if 'orientation' in e:
-            req(type(e['orientation']) is list and len(e['orientation'])==4 and all(num(x,-1,1) for x in e['orientation']) and .9<np.linalg.norm(e['orientation'])<1.1 and num(e.get('orientationWeight',.35),.01,3),'Invalid world-space contact orientation.')
-    return request
+from film.native_contracts import contact_request as check
 
 def matq(m):
     # Stable matrix to quaternion conversion (including near 180 degrees).

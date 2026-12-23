@@ -1,0 +1,30 @@
+# Z→A development in Lightek Studio
+
+Z→A is the founder's outcome-driven variation of test-driven development. Start with the successful, observable result and work back through its dependencies to the user's first input. This applies to Studio, LOM, Kaiso and Nevaeh.
+
+## Development sequence
+
+1. Specify the output, its quality requirements and how to inspect it. Write the acceptance test before changing the producer.
+2. Trace the required input of the final operation to the preceding output. Describe revision, format, units and the editable structure the next operation consumes.
+3. Follow the chain to a saved asset, project input or a creator capable of producing it. Where a producer is missing, build or extend it and test its output against the consumer.
+4. Assemble the same chain in the Studio interface, Kaiso and Nevaeh. Use the existing canonical project, asset and operation contracts.
+5. Validate the entire available input graph before beginning expensive work. Resolve ambiguity through a selection or an authored mapping. Keep errors actionable and preserve the editable source.
+6. Execute the complete workflow on the target platform. Inspect the actual output and record the source, settings, provider and verification result. Only claim the outcomes that were exercised.
+
+## Examples
+
+For motion transfer, the desired result is independently editable animation which moves the intended joint through the expected positions. Work backward from the evaluated motion channel, through the joint map and source rest coordinates, to the original keyed rig. The motion producer exports named channels, time keys, interpolation and source rest points. A missing joint requires a mapping or an explicit omission. Independent authoring and source preservation are covered by the rig acceptance tests.
+
+For a delivery chunk, begin with the encoded video's expected frame count, resolution and audio. The encoder requires a render source and an audio decision. The renderer requires the configured worker, shot range and the exact media inputs. The queue validates saved input bytes and checks worker configuration before scheduling, and verifies the source digests again before starting the worker.
+
+For Kaiso, start with the returned document. Walk the declared ports to all source nodes and resolve the saved object or project revisions before evaluation. Derived results become available through the typed graph. The composition preview continues to evaluate the real operations and requires a receipt before applying the result.
+
+## Run the acceptance suite
+
+From studio-desktop:
+
+    python3 test/run_z_to_a.py
+
+This suite includes saved-project, recipe graph, asset metadata, dependency validation, independent layer motion, skeletal retargeting, dialogue and export preparation, reusable assembly resolution, native request preparation and actual FFmpeg delivery checks.
+
+The suite uses FFmpeg, Node.js and the configured film runtime (NumPy and Pillow for preview tests). The suite does not constitute a verification of the 14 native engines. Run the existing film provider exercises on each supported host and execute the applicable production recipes. A dependency graph or valid input does not establish the artistic quality or successful execution of every recipe. For an additional browser exercise, the existing runtime asset test accepts --browser in a full Studio installation.

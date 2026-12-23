@@ -47,5 +47,5 @@ export function rigInspector(ui,object,state) {
       (skin&&object.clip>=0?button('Key joint roll at playhead','data-action="rigedit-key"'):'')+
       (rig.clips[object.clip]?.channels.length?button('Export selected motion','data-action="rigedit-export"'):'')+
       button('Import and retarget motion','data-action="rigedit-import"')+'</div>'+
-      textField('Joint mapping JSON','rigedit-mapping',state.mapping,1200));
+      textField('Joint mapping JSON (null omits source joint)','rigedit-mapping',state.mapping,1200));
 }

@@ -96,9 +96,9 @@ def asset_checks():
         assert "args" in schema["properties"]
     work = lai.Work(None,"p",{},{},"artist","artist",None)
     request = dict(operation="simulate", dryRun=True, expectedRevision=None,
-                   args=dict(target={"revision":1},frames=8))
+                   args=dict(target={"revision":1},frames=8,rate={"num":24,"den":1},seed=42))
     with patch("film_jobs.run_native") as native, patch.object(work,"get") as get:
-        get.return_value = dict(type="facialPerformance",payload={})
+        get.return_value = dict(type="facialPerformance",payload={"curves":[{"control":"smile","keys":[[0,0],[1,1]]}]})
         assert work.run(request) == {}
         get.return_value = dict(type="texture",payload={})
         try:

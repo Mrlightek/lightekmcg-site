@@ -45,8 +45,10 @@ def resolve_source(doc, probe, target="auto"):
         return choose((a for a in scene["filmAssets"] if a["data"].startswith("data:image/")),
                       target, "an image asset")["id"]
     if probe == "physics":
-        return choose((o for o in scene["filmObjects"] if o["shape"] == "cube"),
-                      target, "a cube")["id"]
+        from film.native_contracts import physics_source
+        obj = choose((o for o in scene["filmObjects"] if o["shape"] == "cube"), target, "a cube")
+        physics_source(dict(object=obj,duration=doc["duration"]))
+        return obj["id"]
     if probe in ("topology", "subdivision"):
         obj = choose((o for o in scene["filmObjects"] if o["shape"] == "obj"),
                      target, "an OBJ set object")

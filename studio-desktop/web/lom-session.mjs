@@ -600,6 +600,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       clearTimeout(timer);
       editing=view;draft=null;review.replaceChildren(el('small','Stage shows the last evaluation. Preview to update.'));
       syncStatus.textContent='Checking draft…';
+      inputsBody.replaceChildren();inputsReview.open=false;
       timer=setTimeout(()=>synchronize(stamp),400);
       code.readOnly=view==='nodes';
       cards.inert=view==='source';
@@ -698,6 +699,27 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       if(stamp!==epoch)throw Error('Draft changed. Preview again.');
       showReview(result,{...request,action:'applyGraph'});
     }
+    const inputsReview=el('details'),inputsBody=el('div');
+    inputsReview.append(el('summary','Output prerequisites'),inputsBody);
+    controls.append(btn('Check composition inputs',async()=>{
+      const stamp=epoch,fromSource=editing==='source'||fresh&&!graph.nodes.length;
+      const request={revision:selected.revision,mode,inspectInputs:true,
+        ...(fromSource?{program:code.value}:{graph:read()})};
+      const result=await call(fromSource?'previewProgram':'previewGraph',request);
+      if(stamp!==epoch||!detail.contains(boardHost))return;
+      inputsBody.replaceChildren();inputsReview.open=true;
+      const plan=result.sourcePlan;
+      for(const issue of plan.blockers)inputsBody.append(el('p',issue.node+' · '+issue.reason));
+      for(const step of plan.steps){
+        const info=el('details');
+        info.append(el('summary',step.id+' · '+step.output),
+          ...Object.entries(step.inputs).map(([port,src])=>el('div',port+' ← '+src.node+' · '+src.type)));
+        if(step.source)info.append(el('small','Saved source · '+String(step.source.commit??'Missing commit').slice(0,12)));
+        if(step.required.length)info.append(el('div','Parameters · '+step.required.join(', ')));
+        inputsBody.append(info);
+      }
+      msg(plan.blockers.length?'Restore the named sources before previewing.':'Sources resolved. Preview to evaluate the derived results.');
+    }),inputsReview);
     controls.append(btn('Preview node changes',()=>preview(read())));
     controls.append(btn('Preview Kaiso source',async()=>{
       if(editing==='nodes')throw Error('Preview your node edits first.');

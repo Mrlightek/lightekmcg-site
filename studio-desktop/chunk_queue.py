@@ -1,5 +1,6 @@
 """Persistent, serial Storyboard render jobs for the local Studio worker."""
 import base64
+import hashlib
 import json
 import math
 import os
@@ -376,7 +377,11 @@ class ChunkQueue:
                     self.set_quality(job, quality)
                     changed += 1
                 return {"changed": changed}
+            if command == "check":
+                return self.prepare_queue(jobs)
             if command in ("run", "clear"):
+                if command == "run":
+                    self.require_queue(jobs)
                 for job in jobs:
                     if command == "run" and job["status"] == "queued":
                         self.schedule(job)
@@ -419,6 +424,7 @@ class ChunkQueue:
             elif command == "retry":
                 if key in self.active or job["status"] not in ("failed", "cancelled"):
                     raise ValueError("Wait until the previous attempt stops before retrying.")
+                self.check_inputs(job)
                 job.update(status="queued", progress=0, errorLog="")
                 self.save(job)
                 self.schedule(job)
@@ -441,6 +447,7 @@ class ChunkQueue:
             return {"id": existing["id"]}
         if sum(not job.get("archived") for job in jobs) >= 240:
             raise ValueError("Archive completed render jobs to make room for a Final Render.")
+        self.check_inputs(draft)
         episode, identifier = draft["episodeId"], uuid4().hex
         job = {**draft, "id": identifier, "promotionOf": draft["id"], "quality": "final",
                "status": "queued", "progress": 0, "errorLog": "", "archived": False, "renderer": None,
@@ -471,8 +478,8 @@ class ChunkQueue:
         for name, encoded in assets.items():
             checked_path(name)
             raw = base64.b64decode(encoded, validate=True)
-            if len(raw) > 10_000_000:
-                raise ValueError("A single chunk asset exceeds 10 MB.")
+            if not 0 < len(raw) <= 10_000_000:
+                raise ValueError("A chunk asset must contain bytes and be at most 10 MB.")
             files[name] = raw
         prepared, ids = [], set()
         for job in specs:
@@ -499,7 +506,11 @@ class ChunkQueue:
                 raise ValueError("A storyboard chunk has invalid physics cues.")
             quality = checked_quality(job.get("quality", "final"))
             ids.add(job_id)
-            prepared.append({**job, "id": job_id, "quality": quality, "promotionOf": None, "episodeId": episode, "batchId": batch,
+            required=set(refs)
+            if job.get("audio"):
+                required.add(job["audio"])
+            digests={name:hashlib.sha256(files[name]).hexdigest() for name in sorted(required)}
+            prepared.append({**job, "id": job_id, "quality": quality, "promotionOf": None, "episodeId": episode, "batchId": batch, "inputDigests":digests,
                              "duration": (end - start) / 24, "status": "queued", "progress": 0,
                              "outputClipPath": None, "errorLog": "", "archived": False, "generatedAudio": False,
                              "physicsStatus": None, "physicsCacheKey": None,
@@ -524,9 +535,57 @@ class ChunkQueue:
         self.jobs.update({(episode, job["id"]): job for job in prepared})
         return {"jobs": prepared}
 
+    def check_inputs(self, job):
+        if not self.executable("ffmpeg"):
+            raise ValueError("Install FFmpeg before rendering video chunks.")
+        if job["backend"] == BACKENDS[0]:
+            if not self.blender():
+                raise ValueError("Set the Blender executable in the chunk queue.")
+        elif job["backend"] == BACKENDS[1]:
+            backend=PluggableBackend()
+            if backend.command:
+                binary=Path(backend.command).expanduser()
+                if not binary.is_file() or not os.access(binary,os.X_OK):
+                    raise ValueError("Configure an executable local video worker.")
+                args=json.loads(os.environ.get("LIGHTEK_VIDEO_ARGS","[]"))
+                if not isinstance(args,list) or not all(isinstance(x,str) for x in args):
+                    raise ValueError("LIGHTEK_VIDEO_ARGS must be a JSON string array.")
+            elif not backend.endpoint:
+                raise ValueError("Configure the video worker before starting this chunk.")
+        folder=(self.root/check_id(job["episodeId"])/("inputs-"+check_id(job["batchId"]))).resolve()
+        required=set(job["referencePaths"])
+        if job.get("audio"):
+            required.add(job["audio"])
+        for name in sorted(required):
+            target=folder/checked_path(name)
+            if not target.resolve().is_relative_to(folder) or not target.is_file() or not 0<target.stat().st_size<=10_000_000:
+                raise ValueError("Restore chunk input "+name)
+            expected=job.get("inputDigests",{}).get(name)
+            if expected and hashlib.sha256(target.read_bytes()).hexdigest()!=expected:
+                raise ValueError("Chunk input changed: "+name)
+
+    def prepare_queue(self, jobs):
+        items=[]
+        for job in jobs:
+            if job["status"]!="queued" or (job["episodeId"],job["id"]) in self.active:
+                continue
+            try:
+                self.check_inputs(job)
+            except (OSError,ValueError) as error:
+                items.append(dict(id=job["id"],ready=False,reason=str(error)))
+            else:
+                items.append(dict(id=job["id"],ready=True))
+        return dict(ready=all(x["ready"] for x in items),jobs=items)
+
+    def require_queue(self, jobs):
+        report=self.prepare_queue(jobs)
+        if not report["ready"]:
+            raise ValueError(" · ".join(x["reason"] for x in report["jobs"] if not x["ready"]))
+
     def schedule(self, job):
         key = (job["episodeId"], job["id"])
         if key not in self.active:
+            self.check_inputs(job)
             self.active[key] = [Event(), None]
             self.pending.put(key)
 
@@ -578,6 +637,7 @@ class ChunkQueue:
         inputs = self.root / key[0] / ("inputs-" + job["batchId"])
         workspace = directory / "working"
         try:
+            self.check_inputs(job)
             ffmpeg = self.executable("ffmpeg")
             if not ffmpeg:
                 raise ValueError("Install FFmpeg before rendering video chunks.")
@@ -595,7 +655,7 @@ class ChunkQueue:
             raw = workspace / "source.mp4"
             spec = {k: v for k, v in job.items() if k not in
                     ("status", "progress", "outputClipPath", "errorLog", "archived", "promotionOf",
-                     "physicsStatus", "physicsCacheKey", "physicsEnabled")}
+                     "physicsStatus", "physicsCacheKey", "physicsEnabled", "inputDigests")}
             spec["quality"] = job.get("quality", "final")
             if job["backend"] == BACKENDS[1]:
                 spec["width"], spec["height"] = output_size(job)

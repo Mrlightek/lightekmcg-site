@@ -5,6 +5,8 @@ import bpy,json,math,sys,time,shutil
 import numpy as np
 from pathlib import Path
 from mathutils import Vector, Matrix
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from film.hair_render import frame_vertices
 out=Path(sys.argv[sys.argv.index('--')+1]);p=json.loads((out/'cycles-scene.json').read_text());s=p['scene'];assets=p['assets'];poses=np.load(out/'cycles-poses.npz',allow_pickle=False)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene
@@ -79,9 +81,9 @@ def mesh(id,verts,indices,style,uv=None):
     if style.get('subsurface'):
         smooth=ob.modifiers.new('Skin smoothing','SUBSURF');smooth.render_levels=1
     return ob
-objects={}
+objects={};parts={part['id']:part for part in p['parts']}
 for part in p['parts']:
-    id=part['id'];objects[id]=mesh(id,poses[id][0],part['indices'],part['material'],part['uv'])
+    id=part['id'];objects[id]=mesh(id,frame_vertices(part,poses,0),part['indices'],part['material'],part['uv'])
 mats={m['id']:m for m in s['filmMaterials']}
 for o in s['filmObjects']:
     # Bake validated set transforms into the mesh vertices; do not depend on
@@ -125,7 +127,7 @@ for frame in range(p['frames']):
     t=frame/max(1,p['frames']-1) if p['mode']=='clip' else .5;e=t*t*(3-2*t)
     location=start+(end-start)*e;camera.location=xyz(location);camera.rotation_euler=(Vector(xyz(target))-camera.location).to_track_quat('-Z','Y').to_euler();cam.dof.focus_distance=(Vector(xyz(target))-camera.location).length
     for id,ob in objects.items():
-        data=poses[id][frame];arr=np.column_stack((data[:,0],-data[:,2],data[:,1])).astype(np.float32).flatten()
+        data=frame_vertices(parts[id],poses,frame);arr=np.column_stack((data[:,0],-data[:,2],data[:,1])).astype(np.float32).flatten()
         ob.data.vertices.foreach_set('co',arr);ob.data.update()
     if p.get('linearPass'):
         scene.render.image_settings.file_format='OPEN_EXR'

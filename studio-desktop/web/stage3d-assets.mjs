@@ -1,3 +1,4 @@
+import {fiberMesh,groomPlan} from './hair-render.mjs';
 import {liveHairAngles,hairRotation,validateHairDynamics} from './hair-dynamics.mjs';
 const assetLimit=8_000_000;
 const components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
@@ -313,11 +314,12 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnl
   return rig.nodes.map((_,i)=>world(i));
 }
 
-export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blend) {
+export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blend,hairQuality='guide',hairScale=1) {
   const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws,blend);
   const world=i=>matrices[i];
   const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
-  const result=rig.parts.map(part=>{
+  const plans=new Map(groomPlan(rig,hairQuality,hairScale).map(p=>[p.index,p]));
+  const result=rig.parts.map((part,partIndex)=>{
     const placement=world(part.node),palette=palettes[part.skin];
     const activeMorphs=(part.morphs??[]).filter(target=>morphWeights[target.name]>0);
     const lips=rig.nodes[part.node].name?.startsWith('Lip ')&&morphWeights.mouth;
@@ -351,6 +353,7 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
       }else p=transform(placement,point);
       return rig.fit?p.map((v,axis)=>(v-rig.fit.center[axis])/rig.fit.size):p;
     });
+    if(plans.has(partIndex))return {fiberMesh:fiberMesh(points,plans.get(partIndex)),material:{...rig.materials[part.material],normalMap:undefined,roughness:Math.max(.43,rig.materials[part.material].roughness)},slot:part.material};
     let directions=null;
     if(part.normals&&activeMorphs.length){
       // Positions already include skinning. Retain smooth shared vertices on
@@ -408,12 +411,12 @@ export function curveAt(keys,time){
   return keys[keys.length-1].value;
 }
 // Viewport and native renderer consume the same canonical performance curves.
-export function poseRigForObject(object,time){
+export function poseRigForObject(object,time,hairScale=1,hairQuality='guide'){
   const elapsed=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
   const morphs={...object.morphWeights,mouth:object.mouth};
   for(const [name,keys] of Object.entries(object.filmExpressions??{}))morphs[name]=curveAt(keys,time);
   const b=object.filmBlend,blend=b?{clip:b.clip,weight:curveAt(b.keys,time),at:t=>curveAt(b.keys,(object.clipStart??0)+t/(object.clipRate??1))}:undefined;
-  return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,morphs,object.ik,object.jointYaws,blend);
+  return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,morphs,object.ik,object.jointYaws,blend,hairQuality,hairScale);
 }
 
 const images=new Map();

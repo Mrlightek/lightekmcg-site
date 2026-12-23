@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from film_scene import validate,decode_asset,req
 from film.frame_links import sample
-from film.rig_runtime import skin,world_poses,Cloth
+from film.rig_runtime import skin,world_poses,placement,Cloth
 
 def linear_pigment(source, path):
     """Make the MaterialX sRGB transfer explicit on standalone builds without OCIO."""
@@ -81,6 +81,17 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
             layers=skin_maps(mat['image'],out,ident,mat.get('linear',False))
             mat.update(image=layers['epidermis'],linear=True,alpha=True,skinMaps=layers,subsurface=.055)
     cloths=[];dyn=[];grooms={}
+    from film.hair_render import stage_plans,fiber_mesh,material as fiber_style
+    hair_plans=stage_plans(doc["stage3d"]["objects"])
+    def render_part(o,j,p,ident,mat,uv):
+        plan=hair_plans.get(o['id'],{}).get(j)
+        indices=p['indices']
+        result={}
+        if plan:
+            result['hairRender']={'plan':plan,'bottom':o['rig']['fit']['bottom'],'placements':[]}
+            dense=fiber_mesh(p['points'],plan);uv=(dense['uv']*mat.get('repeat',1)).tolist();indices=dense['indices'].tolist()
+            mat=fiber_style(mat);mat.pop('normalImage',None);mat.pop('normalTexture',None)
+        return {'id':ident,'indices':indices,'uv':uv,'material':mat,**result}
     try:
         for oi,o in enumerate(doc['stage3d']['objects']):
             w=world_poses(o,0);cl=None
@@ -108,7 +119,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     ident=f'rig-{oi}-{j}';slot.append(ident)
                     if uv and mat.get('repeat',1)!=1:uv=(np.asarray(uv)*mat['repeat']).tolist()
                     optical(o['rig']['materials'][p['material']],mat,ident)
-                    payload['parts'].append({'id':ident,'indices':p['indices'],'uv':uv,'material':mat})
+                    payload['parts'].append(render_part(o,j,p,ident,mat,uv))
                     continue
                 m=o['rig']['materials'][p.get('material',0)];mat={'name':m.get('name','Surface'),'color':m['base'][:3],'roughness':m['roughness'],'metalness':m['metallic']}
                 if 'skin' in m.get('name','').lower():mat['subsurface']=m.get('subsurface',.12)
@@ -131,10 +142,11 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     hair=controls['HairMaterial']
                     mat.update(color=[.033+.41*hair['grey_fraction']]*3,roughness=hair['roughness'],metalness=0)
                     grooms[ident]=(controls['HairGroom'],hair)
-                payload['parts'].append({'id':ident,'indices':p['indices'],'uv':uv,'material':mat})
+                payload['parts'].append(render_part(o,j,p,ident,mat,uv))
             dyn.append((o,cl,slot))
         # Per-frame positions are evaluated by the exact native rig and cloth worker.
         arrays={}
+        part_payload={p['id']:p for p in payload['parts']}
         for o,cl,slot in dyn:
             positions=[[] for _ in slot]
             # A still simulates preceding cloth frames rather than teleporting pins.
@@ -144,7 +156,11 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 if cl:
                     j=o['filmCloth']['part'];verts[j]=cl.step(pose,t,w,verts[j])
                 if mode=='clip' or i==steps[-1]:
-                    for j,v in enumerate(verts):positions[j].append(np.asarray(v,dtype=np.float32))
+                    for j,v in enumerate(verts):
+                        part=part_payload[slot[j]]
+                        if 'hairRender' in part:part['hairRender']['placements'].append(placement(pose,t).tolist())
+                        # Keep only the small posed authoring guides in the archive.
+                        positions[j].append(np.asarray(v,dtype=np.float32))
             for ident,vs in zip(slot,positions):
                 arrays[ident]=np.stack(vs)
                 if ident in grooms:

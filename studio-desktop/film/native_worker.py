@@ -253,6 +253,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
     from film.frame_links import sample
     from film.rig_runtime import skin,world_poses,placement,Cloth
     dynamic=[];cloths=[];volume_receipt=None
+    from film.hair_render import stage_plans,posed_mesh,material as fiber_style
+    hair_plans=stage_plans(doc.get("stage3d",{}).get("objects",[]));render_faces={}
     def color_hex(value):
         return [(int(value[i:i+2],16)/255)**2.2 for i in (1,3,5)]
     def normals(verts,indices):
@@ -318,7 +320,13 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                     uv=p.get("uv")
                     if uv and "material" in p and o["rig"]["materials"][p["material"]].get("traceUnlit"):
                         uv=[[u,1-v] for u,v in uv]
-                    base[key]=mesh_object(key,v,p["indices"],style,uv)
+                    plan=hair_plans.get(o["id"],{}).get(j)
+                    faces=p["indices"]
+                    if plan:
+                        dense=posed_mesh(o,0,v,plan);v,faces,uv=dense["vertices"],dense["indices"],dense["uv"]
+                        style=fiber_style(style);style.pop("normalTexture",None);style.pop("normalImage",None)
+                    render_faces[key]=faces
+                    base[key]=mesh_object(key,v,faces,style,uv)
                 dynamic.append((o,names,cloth))
             elif o["kind"]=="mesh":
                 v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,0)
@@ -388,8 +396,10 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
                     else:
                         v=np.array(o["geometry"]).reshape(-1,3);v[:,1]+=.5;m=placement(o,seconds);vs=[(m[:3,:3]@v.T).T+m[:3,3]]
                     for j,(name,v) in enumerate(zip(names,vs)):
+                        plan=hair_plans.get(o["id"],{}).get(j)
+                        if plan:v=posed_mesh(o,seconds,v,plan)["vertices"]
                         parameters[name+".vertex_positions"]=mi.Float(np.asarray(v,dtype=np.float32).flatten())
-                        faces=o["rig"]["parts"][j]["indices"] if o["kind"]=="character" else list(range(len(v)))
+                        faces=render_faces[name] if o["kind"]=="character" else list(range(len(v)))
                         parameters[name+".vertex_normals"]=mi.Float(normals(v,faces).flatten())
                 parameters.update()
             if mode=="clip":

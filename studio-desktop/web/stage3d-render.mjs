@@ -1,3 +1,4 @@
+import {fiberInterleaved,groomScale} from './hair-render.mjs';
 import {frameStage} from './frame-links.mjs';
 import {eyeCameraViews,eyeWindow} from './stage-eye-state.mjs';
 import {modelAtCameraDetail} from './model-camera-detail.mjs';
@@ -578,7 +579,7 @@ function createRenderer(canvas) {
     gl.uniform3fv(uniform.mapFlags,flags);
     gl.drawArrays(topology,0,count);
   }
-  function posed(object,time){
+  function posed(object,time,hairScale=1){
     if(!object.rig){
       const mesh=geometry(object);
       const prepared=preparedStageMesh(object);
@@ -593,14 +594,14 @@ function createRenderer(canvas) {
       cached={meshes:[]};
       rigBuffers.set(object.rig,cached);
     }
-    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.mouth,object.ik,object.jointYaws,object.filmBlend,object.filmExpressions,object.filmBlend||object.filmExpressions?time:0]);
+    const key=JSON.stringify([object.clip??-1,object.clip>=0?poseTime:0,object.pose,object.jointRolls,object.morphWeights,object.mouth,object.ik,object.jointYaws,object.filmBlend,object.filmExpressions,object.filmBlend||object.filmExpressions?time:0,object.hairPreview,hairScale]);
     if(cached.key!==key){
-      const parts=poseRigForObject(object,time);
+      const parts=poseRigForObject(object,time,hairScale,object.hairPreview??'guide');
       parts.forEach((part,i)=>{
-        const data=interleaved(part.positions,false,part.uv,part.normals), mesh=cached.meshes[i]?.mesh;
+        const data=part.fiberMesh?fiberInterleaved(part.fiberMesh):interleaved(part.positions,false,part.uv,part.normals), mesh=cached.meshes[i]?.mesh;
         if(mesh){
           gl.bindBuffer(gl.ARRAY_BUFFER,mesh.buffer);
-          gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+          gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);mesh.count=data.length/8;
         }
         cached.meshes[i]={mesh:mesh??upload(data,object.rig.fit.bottom),material:part.material,slot:part.slot};
       });
@@ -658,10 +659,10 @@ function createRenderer(canvas) {
     gl.uniform2f(uniform.surfaceWeather,cover,weather?.kind==='snow'?1:0);
     ['baseMap','surfaceMap','normalMap'].forEach((name,i)=>gl.uniform1i(uniform[name],i+1));
     gl.uniform1i(uniform.shadowTexture,4);
-    const prepared=[];
+    const prepared=[],hairScale=groomScale(stage.objects);
     for(const [index,object] of stage.objects.entries()){
       if(object.id===projection.attachmentObject)continue;
-      const parts=posed(modelAtCameraDetail(stage,object,view,projection),time), dimensions=[object.width,object.height,object.depth];
+      const parts=posed(modelAtCameraDetail(stage,object,view,projection),time,hairScale), dimensions=[object.width,object.height,object.depth];
       const [x,y,z]=stageObjectPosition(stage,object,time);
       for(const {mesh,style} of parts){
         const position=[x,y-mesh.bottom*object.height,z];

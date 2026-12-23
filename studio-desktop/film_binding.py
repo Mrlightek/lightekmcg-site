@@ -47,6 +47,7 @@ def validate(doc):
         req(all(num(o.get(k),.05,12) for k in ("width","height","depth")) and all(num(o.get(k),-12,12) for k in ("x","y","z")) and num(o.get("rotation"),-180,180),"Invalid stage placement.")
         req(not o.get("motion") and not o.get("power"),"Bake stage physics/power effects before a native film render.")
         req(o.get("kind")!="mesh" or ("geometry" in o and not o.get("topology")),"Bake procedural topology to a mesh before native output.")
+        req(all(o.get(k, "guide" if k=="hairPreview" else "cinematic") in ("guide","detail","cinematic") for k in ("hairPreview","hairFinal")),"Invalid hair render quality.")
         if o.get("kind")!="character":continue
         r=o.get("rig",{});parts=r.get("parts",[]);nodes=r.get("nodes",[]);skins=r.get("skins",[]);clips=r.get("clips",[])
         req(0<len(nodes)<=256 and 0<len(parts)<=128 and len(skins)<=128 and len(clips)<=24,"Invalid character rig size.")

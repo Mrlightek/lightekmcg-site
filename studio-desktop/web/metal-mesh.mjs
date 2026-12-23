@@ -62,6 +62,9 @@ function base64(bytes){
 }
 
 export function nativeMeshFrame(stage,view,known=new Set()){
+  // The Big Sur Metal bridge has a strict 160k-vertex packet limit.
+  // Dense strands use the existing local WebGL fallback rather than truncation.
+  if(stage.objects.some(o=>o.rig?.hairDynamics&&o.hairPreview&&o.hairPreview!=='guide'))return null;
   const {shot,progress,time,effectiveWidth=36}=view;
   const camera=shot.camera3d??defaultCamera3D;
   const projection=cameraStageProjection(camera,view,stage);

@@ -4092,7 +4092,7 @@ async function startStudio() {
       }[kind];
       const receiver=typeof target==='function'?target():target;
       if(!receiver)return;
-      const string=['name','lettering','color','floor','sky','backdrop','gobo','axisFirst','axisSecond','colliderShape','shading','ink','font','align','kind'].includes(property);
+      const string=['name','lettering','color','floor','sky','backdrop','gobo','axisFirst','axisSecond','colliderShape','shading','ink','font','align','kind','hairPreview','hairFinal'].includes(property);
       const value=input.type==='checkbox'?input.checked:string?input.value.trim():n;
       if(['name','lettering'].includes(property)&&!value){drawPanel();throw new Error('Enter a value.');}
       if(kind==='pose'){

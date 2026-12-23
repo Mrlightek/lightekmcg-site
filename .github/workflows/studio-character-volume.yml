@@ -9,6 +9,13 @@ on:
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/wish-hair.mjs'
       - 'studio-desktop/web/hair-dynamics.mjs'
+      - 'studio-desktop/web/hair-render.mjs'
+      - 'studio-desktop/film/hair_render.py'
+      - 'studio-desktop/film/native_worker.py'
+      - 'studio-desktop/film/cycles_runtime.py'
+      - 'studio-desktop/web/metal-mesh.mjs'
+      - 'studio-desktop/web/stage3d-project.mjs'
+      - 'studio-desktop/test/hair-render.*'
       - 'studio-desktop/web/stage3d-controls.mjs'
       - 'studio-desktop/film/hair_dynamics.py'
       - 'studio-desktop/film/rig_runtime.py'
@@ -60,6 +67,7 @@ jobs:
           node test/hair-dynamics.mjs
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
+          python test/hair-render.py --orbit "$RUNNER_TEMP/character-volume/hair-views.ltkstudio" --motion "$RUNNER_TEMP/character-volume/hair-motion.ltkstudio" --output "$RUNNER_TEMP/character-dense-hair"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -79,3 +87,6 @@ jobs:
             ${{ runner.temp }}/character-volume/hair-motion.ltkstudio
             ${{ runner.temp }}/character-volume/hair-views/*.png
             ${{ runner.temp }}/character-volume/hair-masks/*.png
+            ${{ runner.temp }}/character-dense-hair/receipt.json
+            ${{ runner.temp }}/character-dense-hair/orbit/*.png
+            ${{ runner.temp }}/character-dense-hair/motion/*.png

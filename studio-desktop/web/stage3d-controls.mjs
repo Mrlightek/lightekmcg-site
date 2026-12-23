@@ -111,6 +111,9 @@ function rigControls({field,select,heading,duration,button},object) {
       button('Reset joint offsets','data-action="3d-joints-clear"'):'')+
     rig.materials.map((m,i)=>select(m.name??'Material '+(i+1),'3d-shading-'+i,
       [['default',m.traceUnlit?'Baked color':'Use object shader'],['standard','PBR'],['skin','Skin'],['hair','Hair']],object.materialStyles?.[i]??'default')).join(''))+
+    (live?heading('Hair render detail',
+      select('Viewport groom','3d-object-hairPreview',[['guide','Editable guides'],['detail','Dense preview'],['cinematic','Cinematic strands']],object.hairPreview??'guide')+
+      select('Native render groom','3d-object-hairFinal',[['guide','Editable guides'],['detail','Dense preview'],['cinematic','Cinematic strands']],object.hairFinal??'cinematic')):'')+
     (lock?heading('Live hair dynamics',
       select('Groom lock','3d-hair-select',live.locks.map(l=>[l.mid,rig.nodes[l.mid].name]),lock.mid)+
       field('Bend stiffness','3d-hair-stiffness-'+lock.mid,lock.stiffness,10,100,1)+

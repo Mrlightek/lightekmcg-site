@@ -79,6 +79,8 @@ export function validateStage3D(stage,duration=60) {
     ids.add(object.id);
     if(object.drop!==undefined&&(!object.drop||!finite(object.drop.start,0,duration)||
       !finite(object.drop.gravity,.1,30)||object.y<0))throw new Error('A drop needs a valid cue, gravity and starting elevation.');
+    if(['hairPreview','hairFinal'].some(k=>object[k]!==undefined&&!
+      ['guide','detail','cinematic'].includes(object[k])))throw Error('Invalid hair render quality.');
     validateEyeState(object.eyeState,duration);
     validateThirdEyeSettings(object.thirdEye);
     validateModelCameraDetail(object);

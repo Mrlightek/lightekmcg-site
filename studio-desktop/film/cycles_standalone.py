@@ -133,8 +133,9 @@ def write_scene(payload,poses,frame,path):
             connect(a,'dermis BSDF','layers closure2')
             connect(a,'layers closure','output surface')
         else:connect(a,'surface BSDF','output surface')
+    from film.hair_render import frame_vertices
     for part in p['parts']:
-        name=part['id'];material(name,part['material']);mesh(root,name,poses[name][frame],part['indices'],part['uv'])
+        name=part['id'];material(name,part['material']);mesh(root,name,frame_vertices(part,poses,frame),part['indices'],part['uv'])
     mats={m['id']:m for m in s['filmMaterials']}
     for m in mats.values():material('set-'+m['id'],m)
     cube=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],float)

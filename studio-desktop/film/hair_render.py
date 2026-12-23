@@ -1,0 +1,110 @@
+"""Render-only microbundles derived from exactly the posed editable UV sweep.
+
+Companion to web/hair-render.mjs; the acceptance gate compares both outputs.
+No asset duplication or meshes are written back to the canonical rig.
+"""
+import math,re
+import numpy as np
+TAU=math.pi*2
+GOLD=2.399963229728653
+PATTERN=re.compile(r'^hair_(?:back|front|curl)(?:_lock_\d+)?$|^hair_(?:crown|temple_sweep|edge)_\d+$')
+BUDGET=1_200_000
+
+def guide_rows(part):
+    uv=part.get('uv')
+    if not PATTERN.fullmatch(part.get('name','')) or not isinstance(uv,list) or len(uv)!=len(part['points']) or not uv or uv[0][1]!=0:return None
+    rows=[];i=1;last=0
+    while i<len(uv) and uv[i][1]<1:
+        t=uv[i][1];row=[]
+        if not last<t<1:return None
+        while i<len(uv) and uv[i][1]==t:row.append(i);i+=1
+        sides=len(row)-1
+        if sides<4 or sides>16 or sides%2 or any(abs(uv[v][0]-k/sides)>1e-6 for k,v in enumerate(row)):return None
+        if rows and sides!=len(rows[0]):return None
+        rows.append(row[:-1]);last=t
+    return dict(rows=rows,start=0,end=i) if len(rows)>=3 and i<len(uv) and uv[i][1]==1 else None
+
+def groom_plan(rig,quality='cinematic',scale=1):
+    if not rig.get('hairDynamics') or quality=='guide':return []
+    if quality not in ('cinematic','detail'):raise ValueError('Invalid hair render quality.')
+    out=[]
+    for i,p in enumerate(rig['parts']):
+        if not PATTERN.fullmatch(p.get('name','')):continue
+        g=guide_rows(p)
+        if not g:raise ValueError('Hair guide topology changed; rebuild groom: '+p['name'])
+        edge=p['name'].startswith('hair_edge');crown=p['name'].startswith(('hair_crown','hair_temple'))
+        count=max(1,math.floor((8 if edge else 88 if crown else 160)*(.55 if quality=='detail' else 1)*scale))
+        segments=10 if edge else 20 if crown else 30
+        out.append(dict(index=i,guide=g,count=count,segments=segments,seed=(i+1)*7919,triangles=count*segments*8))
+    return out
+
+def stage_plans(objects):
+    entries=[(o,groom_plan(o.get('rig',{}),o.get('hairFinal','cinematic'))) for o in objects if o.get('kind')=='character']
+    total=sum(p['triangles'] for _,rows in entries for p in rows);scale=min(1,BUDGET/max(1,total))
+    result={o['id']:{p['index']:p for p in groom_plan(o['rig'],o.get('hairFinal','cinematic'),scale)} for o,_ in entries}
+    if sum(p['triangles'] for rows in result.values() for p in rows.values())>BUDGET:raise ValueError('Render groom exceeds stage fiber budget.')
+    return result
+
+def noise(seed,n):
+    return ((np.asarray(seed+n*977,dtype=np.int64)*1664525+1013904223)&0xffffffff)/4294967296
+
+def unit(a):
+    d=np.linalg.norm(a,axis=-1,keepdims=True);return np.where(d>1e-12,a/np.maximum(d,1e-12),[0,1,0])
+
+def fiber_mesh(points,plan):
+    g,count,segments,seed=(plan[k] for k in ('guide','count','segments','seed'))
+    points=np.asarray(points,dtype=float);p=points[np.asarray(g['rows'])]
+    th=TAU*np.arange(p.shape[1])/p.shape[1]
+    c=p.mean(axis=1);a=(p*np.cos(th)[None,:,None]).mean(axis=1)*2;b=(p*np.sin(th)[None,:,None]).mean(axis=1)*2
+    rows=np.stack([c,a,b],axis=1)
+    rows=np.concatenate([np.array([[points[g['start']],a[0]*.24,b[0]*.24]]),rows,np.array([[points[g['end']],a[-1]*.24,b[-1]*.24]])])
+    f=np.arange(count);u=np.arange(segments+1)/segments
+    rnd=noise(seed,f);r=np.sqrt((f+.5)/count);angle=f*GOLD+seed*.017;radial=.10+.94*r
+    begin=.004+.033*noise(seed+11,f);end=.79+.21*noise(seed+37,f);t=begin[:,None]+(end-begin)[:,None]*u[None,:]
+    q=t*(len(rows)-1);i=np.minimum(len(rows)-2,np.floor(q).astype(int));x=(q-i)[...,None,None];x2=x*x;x3=x2*x
+    before=rows[np.maximum(0,i-1)];a=rows[i];b=rows[i+1];after=rows[np.minimum(len(rows)-1,i+2)]
+    spline=.5*(2*a+(-before+b)*x+(2*before-5*a+4*b-after)*x2+(-before+3*a-3*b+after)*x3)
+    c,a,b=np.moveaxis(spline,-2,0)
+    th=angle[:,None]+.16*np.sin(TAU*t*1.25+rnd[:,None]*TAU)
+    flare=1+.065*np.sin(math.pi*u)[None,:]*np.sin(TAU*u[None,:]*2+angle[:,None])
+    path=c+a*(np.cos(th)*radial[:,None]*flare)[...,None]+b*(np.sin(th)*radial[:,None]*flare)[...,None]
+    ref=a+b*.31
+    radius=np.sqrt(np.maximum(1e-14,np.linalg.norm(a,axis=-1)*np.linalg.norm(b,axis=-1))/count)*(.97+.28*rnd[:,None])*np.maximum(.12,np.minimum(np.minimum(1,u*12),(1-u)*6+.12))[None,:]
+    tangent=unit(np.concatenate([path[:,1:2]-path[:,:1],path[:,2:]-path[:,:-2],path[:,-1:]-path[:,-2:-1]],axis=1))
+    a=unit(np.cross(tangent,ref));b=unit(np.cross(tangent,a));th=TAU*np.arange(4)/4
+    n=a[:,:,None,:]*np.cos(th)[None,None,:,None]+b[:,:,None,:]*np.sin(th)[None,None,:,None]
+    v=path[:,:,None,:]+n*radius[...,None,None]
+    uv=np.stack([np.broadcast_to(np.clip(.025+.95*noise(seed+73,f)[:,None,None]+.0008*np.arange(4)[None,None,:],.001,.999),(count,segments+1,4)),np.broadcast_to(t[...,None],(count,segments+1,4))],axis=-1)
+    ids=np.arange(count*(segments+1)*4,dtype=np.int32).reshape(count,segments+1,4);a=ids[:,:-1];b=np.roll(a,-1,axis=-1)
+    idx=np.stack([a,b,a+4,b,b+4,a+4],axis=-1).reshape(-1)
+    return dict(vertices=v.reshape(-1,3).astype(np.float32),normals=n.reshape(-1,3).astype(np.float32),uv=uv.reshape(-1,2).astype(np.float32),indices=idx)
+
+def posed_mesh(obj,time,vertices,plan):
+    """Evaluate normalized actor-space render fibers and reapply the exact
+    stage placement. This keeps native/viewport geometry equivalent even
+    when the stage object is scaled, rotated or translated."""
+    from film.rig_runtime import placement
+    return placed_mesh(vertices,plan,placement(obj,time),obj['rig']['fit']['bottom'])
+
+def placed_mesh(vertices,plan,m,bottom):
+    m=np.asarray(m,dtype=float)
+    local=(np.asarray(vertices)-m[:3,3])@np.linalg.inv(m[:3,:3]).T
+    local[:,1]+=bottom
+    result=fiber_mesh(local,plan);v=result['vertices'].astype(float)
+    v[:,1]-=bottom;result['vertices']=(v@m[:3,:3].T+m[:3,3]).astype(np.float32)
+    return result
+
+def material(style):
+    """Fine cylinders supply true surface normals; do not reapply the proxy
+    ribbon's bump map. Keep authored pigment, dielectric and roughness."""
+    return {**style,'roughness':max(.43,style.get('roughness',.43)),'metalness':0,
+            **({'normalImage':None} if 'normalImage' in style else {}),
+            **({'normalTexture':None} if 'normalTexture' in style else {}),'renderFiber':True}
+
+def frame_vertices(part,poses,frame):
+    # The archive stores compact posed guides, not millions of final vertices.
+    # Expand a single part just in time in either Cycles provider.
+    vertices=poses[part['id']][frame]
+    if 'hairRender' not in part:return vertices
+    h=part['hairRender']
+    return placed_mesh(vertices,h['plan'],h['placements'][frame],h['bottom'])['vertices']

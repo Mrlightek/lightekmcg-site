@@ -55,7 +55,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<fieldset><legend>3D reference</legend>
     <label><input type="radio" name="referenceMode" data-field="standard" checked> Illustrated rig</label>
     <label><input type="radio" name="referenceMode" data-field="bust"> Photo portrait</label>
-    <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · estimated depth</label>
+    <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · fitted eyelids and lips · estimated depth</label>
     <label data-inverse hidden><input type="checkbox" data-field="mitsuba" checked> Nevaeh · refine with Mitsuba</label></fieldset>
     <small>The cast project keeps your reference. The separate neutral study uses geometry only.</small><small data-guide></small></div></aside>
     <div data-pane="Direction">

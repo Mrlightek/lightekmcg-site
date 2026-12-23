@@ -36,7 +36,7 @@ def reference(url, fit):
     return x, y, gray, mask, skin, eye
 
 
-def fields(points, s):
+def fields(points, s, loops=None):
     x, y, z = points.T
     u = abs(x)
     front = np.clip((z + 0.1) * 2, 0, 1)
@@ -101,6 +101,26 @@ def fields(points, s):
     for k in modes:
         if k != "lid":
             modes[k] *= (boundary**2 * (3 - 2 * boundary))[:, None]
+    if loops:
+        # Each band between two tracked contours has the same perimeter count.
+        # Interpolate across that band so the displacement peaks at its center.
+        def envelope(region, start, peak, end):
+            track = loops[region]
+            weight = np.zeros_like(x)
+            a, b, c = [track[key][0] for key in (start, peak, end)]
+            weight[a:c] = np.interp(np.arange(a, c), [a, b, c], [0, 1, 0])
+            return weight
+
+        for side in ("eyeL", "eyeR"):
+            pad = envelope(side, "crease", "pad", "margin")
+            modes[side + "Fold"] = delta(
+                dz=0.016 * pad, dy=-0.009 * pad * np.tanh(15 * (y + 0.012))
+            )
+        crest = envelope("lips", "border", "crest", "seam")
+        upper = 0.5 + 0.5 * np.tanh((y - lip) * 32)
+        modes["upperLip"] = delta(dz=0.018 * crest * upper)
+        modes["lowerLip"] = delta(dz=0.018 * crest * (1 - upper))
+        modes["mouthTilt"] = delta(dy=0.038 * x * mouth)
     return modes
 
 
@@ -113,7 +133,7 @@ def correct(url, fit, rig):
     X, Y, gray, mask, skin, eye = reference(url, fit)
     head = rig["parts"][0]
     source = np.asarray(head["points"])
-    controls = fields(source, fit["shape"])
+    controls = fields(source, fit["shape"], head.get("featureLoops"))
     parts = [
         p for p in rig["parts"] if p["name"] == "head" or p["name"].startswith("Globe ")
     ]

@@ -107,6 +107,9 @@ def check_auto_fit():
         before = np.array(geometry["parts"][0]["points"])
         report = correct(raw, measures, geometry)
         assert report["provider"] == "Mitsuba"
+        assert {"eyeLFold", "eyeRFold", "upperLip", "lowerLip", "mouthTilt"} <= report[
+            "controls"
+        ].keys()
         assert all(np.diff(report["history"]) <= 0)
         assert report["loss"] <= report["history"][0] + 1e-6
         assert report["stop"] in ("plateau", "trial budget")
@@ -164,6 +167,16 @@ def check_neutral():
             (a, b) for i, j, k in triangles for a, b in ((i, j), (j, k), (k, i))
         )
         assert all(n == 1 and edges[b, a] == 1 for (a, b), n in edges.items())
+        if part["name"] == "head":
+            loops = part["featureLoops"]
+            assert set(loops) == {"eyeL", "eyeR", "lips"}
+            for region in loops.values():
+                assert len(region) == 3
+                for ring in region.values():
+                    assert len(set(ring)) == len(ring) > 12
+                    assert all(
+                        edges[i, j] == 1 for i, j in zip(ring, ring[1:] + ring[:1])
+                    )
         assert np.sum(a * np.cross(b, c)) > 0
     variant = [p[:] for p in fit["points"]]
     variant[6][0] -= 0.04

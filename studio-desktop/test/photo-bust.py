@@ -107,6 +107,10 @@ def check_auto_fit():
         before = np.array(geometry["parts"][0]["points"])
         report = correct(raw, measures, geometry)
         assert report["provider"] == "Mitsuba"
+        volume = geometry["parts"][0]["volume"]
+        assert volume["corrections"] == {
+            k: report["controls"][k] for k in volume["initial"]
+        }
         assert {"eyeLFold", "eyeRFold", "upperLip", "lowerLip", "mouthTilt"} <= report[
             "controls"
         ].keys()
@@ -148,6 +152,33 @@ def check_neutral():
 
     neutral, measured = build(url, dict(fit, mode="neutral-head"))
     assert measured["mode"] == "neutral-head"
+    from film.craniofacial import SCHEMA, SIZE, fields, lattice
+
+    head = neutral["parts"][0]
+    volume = head["volume"]
+    assert volume["schema"] == SCHEMA and volume["estimated"]
+    assert tuple(volume["grid"]) == SIZE
+    for key, grid in lattice(measured["shape"]):
+        assert grid.shape == (*SIZE, 3) and np.isfinite(grid).all()
+        assert np.max(abs(grid)) > 0.001 and key in volume["initial"]
+        assert not grid[[0, -1]].any()
+    samples = fields(
+        [
+            [0.6, -0.55, 0.89],
+            [-0.6, -0.55, 0.89],
+            [0.5, 0, 0.635],
+            [0, 0, 0],
+            [0.6, -0.55, -0.7],
+        ],
+        measured["shape"],
+    )
+    for delta in samples.values():
+        np.testing.assert_allclose(delta[2:4], 0, atol=1e-8)
+    assert samples["malarPad"][0, 2] > 0.05
+    assert samples["malarPad"][0, 2] > 10 * abs(samples["malarPad"][4, 2])
+    assert samples["padBalance"][0, 2] > 0 > samples["padBalance"][1, 2]
+    assert samples["tissueDescent"][0, 1] < 0
+
     assert "data:image/" not in json.dumps([neutral, measured])
     assert len(neutral["parts"]) == 6
     assert len(neutral["materials"]) == 1

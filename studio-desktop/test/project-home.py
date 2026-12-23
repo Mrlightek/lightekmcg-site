@@ -408,6 +408,7 @@ with (
                 assert design["referenceFit"]["values"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
             if gray:
                 report=design["neutralCorrection"]
+                assert {"malarPad","masseterBulk","tissueDescent","padBalance"} <= report["controls"].keys()
                 assert {"upperLip","lowerLip","eyeLFold","eyeRFold"} <= report["controls"].keys()
                 assert report["provider"]=="Mitsuba" and report["review"]=="required"
                 assert report["trials"]>24 and report["loss"]<=report["history"][0]+1e-6

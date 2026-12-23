@@ -302,6 +302,9 @@ def build(url, fit):
     from film.facial_loops import stitch
 
     stitch(parts[0], s, *x.shape)
+    from film.craniofacial import bind
+
+    bind(parts[0], s)
     for sign, side in [(-1, "L"), (1, "R")]:
         a = np.linspace(-np.pi, np.pi, 48, endpoint=False)
         a -= 0.68 * np.sin(a)

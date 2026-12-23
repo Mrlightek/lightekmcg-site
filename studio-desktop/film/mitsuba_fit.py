@@ -134,6 +134,10 @@ def correct(url, fit, rig):
     head = rig["parts"][0]
     source = np.asarray(head["points"])
     controls = fields(source, fit["shape"], head.get("featureLoops"))
+    if "volume" in head:
+        from film.craniofacial import fields as volume_fields
+
+        controls.update(volume_fields(source, fit["shape"]))
     parts = [
         p for p in rig["parts"] if p["name"] == "head" or p["name"].startswith("Globe ")
     ]
@@ -321,6 +325,10 @@ def correct(url, fit, rig):
     if final > initial + 1e-6 or not safe(current) or not np.isfinite(current).all():
         raise ValueError("Neutral fit diverged.")
     head["points"] = current.round(6).tolist()
+    if "volume" in head:
+        head["volume"]["corrections"] = {
+            k: weights[k] for k in head["volume"]["initial"]
+        }
     return dict(
         provider="Mitsuba",
         objective="masked-log-shading-outline/1",

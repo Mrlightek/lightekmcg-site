@@ -104,7 +104,7 @@ def stitch(part, shape, rows, cols):
             support = cushion.copy()
             support[:, 0] += 0.045 * ct
             support[:, 1] += 0.062 * st
-            support[:, 2] = 0.90 - 0.14 * sign * ct + 0.055 * np.abs(st) - 0.035 * ct**2
+            support[:, 2] = 0.9 - 0.148 * sign * ct + 0.028 * st**2 - 0.025 * ct**2
             for t in (0.18, 0.38, 0.6, 0.8, 1.0):
                 row = edge * (1 - t) + support * t
                 row[:, 2] += 0.011 * np.sin(np.pi * t)
@@ -128,13 +128,13 @@ def stitch(part, shape, rows, cols):
         def lip(r, depth, seal=False):
             x = w * ct * (1 + 0.14 * r)
             bow = 0.021 * np.exp(-(((abs(ct) - 0.29) / 0.25) ** 2))
-            y = -shape["seam"] - 0.023 * ct**2 + 0.006 * np.cos(ct * 4)
+            y = -shape["seam"] + 0.012 * ct**2 + 0.003 * np.cos(ct * 4)
             y += (
                 st
                 * (0.005 + r * np.where(st > 0, 0.095 + bow, 0.125))
                 * (1 - 0.23 * ct**2)
             )
-            z = 1.129 - 0.073 * ct**2 + depth * (1 - 0.82 * ct**2)
+            z = 1.145 - 0.065 * ct**2 + depth * (1 - 0.82 * ct**2)
             if seal:
                 z -= 0.042
             return np.column_stack([x, y, z])
@@ -178,6 +178,15 @@ def stitch(part, shape, rows, cols):
             axis=1,
         )
         vertices[movable] += 0.46 * (avg[movable] - vertices[movable])
+    # Fair the transition from the lower orbital rim to the malar surface.
+    x, y, z = vertices.T
+    mask = np.exp(-(((abs(x) - 0.61) / 0.38) ** 4) - ((y + 0.30) / 0.15) ** 4) * (
+        z > 0.35
+    )
+    mask[fixed] = 0
+    for _ in range(24):
+        avg = np.bincount(src, z[dst], minlength=len(vertices)) / degree
+        z += 0.47 * mask * (avg - z)
     used, idx = np.unique(triangles.flatten(), return_inverse=True)
     part.update(points=vertices[used].round(6).tolist(), indices=idx.tolist())
     part["featureLoops"] = {

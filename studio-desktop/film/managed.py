@@ -52,3 +52,19 @@ def acquire_runtime(exclusive=False):
     except BaseException:
         handle.close()
         raise
+
+
+def acquire_production():
+    """Keep heavy production jobs exclusive across Studio server processes."""
+    import fcntl
+    ROOT.mkdir(parents=True,exist_ok=True)
+    lease=(ROOT/'production.lock').open('a')
+    try:
+        fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        return lease
+    except BlockingIOError as exc:
+        lease.close()
+        raise ValueError('Another Studio production render is active. Finish or cancel it first.') from exc
+    except BaseException:
+        lease.close()
+        raise

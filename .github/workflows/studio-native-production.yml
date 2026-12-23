@@ -30,10 +30,6 @@ jobs:
       LIGHTEK_BUILD_JOBS: '2'
       LIGHTEK_CYCLES_BUILD_JOBS: '2'
       LIGHTEK_CYCLES_OIIO32: '1'
-      LIGHTEK_CYCLES_BUILD_DIR: ${{ runner.temp }}/cycles-source
-      LIGHTEK_CYCLES_PREFIX: ${{ runner.temp }}/cycles-native
-      LIGHTEK_CYCLES_BINARY: ${{ runner.temp }}/cycles-native/cycles
-      LIGHTEK_FILM_GEOMETRY: ${{ runner.temp }}/geometry/bin/ltk-film-geometry
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,6 +49,12 @@ jobs:
             libopencolorio libzlib zstd fmt
             libopenimagedenoise libllvm18 openmesh-python=1.2.1 pybullet=3.25
           init-shell: bash
+      - name: Configure local build and evidence paths
+        run: |
+          echo "LIGHTEK_CYCLES_BUILD_DIR=$RUNNER_TEMP/cycles-source" >> "$GITHUB_ENV"
+          echo "LIGHTEK_CYCLES_PREFIX=$RUNNER_TEMP/cycles-native" >> "$GITHUB_ENV"
+          echo "LIGHTEK_CYCLES_BINARY=$RUNNER_TEMP/cycles-native/cycles" >> "$GITHUB_ENV"
+          echo "LIGHTEK_FILM_GEOMETRY=$RUNNER_TEMP/geometry/bin/ltk-film-geometry" >> "$GITHUB_ENV"
       - name: Install media tools and Python producers
         run: |
           sudo apt-get update

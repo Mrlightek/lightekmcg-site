@@ -14,7 +14,7 @@ import sys
 import threading
 import uuid
 import film_scene
-from film.managed import acquire_runtime
+from film.managed import acquire_runtime, acquire_production
 
 ROOT=Path(__file__).resolve().parent
 LOCK=threading.Lock()
@@ -98,14 +98,21 @@ def direct(engine,row,doc,task):
 def launch(folder,args,stage=False,engine=None,direction=False):
     with LOCK:
         if len(RUNNING)>=1:raise ValueError("One production render is already running. Finish or cancel it first.")
-        lease=acquire_runtime()
-        log=(folder/"worker.log").open("wb")
-        worker=command()
-        cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
-        if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
-        try:p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
-        except Exception:
-            lease.close();log.close();raise
+        production=acquire_production()
+        lease=None
+        log=None
+        try:
+            lease=acquire_runtime()
+            log=(folder/"worker.log").open("wb")
+            worker=command()
+            cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
+            if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
+            p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
+        except BaseException:
+            if lease:lease.close()
+            if log:log.close()
+            production.close()
+            raise
         RUNNING[folder.name]=p
     def finish():
         try:
@@ -131,7 +138,7 @@ def launch(folder,args,stage=False,engine=None,direction=False):
         except Exception as exc:
             (folder/"failure.json").write_text(json.dumps({"error":str(exc)[:1000]}))
         finally:
-            lease.close();log.close()
+            lease.close();log.close();production.close()
             with LOCK:RUNNING.pop(folder.name,None)
     threading.Thread(target=finish,daemon=True).start()
 

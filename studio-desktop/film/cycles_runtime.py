@@ -166,7 +166,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     if standalone:denoiser=cycles_standalone.render(payload,out)
     else:
         result=subprocess.run([binary,'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(Path(__file__).with_name('cycles_host.py')),'--',str(out.resolve())],timeout=3500)
-        if result.returncode:raise RuntimeError('Optional hosted Cycles render failed.')
+        if result.returncode:raise RuntimeError(f'Optional hosted Cycles render failed (exit {result.returncode}); inspect the worker log.')
         if payload['linearPass']:
             import OpenImageIO as oiio
             from film.character_materials import write

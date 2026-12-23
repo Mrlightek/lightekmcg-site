@@ -142,6 +142,26 @@ def test(tmp):
     call("remove", **alias, confirmed=True)
     blocked(lambda: call("render", prompt=prompt, digest=result["digest"]))
     assert len(call("catalog")["recent"]) == 2
+    layers = [
+        dict(source="nia", x=0, y=0, endX=100, endY=0, size=50),
+        dict(source="carter", x=50, y=100, endX=50, endY=100, size=35),
+    ]
+    variant = dict(name="Blocking", category="Rehearsals", parent="nia",
+                   revision=0, keywords=["blocking"], layers=layers)
+    key = call("saveAsset", **variant)["id"]
+    assert call("thumbnail", asset=key)["image"].startswith("data:image/png")
+    assert bridge.act(dict(project=project(), action="plan", prompt="blocking"))["questions"]
+    reviewed = call("plan", prompt="blocking")
+    assert not reviewed["questions"]
+    with patch.object(rt, "ART", tmp):
+        assert call("plan", prompt="blocking")["questions"]
+    call("saveAsset", asset="nia", revision=0, category="Leads", keywords=["lead"],
+         name="Nia", notes="Principal cast")
+    blocked(lambda: call("render", prompt="blocking", digest=reviewed["digest"]))
+    fresh = call("plan", prompt="blocking")
+    clip = call("render", prompt="blocking", digest=fresh["digest"])
+    assert clip["receipt"]["frames"] == 48
+    assert set(clip["receipt"]["assets"]) == {"nia", "carter"}
     if "--browser" in sys.argv:
         from playwright.sync_api import sync_playwright
 

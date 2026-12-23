@@ -203,7 +203,8 @@ def run(args, folder):
     require(result.returncode == 0, "Check FFmpeg, source images and H.264 support")
 
 
-def render(shots, local=None, still=False):
+def render(shots, local=None, still=False, stacks=None, thumbnail=False):
+    stacks = stacks or {}
     local = local or {}
     require(
         isinstance(shots, list)
@@ -223,7 +224,7 @@ def render(shots, local=None, still=False):
             require(
                 isinstance(keys, list)
                 and 1 <= len(keys) <= 4
-                and all(isinstance(k, str) and k in allowed for k in keys)
+                and all(isinstance(k, str) and (k in allowed or k in stacks) for k in keys)
                 and len(set(keys)) == len(keys),
                 "Unknown or repeated asset",
             )
@@ -237,6 +238,12 @@ def render(shots, local=None, still=False):
             filters = []
             fg = []
             bg = None
+            layers = stacks.get(keys[0])
+            if layers:
+                from film.production_assets import check_layers
+                require(len(keys) == 1, "One composition per shot")
+                check_layers(layers, allowed)
+                keys = [layer["source"] for layer in layers]
             for j, key in enumerate(keys):
                 if key in local:
                     file = d / f"{index}-{j}.png"
@@ -245,13 +252,15 @@ def render(shots, local=None, still=False):
                     file = ART / FILES[key.split("-")[0]]
                 digests[key] = hashlib.sha256(file.read_bytes()).hexdigest()
                 args += ["-i", str(file)]
-                if key in ("nia", "carter") or key.startswith("seat-"):
+                if layers or key in ("nia", "carter") or key.startswith("seat-"):
                     fg.append((j, key))
                 else:
                     require(bg is None, "Only one background per shot")
                     bg = j
-            require(len(fg) <= 3, "At most three foreground assets")
-            if bg is None:
+            require(layers or len(fg) <= 3, "At most three foreground assets")
+            if layers:
+                filters.append(f"color=c=0x111e30:s=1280x720:r=24:d={duration},format=rgba[base]")
+            elif bg is None:
                 filters.append("color=c=0x111e30:s=1280x720:d=1,format=rgba[base]")
             else:
                 filters.extend(
@@ -268,6 +277,21 @@ def render(shots, local=None, still=False):
                 if key.startswith("seat-"):
                     _, x, y = key.split("-")
                     crop = f"crop=iw/4:ih/4:iw*{x}/4:ih*{y}/4,"
+                if layers:
+                    layer = layers[n]
+                    size = layer["size"]
+                    width, height = 1280*size//100, 720*size//100
+                    filters.append(f"[{j}:v]format=rgba,{crop}scale={width}:{height}:force_original_aspect_ratio=decrease[a{n}]")
+
+                    def axis(start, end, space):
+                        a, b = layer[start], layer[end]
+                        return f"({space})*({a}+({b}-{a})*(n-1)/{duration*24-1})/100"
+
+                    x = axis("x","endX","W-w")
+                    y = axis("y","endY","H-h")
+                    filters.append(f"[{last}][a{n}]overlay=x='{x}':y='{y}':repeatlast=1[v{n}]")
+                    last = f"v{n}"
+                    continue
                 height = 410 if crop else 665
                 filters.append(f"[{j}:v]format=rgba,{crop}scale=-2:{height}[a{n}]")
                 filters.append(
@@ -286,8 +310,10 @@ def render(shots, local=None, still=False):
                 "in": f"1+0.10*on/{count}",
                 "out": f"1.10-0.10*on/{count}",
             }[shot["camera"]]
+            resolution = "320x180" if thumbnail else "1280x720"
+            repeats = 1 if layers else count
             filters.append(
-                f"[{last}]{grade},scale=2560:1440,zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={count}:s=1280x720:fps=24,setsar=1[out]"
+                f"[{last}]{grade},scale=2560:1440,zoompan=z='{zoom}':x='iw/2-iw/zoom/2':y='ih/2-ih/zoom/2':d={repeats}:s={resolution}:fps=24,setsar=1[out]"
             )
             target = f"{index}.mp4"
             run(

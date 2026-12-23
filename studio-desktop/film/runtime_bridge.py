@@ -3,7 +3,7 @@
 from contextlib import closing
 import base64, hashlib, http.client, json, os, subprocess, sys
 from uuid import uuid4
-from film import lightek_runtime as rt, image_studio as images, surface_library
+from film import production_assets as library, lightek_runtime as rt, image_studio as images, surface_library
 from film.lii_v1.lii.core import LIIError
 from film.lii_v1.lii import store
 from film.lightek_runtime import require
@@ -86,15 +86,23 @@ def texture(key):
 
 def catalog(s):
     rows = rt.catalog() + surfaces()
-    for row in images.gallery(s)["records"]:
-        if row["type"] != "artwork":
+    seen = set()
+    for ident, revision, digest in s.db.execute(
+        "SELECT id,revision,digest FROM lii_record "
+        "WHERE tenant=? AND project=? AND type='artwork' ORDER BY rowid DESC",
+        (s.t, s.p),
+    ):
+        if digest in seen:
             continue
-        pin = row["pin"]
-        if s.references_in([pin]):
+        pin = dict(id=ident, revision=revision, digest=digest)
+        try:
+            s.visible(pin)
+            if s.references_in([pin]):
+                continue
+        except LIIError:
             continue
-        key = "art-" + pin["digest"]
-        if any(x["id"] == key for x in rows):
-            continue
+        seen.add(digest)
+        key = "art-" + digest
         rows.append(
             dict(
                 id=key,
@@ -105,6 +113,55 @@ def catalog(s):
             )
         )
     return rows
+
+
+def preflight(s, rows, result):
+    """Check each distinct source once, including transitive requirements."""
+    checked = {}
+    for number, shot in enumerate(result["shots"], 1):
+        shot["sources"] = {}
+        for key in shot.get("dependencies", {}):
+            row = rows[key]
+            if "layers" in row:
+                continue
+            try:
+                if key not in checked:
+                    if "pin" in row:
+                        s.visible(row["pin"])
+                        raw = s.blob(s.rec(row["pin"], "artwork")["blob"])
+                    elif row["kind"] == "Surface":
+                        raw = texture(key[8:])
+                    else:
+                        raw = (rt.ART / rt.FILES[key.split("-")[0]]).read_bytes()
+                    require(raw, "Empty source")
+                    checked[key] = hashlib.sha256(raw).hexdigest()
+                shot["sources"][key] = checked[key]
+            except (OSError, ValueError, LIIError):
+                result["questions"].append(dict(
+                    shot=number, phrase="", choices=[],
+                    reason="Restore or replace " + row["name"] + " before rendering."
+                ))
+    return result
+
+
+def inputs(s, byid, shots):
+    private = {}
+    pins = []
+    stacks = {}
+    for shot in shots:
+        if "layers" in shot:
+            stacks[shot["keys"][0]] = shot["layers"]
+        sources = [x["source"] for x in shot["layers"]] if "layers" in shot else shot["keys"]
+        for k in set(sources):
+            row = byid[k]
+            if row["kind"] == "Project":
+                pin = row["pin"]
+                s.visible(pin)
+                pins.append(pin)
+                private[k] = s.blob(s.rec(pin, "artwork")["blob"])
+            if row["kind"] == "Surface" and k not in private:
+                private[k] = texture(k[8:])
+    return private, pins, stacks
 
 
 def dispatch(b):
@@ -122,13 +179,27 @@ def dispatch(b):
         db.execute(
             "CREATE TABLE IF NOT EXISTS runtime_receipt(project TEXT,id TEXT,plan TEXT,PRIMARY KEY(project,id))"
         )
-        items = catalog(s)
-        byid = {x["id"]: x for x in items}
+        if action == "saveAsset":
+            with store.tx(db):
+                rows = library.read(db,p,catalog(s))
+                current = dict(db.execute("SELECT phrase,asset FROM runtime_alias WHERE project=?", (p,)))
+                return library.save(db,p,rows,current,b)
+        byid = library.read(db,p,catalog(s))
+        items = list(byid.values())
         aliases = dict(
             db.execute("SELECT phrase,asset FROM runtime_alias WHERE project=?", (p,))
         )
         if action == "thumbnail":
             item = byid.get(b["asset"], {})
+            if "layers" in item:
+                key = item["id"]
+                library.dependencies(byid, [key])
+                shots = [dict(keys=[key], layers=item["layers"], seconds=1, grade="natural", camera="hold")]
+                private, pins, stacks = inputs(s, byid, shots)
+                out = rt.render(shots, private, True, stacks, thumbnail=True)
+                for pin in pins:
+                    s.visible(pin)
+                return dict(image=out["media"])
             require("pin" in item, "Choose eligible project artwork")
             pin = item["pin"]
             s.visible(pin)
@@ -167,7 +238,7 @@ def dispatch(b):
                 and not phrase.isdecimal(),
                 "Choose a distinct keyword or short phrase",
             )
-            choices = [x["id"] for x in items if phrase in x["tags"]]
+            choices = [x["id"] for x in items if phrase in map(rt.normalize,x["tags"])]
             require(b.get("confirmed") is True, "Confirm this project mapping")
             with store.tx(db):
                 prior = db.execute(
@@ -191,7 +262,8 @@ def dispatch(b):
                     )
             return dict(ok=True)
         require(action in ("plan", "render"), "Unknown runtime action")
-        result = rt.plan(b["prompt"], items, aliases)
+        result = library.prepare(rt.plan(b["prompt"], items, aliases), byid)
+        preflight(s, byid, result)
         result["digest"] = hashlib.sha256(
             json.dumps(result, sort_keys=True).encode()
         ).hexdigest()
@@ -201,33 +273,32 @@ def dispatch(b):
             not result["questions"] and b.get("digest") == result["digest"],
             "Resolve open questions and review the current plan",
         )
-        private = {}
-        pins = []
-        for shot in result["shots"]:
-            for k in shot["keys"]:
-                row = byid[k]
-                if row["kind"] == "Project":
-                    pin = row["pin"]
-                    s.visible(pin)
-                    pins.append(pin)
-                    private[k] = s.blob(s.rec(pin, "artwork")["blob"])
-                if row["kind"] == "Surface" and k not in private:
-                    private[k] = texture(k[8:])
+        private, pins, stacks = inputs(s, byid, result["shots"])
         still = b.get("still") is True
-        if private:
-            out = rt.render(result["shots"], private, still)
+        if private or stacks:
+            out = rt.render(result["shots"], private, still, stacks)
         else:
             out = send(
                 dict(
                     schema=rt.VERSION,
                     action="render",
-                    shots=result["shots"],
+                    shots=[
+                        {field: shot[field] for field in ("keys", "grade", "camera", "seconds")}
+                        for shot in result["shots"]
+                    ],
                     still=still,
                 )
             )
+        for shot in result["shots"]:
+            for key, digest in shot["sources"].items():
+                require(out["assets"].get(key, digest) == digest, "Source changed. Review shots again.")
         with store.tx(db):
             for pin in pins:
                 s.visible(pin)
+            current = library.read(db,p,catalog(s))
+            for shot in result["shots"]:
+                require(library.dependencies(current,shot["keys"]) == shot["dependencies"],
+                        "Assets changed during render. Review shots again.")
             receipt = dict(
                 result,
                 still=still,
@@ -236,7 +307,7 @@ def dispatch(b):
                 assets=out["assets"],
                 worker=(
                     "native"
-                    if private or not os.getenv("LIGHTEK_RUNTIME_PORT")
+                    if private or stacks or not os.getenv("LIGHTEK_RUNTIME_PORT")
                     else "bridge"
                 ),
             )

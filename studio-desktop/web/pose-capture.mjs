@@ -1,4 +1,4 @@
-import {artworkRoles,cutoutPivot} from './artwork.mjs';
+import {artworkRoles,cutoutPivot,validateCutoutJoint} from './artwork.mjs';
 
 const point=(row,key,aspect)=>{
   const p=row.joints?.[key];
@@ -55,26 +55,45 @@ export function captureCutout(payload){
   return {schema:'lightek.character-motion/2',name:'Local performance',seconds:length,bones:tracks,loop:false,root_motion:false};
 }
 
-export function applyCutoutMotion(layers,document,start,end){
+// Resolve every actively animated role and the timeline interval before
+// creating any replacement keys. A missing layer is an authoring prerequisite.
+export function prepareCutoutMotion(layers,document,start,end){
   if(document?.schema!=='lightek.character-motion/2'||!Number.isFinite(document.seconds)||
-    document.seconds<=0||document.seconds>60||!document.bones||Array.isArray(document.bones))
+    document.seconds<=0||document.seconds>60||!document.bones||typeof document.bones!=='object'||Array.isArray(document.bones))
     throw new Error('Choose a Lightek cutout motion.');
-  if(start+document.seconds>end+1e-6)throw new Error('The performance extends past the end of this scene.');
-  const result={...layers};
-  let count=0;
+  if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end<=start)
+    throw new Error('Choose a valid scene time range.');
+  if(start+document.seconds>Math.min(end,60)+1e-6)throw new Error('The performance extends past the end of the supported cutout timeline.');
+  const required=[],missing=[],unsupported=[];
+  const result={};
   for(const [role,values] of Object.entries(document.bones)){
-    if(!Object.prototype.hasOwnProperty.call(artworkRoles,role)||!result[role])continue;
     if(!Array.isArray(values)||values.length>180||values.some((row,i)=>!Array.isArray(row)||row.length!==2||
       !Number.isFinite(row[0])||row[0]<0||row[0]>1||(i&&row[0]<=values[i-1][0])||
-      !Array.isArray(row[1]?.[1])||!Number.isFinite(row[1][1][2])))throw new Error('Invalid cutout rotation keys.');
+      !Array.isArray(row[1]?.[1])||!Number.isFinite(row[1][1][2])))throw new Error('Invalid cutout rotation keys for '+role+'.');
     if(!values.length)continue;
-    const layer=result[role],joint=layer.joint??{pivot:cutoutPivot(role).slice(),rotation:0};
-    const keys=values.map(([t,transform])=>({time:start+t*document.seconds,
+    if(!Object.prototype.hasOwnProperty.call(artworkRoles,role)){unsupported.push(role);continue;}
+    required.push(role);
+    const layer=Object.prototype.hasOwnProperty.call(layers??{},role)?layers[role]:null;
+    if(!layer||typeof layer.art!=='string'||!layer.art){missing.push(role);continue;}
+    const joint=layer.joint??{pivot:cutoutPivot(role).slice(),rotation:0};
+    if(!validateCutoutJoint(joint))throw new Error('Repair the joint on '+role+' before applying motion.');
+    const keys=values.map(([t,transform])=>({time:Math.min(60,start+t*document.seconds),
       rotation:Math.min(180,Math.max(-180,-transform[1][2]*180/Math.PI))}));
     const combined=[...(joint.keys??[]).filter(key=>key.time<start||key.time>start+document.seconds),...keys].sort((a,b)=>a.time-b.time);
-    if(combined.length>180)throw new Error('The cutout has more than 180 keys on one limb.');
-    result[role]={...layer,joint:{...joint,keys:combined}};count++;
+    if(combined.length>180)throw new Error('The cutout has more than 180 keys on '+role+'.');
+    const next={...joint,keys:combined};
+    if(!validateCutoutJoint(next))throw new Error('Invalid resulting cutout keyframes for '+role+'.');
+    result[role]=next;
   }
-  if(!count)throw new Error('The character has no artwork layers that match this performance.');
+  if(unsupported.length)throw new Error('This cutout motion has unsupported roles: '+unsupported.join(', ')+'. Author motion for the independently editable cutout layers.');
+  if(missing.length)throw new Error('Create or import the required artwork layers before applying this motion: '+missing.join(', ')+'.');
+  if(!required.length)throw new Error('The performance has no animated cutout layers.');
+  return {requiredLayers:required,joints:result};
+}
+
+export function applyCutoutMotion(layers,document,start,end){
+  const plan=prepareCutoutMotion(layers,document,start,end);
+  const result={...layers};
+  for(const [role,joint] of Object.entries(plan.joints))result[role]={...layers[role],joint};
   return result;
 }

@@ -7,7 +7,7 @@ import sys
 ROOT=Path(__file__).resolve().parents[1]
 PYTHON_TESTS=("outcome_planning.py","production_assets.py","runtime_assets.py",
               "kaiso-outcome.py","native-outcomes.py","chunk-outcome.py","library-outcome.py")
-JS_TESTS=("output-inputs.mjs","rig-outcome.mjs")
+JS_TESTS=("output-inputs.mjs","rig-outcome.mjs","cutout-outcome.mjs")
 
 
 def main():

@@ -107,7 +107,8 @@ def launch(folder,args,stage=False,engine=None,direction=False):
             worker=command()
             cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
             if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
-            p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True)
+            p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True,
+                               pass_fds=(lease.fileno(),production.fileno()))
         except BaseException:
             if lease:lease.close()
             if log:log.close()

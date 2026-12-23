@@ -1,6 +1,8 @@
 """WDD admission and selected renderer are derived from real deliverable inputs."""
 import base64
 import json
+import os
+import subprocess
 from pathlib import Path
 import sys
 import tempfile
@@ -43,7 +45,12 @@ def exercise():
             assert result['renderer']==expected and result['revision']==project['revision']
             assert result['animationFPS']==6 and result['samples']==4
             assert engine.action(dict(action='open',project=project['id']))['document']==src
-    print('WDD · production frame budget, saved screenplay source and explicit renderer passed')
+    with tempfile.TemporaryDirectory() as folder:
+        env=dict(os.environ,HOME=folder)
+        subprocess.run([sys.executable,'-c',
+            'from film.managed import acquire_production; import subprocess,sys; l=acquire_production(); p=subprocess.Popen([sys.executable,"-c","import time; time.sleep(10)"],pass_fds=(l.fileno(),)); l.close(); bad=subprocess.run([sys.executable,"-c","from film.managed import acquire_production; acquire_production()"],capture_output=True); assert bad.returncode and b"Another Studio production render" in bad.stderr; p.terminate(); p.wait(); acquire_production().close()'],
+            cwd=Path(__file__).resolve().parents[1],env=env,check=True)
+    print('WDD · production frame budget, saved screenplay source, explicit renderer and cross-process lease passed')
 
 
 if __name__=='__main__':exercise()

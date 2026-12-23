@@ -351,7 +351,9 @@ def resume_prepared(original,out):
     """Resume from the saved, already validated Artistry actor and recorded mix."""
     import shutil
     from film.production_admission import admit,portrait_frames,portrait_scratch
-    source=json.loads((original/'input.json').read_text())
+    pinned=original/'prepared-source.json'
+    if not pinned.is_file():pinned=original/'input.json'
+    source=json.loads(pinned.read_text())
     doc=json.loads((original/'portrait.ltkstudio').read_text())
     renderer=source.get('renderer',source['portraitBrief'].get('renderer','cycles'))
     if (doc.get('portraitBrief')!=source['portraitBrief'] or doc.get('lbi')!=source['lbi']
@@ -365,6 +367,7 @@ def resume_prepared(original,out):
         if (mix.getframerate(),mix.getnchannels(),mix.getsampwidth(),mix.getnframes())!=(RATE,1,2,frames*1000):
             raise ValueError('Prepared portrait audio does not match the timeline.')
     admission=admit(out,portrait_scratch(frames,renderer))
+    shutil.copyfile(pinned,out/'prepared-source.json')
     for name in ('portrait.ltkstudio','mix.wav'):
         shutil.copyfile(original/name,out/name)
     result=deliver(source,doc,out,admission)

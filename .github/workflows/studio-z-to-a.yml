@@ -1,0 +1,43 @@
+name: Studio Z-to-A acceptance
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-z-to-a.yml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-z-to-a.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    name: Offline Studio outcome contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install test runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install numpy==2.3.5 Pillow==13.0.0
+      - name: Execute outcome acceptance tests
+        run: python test/run_z_to_a.py

@@ -125,12 +125,12 @@ bpy.ops.render.render(write_still=True)""" % png
         import OpenEXR
         xml = root / "scene.xml"
         xml.write_text('<cycles><camera type="perspective"/><background><background name="bg" color="0.2 0.3 0.4" strength="1"/><connect from="bg background" to="output surface"/></background></cycles>')
-        subprocess.run([binary(),"--device","CPU","--threads","1","--width","16","--height","16",
+        subprocess.run([binary(),"--background","--device","CPU","--threads","1","--width","16","--height","16",
                         "--samples","1","--output",exr,str(xml)], check=True)
         channels = OpenEXR.File(exr).channels()
         key = next(k for k in channels if k in ("RGB", "RGBA") or k.endswith((".RGB", ".RGBA")))
         a = channels[key].pixels[:,:,:3]
-        return np.isfinite(a).all() and a.mean() > 0
+        return a.shape==(16,16,3) and np.isfinite(a).all() and a.mean() > 0
     probes = {k[6:]:v for k,v in locals().items() if k.startswith("probe_")}
     return probes[TOOLS[name]["probe"]]()
 

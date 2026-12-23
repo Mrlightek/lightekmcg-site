@@ -13,6 +13,7 @@ import opentimelineio as otio
 from dialogue.voice_engine import Speech, discover_system, speak_system
 from film import native_ops, native_worker
 from film.engine_registry import ENGINES
+from film.production_admission import admit, episode_scratch
 from film.episode_cast import seed, surface
 from film.episode_performance import perform
 from film_scene import embedded, req
@@ -204,6 +205,8 @@ def produce(plan,out):
     samples=plan.get('samples',16)
     req(cadence in (4,6,8,12,24) and samples in (4,8,16,32,64),'Invalid episode quality settings.')
     step=24//cadence
+    selected=plan.get('renderer','cycles')
+    req(selected in ('cycles','cycles-host'),'Invalid episode renderer.')
     cast=list(dict.fromkeys(name for s in plan['scenes'] for name in s['cast']))
     req(len(cast)>0,'Name a performer in the script.')
     timeline=otio.schema.Timeline(name=plan['title'])
@@ -211,55 +214,69 @@ def produce(plan,out):
     cut=dict(format='lightek.sequence',episode=True,version=1,title=plan['title'],clips=[])
     shots=[]; total=0; used={shape[2]['engine'],shape[2]['subdivisionEngine'].split()[0]}
     clip_bytes=0
-    audio=wave.open(str(out/'mix.wav'),'wb')
-    audio.setparams((1,2,RATE,0,'NONE',''))
+    prepared=[]
     count=sum(max(3,len(s['dialogue'])+math.ceil(max(1,len(s['cast']))/2)) for s in plan['scenes'])
     req(count+len(plan.get('bookends') or {})<=360,'Episode exceeds 360 clips.')
-    for scene in plan['scenes']:
-        write_dialogue(scene)
-        ensemble=[n for n in cast if n in scene['cast']] or cast[:1]
-        settled=None
-        for local,(roles,cue) in enumerate(coverage(ensemble,scene['dialogue'])):
-            provider='mitsuba' if local==0 else 'cycles-host' if local%2 else 'cycles'
-            folder=out/('shot-%03d'%len(shots));folder.mkdir()
-            print(json.dumps(dict(frame=len(shots)+1,frames=count,phase=provider)),flush=True)
-            speaker=cast.index(cue['speaker']) if cue else None
-            frames,pcm,lines=speak(cue,speaker,folder,scene.get("designs",{}).get(cue["speaker"]) if cue else None)
-            audio.writeframesraw(pcm)
-            film,settled=build_set(scene,provider,folder,settled)
-            if local==0:
-                req(settled['position'][1]<.25,'Bullet bench did not settle.')
-                used.add('Bullet')
-            doc=json.loads(json.dumps(build_shot(scene,roles,cast,speaker,frames,lines,shape,film,local<math.ceil(len(ensemble)/2))))
-            validate(film,doc['shots'],doc['duration']);film_binding.validate(doc)
-            clip=dict(id=folder.name,name=doc['shots'][0]['name'],scene=doc,inFrame=0,outFrame=frames)
-            cut['clips'].append(clip)
-            clip_bytes+=len(json.dumps(clip,separators=(',',':')))
-            req(total+frames<=86400 and clip_bytes<95000000,'Split the episode into smaller productions.')
-            print(json.dumps(dict(frame=len(shots)+1,frames=count,phase=provider,
-                                  poses=math.ceil(frames/step),samples=samples)),flush=True)
-            result=native_worker.render(doc,folder,1920,1080,samples,'clip',publish=False,step=step)
-            req((result['width'],result['height'])==(1920,1080) and result['frames']==math.ceil(frames/step) and result['skinnedCharacters']==len(roles),'Incomplete character render.')
-            used.add('Ozz Animation')
-            if provider=='mitsuba':
-                req(result.get('denoiser')=='OIDN' and result.get('openvdb',{}).get('roundTrip'),'Missing denoise or volume result.')
-                used.update(['Mitsuba','OIDN','OpenVDB','OpenColorIO','OpenImageIO','OpenEXR'])
-                for name in ('materials.mtlx','atmosphere.vdb','master.exr','preview.png'):
-                    if not (out/name).exists():shutil.copyfile(folder/name,out/name)
-            else:
-                used.add('Cycles' if provider=='cycles-host' else 'Cycles Standalone')
-            req((folder/'materials.mtlx').stat().st_size>0,'Missing MaterialX graph.')
-            used.add('MaterialX')
-            for i in range(frames):
-                os.link(folder/('frame-%04d.png'%(i//step)),out/('frame-%06d.png'%(total+i)))
-            item=otio.schema.Clip(name=clip['name'],source_range=otio.opentime.TimeRange(
-                otio.opentime.RationalTime(total,FPS),otio.opentime.RationalTime(frames,FPS)))
-            item.media_reference=otio.schema.ExternalReference(target_url='master.mp4')
-            track.append(item)
-            shots.append(dict(shot=folder.name,start=total,renderer=result['renderer'],frames=frames,
-                speaker=cue['speaker'] if cue else None,volume=result.get('openvdb'),denoiser=result.get('denoiser')))
-            total+=frames
-    audio.close()
+    # Compile every editable shot, local voice take, pose source and set before
+    # a single expensive render. Persist the exact shot source instead of
+    # keeping multiple complete character rigs resident in memory.
+    with wave.open(str(out/'mix.wav'),'wb') as audio:
+        audio.setparams((1,2,RATE,0,'NONE',''))
+        for scene in plan['scenes']:
+            write_dialogue(scene)
+            ensemble=[n for n in cast if n in scene['cast']] or cast[:1]
+            settled=None
+            for local,(roles,cue) in enumerate(coverage(ensemble,scene['dialogue'])):
+                provider='mitsuba' if local==0 else selected
+                folder=out/('shot-%03d'%len(prepared));folder.mkdir()
+                speaker=cast.index(cue['speaker']) if cue else None
+                frames,pcm,lines=speak(cue,speaker,folder,scene.get("designs",{}).get(cue["speaker"]) if cue else None)
+                audio.writeframesraw(pcm)
+                film,settled=build_set(scene,provider,folder,settled)
+                if local==0:
+                    req(settled['position'][1]<.25,'Bullet bench did not settle.')
+                    used.add('Bullet')
+                doc=json.loads(json.dumps(build_shot(scene,roles,cast,speaker,frames,lines,shape,film,local<math.ceil(len(ensemble)/2))))
+                validate(film,doc['shots'],doc['duration']);film_binding.validate(doc)
+                clip=dict(id=folder.name,name=doc['shots'][0]['name'],scene=doc,inFrame=0,outFrame=frames)
+                encoded=json.dumps(clip,allow_nan=False,separators=(',',':'))
+                (folder/'source.json').write_text(encoded)
+                clip_bytes+=len(encoded)
+                req(total+frames<=86400 and clip_bytes<95000000,'Split the episode into smaller productions.')
+                prepared.append(dict(folder=folder,frames=frames,provider=provider,roles=len(roles),
+                                     speaker=cue['speaker'] if cue else None,start=total))
+                total+=frames
+                print(json.dumps(dict(frame=len(prepared),frames=count,phase='prepared')),flush=True)
+    admission=admit(out,episode_scratch([(item['frames'],step) for item in prepared],selected))
+    total=0
+    for entry in prepared:
+        folder=entry['folder'];frames=entry['frames'];provider=entry['provider']
+        clip=json.loads((folder/'source.json').read_text());doc=clip['scene']
+        cut['clips'].append(clip)
+        print(json.dumps(dict(frame=len(shots)+1,frames=count,phase=provider,
+                              poses=math.ceil(frames/step),samples=samples)),flush=True)
+        result=native_worker.render(doc,folder,1920,1080,samples,'clip',publish=False,step=step)
+        req((result['width'],result['height'])==(1920,1080) and result['frames']==math.ceil(frames/step) and result['skinnedCharacters']==entry['roles'],'Incomplete character render.')
+        used.add('Ozz Animation')
+        if provider=='mitsuba':
+            req(result.get('denoiser')=='OIDN' and result.get('openvdb',{}).get('roundTrip'),'Missing denoise or volume result.')
+            used.update(['Mitsuba','OIDN','OpenVDB','OpenColorIO','OpenImageIO','OpenEXR'])
+            for name in ('materials.mtlx','atmosphere.vdb','master.exr','preview.png'):
+                if not (out/name).exists():shutil.copyfile(folder/name,out/name)
+        else:
+            req(result.get('denoiser')=='OIDN','Missing Cycles denoise result.')
+            used.add('Cycles' if provider=='cycles-host' else 'Cycles Standalone')
+        req((folder/'materials.mtlx').stat().st_size>0,'Missing MaterialX graph.')
+        used.add('MaterialX')
+        for i in range(frames):
+            os.link(folder/('frame-%04d.png'%(i//step)),out/('frame-%06d.png'%(total+i)))
+        item=otio.schema.Clip(name=clip['name'],source_range=otio.opentime.TimeRange(
+            otio.opentime.RationalTime(total,FPS),otio.opentime.RationalTime(frames,FPS)))
+        item.media_reference=otio.schema.ExternalReference(target_url='master.mp4')
+        track.append(item)
+        shots.append(dict(shot=folder.name,start=total,renderer=result['renderer'],frames=frames,
+            speaker=entry['speaker'],volume=result.get('openvdb'),denoiser=result.get('denoiser')))
+        total+=frames
     if plan.get('bookends') or samples<=4:
         from film.episode_finish import finish
         total=finish(plan,cut,shots,out,timeline,total)
@@ -267,14 +284,17 @@ def produce(plan,out):
     otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
     req(otio.adapters.read_from_file(str(out/'timeline.otio')).duration().value==total,'Timeline mismatch.')
     used.add('OpenTimelineIO')
-    req(used==set(ENGINES),'Incomplete engine execution.')
+    required=set(ENGINES)-({'Cycles'} if selected=='cycles' else {'Cycles Standalone'})
+    req(used==required,'Incomplete selected engine execution.')
     subprocess.run(['ffmpeg','-v','error','-nostdin','-framerate','24','-i',str(out/'frame-%06d.png'),
-        '-i',str(out/'mix.wav'),'-vf','hqdn3d=3:2:3:2','-c:v','libx264','-pix_fmt','yuv420p','-crf','17','-c:a','aac',str(out/'master.mp4')],check=True)
+        '-i',str(out/'mix.wav'),'-vf','hqdn3d=3:2:3:2','-c:v','libx264','-pix_fmt','yuv420p','-crf','17','-c:a','aac','-ar','48000','-ac','2','-movflags','+faststart',str(out/'master.mp4')],check=True)
     subprocess.run(['ffmpeg','-v','error','-xerror','-i',str(out/'master.mp4'),'-map','0:v','-map','0:a','-f','null','-'],check=True)
+    from film.lpi_media import inspect_media
+    delivery=inspect_media(out/'master.mp4',total,1920,1080,True)
     # Release intermediate images and pose arrays only after decoding the master.
     for i in range(total):
         (out/('frame-%06d.png'%i)).unlink()
     for shot in shots:
         shutil.rmtree(out/shot['shot'])
     (out/'mix.wav').unlink()
-    return dict(title=plan['title'],engines=sorted(used),width=1920,height=1080,samples=samples,animationFPS=24//step,geometry=shape[2],shots=shots,frames=total,fps=FPS)
+    return dict(title=plan['title'],renderer=selected,admission=admission,delivery=delivery,engines=sorted(used),width=1920,height=1080,samples=samples,animationFPS=24//step,geometry=shape[2],shots=shots,frames=total,fps=FPS)

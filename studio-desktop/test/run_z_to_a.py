@@ -9,7 +9,7 @@ import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 PYTHON_TESTS=("outcome_planning.py","production_assets.py","runtime_assets.py",
               "kaiso-outcome.py","native-outcomes.py","chunk-outcome.py","library-outcome.py",
-              "lpi-input-outcome.py","lpi-delivery-outcome.py")
+              "lpi-input-outcome.py","lpi-delivery-outcome.py","production-wish.py")
 JS_TESTS=(
           "output-inputs.mjs","rig-outcome.mjs","cutout-outcome.mjs","timeline-outcome.mjs",
           "chibi-authoring-outcome.mjs","mesh-authoring-outcome.mjs","caribbean-production.mjs","chibi-ik.mjs",

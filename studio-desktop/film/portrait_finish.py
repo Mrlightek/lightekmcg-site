@@ -1,4 +1,5 @@
 """Resolve small-scale skin detail on the animated mesh after CPU denoising."""
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -277,6 +278,8 @@ def restore_frames(source,out,payload,arrays):
     for new in out.iterdir():
         if new.name.startswith('rig-') or new.name in {Path(p).name for p in payload['assets'].values()}:
             if (source/new.name).read_bytes()!=new.read_bytes():raise ValueError('Changed render asset.')
+    if payload['scene']['renderer']=='cycles':
+        return restore_standalone(source,out,payload)
     restored=[]
     for i in range(payload['frames']):
         path=source/('linear-%04d.exr'%i)
@@ -299,4 +302,33 @@ def restore_frames(source,out,payload,arrays):
         if i==payload['frames']//2:shutil.copyfile(path,out/'master.exr')
         restored.append(i)
     print(json.dumps(dict(restored=restored)),flush=True)
+    return restored
+
+
+def restore_standalone(source,out,payload):
+    """Recover only completed, decoded plates with their recorded byte digests."""
+    manifest=source/'cycles-frames.json'
+    if not manifest.is_file():return {}
+    try: known=json.loads(manifest.read_text())
+    except (OSError,ValueError):return {}
+    if not isinstance(known,dict):return {}
+    restored={}
+    for i in range(payload['frames']):
+        path=source/('frame-%04d.png'%i)
+        if not path.is_file() or known.get(str(i))!=hashlib.sha256(path.read_bytes()).hexdigest():continue
+        plate=oiio.ImageBuf(str(path))
+        try:
+            pixels=plate.get_pixels(oiio.UINT8)
+            if pixels is None or plate.has_error or pixels.shape!=(payload['height'],payload['width'],3):continue
+        except (RuntimeError,ValueError):continue
+        if i==payload['frames']//2:
+            # Keep the actual matching linear master as well as its display plate.
+            master=source/'master.exr'
+            if not master.is_file():continue
+            linear=oiio.ImageBuf(str(master)).get_pixels(oiio.FLOAT)
+            if linear is None or linear.shape[:2]!=pixels.shape[:2] or not np.isfinite(linear).all():continue
+            shutil.copyfile(master,out/'master.exr')
+            shutil.copyfile(path,out/'preview.png')
+        shutil.copyfile(path,out/path.name)
+        restored[str(i)]=known[str(i)]
     return restored

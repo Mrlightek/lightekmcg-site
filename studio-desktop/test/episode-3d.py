@@ -12,12 +12,12 @@ import lom
 from film.engine_registry import ENGINES
 
 
-def exercise(root):
+def exercise(root,renderer="cycles"):
     root.mkdir(exist_ok=True)
     engine=lom.Engine(root/'test.db')
     script=(Path(__file__).resolve().parents[1]/'examples/The-Other-Shore.fountain').read_text()
     doc=dict(format='lightek.studio',version=1,title='The Other Shore',duration=4,actors=[],lines=[],
-             shots=[dict(id='master',focal=35,target='both')],planning=dict(script=script,notes='',casting={}))
+             shots=[dict(id='master',focal=35,target='both')],planning=dict(script=script,notes='',casting={},renderer=renderer))
     p=engine.action(dict(action='import',document=doc))['project']
     def invoke(program):
         return engine.action(dict(action='intelligenceRun',project=p['id'],revision=p['revision'],program=program))['result']
@@ -29,7 +29,9 @@ def exercise(root):
     result=invoke('Nevaeh.filmResult(job: "'+job['job']+'")')
     assert result['status']=='completed',result
     receipt=result['receipt']
-    assert set(receipt['engines'])==set(ENGINES) and len(ENGINES)==14
+    assert receipt['renderer']==renderer
+    assert set(receipt['engines'])==set(ENGINES)-({'Cycles'} if renderer=='cycles' else {'Cycles Standalone'})
+    assert any('Cycles standalone' in s['renderer'] if renderer=='cycles' else 'optional local Blender' in s['renderer'] for s in receipt['shots'])
     assert len(receipt['shots'])==5 and receipt['project']['id']!=p['id']
     cut=engine.action(dict(action='open',project=receipt['project']['id']))['document']
     assert cut==json.loads((folder/'episode.ltkcut').read_text())
@@ -50,9 +52,13 @@ def exercise(root):
     assert (video['width'],video['height'],video['r_frame_rate'])==(1920,1080,'24/1')
     assert int(video['nb_frames'])==receipt['frames']==sum(c['outFrame'] for c in cut['clips'])
     assert receipt['animationFPS']==6
+    assert receipt['delivery']['audioChannels']==2 and receipt['delivery']['audioRate']==48000
+    assert receipt['delivery']['sha256']
+    audio=next(s for s in streams if s['codec_type']=='audio')
+    assert abs(float(audio['duration'])-receipt['frames']/24)<1/24
     print('PASS',receipt['frames'],receipt['engines'])
 
 
 if __name__=='__main__':
     with tempfile.TemporaryDirectory() as tmp:
-        exercise(Path(sys.argv[1] if sys.argv[1:] else tmp))
+        exercise(Path(sys.argv[1] if sys.argv[1:] else tmp),sys.argv[2] if len(sys.argv)>2 else 'cycles')

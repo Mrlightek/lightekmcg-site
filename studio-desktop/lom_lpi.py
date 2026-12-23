@@ -335,9 +335,6 @@ def portrait_job(ctx,preview):
     p = plan(ctx)
     if "recipe" not in p:
         raise ValueError("Select an Artistry portrait project")
-    hw = p["hardware"]
-    if hw["freeMiB"] < 6144 or (hw["ceilingMiB"] or 0) < 2048:
-        raise ValueError("Portrait review requires 6 GiB scratch and a 2 GiB memory budget")
     raw = ctx["doc"].get("artistrySource")
     if not isinstance(raw, str):
         raise ValueError("Import a .ltkcharacter in the portrait brief")
@@ -349,6 +346,8 @@ def portrait_job(ctx,preview):
     renderer=portrait_renderer(ctx["doc"])
     check_recipe_runtime(ctx["doc"],{"render.cycles_host","render.denoise","voice.synthesize"},{"container":"mp4"},master=not preview,portrait=True,selected_renderer=renderer)
     source = lom_lbi.direct(ctx)
+    from film.production_admission import admit,portrait_frames,portrait_scratch
+    source["admission"]=admit(ctx["engine"].path.parent,portrait_scratch(portrait_frames(source["performanceTake"]),renderer,preview))
     p.update(
         identity=art,
         identityContract=identity_record(art),

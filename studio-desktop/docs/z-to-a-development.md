@@ -56,3 +56,46 @@ The dedicated speaking-portrait path additionally checks the local anatomy OBJ, 
 Provider readiness follows the project’s selected Cycles implementation: a hosted probe cannot satisfy a standalone requirement. Multi-provider stages are only marked provider-probed when every required library has passed. The browser acceptance path also exercises the portrait renderer selector, verifies that it persists in LOM, and checks the Kaiso handoff.
 
 Registry acceptance uses an appropriate saved input for each function rather than running all local-analysis selectors against the same project. The HTTP test deliberately rejects an incomplete portrait project and exercises a valid LBI → LMMI handoff on a separate portrait revision.
+
+## Lightek Wish-Driven Development (WDD): actual native production
+
+The founder's Z→A method is **Lightek Wish-Driven Development**. A wish is a
+user-observable successful outcome, not a new function name or a passing mock.
+Define the artifact and its acceptance conditions first. Walk back from it to
+the edit/encode/render/pose/material/geometry/voice/authoring inputs; build the
+missing producers and verify their outputs. Execute forward on that immutable
+revision. Record observed provider, dependency and delivery evidence; do not
+mark a wish complete if any producer or actual output is missing.
+
+For the production wishes:
+
+| Wish | Required evidence |
+| --- | --- |
+| Standalone CPU Cycles works | Pinned source builds, binary SHA-256, native 16×16 EXR probe, valid scene graphs and decoded PNG/EXR from that executable, no hosted fallback. |
+| Granny speaks and remains editable | Original Artistry source and LBI → LMMI handoff; anatomical independently editable rig and expression tracks; matching 2160×3840 portrait and 1920×1080 performance; decoded 24 fps, stereo 48 kHz, distinct frames, matching delivery hashes and revised LOM take. |
+| A screenplay becomes an episode | Saved script and selected renderer; complete preconstructed validated shots and speech; native physics, topology, materials, pose and volume results; editable LOM/OTIO cut; decoded 1920×1080 24 fps master, continuous frame ranges and 48 kHz stereo. |
+
+The standalone renderer is the default. An explicitly selected optional host
+can be useful for diagnosis, but cannot satisfy the standalone wish. Mitsuba
+is an independent native provider for establishing and volume shots; it is
+not a substitute for selected Cycles coverage. The episode receipts report
+only providers actually used, not every installed engine. Held animation
+samples (e.g. the example's 6 poses/s) are not 24 unique poses/s.
+
+Scratch admission is calculated from the actual synthesized PCM length,
+requested pixel dimensions, held exposures, and the selected renderer's
+working plates instead of a fixed 6 GiB. The production worker checks again
+before rendering; this is a conservative admission estimate rather than a
+claim of measured peak memory. Portrait recovery validates matching saved
+scene, rig poses and render assets and only restores standalone display plates
+whose completed checksums and decoded dimensions match.
+
+The separate `Studio native production wishes` CI workflow builds the pinned
+native renderer and geometry helper without a Blender host, independently
+exercises all required native producers, runs both actual production jobs
+through Kaiso and LOM publication, and uploads the real delivered media,
+editable sources, provider results and digests. A failed job uploads diagnostics
+but never a fabricated delivery. Linux runner evidence does not establish
+Intel macOS Big Sur compatibility; the managed runtime still needs its actual
+Big Sur install and on-device acceptance. Artistic likeness, voice, and release
+approval remain human-review gates even when technical delivery passes.

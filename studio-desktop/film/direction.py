@@ -106,17 +106,19 @@ def register(capability, definitions):
         doc=ctx["doc"]
         lom_lbi.context_for_document(doc)
         renderer=portrait_renderer(doc)
-        hw=lom_lpi.hardware(ctx["engine"].path.parent)
-        if hw["freeMiB"]<6144 or (hw["ceilingMiB"] or 0)<2048:
-            raise ValueError("Portrait delivery requires 6 GiB scratch and a 2 GiB memory budget")
         lom_lpi.check_recipe_runtime(doc,{"render.cycles_host","render.denoise","voice.synthesize"},{"container":"mp4"},master=True,portrait=True,selected_renderer=renderer)
         source=lom_lbi.direct(ctx);source["renderer"]=renderer
+        from film.production_admission import admit,portrait_frames,portrait_scratch
+        source["admission"]=admit(ctx["engine"].path.parent,portrait_scratch(portrait_frames(source["performanceTake"]),renderer))
         return film_jobs.direct(ctx["engine"],ctx["row"],source,dict(mode="clip",portrait=True))
 
     @capability("nevaeh.produce3D","Direct a 1080p episode with anatomical characters, facial acting, dialogue and editable LOM shots.")
     def production(ctx):
         from film.episode import plan
-        return film_jobs.direct(ctx["engine"],ctx["row"],plan(ctx,production3D=True),dict(mode="clip",production3D=True))
+        from film.production_admission import check_episode_runtime
+        source=plan(ctx,production3D=True)
+        check_episode_runtime(source["renderer"])
+        return film_jobs.direct(ctx["engine"],ctx["row"],source,dict(mode="clip",production3D=True))
 
     @capability("nevaeh.directFilm","Direct an automatic, intimate or establishing take with the scene renderer.",
                 examples=dict(look="auto",mode="still"))

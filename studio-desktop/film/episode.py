@@ -34,8 +34,15 @@ def plan(ctx,production3D=False):
             raise ValueError('Screenplay parsing timed out.') from exc
     if proc.returncode:
         raise ValueError(proc.stderr.strip()[-500:] or 'Screenplay compilation failed.')
+    compiled=json.loads(proc.stdout)
+    if production3D:
+        from film.lpi_inputs import review_renderer
+        selected=source.get('planning',{}).get('renderer',review_renderer(source))
+        if selected not in ('cycles','cycles-host'):
+            raise ValueError('Choose a valid episode renderer.')
+        compiled['renderer']=selected
     return dict(project=row['id'],revision=row['revision'],commit=row['head'],
-                status='studioRenderRequired',**json.loads(proc.stdout))
+                status='studioRenderRequired',**compiled)
 
 
 def save(engine,request):

@@ -11,12 +11,13 @@ import film_jobs
 import lom
 
 
-def exercise(root):
+def exercise(root,renderer="cycles"):
     root.mkdir(exist_ok=True)
     engine = lom.Engine(root / "test.db")
     doc = json.loads(
         (Path(__file__).resolve().parents[1] / "examples/Granny-Veranda.ltkstudio").read_text()
     )
+    doc["portraitBrief"]["renderer"]=renderer
     from film.portrait_landmarks import measure
 
     character = Path(__file__).resolve().parents[1] / "examples/Granny-Artistry.ltkcharacter"
@@ -47,6 +48,7 @@ def exercise(root):
     assert take["lbi"]["pack"]["id"] == handoff["pack"]["id"]
     assert take["lines"][0]["text"] == doc["portraitBrief"]["text"]
     assert engine.action(dict(action="open", project=p["id"]))["document"] == doc
+    assert all(("standalone" if renderer=="cycles" else "optional local Blender") in receipt[k]["renderer"] for k in ("portrait","performance"))
     assert receipt["portrait"]["height"] == 3840 and receipt["portrait"]["width"] == 2160
     check_delivery(folder, take, receipt)
 
@@ -111,4 +113,4 @@ def check_delivery(folder, take, receipt):
 
 
 if __name__ == "__main__":
-    exercise(Path(sys.argv[1]))
+    exercise(Path(sys.argv[1]), sys.argv[2] if len(sys.argv)>2 else "cycles")

@@ -10,7 +10,7 @@ from film.character_surface import png_map
 from film_scene import validate
 import film_binding
 
-def compose(brief, out, take, renderer="cycles-host"):
+def compose(brief, out, take, renderer="cycles"):
     name=brief['name']
     scene=dict(heading='INT. VERANDA - NIGHT',recipe='interior',actions=[name+' smiles'],
                designs={name:brief['design']})
@@ -207,8 +207,8 @@ def dialogue(take,out):
         fp.setparams((1,2,rate,0,'NONE',''))
         fp.writeframes(pcm)
     seconds=len(pcm)/(rate*2)
-    frames=int(np.ceil((seconds+.38)*12))*2
-    if not 24<=frames<=360:raise ValueError('Choose a one to fourteen second portrait line.')
+    from film.production_admission import portrait_frames
+    frames=portrait_frames(take)
     mix=subprocess.check_output(['ffmpeg','-v','error','-i',str(path),'-ar',str(RATE),'-f','s16le','-'])
     cues=[]
     start=0
@@ -223,7 +223,10 @@ def dialogue(take,out):
 
 def produce(source,out):
     brief=source['portraitBrief']
-    doc,frames=compose(brief,out,source.get('performanceTake') or source['lmmiTakes']['dialogue'],source.get('renderer',brief.get('renderer','cycles-host')))
+    from film.production_admission import admit,portrait_frames,portrait_scratch
+    renderer=source.get('renderer',brief.get('renderer','cycles'))
+    admission=admit(out,portrait_scratch(portrait_frames(source.get('performanceTake') or source['lmmiTakes']['dialogue']),renderer,source.get('identityReview',False)))
+    doc,frames=compose(brief,out,source.get('performanceTake') or source['lmmiTakes']['dialogue'],source.get('renderer',brief.get('renderer','cycles')))
     doc=style(doc,brief)
     doc['shots'][0]['focal']=source['focal']
     for key in ('lbi','lmmi','lmmiTakes'):doc[key]=source[key]
@@ -257,7 +260,7 @@ def produce(source,out):
         resolve(doc,out/'still',out/'resolved',1)
         (out/'resolved'/'frame-0000.png').replace(out/'preview.png')
         return dict(identityReview=doc['artistryFit'],correspondence=compare_rest_mesh(doc,brief['artistry']),
-                    render=still,finalApproved=False)
+                    render=still,admission=admission,finalApproved=False)
     still=native_worker.render(doc,out/'still',2160,3840,12,'still',publish=False)
     (out/'still'/'preview.png').replace(out/'portrait.png')
     shot=doc['shots'][0]
@@ -267,7 +270,7 @@ def produce(source,out):
     (out/'take.ltkstudio').write_text(json.dumps(doc,allow_nan=False,separators=(',',':')))
     clip=native_worker.render(doc,out,1920,1080,4,'clip',publish=False)
     from film.portrait_finish import finish
-    receipt=dict(title=doc['title'],portrait=still,performance=clip,voice=source['lmmiTakes']['dialogue']['provider'],
+    receipt=dict(title=doc['title'],admission=admission,portrait=still,performance=clip,voice=source['lmmiTakes']['dialogue']['provider'],
                  handoff=source['lbi']['pack']['id'])
     result=finish(out,out,receipt)
     if 'lpi' in source:

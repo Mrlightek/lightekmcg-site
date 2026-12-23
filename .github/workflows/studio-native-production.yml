@@ -1,0 +1,107 @@
+name: Studio native production wishes
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/film/**'
+      - 'studio-desktop/lom_lpi.py'
+      - 'studio-desktop/test/episode-3d.py'
+      - 'studio-desktop/test/lpi-production.py'
+      - '.github/workflows/studio-native-production.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-native-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  native:
+    name: Build standalone Cycles, render Granny and a screenplay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash -el {0}
+        working-directory: studio-desktop
+    env:
+      LIGHTEK_BUILD_JOBS: '2'
+      LIGHTEK_CYCLES_BUILD_JOBS: '2'
+      LIGHTEK_CYCLES_OIIO32: '1'
+      LIGHTEK_CYCLES_BUILD_DIR: ${{ runner.temp }}/cycles-source
+      LIGHTEK_CYCLES_PREFIX: ${{ runner.temp }}/cycles-native
+      LIGHTEK_CYCLES_BINARY: ${{ runner.temp }}/cycles-native/cycles
+      LIGHTEK_FILM_GEOMETRY: ${{ runner.temp }}/geometry/bin/ltk-film-geometry
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: studio-cpu
+          create-args: >-
+            -c conda-forge python=3.12 pip numpy=2.4.6
+            cmake=3.31 ninja cxx-compiler
+            libopenimageio=3.2.3.0 openvdb=14.0.0
+            embree=4.4.1 tbb-devel libboost-devel pugixml
+            openjpeg libjpeg-turbo libtiff libpng openexr imath
+            libopencolorio libzlib zstd fmt
+            libopenimagedenoise libllvm18 openmesh-python=1.2.1 pybullet=3.25
+          init-shell: bash
+      - name: Install media tools and Python producers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core
+          python -m pip install -r film/requirements.txt Pillow==13.0.0 scipy jsonschema opencv-python-headless==5.1.0.95
+          python -m pip check
+          mkdir -p "$RUNNER_TEMP/wish-evidence"
+          micromamba list --explicit > "$RUNNER_TEMP/wish-evidence/sdk-lock.txt"
+          python -m pip freeze > "$RUNNER_TEMP/wish-evidence/python-lock.txt"
+          python -c 'import sys; print("LIGHTEK_FILM_PYTHON="+sys.executable)' >> "$GITHUB_ENV"
+          llvm="$(find "$CONDA_PREFIX/lib" -name 'libLLVM-18.so*' -o -name 'libLLVM.so.18*' | head -1)"
+          if [ -n "$llvm" ]; then echo "DRJIT_LIBLLVM_PATH=$llvm" >> "$GITHUB_ENV"; fi
+      - name: Build native geometry producers from pinned source
+        run: |
+          set -o pipefail
+          python -c 'from pathlib import Path; import os; from film.build_geometry import build; r=Path(os.environ["RUNNER_TEMP"]); build(r/"geometry",r/"geometry-source")' 2>&1 | tee "$RUNNER_TEMP/wish-evidence/geometry-build.log"
+      - name: Build and install standalone CPU Cycles (no Blender host)
+        run: |
+          set -o pipefail
+          bash film/install-cycles.sh "-DCMAKE_PREFIX_PATH=$CONDA_PREFIX" "-DCMAKE_INSTALL_RPATH=$CONDA_PREFIX/lib" "-DCMAKE_BUILD_RPATH=$CONDA_PREFIX/lib" -DWITH_CYCLES_PATH_GUIDING=OFF 2>&1 | tee "$RUNNER_TEMP/wish-evidence/cycles-build.log"
+          test -x "$LIGHTEK_CYCLES_BINARY"
+          "$LIGHTEK_CYCLES_BINARY" --version
+          sha256sum "$LIGHTEK_CYCLES_BINARY" > "$RUNNER_TEMP/wish-evidence/cycles-binary-sha256.txt"
+          ldd "$LIGHTEK_CYCLES_BINARY" > "$RUNNER_TEMP/wish-evidence/cycles-linked-libraries.txt"
+      - name: Execute the independent native provider probes
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from film.verify_runtime import verify
+          from film.engine_registry import TOOLS
+          # The optional host is not installed or used by these production wishes.
+          engines=[name for name,entry in TOOLS.items() if entry['probe']!='host']
+          results=verify(engines=engines)
+          (Path(os.environ['RUNNER_TEMP'])/'wish-evidence'/'providers.json').write_text(json.dumps(results,indent=2))
+          assert all(r['verified'] for r in results.values()),results
+          PY
+      - name: Render Granny's actual reference-bound 4K portrait and 1080p performance
+        run: python test/lpi-production.py "$RUNNER_TEMP/granny" cycles
+      - name: Produce The Other Shore from its saved screenplay and decode full episode
+        run: python test/episode-3d.py "$RUNNER_TEMP/episode" cycles
+      - name: Collect output and provenance
+        if: always()
+        run: |
+          python test/collect_wish_evidence.py "$RUNNER_TEMP" "$RUNNER_TEMP/wish-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-production-wish-evidence
+          path: ${{ runner.temp }}/wish-evidence/
+          if-no-files-found: warn
+          retention-days: 14

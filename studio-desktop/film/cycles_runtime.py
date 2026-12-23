@@ -88,7 +88,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 cl=Cloth(o,o['filmCloth']['part'],w,out);cloths.append(cl)
             slot=[]
             controls={}
-            if payload['portrait'] and not standalone and 'realism' in o:
+            if payload['portrait'] and 'realism' in o:
                 import lom_realism
                 lom_realism.validate(o['realism'],o.get('characterType'))
                 controls={c['component']:c for c in o['realism']['components']}
@@ -126,7 +126,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     mat['skin']=controls['SkinMaterial']
                 if mat['name'].startswith('Eye ·') and 'Eye' in controls:
                     mat['eye']=controls['Eye']
-                if (p.get('name')=='Temple curls' and 0<len(p['points'])<=128*44 and len(p['points'])%44==0 and
+                if (not standalone and p.get('name')=='Temple curls' and 0<len(p['points'])<=128*44 and len(p['points'])%44==0 and
                         'HairGroom' in controls and 'HairMaterial' in controls):
                     hair=controls['HairMaterial']
                     mat.update(color=[.033+.41*hair['grey_fraction']]*3,roughness=hair['roughness'],metalness=0)

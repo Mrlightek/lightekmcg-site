@@ -216,6 +216,15 @@ def verify_runtime_inputs(modules,renderer=None,volume=False,sparse_stage=False,
         probe=provider.inventory()
         if probe["status"]!="available":
             raise RuntimeError(probe.get("reason","Selected Cycles renderer unavailable"))
+        # A version response does not prove image output. Exercise the real
+        # installed executable in a small isolated job before admission.
+        if renderer=="cycles":
+            from pathlib import Path
+            from tempfile import TemporaryDirectory
+            from film.verify_runtime import exercise
+            with TemporaryDirectory() as scratch:
+                if not exercise("Cycles Standalone",Path(scratch)):
+                    raise RuntimeError("Standalone Cycles failed its native radiance probe")
     if volume:
         try:importlib.import_module("openvdb")
         except ImportError:importlib.import_module("pyopenvdb")

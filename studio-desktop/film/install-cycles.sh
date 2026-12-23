@@ -9,13 +9,13 @@ PREFIX="${LIGHTEK_CYCLES_PREFIX:-$HOME/.lightek-studio/film-runtime/cycles}"
 mkdir -p "$ROOT"
 archive="$ROOT/source-$REV.tar.gz"
 if [ ! -f "$archive" ]; then
-  curl --fail --location --retry 2 "https://codeload.github.com/blender/cycles/tar.gz/$REV" -o "$archive.pending"
+  curl --fail --location --proto '=https' --retry 2 --max-time 1500 "https://codeload.github.com/blender/cycles/tar.gz/$REV" -o "$archive.pending"
   mv "$archive.pending" "$archive"
 fi
 python3 - "$archive" "$SHA" <<'PY'
 import hashlib,sys
 if hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest()!=sys.argv[2]:
-    raise SystemExit("Cycles archive failed pinned SHA256 check")
+    raise SystemExit("Cycles archive failed pinned SHA256 check; remove the corrupt archive and retry")
 PY
 src="$ROOT/cycles-$REV"
 if [ ! -d "$src" ]; then tar -xzf "$archive" -C "$ROOT"; fi
@@ -40,7 +40,8 @@ cmake -S "$src" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREF
   -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_USD=OFF \
   -DWITH_CYCLES_HYDRA_RENDER_DELEGATE=OFF -DWITH_CYCLES_DEVICE_CUDA=OFF -DWITH_CYCLES_DEVICE_OPTIX=OFF \
   -DWITH_CYCLES_DEVICE_HIP=OFF -DWITH_CYCLES_DEVICE_ONEAPI=OFF -DWITH_CYCLES_DEVICE_METAL=OFF \
-  -DWITH_CYCLES_NANOVDB=OFF -DWITH_CYCLES_OPENVDB=ON -DWITH_CYCLES_NATIVE_ONLY=OFF "$@"
+  -DWITH_CYCLES_NANOVDB=OFF -DWITH_CYCLES_OPENVDB=ON -DWITH_CYCLES_NATIVE_ONLY=OFF \
+  -DWITH_CYCLES_STANDALONE_GUI=OFF "$@"
 cmake --build "$ROOT/build" --parallel "${LIGHTEK_CYCLES_BUILD_JOBS:-3}"
 cmake --install "$ROOT/build"
 "$PREFIX/cycles" --version

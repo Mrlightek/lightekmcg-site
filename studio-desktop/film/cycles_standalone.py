@@ -3,7 +3,7 @@
 No Blender import or subprocess. The separate pinned Cycles build includes the
 reviewed Lightek XML VDB reader. XML files are job artifacts, not user programs.
 """
-import math, os, subprocess, shutil
+import hashlib, json, math, os, re, subprocess, shutil
 from pathlib import Path
 from xml.etree import ElementTree as ET
 import numpy as np
@@ -18,7 +18,7 @@ def inventory():
     try:
         p=binary();r=subprocess.run([p,'--version'],capture_output=True,text=True,timeout=10,check=True)
         version=r.stdout.strip()
-        if not version or 'Blender' in version:raise RuntimeError('Not a standalone Cycles executable.')
+        if not re.fullmatch(r'\d+\.\d+(?:\.\d+)?(?:[ .+_-][A-Za-z0-9 .+_-]+)?',version):raise RuntimeError('Not a standalone Cycles version response.')
         return {'status':'available','version':version.splitlines()[0],'provider':'standalone Cycles executable'}
     except (OSError,RuntimeError,subprocess.SubprocessError) as e:return {'status':'unavailable','reason':str(e)}
 
@@ -162,24 +162,48 @@ def render(payload,out):
     from film.native_worker import denoiser
     from film import native_worker
     poses=np.load(out/'cycles-poses.npz',allow_pickle=False);dn=denoiser(np)
+    if payload.get('portrait') and not dn:
+        poses.close();raise RuntimeError('OIDN is required for portrait delivery.')
+    completed=dict(payload.get('restored') or {}) if isinstance(payload.get('restored'),dict) else {}
+    manifest=out/'cycles-frames.json'
+    def checkpoint():
+        pending=manifest.with_suffix('.pending')
+        pending.write_text(json.dumps(completed,sort_keys=True));pending.replace(manifest)
+    checkpoint()
     try:
         for i in range(payload['frames']):
+            if str(i) in completed:
+                print(f'{{"frame":{i+1},"frames":{payload["frames"]},"restored":true}}',flush=True)
+                continue
             xml=out/'cycles-frame.xml';write_scene(payload,poses,i,xml);exr=out/'cycles-frame.exr'
             if exr.exists():exr.unlink()
             log=out/'cycles-engine.log'
+            # Use the native process in headless CPU mode. Treat upstream XML
+            # parser diagnostics as errors rather than accepting a broken shader.
+            timeout=min(2400,max(300,math.ceil(payload['width']*payload['height']*payload['spp']/100000)))
             with log.open('ab') as f:
-                run=subprocess.run([binary(),'--device','CPU','--threads',str(min(6,os.cpu_count() or 1)),'--width',str(payload['width']),'--height',str(payload['height']),'--samples',str(payload['spp']),'--output',str(exr.resolve()),str(xml.resolve())],stdout=f,stderr=f,timeout=300)
+                offset=f.tell()
+                try:
+                    run=subprocess.run([binary(),'--background','--device','CPU','--threads',str(min(6,os.cpu_count() or 1)),'--width',str(payload['width']),'--height',str(payload['height']),'--samples',str(payload['spp']),'--output',str(exr.resolve()),str(xml.resolve())],stdout=f,stderr=f,timeout=timeout)
+                except subprocess.TimeoutExpired as exc:
+                    raise RuntimeError('Standalone Cycles frame timed out; see cycles-engine.log.') from exc
+            with log.open('rb') as f:
+                f.seek(offset);diagnostics=f.read().decode(errors='replace')
             if run.returncode or not exr.is_file():raise RuntimeError('Standalone Cycles failed; see cycles-engine.log.')
+            invalid=next((line for line in diagnostics.splitlines() if re.search(r'Unknown (?:input|output|shader|node|object)|Invalid from or to value|read error:|Node type .* is not a shader node',line)),None)
+            if invalid:raise RuntimeError('Standalone Cycles rejected the scene: '+invalid[:300])
             linear=oiio.ImageBuf(str(exr)).get_pixels(oiio.FLOAT)[:,:,:3]
             if linear.shape!=(payload['height'],payload['width'],3) or not np.isfinite(linear).all():raise RuntimeError('Cycles produced invalid radiance.')
             if dn:linear=dn[0](linear)
             if i==payload['frames']//2:shutil.copyfile(exr,out/'master.exr')
             work=np.maximum(linear,0)*2**payload['scene']['filmGrade']['exposure'];work=work/(1+work);work=np.where(work<.0031308,12.92*work,1.055*work**(1/2.4)-.055)
             encoded=np.clip(work*255+.5,0,255).astype('uint8')
-            f=out/f'frame-{i:04d}.png';img=oiio.ImageOutput.create(str(f))
-            if not img.open(str(f),oiio.ImageSpec(payload['width'],payload['height'],3,oiio.UINT8)) or not img.write_image(np.ascontiguousarray(encoded)):raise RuntimeError('Cycles frame write failed.')
-            img.close()
+            f=out/f'frame-{i:04d}.png';pending=f.with_name(f.stem+'.pending.png');img=oiio.ImageOutput.create(str(pending))
+            if not img.open(str(pending),oiio.ImageSpec(payload['width'],payload['height'],3,oiio.UINT8)) or not img.write_image(np.ascontiguousarray(encoded)):raise RuntimeError('Cycles frame write failed.')
+            if not img.close():raise RuntimeError('Cycles frame close failed.')
+            pending.replace(f)
             if i==payload['frames']//2:shutil.copyfile(f,out/'preview.png')
+            completed[str(i)]=hashlib.sha256(f.read_bytes()).hexdigest();checkpoint()
             print(f'{{"frame":{i+1},"frames":{payload["frames"]}}}',flush=True)
     finally:
         if dn:dn[1]()

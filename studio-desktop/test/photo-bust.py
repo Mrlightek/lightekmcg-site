@@ -92,6 +92,13 @@ def check_auto_fit():
             prepare(raw, dict(manual, method="native"))[1]["portrait"]
             == detected["portrait"]
         )
+    # A flat lip stripe ties at the percentile cutoff. The fit must stay finite.
+    import json
+    from film.neutral_head import build
+
+    geometry, measures = build(raw, {"mode": "neutral-head"})
+    assert raw not in json.dumps([geometry, measures], allow_nan=False)
+    assert measures["points"] == detected["points"]
     shade = np.linspace(0.6, 1.3, 256)[None, :, None]
     img = Image.fromarray((np.array(im) * shade).clip(0, 255).astype("uint8"))
     corrected = np.array(pigment(img, detected))
@@ -113,3 +120,49 @@ def check_auto_fit():
 
 
 check_auto_fit()
+
+
+def check_neutral():
+    import json
+    from film.neutral_head import build
+
+    neutral, measured = build(url, dict(fit, mode="neutral-head"))
+    assert measured["mode"] == "neutral-head"
+    assert "data:image/" not in json.dumps([neutral, measured])
+    assert len(neutral["parts"]) == 6
+    assert len(neutral["materials"]) == 1
+    assert sum(len(p["indices"]) for p in neutral["parts"]) < 60000 * 3
+    for part in neutral["parts"]:
+        assert "uv" not in part and part["material"] == 0
+        xyz = np.asarray(part["points"])
+        triangles = np.asarray(part["indices"]).reshape(-1, 3)
+        assert (
+            np.isfinite(xyz).all()
+            and 0 <= triangles.min()
+            and triangles.max() < len(xyz)
+        )
+        a, b, c = xyz[triangles].transpose(1, 0, 2)
+        assert np.min(np.linalg.norm(np.cross(b - a, c - a), axis=1)) > 0
+        edges = Counter(
+            (a, b) for i, j, k in triangles for a, b in ((i, j), (j, k), (k, i))
+        )
+        assert all(n == 1 and edges[b, a] == 1 for (a, b), n in edges.items())
+        assert np.sum(a * np.cross(b, c)) > 0
+    variant = [p[:] for p in fit["points"]]
+    variant[6][0] -= 0.04
+    variant[7][0] += 0.04
+    other, _ = build(url, dict(points=variant))
+    assert other["parts"][0]["points"] != neutral["parts"][0]["points"]
+    assert other["parts"][1:] == neutral["parts"][1:]
+    try:
+        build(url, dict(mode="neutral-head"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("No landmarks on uniform input")
+    print(
+        "Closed neutral geometry, texture independence, feature response and refusal passed"
+    )
+
+
+check_neutral()

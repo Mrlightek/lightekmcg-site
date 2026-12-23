@@ -330,7 +330,8 @@ with (
             form.locator("[data-field=refFile]").set_input_files(dict(name="granny.png",mimeType="image/png",buffer=plate))
             form.locator("[data-guide]").filter(has_text="fit this portrait" if local_photo else "fitted").wait_for()
             assert form.locator("[data-fit-image] i").count()==(0 if local_photo else 8)
-            form.locator("[data-field=bust]").check()
+            gray=os.getenv("LS_TEST_NEUTRAL")=="1"
+            form.locator("[data-field=gray]" if gray else "[data-field=bust]").check()
             click("Preview 3D")
             form.locator("[data-badge]").filter(has_text="DRAFT").wait_for(timeout=180000)
             assert not form.locator("[data-shelf]").get_by_text("Nia",exact=True).count()
@@ -394,35 +395,49 @@ with (
             nia=next(a for a in saved["actors"] if a["name"]=="Nia")
             assert nia["castIdentity"]["reference"].startswith("data:image/")
             design=engine.action(dict(action="open",project=nia["castStudy"]["project"]))["document"]
-            assert design["referenceFit"]["mode"]=="portrait-bust"
-            assert design["reconstruction"]["surfaces"]==4
+            assert design["referenceFit"]["mode"]==("neutral-head" if gray else "portrait-bust")
+            assert design["reconstruction"]["surfaces"]==(6 if gray else 4)
             points=nia["castIdentity"]["fit"]["points"]
             if local_photo:
                 assert design["referenceFit"]["method"]=="local-photo/1"
                 assert len(points)==8 and design["referenceFit"]["points"]==points
-            else:
+            elif not gray:
                 assert abs(points[0][0]-.47)<.02 and abs(points[1][0]-.65)<.02
                 assert all(abs(y-.24)<.03 for _,y in points[:2])
                 ratio=abs(points[4][0]-points[5][0])/abs(points[0][0]-points[1][0])
                 assert design["referenceFit"]["values"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
-            assert design["referenceImage"]==nia["castIdentity"]["reference"]
-            assert design["reconstruction"]["schema"]=="portrait-volume/1"
+            if gray:
+                assert "referenceImage" not in design
+                assert design["reconstruction"]["schema"]=="neutral-head/1"
+                assert nia["castIdentity"]["reference"] not in json.dumps(design)
+            else:
+                assert design["referenceImage"]==nia["castIdentity"]["reference"]
+                assert design["reconstruction"]["schema"]=="portrait-volume/1"
             assert "castDesign" not in design
             graph=nia["chibiRig"]["meta"]["characterComposition"]
             params=next(n for n in graph["nodes"] if n["id"]=="face")["params"]
             assert params["parts"]["nose"]=="broad" and params["parts"]["eye_l"]=="hooded"
             assert params["iris"]=="#487255"
             performer=design["stage3d"]["objects"][0]
-            face_mesh=next(p for p in performer["rig"]["parts"] if p["name"]=="Reference surface")
-            assert face_mesh["morphs"] and face_mesh["weights"]
-            assert page.evaluate("""async rig=>{
-                const {poseRig}=await import('/stage3d-assets.mjs');
-                const index=rig.parts.findIndex(p=>p.name==='Reference surface');
-                const morph=rig.parts[index].morphs.find(m=>m.deltas.some(d=>d.some(x=>Math.abs(x)>.0001)));
-                const a=poseRig(rig,-1,0)[index].positions;
-                const b=poseRig(rig,-1,0,null,null,{[morph.name]:1})[index].positions;
-                return b.every(Number.isFinite)&&a.some((v,i)=>Math.abs(v-b[i])>.00001);
-            }""",performer["rig"])
+            if gray:
+                rig=performer["rig"]
+                assert all("uv" not in p for p in rig["parts"])
+                assert not any("baseMap" in m for m in rig["materials"])
+                assert page.evaluate("""async rig=>{
+                    const {poseRig}=await import('/stage3d-assets.mjs');
+                    return poseRig(rig,-1,0).every(p=>p.positions.every(Number.isFinite));
+                }""",rig)
+            else:
+                face_mesh=next(p for p in performer["rig"]["parts"] if p["name"]=="Reference surface")
+                assert face_mesh["morphs"] and face_mesh["weights"]
+                assert page.evaluate("""async rig=>{
+                    const {poseRig}=await import('/stage3d-assets.mjs');
+                    const index=rig.parts.findIndex(p=>p.name==='Reference surface');
+                    const morph=rig.parts[index].morphs.find(m=>m.deltas.some(d=>d.some(x=>Math.abs(x)>.0001)));
+                    const a=poseRig(rig,-1,0)[index].positions;
+                    const b=poseRig(rig,-1,0,null,null,{[morph.name]:1})[index].positions;
+                    return b.every(Number.isFinite)&&a.some((v,i)=>Math.abs(v-b[i])>.00001);
+                }""",performer["rig"])
             link=granny["castStudy"]
             assert link["review"]=="revise"
             study=engine.action(dict(action="open",project=link["project"]))["document"]

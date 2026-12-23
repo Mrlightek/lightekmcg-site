@@ -52,7 +52,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <div data-shelf></div>
     <div data-assets hidden></div>
     <aside data-reference hidden><div data-fit-image style="position:relative;width:42%;flex:none"><img style="display:block;width:100%;max-width:100%;max-height:none;height:auto" alt="Character reference"></div><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
-    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<label><input type="checkbox" data-field="bust"> Photo portrait · head and shoulders</label><small>The saved study includes your reference image. Keep the project private.</small><small data-guide></small></div></aside>
+    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<fieldset><legend>3D reference</legend>
+    <label><input type="radio" name="referenceMode" data-field="standard" checked> Illustrated rig</label>
+    <label><input type="radio" name="referenceMode" data-field="bust"> Photo portrait</label>
+    <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · estimated depth</label></fieldset>
+    <small>The cast project keeps your reference. The separate neutral study uses geometry only.</small><small data-guide></small></div></aside>
     <div data-pane="Direction">
       <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
       <details><summary>Grade & lighting</summary><div class="lc-grid">
@@ -171,16 +175,17 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   function pin(url,saved=null){
     fit=Array.isArray(saved?.points)&&saved.points.length===8&&saved.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?saved:null;drawFit();
     marks=null;q('[data-guide]').textContent='';
-    field('bust').checked=fit?.mode==='portrait-bust';
+    field(fit?.mode==='neutral-head'?'gray':fit?.mode==='portrait-bust'?'bust':'standard').checked=true;
     referenceImage=url||null;q('[data-reference]').hidden=!url;
     const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
   }
-  field('bust').onchange=()=>{trial=null;example=false;paint();};
+  for(const key of ['standard','bust','gray'])field(key).onchange=()=>{trial=null;example=false;paint();};
   function attach(a){
     if(!referenceImage)return;
-    const fitted=fit?{...fit}:field('bust').checked?{}:null;
+    const fitted=fit?{...fit}:field('standard').checked?null:{};
     if(fitted){
-      if(field('bust').checked)fitted.mode='portrait-bust';
+      if(field('gray').checked)fitted.mode='neutral-head';
+      else if(field('bust').checked)fitted.mode='portrait-bust';
       else delete fitted.mode;
     }
     Object.assign(identify(a),{reference:referenceImage,fit:fitted});
@@ -399,7 +404,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       label(r.document.reconstruction?'LMMI reference preview · create to keep this rig.':'Cycles preview · create to keep this model.');return;
     }
     trial=null;
-    if(r.document?.referenceFit?.method==='local-photo/1'){
+    if(r.document?.referenceFit?.method==='local-photo/1'||r.document?.referenceFit?.mode==='neutral-head'){
       a.castIdentity.fit=r.document.referenceFit;
       if(referenceImage===request.referenceImage)pin(referenceImage,a.castIdentity.fit);
     }

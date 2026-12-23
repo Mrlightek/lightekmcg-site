@@ -218,7 +218,13 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
     from artistry.render import compile_character
     from film.reference_rig import reconstruct
 
-    if image:
+    neutral = bool(image and (fit or {}).get("mode") == "neutral-head")
+    if neutral:
+        from film.neutral_head import build
+        rig, fit = build(image, fit)
+        height = 1.7
+        raw = image
+    elif image:
         from film.reference_rig import raster_character
 
         pigment = image
@@ -278,14 +284,20 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
     if image and fit.get("mode") == "portrait-bust":
         result["shots"][0]["focal"] = 135
         result["shots"][0]["camera3d"].update(distance=4*height,aperture=16)
-    if image:
+    if neutral:
+        result.pop("referenceImage",None)
+        result.pop("artistrySource",None)
+        result["referenceFit"]=fit
+        result["shots"][0]["focal"]=105
+        result["shots"][0]["camera3d"].update(distance=4.8,aperture=16,targetZ=-.06)
+    elif image:
         result.update(referenceImage=image, referenceFit=fit)
     else:
         result["artistrySource"] = raw
     result.update(
         conceptSource=hashlib.sha256(raw.encode()).hexdigest(),
         reconstruction=dict(
-            schema="portrait-volume/1" if image else "artistry-volume/1",
+            schema="neutral-head/1" if neutral else "portrait-volume/1" if image else "artistry-volume/1",
             provider="LMMI",
             depth="estimated",
             surfaces=len(rig["parts"]),

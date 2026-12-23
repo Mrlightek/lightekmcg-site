@@ -71,6 +71,7 @@ for(const k of ['eye_l','eye_r','mouth'])assert.equal(new Set(Object.values(part
 // hidden torso is still retained, and avoid any hard-coded benchmark pixels.
 const alternative=JSON.parse(JSON.stringify(recipe));alternative.hair='short-wave';alternative.wardrobe='sleeveless';alternative.palette.garment='#563058';alternative.controls.eyeSize=1.12;
 const variant=await compileGlamCharacter(alternative);assert.equal(variant.rig.parts.length,30);assert.notEqual(hash(bytes(variant.art)),hash(bytes(result.art)));assert.ok(variant.rig.parts.some(p=>p.name==='torso'));
+const baseSkirt=parts.get('dress_skirt'),altSkirt=variant.rig.parts.find(p=>p.name==='dress_skirt');assert.notEqual(hash(bytes(baseSkirt.art)),hash(bytes(altSkirt.art)),'garment pigment must affect its own plate');
 const anatomy=render(0,k=>!/^hair_|^dress_|^sleeve_|^earring_|^necklace|^shoe_/.test(k));
 save('neutral.png',result.art);save('pose.png',pose.toDataURL('image/png'));save('blink.png',blink.toDataURL('image/png'));save('variant.png',variant.art);
 save('anatomy.png',anatomy.toDataURL('image/png'));
@@ -86,6 +87,7 @@ globalThis.Image=LocalImage;const {loadArt,stage}=await import('../web/scene.mjs
 const scene=createCanvas(1920,1080),detail=createCanvas(1920,1080),stageDir=join(out,'stage-frames'),detailDir=join(out,'detail-frames');mkdirSync(stageDir,{recursive:true});mkdirSync(detailDir,{recursive:true});
 const stageHash=new Set(),detailHash=new Set();
 for(let i=0;i<72;i++){
+ if(i%8===0&&typeof globalThis.gc==='function')globalThis.gc();
  const at=i/24,name='frame-'+String(i).padStart(3,'0')+'.png';
  stage(scene,project,at,null,false,true);const sb=scene.toBuffer('image/png');stageHash.add(hash(sb));writeFileSync(join(stageDir,name),sb);
  const g=detail.getContext('2d');g.fillStyle='#202735';g.fillRect(0,0,1920,1080);g.save();g.translate((1920-1024*.69)/2,10);drawChibi(g,rig,images,1024*.69,1536*.69,at);g.restore();const db=detail.toBuffer('image/png');detailHash.add(hash(db));writeFileSync(join(detailDir,name),db);

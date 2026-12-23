@@ -1,4 +1,5 @@
 import {compileGlamCharacter,measureGlamPhoto,glamControls,glamLandmarks,glamColors,newGlamRecipe,validateGlamRecipe} from './glam-character.mjs';
+import {newGlamFinish,glamFinishControls} from './glam-schema.mjs';
 import {portraitFile} from './characters.mjs';
 import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
 const title=k=>k.replace(/([A-Z])/g,' $1').replace(/^./,s=>s.toUpperCase());
@@ -21,7 +22,7 @@ export function openGlamWorkshop({initial=null,install}){
  <div><label>Character name<input data-name maxlength="55" value="Glamour character"></label>
  <label>Hair<select data-hair><option value="side-wave">Long side-part S-waves</option><option value="short-wave">Shorter waves</option></select></label>
  <label>Wardrobe<select data-wardrobe-style><option value="one-shoulder">One-shoulder sequined gown</option><option value="sleeveless">Sleeveless sequined gown</option></select></label>
- <div data-colors></div><div data-controls></div><button data-build class="accent">Paint editable character</button><p data-status role="status"></p></div>
+ <label>Art finish<select data-finish><option value="relief">Dimensional skin and glamour finish</option><option value="classic">Classic illustration</option></select></label><div data-finish-controls></div><div data-colors></div><div data-controls></div><button data-build class="accent">Paint editable character</button><p data-status role="status"></p></div>
  <div><label>Native character preview</label><canvas data-preview style="width:100%;height:auto;background:#263343;max-width:100%"></canvas>
  <label>Performance pose<input data-pose type="range" min="0" max="3" step=".05" value="0" disabled></label>
  <button data-install class="accent" disabled>Install as editable actor</button></div></div></div>`;
@@ -30,6 +31,7 @@ export function openGlamWorkshop({initial=null,install}){
  const run=async op=>{if(busy||closed)return;busy=true;try{await op();}catch(e){status(e.message);}finally{busy=false;}};
  const invalidate=()=>{result=undefined;images=undefined;q('[data-install]').disabled=true;q('[data-pose]').disabled=true;preview.getContext('2d').clearRect(0,0,preview.width,preview.height);};
  const updateFields=()=>{
+  q('[data-finish]').value=recipe.finish?'relief':'classic';const finishControl=q('[data-finish-controls]');finishControl.replaceChildren();if(recipe.finish)for(const [k,[a,b]] of Object.entries(glamFinishControls)){const label=document.createElement('label'),input=document.createElement('input'),value=document.createElement('span');label.textContent=title(k)+' ';value.textContent=recipe.finish[k].toFixed(2);input.type='range';input.min=a;input.max=b;input.step=.01;input.value=recipe.finish[k];input.dataset.finishControl=k;input.oninput=()=>{recipe.finish[k]=+input.value;value.textContent=recipe.finish[k].toFixed(2);invalidate();};label.append(value,input);finishControl.append(label);}
   q('[data-hair]').value=recipe.hair;q('[data-wardrobe-style]').value=recipe.wardrobe;
   const colors=q('[data-colors]'),control=q('[data-controls]');colors.replaceChildren();control.replaceChildren();
   for(const k of glamColors){const label=document.createElement('label'),input=document.createElement('input');label.textContent=rgbName(k);input.type='color';input.value=recipe.palette[k];input.dataset.color=k;input.oninput=()=>{recipe.palette[k]=input.value;invalidate();};label.append(input);colors.append(label);}
@@ -58,6 +60,7 @@ export function openGlamWorkshop({initial=null,install}){
  q('[data-measure]').onclick=()=>run(async()=>{if(!photos.face)throw Error('Choose a face photograph.');recipe=measureGlamPhoto(photos.face,marks,samples.face,photos.wardrobe??photos.face,samples.wardrobe);invalidate();updateFields();});
  q('[data-recipe]').onchange=()=>run(async()=>{const f=q('[data-recipe]').files[0];if(!f)return;if(f.size>100000)throw Error('Art recipe exceeds size limit.');recipe=validateGlamRecipe(JSON.parse(await f.text()));invalidate();updateFields();});
  q('[data-save]').onclick=()=>save(validateGlamRecipe(recipe),'glamour-art-recipe.json');
+ q('[data-finish]').onchange=()=>{if(q('[data-finish]').value==='relief')recipe.finish=newGlamFinish();else delete recipe.finish;invalidate();updateFields();};
  q('[data-hair]').onchange=()=>{recipe.hair=q('[data-hair]').value;invalidate();};q('[data-wardrobe-style]').onchange=()=>{recipe.wardrobe=q('[data-wardrobe-style]').value;invalidate();};
  function draw(){if(!result||!images)return;const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);drawChibi(g,result.rig,images,preview.width,preview.height,+q('[data-pose]').value);}
  q('[data-build]').onclick=()=>run(async()=>{invalidate();status('Painting independent layers, joints and expression variants…');await new Promise(requestAnimationFrame);const compiled=await compileGlamCharacter(recipe);const decoded=new Map();for(const url of chibiArtSources(compiled.rig)){if(decoded.has(url))continue;const im=new Image();im.src=url;await im.decode();decoded.set(url,im);}

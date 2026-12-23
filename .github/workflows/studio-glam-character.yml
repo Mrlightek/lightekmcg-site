@@ -42,7 +42,8 @@ jobs:
         run: |
           node test/chibi-rig.mjs
           node test/chibi-authoring-outcome.mjs
-          node test/glam-character-outcome.mjs "$RUNNER_TEMP/glam"
+          node --expose-gc test/glam-character-outcome.mjs "$RUNNER_TEMP/glam"
+          node test/glam-finish-outcome.mjs "$RUNNER_TEMP/glam"
           python test/glam-character-delivery.py --evidence "$RUNNER_TEMP/glam"
       - name: Exercise actual Studio workshop
         run: python test/glam-workshop.py --evidence "$RUNNER_TEMP/glam"
@@ -58,5 +59,7 @@ jobs:
             ${{ runner.temp }}/glam/neutral.png
             ${{ runner.temp }}/glam/pose.png
             ${{ runner.temp }}/glam/variant.png
+            ${{ runner.temp }}/glam/classic.png
+            ${{ runner.temp }}/glam/finish-variant.png
             ${{ runner.temp }}/glam/workshop.png
             ${{ runner.temp }}/glam/worker.log

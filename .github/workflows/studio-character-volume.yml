@@ -7,6 +7,7 @@ on:
       - 'studio-desktop/web/wish-surface.mjs'
       - 'studio-desktop/web/wish-anatomy-face.mjs'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
+      - 'studio-desktop/web/wish-hair.mjs'
       - 'studio-desktop/web/rig-authoring.mjs'
       - 'studio-desktop/web/rig-inspector.mjs'
       - 'studio-desktop/web/studio.mjs'
@@ -14,6 +15,7 @@ on:
       - 'studio-desktop/web/cast-volume.mjs'
       - 'studio-desktop/web/look-cast.mjs'
       - 'studio-desktop/web/stage3d-assets.mjs'
+      - 'studio-desktop/web/stage3d-render.mjs'
       - 'studio-desktop/test/character-wish-volume*'
       - 'studio-desktop/test/wish-accessories.mjs'
       - '.github/workflows/studio-character-volume.yml'
@@ -67,3 +69,7 @@ jobs:
             ${{ runner.temp }}/character-volume/face-views/*.png
             ${{ runner.temp }}/character-volume/face-expressions/*.png
             ${{ runner.temp }}/character-volume/enamel-occlusion/*.png
+            ${{ runner.temp }}/character-volume/hair-views.ltkstudio
+            ${{ runner.temp }}/character-volume/hair-motion.ltkstudio
+            ${{ runner.temp }}/character-volume/hair-views/*.png
+            ${{ runner.temp }}/character-volume/hair-masks/*.png

@@ -268,3 +268,52 @@ stud is not mislabeled as a hoop, verifies a measured cross generates a
 separate closed pendant, and verifies a neutral-metal bracelet does not
 inherit the gold swatch. The volume CI job runs this fixture before the
 independent public character reconstruction and native rendering.
+
+## WDD iteration: cinematic hair mesh groom and secondary motion
+
+**Wish:** upload measured hair contours, edit individual groom locks,
+turn the character through a complete orbit, and render actual independent
+secondary hair motion without reprojecting the source photograph as hair.
+
+Adapt to 3D now uses `wish-hair.mjs` for the measured hair roles. Its fitted
+scalp and swept crown locks are inferred from the measured cranial and hair
+envelopes. Each long lock is a closed varying-radius swept mesh with
+individual longitudinal fiber tubes, UVs, normals and separate skin weights.
+The source outlines supply the front sweep, side fall and observed lengths.
+The rear volume is explicitly inferred, not a measured 360-degree capture.
+The original raster hair shells are no longer emitted by this path.
+
+The hair palette samples robust local colors from the measured artwork,
+excluding facial and accessory guide polygons. Only color swatches feed a
+procedural longitudinal base-color and normal chart; no photo pixels,
+jewelry, or facial texture are copied into the hair material. The native
+Studio stage derives the strand direction from the actual UV tangent field
+for directional specular response. Surface maps remain an ordinary
+serializable material contract, with zero metallic value. This stage
+material is not a claim of an independently verified Cycles hair BSDF.
+
+Each long lock has two named, editable bend/tip joints under its semantic
+hair root. Root vertices keep their root influence and tips blend gradually
+through the bend chain. A deterministic spring/damper integrates a
+head-driven inertia preview at 120 Hz and bakes 24-Hz joint keys. A sampled
+centerline/radius proxy near head and torso reduces the bend when it risks
+penetration. The guard is conservative and approximate; it is not an exact
+mesh-to-mesh or strand-to-strand contact simulation, and the baked preview
+is tied to the authored head-turn clip rather than a live arbitrary-motion
+physics solver. The mesh, UV, material, pose and curve data remain editable
+in the existing LS rig inspector.
+
+The WDD acceptance harness requires positive-volume manifold lock/fiber
+components, the expected Euler characteristic per lock, valid bone
+hierarchies and material maps, and real tip deformation compared with a
+head-matched rigid control while the root remains attached. It tests both
+the JS viewport and native Python film skin evaluator, preserving existing
+face and neck outcomes and the 60,000 triangle budget. It persists the
+orbit and groom motion projects through LOM and renders eight horizontal
+orbit directions and an elevated crown view at 1080p. Instrumented green
+hair masks prove groom visibility in each view and check for cropping.
+The frontal source-alpha comparison uses approximate visible-face alignment
+and reports silhouette IoU; it is not a photometric or identity score.
+There is no side/rear source photograph, so those views are visual review
+only. This is a CPU-friendly mesh groom (locks and selected explicit
+fibers), not a million-fiber photographic groom or artistic approval.

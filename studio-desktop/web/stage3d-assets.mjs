@@ -124,7 +124,7 @@ export function parseGLB(buffer) {
   };
   const materials=(data.materials??[]).slice(0,64).map((m,i)=>{
     const p=m.pbrMetallicRoughness??{};
-    return {...(m.extras?.weaveRepeat?{weaveRepeat:m.extras.weaveRepeat}:{}),...(['silver','linen','cotton','pinna','complexion'].includes(m.extras?.studioSurface)?{surfaceType:m.extras.studioSurface}:{}),...(m.extensions?.KHR_materials_unlit?{traceUnlit:true}:{}),name:String(m.name??'Material '+(i+1)).slice(0,100),base:p.baseColorFactor??[1,1,1,1],metallic:p.metallicFactor??1,roughness:p.roughnessFactor??1,
+    return {...(m.extras?.weaveRepeat?{weaveRepeat:m.extras.weaveRepeat}:{}),...(['silver','linen','cotton','pinna','complexion','hair'].includes(m.extras?.studioSurface)?{surfaceType:m.extras.studioSurface}:{}),...(m.extensions?.KHR_materials_unlit?{traceUnlit:true}:{}),name:String(m.name??'Material '+(i+1)).slice(0,100),base:p.baseColorFactor??[1,1,1,1],metallic:p.metallicFactor??1,roughness:p.roughnessFactor??1,
       baseMap:image(p.baseColorTexture),surfaceMap:image(p.metallicRoughnessTexture),normalMap:image(m.normalTexture)};
   });
   const rig={nodes,skins,parts,clips,materials};
@@ -187,7 +187,7 @@ export function validateRig(r) {
   }
   for(const m of r.materials){
     if(!m||(m.weaveRepeat!==undefined&&(!numbers(m.weaveRepeat,2)||m.weaveRepeat.some(n=>n<=0||n>500)))||
-      (m.surfaceType!==undefined&&!['silver','linen','cotton','pinna','complexion'].includes(m.surfaceType))||(m.traceUnlit!==undefined&&typeof m.traceUnlit!=="boolean")||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
+      (m.surfaceType!==undefined&&!['silver','linen','cotton','pinna','complexion','hair'].includes(m.surfaceType))||(m.traceUnlit!==undefined&&typeof m.traceUnlit!=="boolean")||!numbers(m.base,4)||!Number.isFinite(m.roughness)||!Number.isFinite(m.metallic)||
       ['baseMap','surfaceMap','normalMap'].some(key=>m[key]!==undefined&&!textureURL(m[key])))throw new Error('Invalid character material.');
   }
   if(!triangles||triangles>90_000||r.fit&&(!numbers(r.fit.center,3)||!Number.isFinite(r.fit.size)||r.fit.size<=0||

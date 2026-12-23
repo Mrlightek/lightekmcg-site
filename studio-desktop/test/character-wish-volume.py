@@ -1,5 +1,7 @@
 """Native multi-view acceptance for the production semantic-to-3D cast path."""
 import argparse
+import base64
+import io
 import hashlib
 import json
 import subprocess
@@ -26,7 +28,7 @@ def run(actor, output, motion_frames=4):
     with tempfile.TemporaryDirectory() as tmp:
         engine = lom.Engine(Path(tmp)/'acceptance.db')
         docs = []
-        for name in ('volume', 'articulation', 'face-views', 'face-performance'):
+        for name in ('volume', 'articulation', 'face-views', 'face-performance', 'hair-views', 'hair-motion'):
             if not (output/f'{name}.ltkstudio').exists():
                 continue
             doc = json.loads((output/f'{name}.ltkstudio').read_text())
@@ -57,8 +59,10 @@ def run(actor, output, motion_frames=4):
     receipt.update(nativeFilmBinding='pass', nativeSkinBorderComparisons=compared, nativeSkinMaxGapMetres=max_gap)
     views = render(docs[0], output/'views', [0, 2, 4, 6], 1920, 1080)
     motion = render(docs[1], output/'motion', [4*i/motion_frames for i in range(motion_frames)], 1920, 1080)
-    if len(docs) == 4:
+    if len(docs) >= 4:
         receipt['facialOutcome'] = verify_face(docs[2], docs[3], output)
+    if len(docs) == 6:
+        receipt['hairOutcome'] = verify_hair(docs[4], docs[5], actor, output)
     verify(output, receipt, views, motion)
     print('PASS: native four-view render, animated frames and LOM revision roundtrip', flush=True)
 
@@ -133,6 +137,72 @@ def verify_face(portrait, performance, output):
                 closedEnamelPixels=closed, openEnamelPixels=opened_pixels,
                 views=[digest(p) for p in views], expressions=[digest(p) for p in expressions],
                 occlusion=[digest(p) for p in masks])
+
+def verify_hair(orbit, motion, actor, output):
+    """Verify actual secondary skin motion and visible hair from nine views."""
+    obj=bind_stage(prepare_cast(deepcopy(motion)))['stage3d']['objects'][0]
+    rig=obj['rig']; groom=motion['reconstruction']['hairGroom']
+    moving={l[k] for l in groom['locks'] for k in ('bendJoint','tipJoint')}
+    rigid=deepcopy(obj)
+    rigid['rig']['clips'][0]['channels']=[c for c in rig['clips'][0]['channels'] if c['node'] not in moving]
+    a,b=skin(obj,.9),skin(rigid,.9)
+    by_name={p['name']:i for i,p in enumerate(rig['parts'])}
+    root_max=tip_max=0.; animated=0
+    for lock in groom['locks']:
+        i=by_name[lock['part']];p=rig['parts'][i];uv=np.asarray(p['uv']);gap=np.linalg.norm(a[i]-b[i],axis=1)
+        root_max=max(root_max,float(gap[uv[:,1]<=.20].max()))
+        tip=float(gap[uv[:,1]>=.75].max());tip_max=max(tip_max,tip)
+        animated+=tip>.00015
+    assert root_max<1e-7 and tip_max>.001 and animated>=.7*len(groom['locks'])
+    times=list(range(0,18,2))
+    views=render(orbit,output/'hair-views',times,1920,1080)
+    digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+    assert len(set(map(digest,views)))==len(times)
+    # Instrument only material slots on the exact same meshes. Green pixels
+    # prove visible geometry, not a projected photograph. Red face is the
+    # alignment anchor for an approximate frontal silhouette comparison.
+    diag=deepcopy(orbit);diag['stage3d']['sky']='#000000'
+    rig=diag['stage3d']['objects'][0]['rig']
+    hair_slots={p['material'] for p in rig['parts'] if p['name'].startswith('hair_')}
+    head_slot=next(p['material'] for p in rig['parts'] if p['name']=='head')
+    # Face material is shared with torso; assign a separate diagnostic slot
+    # to the facial sets, never use that torso pigment for alignment.
+    rig['materials'].append(dict(base=[1,0,0,1],roughness=.6,metallic=0,traceUnlit=True))
+    red=len(rig['materials'])-1
+    for p in rig['parts']:
+        if p['material']==head_slot and p['name'] not in ('neck','torso','hips'):p['material']=red
+    for i,m in enumerate(rig['materials'][:-1]):
+        m.clear();m.update(base=[0,1,0,1] if i in hair_slots else [0,0,0,1],roughness=.6,metallic=0,traceUnlit=True)
+    masks=render(diag,output/'hair-masks',times,960,540)
+    counts=[];frontal=None;face=None
+    for i,path in enumerate(masks):
+        p=np.asarray(Image.open(path).convert('RGB'))
+        mask=(p[:,:,1]>180)&(p[:,:,0]<40)&(p[:,:,2]<40)
+        y,x=np.nonzero(mask);assert len(x)>1500, f'No visible groom from angle {i}'
+        assert min(x.min(),y.min())>1 and x.max()<p.shape[1]-2 and y.max()<p.shape[0]-2, f'Groom clipped at angle {i}'
+        counts.append(int(mask.sum()))
+        if i==0:frontal=mask;face=(p[:,:,0]>180)&(p[:,:,1]<40)&(p[:,:,2]<40)
+    # Use only the supplied frontal source layer alphas, align the position
+    # and scale by visible facial bounds, and report (not falsely certify)
+    # the observed silhouette IoU. Rear and side identity is unavailable.
+    source=json.loads(actor.read_text())['character']
+    def alpha(role):
+        url=source['layers'][role]['art'];return np.asarray(Image.open(io.BytesIO(base64.b64decode(url.split(',',1)[1]))).convert('RGBA'))[:,:,3]>140
+    measured=alpha('head');hair=np.zeros_like(measured)
+    for role in ('hair_back','hair_front','hair_curl'):
+        if role in source['layers']:
+            q=alpha(role)
+            if role=='hair_back':q=q&~measured
+            hair|=q
+    measured=measured&~hair
+    y,x=np.nonzero(measured);yy,xx=np.nonzero(face)
+    sx=(xx.max()-xx.min()+1)/max(1,x.max()-x.min()+1);sy=(yy.max()-yy.min()+1)/max(1,y.max()-y.min()+1)
+    tx=xx.min()-sx*x.min();ty=yy.min()-sy*y.min()
+    board=Image.fromarray((hair*255).astype('uint8')).transform((frontal.shape[1],frontal.shape[0]),Image.Transform.AFFINE,(1/sx,0,-tx/sx,0,1/sy,-ty/sy),resample=Image.Resampling.NEAREST)
+    expected=np.asarray(board)>127;intersection=int(np.logical_and(expected,frontal).sum());union=int(np.logical_or(expected,frontal).sum())
+    return dict(technical='pass',artistic='pending',nativeAnimatedLocks=int(animated),nativeRootMaxGapMetres=root_max,nativeTipMaxDisplacementMetres=tip_max,viewSHA256=[digest(p) for p in views],maskPixelCounts=counts,
+                approximateFrontSilhouetteIoU=intersection/max(1,union),alignment='visible head bounding box, independent XY scale; perspective and hidden guide occlusion approximate',hiddenSurfaceLikeness='unverified')
+
 
 def verify(output, receipt, views, motion):
     def check_frames(paths, minimum):

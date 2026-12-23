@@ -142,21 +142,23 @@ void main(){
     return;
   }
   vec3 n=normalize(surface);
+  vec3 fiberTangent=normalize(vec3(.13,1.0,.10));
   if(!gl_FrontFacing)n=-n;
 #ifdef GL_OES_standard_derivatives
-  if(mapFlags.z>.5){
+  if(mapFlags.z>.5||surfaceType>5.5){
     vec3 dx=dFdx(world),dy=dFdy(world);
     vec2 ux=dFdx(materialUV),uy=dFdy(materialUV);
     float d=ux.x*uy.y-ux.y*uy.x;
     if(abs(d)>.000001){
       vec3 tangent=normalize((dx*uy.y-dy*ux.y)*sign(d));
       vec3 bitangent=normalize((dy*ux.x-dx*uy.x)*sign(d));
+      fiberTangent=bitangent;
       vec2 chart=materialUV;
       if(surfaceType>1.5&&surfaceType<3.5){
         // Authored UV chart size divided by the physical tile length.
         chart=fract(materialUV*weaveRepeat);
       }
-      n=normalize(mat3(tangent,bitangent,n)*(texture2D(normalMap,chart).xyz*2.0-1.0));
+      if(mapFlags.z>.5)n=normalize(mat3(tangent,bitangent,n)*(texture2D(normalMap,chart).xyz*2.0-1.0));
     }
   }
 #endif
@@ -235,9 +237,9 @@ void main(){
     float rimLight=max(0.0,dot(n,normalize(vec3(-.9,.3,-.48))));
     direct+=vec3(1.0,.38,.12)*edge*rimLight*rimGain;
     ambient+=film*rimGain*.14;
-  }else if(shading>1.5){
-    float strand=dot(normalize(vec3(.13,1.0,.10)),h);
-    direct+=mix(film,vec3(.52,.30,.17),.35)*pow(max(0.0,1.0-strand*strand),36.0)*key*.62;
+  }else if(shading>1.5||surfaceType>5.5){
+    float strand=dot(fiberTangent,h);
+    direct+=mix(film,vec3(.52,.30,.17),.35)*pow(max(0.0,1.0-strand*strand),36.0)*key*(surfaceType>5.5?.34:.62);
   }
   if(surfaceType>.5&&surfaceType<1.5){
     float band=pow(max(0.0,1.0-abs(dot(h,normalize(vec3(.16,1.0,.08))))),4.0);
@@ -254,7 +256,7 @@ void main(){
     float thin=pow(1.0-nv,2.2);
     direct+=key*film*vec3(.68,.34,.19)*(.14+thin*.43)*max(.1,.72-nl);
   }
-  if(surfaceType>4.5){
+  if(surfaceType>4.5&&surfaceType<5.5){
     // Stabilize the warm skin ramp in display space. Leave pigment and
     // neutral highlights free to vary outside the skin hue interval.
     vec3 rgb=pow(max(vec3(0.0),ambient+direct),vec3(.4545));
@@ -271,7 +273,7 @@ void main(){
     vec3 amber=vec3(1.,.45,.16);
     float back=max(0.,dot(n,normalize(vec3(-.85,.4,-.38))));
     direct+=rimGain*edge*(amber*back*1.26+vec3(.12,.34,.54)*max(0.,n.x)*.43);
-    if(surfaceType>4.5){
+    if(surfaceType>4.5&&surfaceType<5.5){
       direct+=film*vec3(.23,.08,.025)*(1.-nl)+vec3(.065,.035,.017)*pow(nh,28.)*nl;
     }
     if(surfaceType>.5&&surfaceType<1.5){
@@ -558,7 +560,7 @@ function createRenderer(canvas) {
     gl.uniform1f(uniform.glow,glow+(style.emission??0));
     const weave=style.weaveRepeat??[1,1];
     gl.uniform2f(uniform.weaveRepeat,weave[0],weave[1]);
-    gl.uniform1f(uniform.surfaceType,({silver:1,linen:2,cotton:3,pinna:4,complexion:5})[style.surfaceType]??0);
+    gl.uniform1f(uniform.surfaceType,({silver:1,linen:2,cotton:3,pinna:4,complexion:5,hair:6})[style.surfaceType]??0);
     gl.uniform1f(uniform.traceUnlit,Number(!!style.traceUnlit));
     gl.activeTexture(gl.TEXTURE0);
     const empty=signTexture({});

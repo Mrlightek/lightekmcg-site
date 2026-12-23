@@ -52,7 +52,9 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <div data-shelf></div>
     <div data-assets hidden></div>
     <aside data-reference hidden><div data-fit-image style="position:relative;width:42%;flex:none"><img style="display:block;width:100%;max-width:100%;max-height:none;height:auto" alt="Character reference"></div><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
-    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<fieldset><legend>3D reference</legend>
+    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<fieldset><legend>Reference treatment</legend>
+    <label><input type="radio" name="referenceMode" data-field="relief"> 2.5D portrait</label>
+    <div data-relief hidden>${select('treatment','Look',['Photorealistic','Cinematic','Stylized'])}<small>Shallow depth for small camera moves. The study keeps the photo.</small></div>
     <label><input type="radio" name="referenceMode" data-field="standard" checked> Illustrated rig</label>
     <label><input type="radio" name="referenceMode" data-field="bust"> Photo portrait</label>
     <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · volumetric fit · estimated depth</label>
@@ -176,19 +178,27 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   function pin(url,saved=null){
     fit=Array.isArray(saved?.points)&&saved.points.length===8&&saved.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?saved:null;drawFit();
     marks=null;q('[data-guide]').textContent='';
-    field(fit?.mode==='neutral-head'?'gray':fit?.mode==='portrait-bust'?'bust':'standard').checked=true;
+    field('treatment').value=fit?.look||'Photorealistic';
+    field(fit?.mode==='portrait-relief'?'relief':fit?.mode==='neutral-head'?'gray':fit?.mode==='portrait-bust'?'bust':'standard').checked=true;
     field('mitsuba').checked=fit?.mitsuba!==false;
     q('[data-inverse]').hidden=!field('gray').checked;
-    referenceImage=url||null;q('[data-reference]').hidden=!url;
+    reliefUI();referenceImage=url||null;q('[data-reference]').hidden=!url;
     const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
   }
-  for(const key of ['standard','bust','gray','mitsuba'])field(key).onchange=()=>{q('[data-inverse]').hidden=!field('gray').checked;trial=null;example=false;paint();};
+  function reliefUI(){
+    const active=field('relief').checked;
+    q('[data-relief]').hidden=!active;
+    q('[data-task=previewHuman]').textContent=active?'Preview 2.5D':'Preview 3D';
+    q('[data-task=native]').textContent=active?'Create 2.5D character':'Create 3D human';
+  }
+  for(const key of ['standard','bust','gray','mitsuba','relief','treatment'])field(key).onchange=()=>{reliefUI();q('[data-inverse]').hidden=!field('gray').checked;trial=null;example=false;paint();};
   function attach(a){
     if(!referenceImage)return;
     const fitted=fit?{...fit}:field('standard').checked?null:{};
     if(fitted){
-      delete fitted.mitsuba;
-      if(field('gray').checked){fitted.mode='neutral-head';fitted.mitsuba=field('mitsuba').checked;}
+      delete fitted.mitsuba;delete fitted.look;
+      if(field('relief').checked){fitted.mode='portrait-relief';fitted.look=field('treatment').value;}
+      else if(field('gray').checked){fitted.mode='neutral-head';fitted.mitsuba=field('mitsuba').checked;}
       else if(field('bust').checked)fitted.mode='portrait-bust';
       else delete fitted.mode;
     }
@@ -780,7 +790,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     applyFit(features?[...trace.eyes,...features.cheeks,...features.jaw,...features.nose]:[],features?.method,features?.ratios);
     if(!fit){
       field('bust').checked=true;
-      q('[data-guide]').textContent='Preview 3D to fit this portrait locally. Use Adjust points for a manual fit.';
+      q('[data-guide]').textContent='Preview to fit this portrait locally. Use Adjust points for a manual fit.';
     }
     label('Reference pinned · pick colours from the image.');
   });

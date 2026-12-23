@@ -331,11 +331,14 @@ with (
             form.locator("[data-guide]").filter(has_text="fit this portrait" if local_photo else "fitted").wait_for()
             assert form.locator("[data-fit-image] i").count()==(0 if local_photo else 8)
             gray=os.getenv("LS_TEST_NEUTRAL")=="1"
-            form.locator("[data-field=gray]" if gray else "[data-field=bust]").check()
-            click("Preview 3D")
+            relief=os.getenv("LS_TEST_RELIEF")
+            form.locator("[data-field=relief]" if relief else "[data-field=gray]" if gray else "[data-field=bust]").check()
+            if relief:
+                form.locator("[data-field=treatment]").select_option(relief)
+            click("Preview 2.5D" if relief else "Preview 3D")
             form.locator("[data-badge]").filter(has_text="DRAFT").wait_for(timeout=180000)
             assert not form.locator("[data-shelf]").get_by_text("Nia",exact=True).count()
-            click("Create 3D human")
+            click("Create 2.5D character" if relief else "Create 3D human")
             form.locator("[data-shelf]").get_by_text("Nia",exact=True).wait_for(timeout=180000)
             click("Save editable 3D study")
             form.locator("[data-report]").filter(has_text="pending").wait_for(timeout=60000)
@@ -395,8 +398,9 @@ with (
             nia=next(a for a in saved["actors"] if a["name"]=="Nia")
             assert nia["castIdentity"]["reference"].startswith("data:image/")
             design=engine.action(dict(action="open",project=nia["castStudy"]["project"]))["document"]
-            assert design["referenceFit"]["mode"]==("neutral-head" if gray else "portrait-bust")
-            assert design["reconstruction"]["surfaces"]==(6 if gray else 4)
+            assert design["referenceFit"]["mode"]==("portrait-relief" if relief else "neutral-head" if gray else "portrait-bust")
+            assert design["reconstruction"]["surfaces"]==(2 if relief else 6 if gray else 4)
+            if relief: assert design["referenceFit"]["look"]==relief
             points=nia["castIdentity"]["fit"]["points"]
             if local_photo:
                 assert design["referenceFit"]["method"]=="local-photo/1"
@@ -417,7 +421,7 @@ with (
                 assert nia["castIdentity"]["reference"] not in json.dumps(design)
             else:
                 assert design["referenceImage"]==nia["castIdentity"]["reference"]
-                assert design["reconstruction"]["schema"]=="portrait-volume/1"
+                assert design["reconstruction"]["schema"]==("portrait-relief/1" if relief else "portrait-volume/1")
             assert "castDesign" not in design
             graph=nia["chibiRig"]["meta"]["characterComposition"]
             params=next(n for n in graph["nodes"] if n["id"]=="face")["params"]

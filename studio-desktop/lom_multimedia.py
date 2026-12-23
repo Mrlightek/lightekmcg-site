@@ -219,7 +219,13 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
     from film.reference_rig import reconstruct
 
     neutral = bool(image and (fit or {}).get("mode") == "neutral-head")
-    if neutral:
+    relief=bool(image and (fit or {}).get("mode")=="portrait-relief")
+    if relief:
+        from film.portrait_relief import build
+        rig,fit=build(image,fit)
+        height=1.7
+        raw=image
+    elif neutral:
         from film.neutral_head import build
         optimize = fit.get("mitsuba", True) is not False
         rig, fit = build(image, fit)
@@ -286,7 +292,7 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
         ):
             row["values"]["actorId"] = obj["id"]
     validate(result)
-    if image and fit.get("mode") == "portrait-bust":
+    if image and fit.get("mode") in ("portrait-bust","portrait-relief"):
         result["shots"][0]["focal"] = 135
         result["shots"][0]["camera3d"].update(distance=4*height,aperture=16)
     if neutral:
@@ -305,7 +311,7 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
     result.update(
         conceptSource=hashlib.sha256(raw.encode()).hexdigest(),
         reconstruction=dict(
-            schema="neutral-head/1" if neutral else "portrait-volume/1" if image else "artistry-volume/1",
+            schema="portrait-relief/1" if relief else "neutral-head/1" if neutral else "portrait-volume/1" if image else "artistry-volume/1",
             provider="LMMI",
             depth="estimated",
             surfaces=len(rig["parts"]),

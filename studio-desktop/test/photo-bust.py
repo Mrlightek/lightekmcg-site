@@ -227,3 +227,48 @@ def check_neutral():
 
 
 check_neutral()
+
+
+def check_relief():
+    from film.portrait_relief import build, LOOKS
+
+    maps = set()
+    for look in LOOKS:
+        study, recipe = build(url, dict(fit, look=look))
+        assert recipe["mode"] == "portrait-relief" and recipe["look"] == look
+        assert len(study["parts"]) == 2
+        maps.add(study["materials"][0]["baseMap"])
+        face, shoulders = study["parts"]
+        for part in study["parts"]:
+            coords = np.asarray(part["points"])
+            tri = np.asarray(part["indices"]).reshape(-1, 3)
+            assert np.isfinite(coords).all() and np.ptp(coords[:, 2]) > 0.01
+            assert tri.min() >= 0 and tri.max() < len(coords)
+            assert (
+                len(coords)
+                == len(part["uv"])
+                == len(part["weights"])
+                == len(part["joints"])
+            )
+            assert all(len(m["deltas"]) == len(coords) for m in part["morphs"])
+        assert np.mean(np.array(face["points"])[:, 2]) > np.mean(
+            np.array(shoulders["points"])[:, 2]
+        )
+        if look == "Photorealistic":
+            assert url in maps
+            original = face["points"]
+        elif look == "Stylized":
+            assert face["points"] != original
+        else:
+            assert face["points"] == original
+    assert len(maps) == 3
+    try:
+        build(url, dict(fit, look="invalid"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Unknown treatment accepted")
+    print("Relief looks, parallax, morph correspondence and validation passed")
+
+
+check_relief()

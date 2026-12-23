@@ -71,6 +71,7 @@ export function assetWorkspace({host, send, state, commit, download, report, cas
       pane.append(el('p','Fit a new hoop to an Artistry earring, add temple curls and beads where supported, and use measured fabric detail on a matched headwrap. This uses a Poly Haven download on first use.'));
       for(const o of doc.stage3d?.objects||[]){
         if(o.rig?.parts.some(p=>p.name==='head'&&o.rig.materials[p.material]?.traceUnlit)&&!o.rig.anatomyVersion)button(pane,'Detail anatomy · '+o.name,()=>save({mode:'anatomy',actor:o.id}));
+        if(o.rig?.anatomyVersion==='artistry-tissue/3')button(pane,'Fit corneas and tissue volume · '+o.name,()=>save({mode:'optical',actor:o.id}));
         if(o.rig?.anatomyVersion==='artistry-volumes/2')button(pane,'Build eyes, teeth and tissue · '+o.name,()=>save({mode:'tissue',actor:o.id}));
         if(o.rig?.anatomyVersion==='artistry-contours/1')button(pane,'Fit facial volumes · '+o.name,()=>save({mode:'volumes',actor:o.id}));
         if(o.rig?.parts.some(p=>p.name==='earring')&&o.rig.parts.some(p=>p.name==='head'&&o.rig.materials[p.material]?.traceUnlit))button(pane,'Style '+o.name,()=>save({mode:'style',actor:o.id}));

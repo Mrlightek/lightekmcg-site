@@ -71,6 +71,14 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     bound=film_binding.material_bindings(s,doc["stage3d"]["objects"])
     frames=math.ceil(round(doc['duration']*24)/step) if mode=='clip' else 1
     payload={'portrait':'portraitBrief' in doc,'linearPass':(not publish and width>=1920) or ('portraitBrief' in doc and not standalone),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
+    def optical(material,mat,ident):
+        if not standalone:return
+        if material.get('optics') in ('cornea/1','enamel/1'):
+            mat['optics']=material['optics']
+        if material.get('skinLayers')=='pigment-perfusion/2' and mat.get('image') and not mat.get('metalness'):
+            from film.lai_v1.optical_face import skin_maps
+            layers=skin_maps(mat['image'],out,ident,mat.get('linear',False))
+            mat.update(image=layers['epidermis'],linear=True,alpha=True,skinMaps=layers,subsurface=.055)
     cloths=[];dyn=[];grooms={}
     try:
         for oi,o in enumerate(doc['stage3d']['objects']):
@@ -98,6 +106,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     if o['rig']['materials'][p['material']].get('traceUnlit') and mat.get('texture'):mat['alpha']=True
                     ident=f'rig-{oi}-{j}';slot.append(ident)
                     if uv and mat.get('repeat',1)!=1:uv=(np.asarray(uv)*mat['repeat']).tolist()
+                    optical(o['rig']['materials'][p['material']],mat,ident)
                     payload['parts'].append({'id':ident,'indices':p['indices'],'uv':uv,'material':mat})
                     continue
                 m=o['rig']['materials'][p.get('material',0)];mat={'name':m.get('name','Surface'),'color':m['base'][:3],'roughness':m['roughness'],'metalness':m['metallic']}
@@ -109,6 +118,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     mat.update(layeredSkin=True,subsurface=.09)
                     if m.get('traceUnlit'):mat['alpha']=True
                 ident=f'rig-{oi}-{j}';slot.append(ident)
+                optical(m,mat,ident)
                 if 'subsurface' in mat and 'SkinMaterial' in controls:
                     mat['skin']=controls['SkinMaterial']
                 if mat['name'].startswith('Eye ·') and 'Eye' in controls:

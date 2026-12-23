@@ -58,3 +58,16 @@ Cycles Standalone layers two Principled closures over the same albedo and alpha 
 Run in the managed film environment with a saved volume study.
 
     python3 test/facial-tissue.py /path/to/Granny-Volumes.ltkstudio
+
+## Optical and volumetric fit
+
+In Nevaeh choose Fit corneas and tissue volume after Build eyes, teeth and tissue. The optical action upgrades an artistry-tissue/3 rig to artistry-optical/4. The original project remains usable. Save the new study separately to retain both versions.
+
+The native evaluator embeds the head in a regular tetrahedral cage with interior anchors. It projects edge length and signed volume constraints against expression targets in head space. The solver samples the previous drive for damping and recomputes each pose independently. It does not integrate an inertial trajectory, simulate contact between organs or solve for individual muscle forces. The browser shows the authored morphs. Use native rendering to assess soft tissue.
+
+Each eye has a closed transparent shell following the pupil. The eye model approximates the shell moving behind a closed eyelid. Standalone Cycles uses transmissive Principled shading with an artistic refractive index of 1.376. Sixteen anterior crowns are replaced and extended into two arches of fourteen rigid crowns and two gingival surfaces. Crown placement is fitted to the mouth seam. Roots and wisdom teeth are omitted. Check extreme poses for intersections.
+
+Standalone Cycles generates distinct linear EXR maps for epidermal pigment, dermal perfusion and subcutaneous scattering from authored albedo. RGB optical depths, scattering lengths and closure weights are artistic approximations. They are not measured biological properties. No image analysis determines ethnicity or diagnoses skin conditions. Other renderers retain their existing shaders.
+
+    python3 test/optical-face.py /path/to/Granny-Tissue.ltkstudio
+    LS_TEST_NATIVE=1 python3 test/project-home.py

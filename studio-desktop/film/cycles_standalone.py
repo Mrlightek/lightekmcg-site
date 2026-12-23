@@ -71,6 +71,11 @@ def write_scene(payload,poses,frame,path):
             op=m['openPBR']
             params.update(ior=op['specular_ior'],coat_weight=op['coat_weight'],coat_roughness=op['coat_roughness'],
                           sheen_weight=op['fuzz_weight'],transmission_weight=op['transmission_weight'])
+        if m.get('optics')=='cornea/1':
+            params.update(ior=1.376,transmission_weight=1.0,roughness=.027)
+        if m.get('optics')=='enamel/1':
+            params.update(ior=1.62,subsurface_weight=.22,subsurface_scale=.0008,coat_weight=.19,coat_roughness=.16)
+        if m.get('skinMaps'):params.update(subsurface_scale=.00032)
         node(a,'principled_bsdf',**params)
         if m.get('image') or m.get('texture'):
             # The UV coordinates remain the canonical material UVs. No external image processing.
@@ -84,7 +89,22 @@ def write_scene(payload,poses,frame,path):
                 if key=='normalImage':
                     node(a,'normal_map',name='normalmap',strength=1.0);connect(a,imgname+' color','normalmap color');connect(a,'normalmap normal','surface normal')
                 else:connect(a,imgname+' color','surface '+socket)
-        if m.get('layeredSkin') and (m.get('texture') or m.get('image')):
+        if m.get('skinMaps'):
+            prior='surface BSDF'
+            for layer,scale,radii,weight in [('dermis',.0019,'1 .42 .24',.31),('hypodermis',.0045,'1 .71 .39',.067)]:
+                tex=layer+'_map'
+                node(a,'image_texture',name=tex,filename=Path(m['skinMaps'][layer]).name,colorspace='raw')
+                connect(a,'coords UV',tex+' vector')
+                node(a,'principled_bsdf',name=layer,roughness=.76,subsurface_weight=1,subsurface_scale=scale,subsurface_radius=radii)
+                connect(a,tex+' color',layer+' base_color')
+                connect(a,'tex alpha',layer+' alpha')
+                mix=layer+'_mix'
+                node(a,'mix_closure',name=mix,fac=weight)
+                connect(a,prior,mix+' closure1')
+                connect(a,layer+' BSDF',mix+' closure2')
+                prior=mix+' closure'
+            connect(a,prior,'output surface')
+        elif m.get('layeredSkin') and (m.get('texture') or m.get('image')):
             node(a,'principled_bsdf',name='dermis',roughness=.68,subsurface_weight=1,subsurface_scale=.0032,subsurface_radius='1 .41 .19')
             connect(a,'tex color','dermis base_color')
             if m.get('alpha') or m.get('cutout'):connect(a,'tex alpha','dermis alpha')

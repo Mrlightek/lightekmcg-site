@@ -111,6 +111,9 @@ def skin(obj,time,worlds=None):
     for p in rig["parts"]:
         v=np.array(p["points"],dtype=float)
         for target in p.get("morphs",[]):v+=np.asarray(target["deltas"])*morphs.get(target["name"],0)
+        if rig.get('tissueSolver')=='tetrahedral/1' and p.get('name')=='head':
+            from film.lai_v1.soft_volume import deform
+            v=deform(p,np.asarray(p['points'],dtype=float),v,obj.get('filmExpressions',{}),time)
         if rig.get('tissueSolver')=='facial-pbd/1' and p.get('name')=='head':
             from film.lai_v1.living_face import relax
             v=relax(p,np.asarray(p['points'],dtype=float),v,obj.get('filmExpressions',{}),time)

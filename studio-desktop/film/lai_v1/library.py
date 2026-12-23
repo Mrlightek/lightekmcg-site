@@ -783,6 +783,9 @@ def operate(doc, request):
         from .anatomy import anatomy
 
         anatomy(doc, request["actor"])
+    elif op == "optical":
+        from .optical_face import fit
+        fit(doc, request["actor"])
     elif op == "tissue":
         from .living_face import fit
         fit(doc, request["actor"])

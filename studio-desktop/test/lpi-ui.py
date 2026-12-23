@@ -54,8 +54,11 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         portrait = select.input_value()
         select.select_option("lpi.recipe.uhd4k_video")
         dialog.get_by_text("lpiMasterEncode", exact=False).first.wait_for()
-        assert not dialog.get_by_text("Direct Artistry portrait", exact=True).is_visible()
+        dialog.get_by_text("Direct Artistry portrait", exact=True).wait_for(state="hidden")
         select.select_option(portrait)
+        select.select_option("lpi.recipe.uhd4k_video")
+        select.select_option(portrait)
+        dialog.get_by_text("Direct Artistry portrait", exact=True).wait_for(state="visible")
         dialog.get_by_text("Direct Artistry portrait", exact=True).click()
         assert (
             dialog.get_by_label("Kaiso intelligence expression").input_value() == "Nevaeh.lpi.portrait()"

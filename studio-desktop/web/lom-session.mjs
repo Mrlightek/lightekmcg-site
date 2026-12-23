@@ -190,16 +190,23 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     if(portraitRecipe)recipe.value=portraitRecipe;
     const checkFace=btn('Compare 2.5D and 3D',()=>composition(true,null,'lpi.identityReview'));
     checkFace.hidden=portrait.hidden=true;
+    let refreshGeneration=0;
     const refresh=async()=>{
-      const {result:p}=await execute('lpi.plan',{recipe:recipe.value});
-      if(p.recipe!==recipe.value)return;
+      const generation=++refreshGeneration,chosen=recipe.value;
+      checkFace.hidden=portrait.hidden=true;
+      master.disabled=review.disabled=true;
+      summary.textContent='Checking recipe prerequisites…';
+      requirements.textContent='';
+      rows.replaceChildren();
+      const {result:p}=await execute('lpi.plan',{recipe:chosen});
+      if(generation!==refreshGeneration||p.recipe!==recipe.value)return;
       checkFace.hidden=portrait.hidden=p.recipe!==portraitRecipe;
       summary.textContent=p.hardware.profile+' · '+p.hardware.freeMiB+' MiB free · '+p.stages.length+' stages · review only';
       requirements.textContent='Recipe inputs · '+p.inputs.join(', ')+' — delivery · '+p.requestedDeliveries.map(x=>x.split('.').pop()).join(', ');
       const plan=p.sourcePlan;
       rows.replaceChildren();
       if(plan.blockers.length)requirements.append(el('p',plan.blockers.join(' · ')));
-      master.disabled=review.disabled=!!plan.blockers.length;
+      master.disabled=review.disabled=checkFace.disabled=portrait.disabled=!!plan.blockers.length;
       for(const key of plan.reverseOrder){
         const s=p.graph[key],state=p.readiness[key],line=el('li'),info=el('details');
         info.append(el('summary',s.operation+' · '+state.status),
@@ -214,7 +221,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
         line.append(info);rows.append(line);
       }
     };
-    recipe.onchange=run(refresh);
+    recipe.onchange=()=>{refresh().catch(e=>{msg(e.message);report(e);});};
     const master=btn('Render local master candidate',()=>composition(true,null,'lpi.renderMaster',recipe.value));
     const review=btn('Run recipe for review',()=>composition(true,null,'lpi.runRecipe',recipe.value));
     panel.append(master,review);

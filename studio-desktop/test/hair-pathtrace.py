@@ -34,6 +34,9 @@ def run(source,out,angle=0,spp=8,width=1920,height=1080):
     s['filmMaterials'].append(dict(id='studio-backdrop',name='Neutral studio backdrop',color=[.025,.032,.047],roughness=.94,metalness=0))
     s['filmObjects'].append(dict(id='studio-backdrop',name='Neutral studio backdrop',shape='cube',material='studio-backdrop',position=[0,2,-2.4],size=[8,6,.1],rotation=[0,0,0]))
     validate(s,doc['shots'],doc['duration'])
+    # Save portable LOM state before adding job-local material paths.
+    (out/'portrait.ltkstudio').write_text(json.dumps(doc))
+    s=deepcopy(s)
     assets={}
     for a in s['filmAssets']:
         mime,raw=decode_asset(a);ext={'image/png':'.png','image/jpeg':'.jpg','application/x-radiance':'.hdr'}[mime]
@@ -69,7 +72,6 @@ def run(source,out,angle=0,spp=8,width=1920,height=1080):
         parts.append(packet);poses[ident]=np.asarray([vertices[j]],dtype=np.float32)
     payload=dict(portrait=False,linearPass=False,width=width,height=height,spp=spp,frames=1,duration=doc['duration'],
                  mode='still',scene={k:v for k,v in s.items() if k!='filmAssets'},assets=assets,shot=shot,parts=parts)
-    (out/'portrait.ltkstudio').write_text(json.dumps(doc))
     (out/'cycles-scene.json').write_text(json.dumps(payload));np.savez(out/'cycles-poses.npz',**poses)
     cmd=[host(),'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(ROOT/'film/cycles_host.py'),'--',str(out)]
     with (out/'provider.log').open('w') as log:subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=600)

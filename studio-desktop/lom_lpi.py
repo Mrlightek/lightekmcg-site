@@ -217,6 +217,51 @@ def record_plan(db, run, p):
     )
 
 
+def source_plan(doc, recipe):
+    """Walk back from all terminal stages. Only exact, upstream outputs are candidates."""
+    edges = graph(recipe)
+    stages = {s["key"]: s for s in recipe["stages"]}
+    ancestors, bindings = {}, {}
+    operations = set()
+    for key in order(edges):
+        cap = CAP[stages[key]["capability"]]
+        operations.add(cap["id"].removeprefix("lpi.cap."))
+        prior = set(edges[key])
+        for parent in edges[key]:
+            prior.update(ancestors[parent])
+        ancestors[key] = prior
+        bindings[key] = {}
+        for field in cap["inputs"]:
+            producers = {k for k in prior if field in CAP[stages[k]["capability"]]["outputs"]}
+            # A transformation shadows the earlier version along its own branch.
+            bindings[key][field] = sorted(k for k in producers if not any(
+                k in ancestors[later] for later in producers))
+    blockers = []
+    scene = doc.get("filmScene") or {}
+    seconds = doc.get("duration", 0)
+    if {"face.lipsync_timing", "identity.correspond"} <= operations:
+        if not doc.get("portraitBrief"):
+            blockers.append("Bind an Artistry portrait brief")
+        if not doc.get("artistrySource"):
+            blockers.append("Import a .ltkcharacter in the portrait brief")
+    elif {"resource.admit", "render.cycles_host"} <= operations:
+        if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
+            blockers.append("Bind a Cycles character stage for UHD review.")
+        if not 0 < seconds <= 15:
+            blockers.append("UHD review supports shots up to 15 seconds")
+    else:
+        if delivery(recipe)["container"] not in ("png", "tiff") and not 1 <= seconds <= 60:
+            blockers.append("Choose a review shot between one and 60 seconds")
+        if "render.cycles_host" in operations and not scene.get("stageBinding"):
+            blockers.append("Bind a Cycles stage before rendering this recipe")
+        if {"paint.vector_raster", "rig.portrait_2_5d", "composite.multiplane"} & operations and not doc.get("artistrySource"):
+            blockers.append("Attach editable Artistry source for this recipe")
+        if "music.score" in operations and not doc.get("scoreNotes"):
+            blockers.append("Add notes to the Studio score lane")
+    return dict(outcomes=recipe["outputs"], inputs=recipe["requiredInputs"],
+                reverseOrder=list(reversed(order(edges))), bindings=bindings, blockers=blockers)
+
+
 def plan(ctx, recipe="auto"):
     doc = ctx["doc"]
     if recipe == "auto":
@@ -242,6 +287,7 @@ def plan(ctx, recipe="auto"):
         requestedDeliveries=r["deliveryProfiles"],
         inputs=r["requiredInputs"],
         graph=dependencies(r),
+        sourcePlan=source_plan(doc, r),
         workItems=schedule(ctx, r, hw),
         readiness=readiness(ctx["db"], r),
         recipe=recipe,
@@ -312,6 +358,9 @@ def run_recipe(ctx, recipe, master=False):
     if recipe not in REC:
         raise ValueError("Choose a registered recipe")
     record = REC[recipe]
+    blockers = source_plan(ctx["doc"], record)["blockers"]
+    if blockers:
+        raise ValueError(" · ".join(blockers))
     ops = {s["capability"][8:] for s in record["stages"]}
     if "face.lipsync_timing" in ops and "identity.correspond" in ops:
         if plan(ctx).get("recipe") != recipe:
@@ -321,8 +370,6 @@ def run_recipe(ctx, recipe, master=False):
         return uhd(ctx)
     doc = ctx["doc"]
     seconds = doc.get("duration",0)
-    if delivery(record)["container"] not in ("png","tiff") and not 1 <= seconds <= 60:
-        raise ValueError("Choose a review shot between one and 60 seconds")
     p = plan(ctx, recipe)
     profile=delivery(record)
     mode = "still" if profile["container"] in ("png","tiff") else "clip"
@@ -334,12 +381,6 @@ def run_recipe(ctx, recipe, master=False):
     if p["hardware"]["freeMiB"] < 256 + (pixels*frames*(14+max(1,cameras)*10)//1048576):
 
         raise ValueError("Free space for the review frames first")
-    if "render.cycles_host" in ops and not doc.get("filmScene",{}).get("stageBinding"):
-        raise ValueError("Bind a Cycles stage before rendering this recipe")
-    if {"paint.vector_raster","rig.portrait_2_5d","composite.multiplane"} & ops and not doc.get("artistrySource"):
-        raise ValueError("Attach editable Artistry source for this recipe")
-    if "music.score" in ops and not doc.get("scoreNotes"):
-        raise ValueError("Add notes to the Studio score lane")
     return film_jobs.direct(ctx["engine"],ctx["row"],doc,
         dict(mode=mode,lpi=True,lpiRecipe=recipe,registry=SHA,master=master))
 

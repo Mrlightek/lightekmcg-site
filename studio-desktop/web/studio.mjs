@@ -1,3 +1,4 @@
+import {dialoguePlan,exrPlan,requireLine} from './output-inputs.mjs';
 import {mountAssetMap} from "./asset-map.mjs";
 import {mountImages} from "./image-studio.mjs";
 import {openLabelStage} from './label-stage.mjs';
@@ -1638,6 +1639,7 @@ async function startStudio() {
   }
 
   function queueBlock(block){
+    requireLine(block.text);
     if(!readyBlock(block))throw new Error('Choose a cast rig and enter dialogue.');
     if(!caps.customVoice||!caps.rhubarb)throw new Error('Enable Pocket TTS and Rhubarb in Local Dependency Setup.');
     const voice=voiceSource(project.actors.find(actor=>actor.id===block.actor));
@@ -3035,23 +3037,20 @@ async function startStudio() {
         return !take||(!offscreen(line)&&(take.alignment!=='rhubarb'||!take.cues.length));
       });
       if(!lines.length){status('No dialogue needs an aligned or narrated take');return;}
-      if(lines.some(line=>!offscreen(line))&&!caps.rhubarb)throw new Error('Enable Rhubarb in Local Dependency Setup.');
-      let revision=projectRevision;
+      const jobs=dialoguePlan(source,lines,caps,checkDialogueSlots,stockVoice);
+      const revision=projectRevision, prepared=new Map();
       directorBusy=true;publishIntelligenceActivity(true);drawPanel();
       try{
-        for(const [index,line] of lines.entries()){
-          const actor=source.actors.find(actor=>actor.id===line.actor);
-          const voice=stockVoice(actor);
+        for(const [index,{line,voice}] of jobs.entries()){
           status('Aligning production dialogue '+(index+1)+' of '+lines.length+'…');
-          checkDialogueSlots(line,null);
           const response=await api('voice',JSON.stringify({text:line.text,voice}));
           const takes=await prepareDialogueTakes(await response.blob(),'LMMI system take',line.text,
             {strict:!offscreen(line),voiceOnly:offscreen(line),blockLimit:line.plannedDuration});
           if(project!==source||projectRevision!==revision||exporting||sequenceLoading)
             throw new Error('The scene changed while generating dialogue. Review its timeline before retrying.');
-          appendDialogueTakes(line,takes);
-          mark();revision=projectRevision;
+          prepared.set(line.id,{...line,takes:[...line.takes,...takes],active:takes[takes.length-1].id});
         }
+        commitTimelineEdit({...source,lines:source.lines.map(line=>prepared.get(line.id)??line)});
         status('Production dialogue aligned');
       }finally{directorBusy=false;publishIntelligenceActivity();redraw();}
       return;
@@ -4353,18 +4352,15 @@ async function startStudio() {
     const source=project, pending=dialoguePending(project);
     if(!pending.length)return;
     const offscreen=line=>source.actors.some(actor=>actor.id===line.actor&&actor.voiceOnly);
-    if(pending.some(line=>!offscreen(line))&&!caps.rhubarb)
-      throw new Error('Install Rhubarb in Local Dependency Setup to match visible lips to the dialogue.');
+    const jobs=dialoguePlan(source,pending,caps,checkDialogueSlots,voiceSource);
     const current=()=>project===source&&projectRevision===expected&&!exporting&&!sequenceLoading;
     directorBusy=true;publishIntelligenceActivity(true);
     try{
       const prepared=new Map();
-      for(const [index,line] of pending.entries()){
+      for(const [index,{line,voice}] of jobs.entries()){
         if(!current())throw new Error('The scene changed. Review the recording plan again.');
-        checkDialogueSlots(line,null);
-        const actor=source.actors.find(actor=>actor.id===line.actor);
         status('Recording line '+(index+1)+' of '+pending.length+'…');
-        const response=await api('voice',JSON.stringify({text:line.text,...voiceSource(actor)}));
+        const response=await api('voice',JSON.stringify({text:line.text,...voice}));
         const takes=await prepareDialogueTakes(await response.blob(),'Studio voice',line.text,
           {strict:!offscreen(line),voiceOnly:offscreen(line),blockLimit:line.plannedDuration});
         prepared.set(line.id,{...line,takes:[...line.takes,...takes],active:takes[takes.length-1].id});
@@ -5741,7 +5737,9 @@ async function startStudio() {
       references.delete(line.actor);drawPanel();return;
     }
     if(key==='voice') {
+      requireLine(line?.text);
       const actor=project.actors.find(a=>a.id===line.actor);
+      if(!actor)throw Error('Assign a cast member first.');
       const voice=voiceSource(actor),rack=automaticRack(line,voice),text=line.text,profile=activeBible(project)?.id;
       checkDialogueSlots(line,rack);
       const trigger=$('panel').querySelector('[data-action=voice]');trigger.disabled=true;
@@ -5850,6 +5848,12 @@ async function startStudio() {
     if(exporting||sequenceLoading)return false;
     stop();
     const sequence=task.kind==='sequence',cut=sequence?clipPositions(task.source.clips):null;
+    const rate=rateNumber(task.rate),size=deliveryFrames(task.to-task.from,rate);
+    const samples=exrPlan(task,size,index=>{
+      const frame=task.from+index*fps/rate;
+      const selected=cut?sourceAt(cut,frame):null;
+      return {scene:cut?selected?.clip.scene:task.source,time:(selected?.frame??frame)/fps};
+    });
     const canvas=document.createElement('canvas');
     canvas.width=task.height*16/9;canvas.height=task.height;
     const picture=canvas.getContext('2d',{willReadFrequently:true});
@@ -5858,12 +5862,9 @@ async function startStudio() {
     try{
       await (sequence?loadWorkspaceArt(project,task.source):loadWorkspaceArt(task.source));
       ({job}=await api('render').then(r=>r.json()));
-      const rate=rateNumber(task.rate),size=deliveryFrames(task.to-task.from,rate);
-      for(let index=0;index<size;index++){
-        const frame=task.from+index*fps/rate;
+      for(const [index,{scene,time}] of samples.entries()){
         if(canceled)throw new Error('Export canceled.');
-        const selected=cut?sourceAt(cut,frame):null, scene=selected?.clip.scene??task.source;
-        const time=(selected?.frame??frame)/fps, settings=scene.stage3d;
+        const settings=scene.stage3d;
         const view=cameraView(scene,time);
         await prepareSceneDetail(scene,time,view);
         stage(canvas,scene,time);
@@ -5934,6 +5935,8 @@ async function startStudio() {
     const duration=ranges.reduce((total,[a,b])=>total+b-a,0);
     if(duration<=0)throw new Error('Add a timeline clip in the export range.');
     const rate=rateNumber(queued?.rate),lead=queued?.slate?Math.ceil(queued.slate.seconds*rate):0;
+    const count=deliveryFrames(duration,rate)+lead;
+    if(!Number.isSafeInteger(count)||count<1||count>999999)throw Error('Choose a range of 1–999999 output frames.');
     exporting=true;publishIntelligenceActivity();canceled=false;$('export').disabled=true;$('cancel').hidden=false;
     let job;
     try {
@@ -5946,9 +5949,12 @@ async function startStudio() {
         await Promise.all(scenes.filter(scene=>scene.motionGraphics?.cards.some(card=>card.backdrop))
           .map(scene=>loadMotionGraphics(scene.motionGraphics)));
       }
+      const streaming=assembling&&(snapshot.episode||snapshot.editorial);
+      const mix=streaming?undefined:await (assembling?makeSequenceMix(snapshot.clips,first,end,lead/rate):makeMix(snapshot,first,end,lead/rate,compact?ranges:null));
+      if(mix&&(mix.size??mix.byteLength)>25000000)throw Error('Shorten the export range to fit the 25 MB audio transfer limit.');
+      if(canceled)throw Error('Export canceled.');
       ({job}=await api('render').then(r=>r.json()));
-      let mix;
-      if(assembling&&(snapshot.episode||snapshot.editorial)){
+      if(streaming){
         const audioPositions=snapshot.editorial?sequenceAudioPositions(snapshot):cut;
         const stereo=audioPositions.some(p=>guardianAudio(p.clip.scene));
         const audio=snapshot.editorial?editorialWaveChunks(audioPositions,first,end,lead/rate,stereo):
@@ -5957,8 +5963,7 @@ async function startStudio() {
           if(canceled)throw new Error('Export canceled.');
           await api(`render/${job}/audio?channels=${stereo?2:1}`,chunk);
         }
-      }else mix=await (assembling?makeSequenceMix(snapshot.clips,first,end,lead/rate):makeMix(snapshot,first,end,lead/rate,compact?ranges:null));
-      const count=deliveryFrames(duration,rate)+lead;
+      }
       let frames=[], bytes=0;
       async function sendFrames(processed) {
         const start=processed-frames.length;

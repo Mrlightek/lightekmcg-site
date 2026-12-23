@@ -435,7 +435,7 @@ class Work:
                 "LAI_UNSUPPORTED",
             )
             names = motion["payload"]["jointNames"]
-            used, missing = c.retarget(actor["payload"]["skeleton"], names, a["map"])
+            used, missing = c.retarget(actor["payload"]["skeleton"], names, a.get("map", {}))
             check(not missing, "Unmapped joints " + str(missing), "LAI_UNSUPPORTED")
             tracks = json.loads(self.blob(motion["payload"]["dataDigest"]))
             check(set(tracks) == set(names), "Motion track mismatch")
@@ -606,6 +606,8 @@ class Work:
                     "Choose facial curves for local simulation",
                     "LAI_UNSUPPORTED",
                 )
+                if q["dryRun"]:
+                    return {}
                 out = run_native(dict(operation="laiCurves", args=a, payload=payload))
                 self.output = artifact(c.canonical(out), "application/json")
                 return dict(cache=self.output["sha256"])
@@ -615,18 +617,30 @@ class Work:
                     if kind == "texture"
                     else payload.get("imageDigest", payload.get("tipDigest"))
                 )
+                image = self.blob(h)
+                if q["dryRun"]:
+                    return {}
                 out = run_native(
                     dict(
                         operation="laiImage",
-                        data=base64.b64encode(self.blob(h)).decode(),
+                        data=base64.b64encode(image).decode(),
                         size=min(512, a["maxEdgePx"]),
                     )
                 )
             elif kind == "object3d":
+                digest = payload["meshDigest"]
+                if q["dryRun"] and digest not in self.available and digest not in self.blobs:
+                    check(any(self.store[c.key(design["laiPin"])]["payload"]["meshDigest"] == digest
+                              for design in self.scene.get("laiDesigns", [])),
+                          "Missing mesh source", "LAI_NO_EVIDENCE")
+                    return {}
+                mesh = json.loads(self.blob(digest))
+                if q["dryRun"]:
+                    return {}
                 out = run_native(
                     dict(
                         operation="laiMesh",
-                        mesh=json.loads(self.blob(payload["meshDigest"])),
+                        mesh=mesh,
                         size=min(512, a["maxEdgePx"]),
                         lighting=a.get("lightingProfile", "neutral"),
                     )
@@ -748,9 +762,7 @@ def action(engine, envelope, *, authority=None):
                 work.samples[q["args"]["packagePath"]] = base64.b64decode(
                     data, validate=True
                 )
-            if q["dryRun"] and op in ("capture", "preview", "simulate"):
-                if op != "capture":
-                    work.get(q["args"]["target"])
+            if q["dryRun"] and op == "capture":
                 result["result"] = {}
             else:
                 result["result"] = work.run(q)

@@ -1,3 +1,4 @@
+import {mixTracks} from './output-inputs.mjs';
 import {validateRhythm,rhythmEnd,rhythmEvents,copyRhythm,phraseBars} from './rhythm-pattern.mjs';
 import {getPatch,articulations,scheduleInstrument,liveRecordingVoice} from './acoustic-performance.mjs';
 import {validateMastering,connectMaster,applyMastering} from './music-mastering.mjs';
@@ -108,8 +109,9 @@ export async function renderMusicSession(s,{from=0,duration=null,onlyTrack=null}
   // Preserve nearby room and delay tails when starting playback or a bounce from a section.
   const trim=from>0&&s.tracks.some(t=>t.fx?.reverb||t.fx?.delay||t.rhythm?.pattern.lanes.some(l=>l.mix?.fx?.reverb||l.mix?.fx?.delay))?Math.min(4,from):0;from-=trim;const renderSeconds=seconds+trim;
   const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  const tracks=mixTracks(s,onlyTrack);
+  if(!Offline)fail("Offline audio rendering is unavailable on this device.");
   const out=new Offline(2,Math.max(1,Math.round(renderSeconds*musicRate)),musicRate),master=out.createGain();master.gain.value=db(onlyTrack?0:s.masterDb);connectMaster(out,master,out.destination,onlyTrack?undefined:s.mastering);
-  const tracks=s.tracks.filter(t=>onlyTrack?t.id===onlyTrack:!t.mute&&(!s.tracks.some(t=>t.solo)||t.solo));
   const sourceMap=new Map(s.sources.map(a=>[a.id,a]));
   const room=tracks.some(t=>t.fx?.reverb)?createRoomBus(out,master):null;
   function channel(t,destination,roomBus,level=1){

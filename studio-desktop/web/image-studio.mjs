@@ -49,7 +49,7 @@ export function mountImages(send) {
     <details class="models"><summary>Lightek color training</summary>
     <p>Choose an original generated frame. Only explicitly approved work teaches this project’s color model. Reference-based images are excluded.</p>
     <button id="learn">Approve &amp; learn</button> <button id="forget">Forget frame</button> <button id="grade">Apply learned color</button></details>
-    <details><summary>Operation inspector</summary><select id="ops" aria-label="Operation"></select><pre id="hint"></pre>
+    <details><summary>Operation inspector</summary><select id="ops" aria-label="Operation"></select><pre id="hint"></pre><div id="input-links"></div>
     <textarea aria-label="JSON arguments" id="args" rows="4">{}</textarea>
     <label>Revision <input id="rev" type="number" value="0"></label>
     <button id="check">Dry run</button><button id="execute">Run</button></details>
@@ -188,7 +188,28 @@ export function mountImages(send) {
       el('project').add(new Option('Choose a saved project',''));
       for(const p of c.projects)el('project').add(new Option(p.title,p.id));
       for(const k of Object.keys(c.operations))el('ops').add(new Option(k,k));
-      el('ops').onchange=()=>{const o=c.operations[el('ops').value];el('hint').textContent=o.ui+' · '+o.permission+'\n'+o.args.join(', ')};
+      el('ops').onchange=()=>{
+        const op=c.operations[el('ops').value];
+        const describe=field=>field.enum?.join(' / ')||field.$ref?.split('/').pop()||field.type;
+        el('hint').textContent=[op.ui+' · '+op.permission,
+          ...Object.entries(op.inputs).map(([key,field])=>key+' ← '+(op.automatic.includes(key)?'Studio processor':describe(field))),
+          ...Object.keys(op.optional).map(key=>key+' (optional)')].join('\n');
+        const links=el('input-links');links.replaceChildren();
+        for(const [key,field] of Object.entries(op.inputs)){
+          if(describe(field)!=='pin'||op.automatic.includes(key))continue;
+          const button=document.createElement('button');
+          button.textContent='Use selection for '+key;
+          button.onclick=()=>{
+            try{
+              const args=JSON.parse(el('args').value);
+              if(key==='source'&&selected()?.type!=='artwork')throw Error('Select an artwork in the gallery.');
+              args[key]=pin();
+              el('args').value=JSON.stringify(args,null,2);
+            }catch(error){show(error)}
+          };
+          links.append(button);
+        }
+      };
       el('ops').onchange();
       for(const id of ['check','execute'])bind(id,()=>{
         const name=el('ops').value;

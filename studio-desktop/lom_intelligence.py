@@ -439,6 +439,82 @@ def validate(args, spec):
         check(valid, 'Invalid '+name)
 
 
+# A derived input names both its producer and the exact returned field.
+BINDINGS = {
+    ("nevaeh.scenario", "lfi.cashFlow", "receipts"): ("lmi.adEstimate", "grossCents")
+}
+
+
+def requirements(specs, goal, args):
+    """Compile the entire call graph before invoking even the first handler."""
+    steps, active, resolved = [], set(), {}
+
+    def visit(name, values, bindings):
+        check(name in specs and name in HANDLERS, "Missing capability " + name)
+        check(name not in active, "Circular prerequisite at " + name)
+        if name in resolved:
+            check(resolved[name] == (values, bindings), "Conflicting inputs for " + name)
+            return
+        spec = specs[name]
+        check(spec.get("connection") != "disconnected", "Connect the site before " + name)
+        validate({**values, **{k: spec["parameters"][k] for k in bindings}}, spec)
+        active.add(name)
+        for dep in spec["requires"]:
+            check(dep in specs and spec["dependencies"].get(dep) == specs[dep]["digest"],
+                  "Missing or stale prerequisite " + dep)
+            inputs, links = {}, {}
+            for field in specs[dep]["parameters"]:
+                link = BINDINGS.get((name, dep, field))
+                if link:
+                    check(link[0] in resolved, "Missing producer " + link[0])
+                    links[field] = link
+                elif field in values:
+                    inputs[field] = values[field]
+                elif field in bindings:
+                    links[field] = bindings[field]
+                else:
+                    raise ValueError("Supply " + field + " for " + dep)
+            visit(dep, inputs, links)
+        active.remove(name)
+        resolved[name] = (values, bindings)
+        steps.append((name, values, bindings))
+
+    visit(goal, args, {})
+    return steps
+
+
+def inspect_inputs(ctx, specs, steps):
+    report = []
+    for name, values, links in steps:
+        entry = specs[name]
+        item = dict(selector=name, requires=entry["requires"], inputs=list(entry["parameters"]),
+                    derived=links, schemas=entry["schemas"])
+        if entry["schemas"] or entry.get("engine") or name in ("nevaeh.directFilm", "lpi.execute"):
+            if "doc" not in ctx:
+                ctx["doc"] = ctx["engine"].materialize(ctx["db"], ctx["row"])
+        probe = entry.get("operation") if entry.get("engine") else None
+        if name == "lpi.execute":
+            cap = next((c for c in lom_lpi.CAP.values() if c["kaiso"] == values["operation"]), None)
+            check(cap is not None, "Unknown production operation")
+            adapter = lom_lpi.adapter(cap["id"])
+            check(adapter in specs, "No independent film adapter for this operation")
+            probe = specs[adapter].get("operation")
+        if name == "nevaeh.directFilm":
+            probe = "direct"
+            check(values["look"] == "auto" or values["look"] in direction.LOOKS, "Choose a valid look")
+            check(values["mode"] in ("clip", "still") and
+                  (values["mode"] == "still" or ctx["doc"].get("duration", 0) <= 15),
+                  "Choose a still or a clip up to 15 seconds.")
+        if probe:
+            item["target"] = direction.resolve_source(ctx["doc"], probe, values.get("target", "auto"))
+        if name in ("lpi.runRecipe", "lpi.renderMaster"):
+            recipe = values["recipe"]
+            check(recipe in lom_lpi.REC, "Choose a registered recipe")
+            item["production"] = lom_lpi.source_plan(ctx["doc"], lom_lpi.REC[recipe])
+        report.append(item)
+    return report
+
+
 def action(engine, request):
     history = request['action'] == 'intelligenceHistory'
     with engine.connect() as db:
@@ -462,21 +538,19 @@ def action(engine, request):
         validate(args, spec)
         ctx = dict(db=db, row=row, results={}, engine=engine, grant=request.get('grant'),
                    desktop=request.get('desktop') is True)
-        def execute(name, params):
-            if name in ctx['results']:
-                return ctx['results'][name]
-            entry = specs[name]
-            for dependency in entry['requires']:
-                inputs = {k:params[k] for k in specs[dependency]['parameters'] if k in params}
-                if dependency == 'lfi.cashFlow':
-                    inputs['receipts'] = ctx['results']['lmi.adEstimate']['grossCents']
-                execute(dependency, inputs)
-            if entry['schemas'] and 'doc' not in ctx:
-                ctx['doc'] = engine.materialize(db,row)
-            result = HANDLERS[name](ctx, **params)
-            ctx['results'][name] = result
-            return result
-        result = execute(key, args)
+        steps = requirements(specs, key, args)
+        report = inspect_inputs(ctx, specs, steps)
+        if request.get("inspectInputs") is True:
+            return dict(selector=key, revision=row["revision"], steps=report)
+        for name, values, links in steps:
+            params = dict(values)
+            for field, (source, output) in links.items():
+                produced = ctx["results"][source]
+                check(isinstance(produced, dict) and output in produced, source + " did not produce " + output)
+                params[field] = produced[output]
+            validate(params, specs[name])
+            ctx["results"][name] = HANDLERS[name](ctx, **params)
+        result = ctx["results"][key]
     with engine.connect(True) as db:
         current = engine.project(db, row['id'])
         engine.expected(current, row['revision'])

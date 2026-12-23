@@ -715,6 +715,10 @@ def dispatch(b):
                 k: dict(
                     ui=v["ui"],
                     args=list(v["req"]),
+                    inputs=v["req"],
+                    optional=v["opt"],
+                    queued=v["job"],
+                    automatic=["modelSet"] if k.startswith("edit.") and "modelSet" in v["req"] else [],
                     permission=v["perm"],
                     kaiso=ops.kaiso(k),
                 )

@@ -33,6 +33,39 @@ PROVIDERS = {"lighting":"mitsuba","host":"cycles-host","standalone":"cycles"}
 LOOKS = {"intimate": (1.22, -.25, [1,.83,.67]), "establishing": (.76,.2,[.8,.9,1])}
 
 
+def resolve_source(doc, probe, target="auto"):
+    """Use the same typed target selection during planning and execution."""
+    import film_binding
+    req(doc.get("format") == "lightek.studio" and doc.get("filmScene"),
+        "Save a Native cinema scene first.")
+    req(isinstance(target, str) and 0 < len(target) <= 100, "Choose a scene target.")
+    scene = validate(doc["filmScene"], doc["shots"], doc["duration"])
+    film_binding.validate(doc)
+    if probe in ("image_io", "exr", "color", "denoise"):
+        return choose((a for a in scene["filmAssets"] if a["data"].startswith("data:image/")),
+                      target, "an image asset")["id"]
+    if probe == "physics":
+        return choose((o for o in scene["filmObjects"] if o["shape"] == "cube"),
+                      target, "a cube")["id"]
+    if probe in ("topology", "subdivision"):
+        obj = choose((o for o in scene["filmObjects"] if o["shape"] == "obj"),
+                     target, "an OBJ set object")
+        asset = next(a for a in scene["filmAssets"] if a["id"] == obj["asset"])
+        req(decode_asset(asset)[0] == "model/obj", "Expected OBJ geometry.")
+        return obj["id"]
+    if probe == "blend":
+        req(scene.get("stageBinding"), "Bind the character stage first.")
+        return choose((o for o in doc["stage3d"]["objects"] if o.get("filmBlend")),
+                      target, "a character with a blend")["id"]
+    if probe == "volume":
+        req(scene.get("stageBinding") and scene.get("filmAtmosphere", {}).get("field"),
+            "Author a bound atmosphere field first.")
+    if probe in ("host", "standalone"):
+        req(scene.get("stageBinding"), "Bind the character stage first.")
+    req(probe in TASKS or probe == "direct", "Unknown film operation.")
+    return target
+
+
 def register(capability, definitions):
     import film_jobs
 
@@ -47,8 +80,8 @@ def register(capability, definitions):
 
     def submit(ctx, name, target="auto", look=None, mode="still"):
         row = ctx["row"]
-        doc = ctx["engine"].materialize(ctx["db"], row)
-        req(doc.get("format")=="lightek.studio" and doc.get("filmScene"), "Save a Native cinema scene first.")
+        doc = ctx.get("doc") or ctx["engine"].materialize(ctx["db"], row)
+        target = resolve_source(doc, TOOLS[name]["probe"] if name else "direct", target)
         req(0 < len(target) <= 100, "Choose a scene target.")
         req(mode in ("still","clip") and (mode=="still" or doc["duration"]<=15), "Choose a still or a clip up to 15 seconds.")
         task = dict(engine=name, target=target, look=look, mode=mode)

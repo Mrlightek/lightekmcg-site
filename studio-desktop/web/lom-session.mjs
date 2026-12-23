@@ -196,12 +196,17 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       checkFace.hidden=portrait.hidden=p.recipe!==portraitRecipe;
       summary.textContent=p.hardware.profile+' · '+p.hardware.freeMiB+' MiB free · '+p.stages.length+' stages · review only';
       requirements.textContent='Recipe inputs · '+p.inputs.join(', ')+' — delivery · '+p.requestedDeliveries.map(x=>x.split('.').pop()).join(', ');
+      const plan=p.sourcePlan;
       rows.replaceChildren();
-      for(const key of p.stages){
+      if(plan.blockers.length)requirements.append(el('p',plan.blockers.join(' · ')));
+      master.disabled=review.disabled=!!plan.blockers.length;
+      for(const key of plan.reverseOrder){
         const s=p.graph[key],state=p.readiness[key],line=el('li'),info=el('details');
         info.append(el('summary',s.operation+' · '+state.status),
           el('div','Stage · '+p.workItems[key].state+' · group '+(p.workItems[key].ext.wave+1)),
-          el('div','Inputs · '+(s.after.join(', ')||'Project')),
+          el('div','Prerequisites · '+(s.after.join(', ')||'Project')),
+          ...Object.entries(plan.bindings[key]).map(([field,sources])=>el('div',
+            field+' ← '+(sources.length===1?sources[0]:sources.length?'Choose between '+sources.join(', '):'Supply or verify source'))),
           el('div','Providers · '+(state.providers.join(', ')||'Review operation')),
           el('div','Checks · '+(s.gates.join(', ')||'None declared')),
           el('div','On failure · '+s.failure));
@@ -210,8 +215,9 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       }
     };
     recipe.onchange=run(refresh);
-    panel.append(btn('Render local master candidate',()=>composition(true,null,'lpi.renderMaster',recipe.value)));
-    panel.append(btn('Run recipe for review',()=>composition(true,null,'lpi.runRecipe',recipe.value)));
+    const master=btn('Render local master candidate',()=>composition(true,null,'lpi.renderMaster',recipe.value));
+    const review=btn('Run recipe for review',()=>composition(true,null,'lpi.runRecipe',recipe.value));
+    panel.append(master,review);
     panel.append(btn('Verify film providers',async()=>{
       summary.textContent='Running local native exercises…';
       const {result:r}=await execute('lpi.verify');
@@ -858,7 +864,23 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
       if(recipeID)expr.value='Nevaeh.'+capability+'(recipe: '+JSON.stringify(recipeID)+')';
       if(capability)pane.open=true;
       pane.append(el('summary','Nevaeh · Intelligence registry'),el('small','Run on saved revision '+revision),
-        pick,hint,expr,grant,matches,btn('Run Kaiso expression',async()=>{
+        pick,hint,expr,grant,matches,btn('Check inputs',async()=>{
+          const program=expr.value;
+          out.textContent='';
+          const report=await send({action:'intelligenceRun',project,revision,program,inspectInputs:true});
+          if(expr.value!==program)return;
+          out.textContent=report.steps.slice().reverse().map(step=>{
+            const lines=[step.selector];
+            if(step.target)lines.push('Target · '+step.target);
+            if(step.requires.length)lines.push('Requires · '+step.requires.join(', '));
+            for(const field of step.inputs){
+              const link=step.derived[field];
+              lines.push(field+' ← '+(link?link.join('.'):'expression'));
+            }
+            if(step.production)lines.push('Recipe inputs · '+step.production.inputs.join(', '),...step.production.blockers);
+            return lines.join('\n');
+          }).join('\n\n');
+        }),btn('Run Kaiso expression',async()=>{
           out.textContent='';
           const item=entries.find(e=>expr.value.trim().startsWith(e.program.split('(')[0]+'('));
           outputs.replaceChildren();

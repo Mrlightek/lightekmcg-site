@@ -1,3 +1,4 @@
+import {episodePlan} from './output-inputs.mjs';
 // Use the same actors, takes, shots and cuts that the Studio editors consume.
 import {blankProject,fps,readProject} from './project.mjs';
 import {assignedActor,blockScreenplayScene} from './screenplay.mjs';
@@ -102,6 +103,11 @@ function coverage(scene,base,lines){
 }
 
 export async function buildEpisode({plan,run,source,api,progress}){
+  const sets=episodePlan(plan,scene=>{
+    const place=scene.heading.replace(/\s+-\s+.*$/,'').toUpperCase();
+    const procedural={recipe:scene.recipe,seed:seed(place)};
+    return {procedural,set:generateSet(scene.recipe,procedural.seed)};
+  });
   let serial=0,bytes=0;
   const id=()=>'episode-'+(++serial);
   const cut={format:'lightek.sequence',version:1,title:plan.title,episode:true,productionRun:run,clips:[]};
@@ -123,9 +129,7 @@ export async function buildEpisode({plan,run,source,api,progress}){
     progress('Preparing scene '+(i+1)+' of '+plan.scenes.length+' · '+scene.heading);
     for(const name of scene.cast)if(!cast.has(name))cast.set(name,await castRole(source,name,cast.size));
     const casting=Object.fromEntries(scene.cast.map(name=>[name,cast.get(name).id]));
-    const place=scene.heading.replace(/\s+-\s+.*$/,'').toUpperCase();
-    const procedural={recipe:scene.recipe,seed:seed(place)};
-    const set=generateSet(scene.recipe,procedural.seed);
+    const {procedural,set}=sets[i];
     let lines=[],frames=18,part=0;
     function finish(){
       const duration=Math.max(lines.length?2:4,(frames+9)/fps);

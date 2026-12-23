@@ -1,6 +1,7 @@
+import {orderedLayers} from './artwork.mjs';
 import {assetWorkspace} from './asset-workspace.mjs';
 import {partProfile} from './anatomy-library.mjs';
-import {portraitExample} from './cast-example.mjs';
+import {reference as portraitExample,shelly,criteria} from './shelly.mjs';
 import {volumeStudy,castingScene,referencePreview} from './cast-volume.mjs';
 import {sketch} from './cast-sketch.mjs';
 import {castingPlate,preview} from './cast-preview.mjs';
@@ -71,6 +72,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <div class="lc-bar">${btn('library','Character library')}${btn('import','Import character')}${btn('variation','Create variation')}${btn('copy','Independent copy')}
       <input type="file" hidden data-field="file" accept=".ltkactor,.ltkcharacter,image/png,image/jpeg,image/webp"></div>
       <div class="lc-grid">${select('role','Role',roles)}${slider('height','Height · metres',1,2.5,.01)}${slider('headAngle','Head tilt',-35,35)}${slider('shoulderWidth','Shoulders',.24,.75,.01)}</div>
+      <div class="lc-bar"><img src="${portraitExample}" width="58" height="77" style="border-radius:8px" alt="Shelly">${btn('shelly','Cast Shelly')}<small>Lightek quality reference · 15 editable layers</small></div>
       <div data-templates class="lc-bar"></div>
     </div>
     <div data-pane="Create">
@@ -103,6 +105,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     </div>
     <div data-pane="Identity">
       <div data-report></div>
+      <details data-standard><summary>Lightek quality · <span data-score></span></summary>
+      ${btn('benchmark','Compare with Shelly')}
+      <small>Judge the finish in the intended style. Preserve each character’s own proportions and identity.</small>
+      ${criteria.map((text,i)=>'<label style="display:block"><input type="checkbox" data-check="'+i+'"> '+text+'</label>').join('')}</details>
       <details data-concept><summary>New 3D concept · adult portrait</summary>
       <small>This creates an independent design from the selected settings. No facial landmark match is claimed.</small>
       <div class="lc-grid">${select('face','Face',['balanced','rounded','angular'])}${select('complexion','Tone',['warm','deep'])}
@@ -214,6 +220,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       if(update){
         if(!selected?.chibiRig?.meta?.characterComposition||!additions.includes(selected))throw Error('Choose a draft human or create a variation to edit.');
         Object.assign(selected,{name,art:actor.art,chibiRig:actor.chibiRig,rig:actor.rig});
+        identify(selected).finishReview={standard:'shelly/1',checks:[]};
         attach(selected);touch();cast();selectActor(selected);
       }else add(actor);
       show('My cast');
@@ -301,7 +308,20 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const urls=[actor.art,actor.castStudy?.preview,...Object.values(actor.layers||{}).map(l=>l.art),...chibiArtSources(actor.chibiRig)].filter(Boolean);
     await Promise.all([...new Set(urls)].map(async url=>{if(!pics.has(url))pics.set(url,await image(url));}));
   }
+  function review(a){
+    const record=a?.castIdentity?.finishReview;
+    const checks=record?.standard==='shelly/1'&&Array.isArray(record.checks)?record.checks:[];
+    const boxes=[...root.querySelectorAll('[data-check]')];
+    for(const box of boxes){box.disabled=!a;box.checked=checks.includes(+box.dataset.check);}
+    q('[data-score]').textContent=boxes.filter(b=>b.checked).length+' / '+criteria.length+' reviewed';
+  }
+  q('[data-standard]').onchange=()=>{
+    if(!selected)return;
+    identify(selected).finishReview={standard:'shelly/1',checks:[...root.querySelectorAll('[data-check]:checked')].map(x=>+x.dataset.check)};
+    review(selected);touch();
+  };
   function selectActor(a){
+    review(a);
     q('[data-assets]').hidden=true;
     stop();selected=a;screen='Original';
     pin(a?.castIdentity?.reference,a?.castIdentity?.fit);
@@ -350,7 +370,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   function add(actor){
     if(!q('[data-pane=Create]').hidden)attach(actor);
-    additions.push(actor);identify(actor);touch();cast();selectActor(actor);
+    identify(actor).finishReview={standard:'shelly/1',checks:[]};
+    additions.push(actor);touch();cast();selectActor(actor);
     label(actor.name+' joined the draft.');
   }
   function buildActor(name,character){
@@ -377,6 +398,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   const studyRequest=a=>({raw:a.castIdentity?.raw,brief:a.castIdentity?.portrait});
   async function adapt(independent=false,a=selected,graph=null,previewOnly=false){
     if(!a)actorRequired();
+    if(!independent&&a.modelGuide?.schema==='character-guide/1'){
+      const study=await volumeStudy({studio,name:a.name,cutout:a,depth:+field('volumeDepth').value});
+      studies.set(a.id,study);screen='Compare';show('Identity');
+      label('Layered 3D study · profile and hidden surfaces need review.');return;
+    }
     const params=studyRequest(a);
     if(!independent&&!params.raw)throw Error('Choose a measured Artistry portrait in My cast, or use New 3D concept.');
     if(independent){
@@ -494,7 +520,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       drawChibi(c,active,pics,dw,dh,t,{headAngle:a.rig.headAngle,parallax:val('medium')==='2.5D'?Math.sin(t*1.6)*16:0,
         reaction:{smile,brow,lookDown,inner:brow},speech,speechShape:[0,1,speech,0,0]});
     }else if(Object.keys(a.layers||{}).length){
-      for(const l of Object.values(a.layers)){const layer=pics.get(l.art);if(layer)c.drawImage(layer,0,0,dw,dh);}
+      for(const l of orderedLayers(a.layers)){const layer=pics.get(l.art);if(layer){
+        const pan=val('medium')==='2.5D'&&a.layerMode==='depth'?Math.sin(t*1.6)*l.depth*dw*.0006:0;
+        c.globalAlpha=l.opacity;c.drawImage(layer,l.x*dw+pan,l.y*dh,dw,dh);c.globalAlpha=1;
+      }}
     }else c.drawImage(art,0,0,dw,dh);
     c.restore();
   }
@@ -519,8 +548,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       background(ctx,w,h,visual.light);
       const size=h*exampleImage.width/exampleImage.height;
       ctx.drawImage(exampleImage,(w-size)/2,0,size,h);
-      q('[data-name]').textContent='Studio portrait · click to edit the design';
-      q('[data-badge]').textContent='CYCLES   /   STARTING LOOK';
+      q('[data-name]').textContent='Shelly · Lightek quality reference';
+      q('[data-badge]').textContent='2.5D   /   STANDARD';
       field('wipe').hidden=field('orbit').hidden=true;return;
     }
     if(composing()&&draftImage){
@@ -528,6 +557,17 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       q('[data-name]').textContent=field('name').value||'New character';
       q('[data-badge]').textContent='DESIGN   /   SELECT A FEATURE';
       field('wipe').hidden=field('orbit').hidden=true;return;
+    }
+    if(screen==='Benchmark'&&selected&&exampleImage.naturalWidth){
+      background(ctx,w,h,visual.light);
+      const scale=Math.min(w*.5/exampleImage.width,h/exampleImage.height)*.94;
+      const dw=exampleImage.width*scale,dh=exampleImage.height*scale;
+      ctx.drawImage(exampleImage,w*.25-dw/2,(h-dh)*.63,dw,dh);
+      draw(selected,ctx,w/2,w/2,h,t,true);
+      q('[data-name]').textContent='Shelly   /   '+selected.name;
+      q('[data-badge]').textContent='QUALITY REVIEW';
+      field('wipe').hidden=field('orbit').hidden=true;
+      return;
     }
     const split=r&&screen==='Compare',wipe=r&&screen==='Split';
     const original=!r||screen==='Original'||screen==='Pair';
@@ -571,7 +611,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const correction=r.document.neutralCorrection;
       const report=correction?.provider==='Mitsuba'?`Mitsuba · ${correction.trials} trials · fit error ${correction.history[0].toFixed(3)} → ${correction.loss.toFixed(3)} · review likeness · `:'';
       q('[data-report]').textContent=report+(built?'LMMI · '+built.surfaces+' surfaces · '+built.joints+' joints · estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
-    }else q('[data-report]').textContent=selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
+    }else q('[data-report]').textContent=selected?.modelGuide?'Layered character · ready for a 3D study':selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
   }
   function animate(){
     cancelAnimationFrame(frame);last=performanceNow();
@@ -635,6 +675,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(update){
       const old=selected;
       Object.assign(old,{art:a.art,chibiRig:a.chibiRig,name});
+      identify(old).finishReview={standard:'shelly/1',checks:[]};
       old.castIdentity.design=values;old.castIdentity.description=a.castIdentity.description;
       touch();cast();selectActor(old);
     }else add(a);
@@ -663,6 +704,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   async function activate(cmd){
     if(modes.includes(cmd)){show(cmd);return;}
+    if(cmd==='benchmark'){actorRequired();await exampleImage.decode();screen='Benchmark';paint();return;}
+    if(cmd==='shelly'){
+      const actor=await shelly(studio.id());await preload(actor);add(actor);input('frame','Full body');paint();return;
+    }
     if(cmd==='expand'){const big=root.classList.toggle('lc-large');q('[data-task=expand]').textContent=big?'Collapse':'Expand';return;}
     if(['Study','Compare','Split','Original'].includes(cmd)){
       if(cmd!=='Original')await openStudy();screen=cmd;paint();return;
@@ -742,7 +787,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const b=e.target.closest('[data-task]');if(!b)return;
     e.stopPropagation();
     const task=b.dataset.task;
-    if(['assets','previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
+    if(['shelly','assets','previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
       job(task==='adapt'?'Fitting the mesh and rendering a Cycles study…':'Preparing '+task+'…',()=>activate(task));
     }else activate(task).catch(e=>label(e.message));
   });
@@ -846,6 +891,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const mode=val('mode');if(mode==='Manual'||panel.hidden)return;
     const text=val('vision');
     const requested=new Set();
+    if(/\bShelly\b/i.test(text))requested.add('shelly');
     for(const scene of parseScreenplay(val('script')).scenes)for(const d of scene.dialogue)requested.add(d.speaker.trim().toLowerCase());
     const castRequest=text.match(/(?:use|cast|include)\s+([^.,;\n]{1,48}?)\s+from (?:my |the )?(?:character )?library/i);
     if(castRequest)requested.add(castRequest[1].trim().toLowerCase());
@@ -865,7 +911,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       const match=templates.filter(t=>t.title.split(' · ')[0].toLowerCase()===name);
       async function prepare(){
         if(all().some(a=>a.name.toLowerCase()===name))return;
-        if(designs.has(name)){
+        if(name==='shelly'&&!designs.has(name)){
+          await activate('shelly');
+          if(val('medium')==='3D'){await adapt();await link();}
+        }
+        else if(designs.has(name)){
           const spec=designs.get(name);
           const [shell='#416c91',coat='#c98947']=spec.brief.match(/#[a-f0-9]{6}/ig)||[];
           const actor=spec.kind==='robot'?fabricateCharacter({id:studio.id(),name:spec.name,shell,coat,

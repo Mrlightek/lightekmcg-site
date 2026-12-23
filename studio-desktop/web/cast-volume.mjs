@@ -85,11 +85,14 @@ export function bindVolume(mesh){
     materials:[{base:[1,1,1,1],metallic:0,roughness:.65}]};
 }
 
-export async function volumeStudy({studio,name,file,image,color,depth}){
+export async function volumeStudy({studio,name,file,image,color,depth,cutout}){
   const doc=blankProject({title:name+' · 3D study'}),stage=doc.stage3d=blankStage3D();
   const glb=file?.name.toLowerCase().endsWith('.glb');
   const model={...newObject3D('character',studio.id(),name),color,width:1.8,height:1.8,depth:1.8};
-  if(file){
+  if(cutout){
+    Object.assign(model,{rig:await loftCutout(cutout,depth),performer:true,clip:-1,color:'#ffffff'});
+    model.modelGuide=cutout.modelGuide;
+  }else if(file){
     if(file.size>24000000)throw Error('Choose a model under 24 MB.');
     if(glb)Object.assign(model,{rig:parseGLB(await file.arrayBuffer()),assetFormat:'GLB',clip:-1,performer:true,color:'#ffffff'});
     else Object.assign(model,{rig:bindVolume(parseOBJ(await file.text())),performer:true,clip:0,assetFormat:'OBJ'});
@@ -111,7 +114,7 @@ export async function volumeStudy({studio,name,file,image,color,depth}){
     model.color='#ffffff';
   }
   stage.objects.push(model);validateStage3D(stage);await loadStageTextures(stage);
-  doc.use3D=true;doc.shots[0].camera3d={azimuth:24,elevation:6,distance:3.8,targetX:0,targetY:.9,targetZ:0};
+  doc.use3D=true;doc.shots[0].camera3d={azimuth:cutout?0:24,elevation:cutout?0:6,distance:3.8,targetX:0,targetY:.9,targetZ:0};
   const bytes=new TextEncoder().encode(JSON.stringify(model));
   doc.conceptSource=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
   const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;
@@ -135,4 +138,45 @@ export async function referencePreview(studio,doc){
   const portrait=document.createElement('canvas');portrait.width=720;portrait.height=1080;
   portrait.getContext('2d').drawImage(canvas,-600,0);
   return {document:doc,image:portrait,preview:portrait.toDataURL()};
+}
+
+// Loft the visible pieces independently. Preserve the drawn pose, source UVs
+// and cutout parent hierarchy. Depth and hidden surfaces remain provisional.
+export async function loftCutout(actor,depth){
+  const {artworkRoles,cutoutParents}=await import('./artwork.mjs');
+  const nodes=[],bind=[],materials=[],parts=[],anchors=[],ids=new Map();
+  const n=112,canvas=document.createElement('canvas');canvas.width=canvas.height=n;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  function joint(role){
+    if(ids.has(role))return ids.get(role);
+    const layer=actor.layers[role],parentRole=cutoutParents[role];
+    const parent=parentRole?joint(parentRole):-1;
+    const [u,v]=layer.joint.pivot;
+    const x=(u-.5)*.75,y=.5-v,z=layer.depth*.002;
+    const point=[x,y,z],id=nodes.length;
+    nodes.push({name:role,parent,translation:point.map((q,i)=>q-(anchors[parent]?.[i]??0))});
+    anchors.push(point);ids.set(role,id);
+    bind.push([1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1]);
+    return id;
+  }
+  for(const role of Object.keys(artworkRoles)){
+    const layer=actor.layers[role];
+    if(!layer?.joint)throw Error('Restore all character layers and pivots before adapting.');
+    const id=joint(role),image=new Image();image.src=layer.art;await image.decode();
+    ctx.clearRect(0,0,n,n);ctx.drawImage(image,0,0,n,n);
+    const mesh=loft(ctx.getImageData(0,0,n,n).data,n,depth);
+    const points=[],uv=[],indices=[],unique=new Map();
+    for(let i=0;i<mesh.length;i+=3){
+      const [x,y,z]=mesh.slice(i,i+3),key=[x,y,z].join(',');
+      if(!unique.has(key)){
+        unique.set(key,points.length);points.push([x*.75,y,z+anchors[id][2]]);
+        uv.push([.5+x,.5-y]);
+      }
+      indices.push(unique.get(key));
+    }
+    parts.push({name:role,node:0,skin:0,material:materials.length,points,uv,indices,
+      joints:points.map(()=>[id,0,0,0]),weights:points.map(()=>[1,0,0,0])});
+    materials.push({name:artworkRoles[role],baseMap:layer.art,base:[1,1,1,1],roughness:.72,metallic:0,traceUnlit:true});
+  }
+  return {nodes,parts,materials,clips:[],skins:[{bind,joints:nodes.map((_,i)=>i)}],fit:{center:[0,0,0],size:1,bottom:-.5}};
 }

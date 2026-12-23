@@ -356,6 +356,21 @@ with (
         form.locator("[data-shelf]").get_by_text("Imani",exact=True).wait_for(timeout=30000)
         form.locator("[data-field=role]").select_option("Lead")
         assert form.locator("[data-shelf] button").count() >= 9
+        if os.getenv("LS_TEST_STANDARD")=="1":
+            form.locator('[data-task="My cast"]').click()
+            click("Cast Shelly")
+            form.locator("[data-shelf]").get_by_text("Shelly",exact=True).wait_for(timeout=30000)
+            form.locator('[data-task=Identity]').click()
+            form.locator("[data-standard] summary").click()
+            click("Compare with Shelly")
+            form.locator("[data-badge]").filter(has_text="QUALITY REVIEW").wait_for()
+            form.locator('[data-check="0"]').check()
+            click("Adapt to 3D")
+            form.get_by_text("Layered 3D study",exact=False).wait_for(timeout=40000)
+            click("Save editable 3D study")
+            form.locator("[data-report]").filter(has_text="pending").wait_for(timeout=40000)
+            form.locator('[data-task="My cast"]').click()
+            form.locator("[data-shelf]").get_by_text("Imani",exact=True).click()
         click("Find Granny in the library")
         form.locator("[data-results] button").first.click()
         form.get_by_text("Portrait reference linked.", exact=False).wait_for()
@@ -371,6 +386,20 @@ with (
         assert "Welcome home" in field("script").input_value()
         record = engine.action(dict(action="recentProjects"))["projects"][0]
         saved = engine.action(dict(action="open", project=record["id"]))["document"]
+        if os.getenv("LS_TEST_STANDARD")=="1":
+            standard=next(a for a in saved["actors"] if a["name"]=="Shelly")
+            assert len(standard["layers"])==15 and standard["layerMode"]=="depth"
+            assert standard["castIdentity"]["finishReview"]==dict(standard="shelly/1",checks=[0])
+            assert standard["modelGuide"]["sourceSize"]==[1086,1448]
+            model=engine.action(dict(action="open",project=standard["castStudy"]["project"]))["document"]
+            rig=model["stage3d"]["objects"][0]["rig"]
+            assert len(rig["nodes"])==len(rig["parts"])==len(rig["materials"])==15
+            assert {p["name"] for p in rig["parts"]}==set(standard["layers"])
+            assert sum(len(p["indices"]) for p in rig["parts"])<=180000
+            assert page.evaluate("""async rig=>{
+                const {poseRig}=await import('/stage3d-assets.mjs');
+                return poseRig(rig,-1,0).every(p=>p.positions.every(Number.isFinite));
+            }""",rig)
         granny=next(a for a in saved["actors"] if a["name"]=="Granny")
         imani=next(a for a in saved["actors"] if a["name"]=="Imani")
         assert next(a for a in saved["actors"] if a["name"]=="Kite")["castIdentity"]["sketch"]["shapes"]

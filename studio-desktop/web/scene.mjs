@@ -239,7 +239,7 @@ function layeredPortrait(actor,base,view,time) {
   if(!layers.length)return base;
   const c=effectLayer('character-artwork',base.naturalWidth,base.naturalHeight);
   const {width,height}=c.canvas;
-  c.drawImage(base,0,0);
+  if(actor.modelGuide?.schema!=='character-guide/1')c.drawImage(base,0,0);
   for(const role of layers){
     const layer=actor.layers[role];
     const art=images.get(layer.art);

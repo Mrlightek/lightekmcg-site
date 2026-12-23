@@ -51,6 +51,8 @@ def exercise(root,renderer="cycles"):
     assert all(("standalone" if renderer=="cycles" else "optional local Blender") in receipt[k]["renderer"] for k in ("portrait","performance"))
     assert receipt["portrait"]["height"] == 3840 and receipt["portrait"]["width"] == 2160
     check_delivery(folder, take, receipt)
+    (folder/"acceptance.json").write_text(json.dumps(dict(accepted=True,renderer=renderer,source=job["commit"],
+        deliveries=receipt["lpi"]["deliveryEvidence"],lpiTechnical=receipt["lpi"]["technical"]),indent=2))
 
 
 def check_delivery(folder, take, receipt):

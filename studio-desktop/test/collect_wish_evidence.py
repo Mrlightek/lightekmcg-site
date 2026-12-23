@@ -17,7 +17,8 @@ for wish,files in mapping.items():
         target=out/wish/job.name
         target.mkdir(parents=True,exist_ok=True)
         completed=(job/'receipt.json').is_file()
-        names=['job.json','receipt.json','failure.json','worker.log','cycles-engine.log']
+        accepted=(job/'acceptance.json').is_file() and json.loads((job/'acceptance.json').read_text()).get('accepted') is True
+        names=['job.json','receipt.json','acceptance.json','failure.json','worker.log','cycles-engine.log']
         if completed:names.extend(files)
         artifact={}
         for name in names:
@@ -29,5 +30,5 @@ for wish,files in mapping.items():
         for log in job.glob('shot-*/cycles-engine.log'):
             path=target/(log.parent.name+'-cycles.log')
             shutil.copyfile(log,path)
-        report[wish]=dict(completed=completed,job=job.name,artifacts=artifact)
+        report[wish]=dict(completed=completed,accepted=accepted,job=job.name,artifacts=artifact)
 (out/'deliveries.json').write_text(json.dumps(report,indent=2))

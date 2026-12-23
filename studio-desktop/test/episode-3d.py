@@ -56,6 +56,8 @@ def exercise(root,renderer="cycles"):
     assert receipt['delivery']['sha256']
     audio=next(s for s in streams if s['codec_type']=='audio')
     assert abs(float(audio['duration'])-receipt['frames']/24)<1/24
+    (folder/'acceptance.json').write_text(json.dumps(dict(accepted=True,renderer=renderer,source=job['commit'],
+        delivery=receipt['delivery'],frames=receipt['frames'],engines=receipt['engines']),indent=2))
     print('PASS',receipt['frames'],receipt['engines'])
 
 

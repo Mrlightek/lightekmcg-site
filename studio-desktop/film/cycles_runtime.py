@@ -208,7 +208,9 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
     receipt['materials']=common.material_receipt(compiled,mx)
     receipt['denoiser']=denoiser
-    if resume_from is not None:receipt['restoredFrames']=payload['restored']
+    if resume_from is not None:
+        restored=payload['restored']
+        receipt['restoredFrames']=sorted(int(k) for k in restored if k.isdecimal()) if isinstance(restored,dict) else restored
     if publish:
         (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')
     return receipt

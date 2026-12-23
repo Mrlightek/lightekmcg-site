@@ -90,7 +90,24 @@ def reduce_grain(image):
     temp.unlink()
 
 
-def finish(plan,cut,shots,out,timeline,total):
+def prepare_bookends(plan,out):
+    """Resolve narration and title assets before the scene renderer is invoked."""
+    from film.production3d import speak
+    water=any(s['recipe'] in ('quay','coast','castara') for s in plan['scenes'])
+    prepared={}
+    for part,text in (plan.get('bookends') or {}).items():
+        folder=out/part;folder.mkdir(exist_ok=True)
+        frames,pcm,lines=speak(dict(text=text,speaker='Narration',line=part),0,folder)
+        frames+=36
+        lines[0]['start']+=.75
+        heading=plan['title'][:64] if part=='prologue' else 'Lightek Studio'
+        detail='Lightek presents' if part=='prologue' else 'End credits'
+        title_frame(heading,detail,folder/'title.png',water)
+        prepared[part]=dict(frames=frames,pcm=(bytes(36000)+pcm).ljust(frames*2000,b'\0'),lines=lines)
+    return prepared
+
+
+def finish(plan,cut,shots,out,timeline,total,prepared=None):
     from film.production3d import speak, RATE, FPS
     water=any(s['recipe'] in ('quay','coast','castara') for s in plan['scenes'])
     if plan.get('samples',16)<=4:
@@ -106,18 +123,17 @@ def finish(plan,cut,shots,out,timeline,total):
     track=timeline.tracks[0]
     narrator=dict(cut['clips'][0]['scene']['actors'][0],id='role-0',name='Narration')
     audio={}
-    for part,text in cards.items():
+    if prepared is None:prepared=prepare_bookends(plan,out)
+    req(set(prepared)==set(cards),'Missing prepared narration.')
+    for part,text in sorted(cards.items(),key=lambda pair:pair[0]!='prologue'):
         first=part=='prologue'
         folder=out/part
         folder.mkdir(exist_ok=True)
-        frames,pcm,lines=speak(dict(text=text,speaker='Narration',line=part),0,folder)
-        frames+=36
-        audio[part]=(bytes(36000)+pcm).ljust(frames*2000,b'\0')
-        lines[0]['start']+=.75
+        frames=prepared[part]['frames'];lines=prepared[part]['lines']
+        audio[part]=prepared[part]['pcm']
         heading=title if first else 'Lightek Studio'
         detail='Lightek presents' if first else 'End credits'
         graphic=folder/'title.png'
-        title_frame(heading,detail,graphic,water)
         if first:
             for i in reversed(range(total)):
                 (out/('frame-%06d.png'%i)).rename(out/('frame-%06d.png'%(i+frames)))

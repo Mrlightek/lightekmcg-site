@@ -222,7 +222,12 @@ def finish(source,out,receipt):
     resolve(scene,source,folder,frames)
     shutil.copyfile(folder/('frame-%04d.png'%(frames//2)),out/'preview.png')
     encode_performance(out)
-    receipt['surfaceDetail']=dict(version=1,space='rest mesh',frames=frames,occlusion='eyelid depth')
+    from film.lpi_media import inspect_media
+    receipt['deliveryEvidence']=dict(still=inspect_media(out/'portrait.png',1,2160,3840,False),
+                                     performance=inspect_media(out/'master.mp4',frames,1920,1080,True))
+    hashes=[hashlib.sha256((folder/('frame-%04d.png'%i)).read_bytes()).hexdigest() for i in range(frames)]
+    if len(set(hashes))<2:raise ValueError('Frozen portrait performance.')
+    receipt['surfaceDetail']=dict(version=1,space='rest mesh',frames=frames,occlusion='eyelid depth',frameHashes=hashes)
     return receipt
 
 
@@ -278,7 +283,7 @@ def restore_frames(source,out,payload,arrays):
     for new in out.iterdir():
         if new.name.startswith('rig-') or new.name in {Path(p).name for p in payload['assets'].values()}:
             if (source/new.name).read_bytes()!=new.read_bytes():raise ValueError('Changed render asset.')
-    if payload['scene']['renderer']=='cycles':
+    if payload.get('scene',{}).get('renderer')=='cycles':
         return restore_standalone(source,out,payload)
     restored=[]
     for i in range(payload['frames']):
@@ -324,10 +329,11 @@ def restore_standalone(source,out,payload):
         if i==payload['frames']//2:
             # Keep the actual matching linear master as well as its display plate.
             master=source/'master.exr'
-            if not master.is_file():continue
+            if not master.is_file() or known.get('master')!=hashlib.sha256(master.read_bytes()).hexdigest():continue
             linear=oiio.ImageBuf(str(master)).get_pixels(oiio.FLOAT)
             if linear is None or linear.shape[:2]!=pixels.shape[:2] or not np.isfinite(linear).all():continue
             shutil.copyfile(master,out/'master.exr')
+            restored['master']=known['master']
             shutil.copyfile(path,out/'preview.png')
         shutil.copyfile(path,out/path.name)
         restored[str(i)]=known[str(i)]

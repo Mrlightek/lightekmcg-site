@@ -141,8 +141,10 @@ def register(capability, definitions):
         req(state['status'] in ('completed','failed','interrupted') and state['task'].get('portrait'),
             "Choose a completed or interrupted portrait.")
         directory=film_jobs.folder_for(ctx["engine"],dict(job=job))
-        req((directory/'portrait.ltkstudio').is_file() and (directory/'cycles-poses.npz').is_file(),
-            "This earlier portrait needs a new 1080p render.")
+        req((directory/'portrait.ltkstudio').is_file() and (directory/'mix.wav').is_file(),
+            "This earlier portrait must first construct its editable actor and recorded mix.")
+        if not (directory/'take.ltkstudio').is_file() or not (directory/'cycles-poses.npz').is_file():
+            return film_jobs.direct(ctx["engine"],ctx["row"],dict(job=job),dict(mode="clip",portrait=True,resumePrepared=True,lpi=state['task'].get('lpi',False)))
         return film_jobs.direct(ctx["engine"],ctx["row"],dict(job=job),dict(mode="clip",portrait=True,refine=True,lpi=state['task'].get('lpi',False)))
 
     for key in ("nevaeh.refinePortrait","nevaeh.directFilm","nevaeh.filmResult","nevaeh.produce3D","nevaeh.createHuman"):
@@ -293,7 +295,13 @@ if __name__=="__main__":
     meta=json.loads((folder/"job.json").read_text())
     source=json.loads((folder/"input.json").read_text())
     production=meta["task"].get("production3D")
-    if meta['task'].get('refine'):
+    if meta['task'].get('resumePrepared'):
+        import re
+        from film.portrait_human import resume_prepared
+        req(re.fullmatch('[0-9a-f]{32}',source['job']),"Invalid portrait job.")
+        result=resume_prepared(folder.parent/source['job'],folder)
+        production=True
+    elif meta['task'].get('refine'):
         import re
         from film.portrait_finish import finish
         req(re.fullmatch('[0-9a-f]{32}',source['job']),"Invalid portrait job.")

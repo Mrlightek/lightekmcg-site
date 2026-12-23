@@ -1,5 +1,6 @@
 """A resumed portrait must match both pose data and the renderer inputs."""
 from pathlib import Path
+import hashlib
 import json
 import sys
 import tempfile
@@ -37,6 +38,28 @@ def check(root):
     raise AssertionError('Changed texture was ignored')
 
 
+def standalone(root):
+    source=root/'native-old';out=root/'native-new'
+    source.mkdir();out.mkdir()
+    plan=dict(width=8,height=8,frames=3,assets={},shot={'lens':85},scene={'renderer':'cycles'})
+    (source/'cycles-scene.json').write_text(json.dumps(plan))
+    poses=dict(head=np.ones((3,5,3),dtype=np.float32));np.savez(source/'cycles-poses.npz',**poses)
+    manifest={}
+    for i in range(3):
+        path=source/f'frame-{i:04d}.png'
+        f=oiio.ImageOutput.create(str(path));assert f.open(str(path),oiio.ImageSpec(8,8,3,oiio.UINT8))
+        assert f.write_image(np.full((8,8,3),i+3,np.uint8));f.close()
+        manifest[str(i)]=hashlib.sha256(path.read_bytes()).hexdigest()
+    # No matching EXR for frame 1; corrupt frame 2. Only frame 0 is recoverable.
+    (source/'frame-0002.png').write_bytes(b'not a render')
+    (source/'cycles-frames.json').write_text(json.dumps(manifest))
+    assert restore_frames(source,out,plan,poses)=={'0':manifest['0']}
+    assert (out/'frame-0000.png').read_bytes()==(source/'frame-0000.png').read_bytes()
+    assert not (out/'frame-0001.png').exists()
+    assert not (out/'frame-0002.png').exists()
+
+
 if __name__=='__main__':
-    with tempfile.TemporaryDirectory() as tmp:check(Path(tmp))
+    with tempfile.TemporaryDirectory() as tmp:
+        check(Path(tmp));standalone(Path(tmp))
     print('PASS recovery rejects corrupt frames, changed shots, poses and textures')

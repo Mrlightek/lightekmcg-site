@@ -261,6 +261,12 @@ def produce(source,out):
         (out/'resolved'/'frame-0000.png').replace(out/'preview.png')
         return dict(identityReview=doc['artistryFit'],correspondence=compare_rest_mesh(doc,brief['artistry']),
                     render=still,admission=admission,finalApproved=False)
+    return deliver(source,doc,out,admission)
+
+
+def deliver(source,doc,out,admission):
+    """Deliver the prepared portrait without recasting or synthesizing speech."""
+    brief=source['portraitBrief']
     still=native_worker.render(doc,out/'still',2160,3840,12,'still',publish=False)
     (out/'still'/'preview.png').replace(out/'portrait.png')
     shot=doc['shots'][0]
@@ -339,3 +345,28 @@ def lashes(rig,rng):
         rig['parts'].append(dict(name='Upper lashes '+side,node=0,skin=0,material=11,
             points=np.round(v,6).tolist(),indices=f,joints=j,weights=w,
             morphs=[dict(name=morph['name'],deltas=np.round(d,6).tolist())]))
+
+
+def resume_prepared(original,out):
+    """Resume from the saved, already validated Artistry actor and recorded mix."""
+    import shutil
+    from film.production_admission import admit,portrait_frames,portrait_scratch
+    source=json.loads((original/'input.json').read_text())
+    doc=json.loads((original/'portrait.ltkstudio').read_text())
+    renderer=source.get('renderer',source['portraitBrief'].get('renderer','cycles'))
+    if (doc.get('portraitBrief')!=source['portraitBrief'] or doc.get('lbi')!=source['lbi']
+            or doc.get('lmmiTakes')!=source['lmmiTakes'] or doc['filmScene']['renderer']!=renderer
+            or doc.get('deliveryFrame')!='portrait'):
+        raise ValueError('Prepared portrait is not the pinned source.')
+    validate(doc['filmScene'],doc['shots'],doc['duration'])
+    film_binding.validate(doc)
+    frames=portrait_frames(source.get('performanceTake') or source['lmmiTakes']['dialogue'])
+    with wave.open(str(original/'mix.wav'),'rb') as mix:
+        if (mix.getframerate(),mix.getnchannels(),mix.getsampwidth(),mix.getnframes())!=(RATE,1,2,frames*1000):
+            raise ValueError('Prepared portrait audio does not match the timeline.')
+    admission=admit(out,portrait_scratch(frames,renderer))
+    for name in ('portrait.ltkstudio','mix.wav'):
+        shutil.copyfile(original/name,out/name)
+    result=deliver(source,doc,out,admission)
+    result['sourceJob']=original.name
+    return result

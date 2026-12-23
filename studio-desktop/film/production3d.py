@@ -247,7 +247,10 @@ def produce(plan,out):
                                      speaker=cue['speaker'] if cue else None,start=total))
                 total+=frames
                 print(json.dumps(dict(frame=len(prepared),frames=count,phase='prepared')),flush=True)
-    admission=admit(out,episode_scratch([(item['frames'],step) for item in prepared],selected))
+    from film.episode_finish import prepare_bookends
+    bookends=prepare_bookends(plan,out)
+    req(total+sum(b['frames'] for b in bookends.values())<=86400,'Episode exceeds one hour including credits.')
+    admission=admit(out,episode_scratch([(item['frames'],step) for item in prepared],selected)+len(bookends)*128*1024**2)
     total=0
     for entry in prepared:
         folder=entry['folder'];frames=entry['frames'];provider=entry['provider']
@@ -279,7 +282,7 @@ def produce(plan,out):
         total+=frames
     if plan.get('bookends') or samples<=4:
         from film.episode_finish import finish
-        total=finish(plan,cut,shots,out,timeline,total)
+        total=finish(plan,cut,shots,out,timeline,total,prepared=bookends)
     (out/'episode.ltkcut').write_text(json.dumps(cut,allow_nan=False,separators=(',',':')))
     otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
     req(otio.adapters.read_from_file(str(out/'timeline.otio')).duration().value==total,'Timeline mismatch.')

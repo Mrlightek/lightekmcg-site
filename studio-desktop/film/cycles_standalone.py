@@ -78,6 +78,12 @@ def write_scene(payload,poses,frame,path):
             if m.get("photoLens"):params.update(alpha=.12,roughness=.006)
         if m.get('optics')=='enamel/1':
             params.update(ior=1.62,subsurface_weight=.22,subsurface_scale=.0008,coat_weight=.19,coat_roughness=.16)
+        if m.get('skin'):
+            skin=m['skin']
+            params.update(ior=skin['spec_ior'],roughness=skin['roughness'],coat_weight=skin['coat_weight'],subsurface_weight=skin['sss_weight'])
+        if m.get('eye'):
+            eye=m['eye']
+            params.update(ior=eye['cornea_ior'],coat_weight=eye['wetness']*.34)
         if m.get('skinMaps'):params.update(subsurface_scale=.00032)
         node(a,'principled_bsdf',**params)
         if m.get('image') or m.get('texture'):
@@ -195,7 +201,9 @@ def render(payload,out):
             linear=oiio.ImageBuf(str(exr)).get_pixels(oiio.FLOAT)[:,:,:3]
             if linear.shape!=(payload['height'],payload['width'],3) or not np.isfinite(linear).all():raise RuntimeError('Cycles produced invalid radiance.')
             if dn:linear=dn[0](linear)
-            if i==payload['frames']//2:shutil.copyfile(exr,out/'master.exr')
+            if i==payload['frames']//2:
+                shutil.copyfile(exr,out/'master.exr')
+                completed['master']=hashlib.sha256(exr.read_bytes()).hexdigest()
             work=np.maximum(linear,0)*2**payload['scene']['filmGrade']['exposure'];work=work/(1+work);work=np.where(work<.0031308,12.92*work,1.055*work**(1/2.4)-.055)
             encoded=np.clip(work*255+.5,0,255).astype('uint8')
             f=out/f'frame-{i:04d}.png';pending=f.with_name(f.stem+'.pending.png');img=oiio.ImageOutput.create(str(pending))

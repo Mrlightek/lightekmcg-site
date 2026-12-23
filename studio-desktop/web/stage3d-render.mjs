@@ -600,7 +600,9 @@ function createRenderer(canvas) {
       });
       cached.key=key;
     }
-    return cached.meshes.map(({mesh,material,slot})=>({mesh,style:material?{...object,...material,traceUnlit:material.traceUnlit&&!object.materialStyles?.[slot],
+    // Opaque viewport shading would hide the underlying iris. Native Cycles
+    // evaluates the refractive interface at render time.
+    return cached.meshes.filter(({material})=>material?.optics!=='cornea/1').map(({mesh,material,slot})=>({mesh,style:material?{...object,...material,traceUnlit:material.traceUnlit&&!object.materialStyles?.[slot],
       shading:object.materialStyles?.[slot]??object.shading,base:material.base.slice(0,3),baseMap:object.baseMap??material.baseMap,
       surfaceMap:object.surfaceMap??material.surfaceMap,normalMap:object.normalMap??material.normalMap}:object}));
   }

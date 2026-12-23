@@ -114,6 +114,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 from film.character_materials import export_maps
                 mat.update(export_maps(m,o,out,f'rig-{oi}-{j}'))
                 if mat.get('image'):mat['color']=[1,1,1]
+                if standalone and m.get('photoPigment') is True and mat.get('image'):
+                    mat.update(image=linear_pigment(mat['image'],out/f'rig-{oi}-{j}-pigment.exr'),linear=True,photoPigment=True)
                 if m.get('skinLayers')=='epidermis-dermis/1' and mat.get('image') and not mat['metalness']:
                     mat.update(layeredSkin=True,subsurface=.09)
                     if m.get('traceUnlit'):mat['alpha']=True

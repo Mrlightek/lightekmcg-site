@@ -52,7 +52,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <div data-shelf></div>
     <div data-assets hidden></div>
     <aside data-reference hidden><div data-fit-image style="position:relative;width:42%;flex:none"><img style="display:block;width:100%;max-width:100%;max-height:none;height:auto" alt="Character reference"></div><div><strong>Visual reference</strong><small>Pick a colour on the image</small>
-    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<small data-guide></small></div></aside>
+    ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<label><input type="checkbox" data-field="bust"> Photo portrait · head and shoulders</label><small>The saved study includes your reference image. Keep the project private.</small><small data-guide></small></div></aside>
     <div data-pane="Direction">
       <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
       <details><summary>Grade & lighting</summary><div class="lc-grid">
@@ -171,10 +171,20 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   function pin(url,saved=null){
     fit=Array.isArray(saved?.points)&&saved.points.length===8&&saved.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?saved:null;drawFit();
     marks=null;q('[data-guide]').textContent='';
+    field('bust').checked=fit?.mode==='portrait-bust';
     referenceImage=url||null;q('[data-reference]').hidden=!url;
     const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
   }
-  function attach(a){if(referenceImage)Object.assign(identify(a),{reference:referenceImage,fit});}
+  field('bust').onchange=()=>{trial=null;example=false;paint();};
+  function attach(a){
+    if(!referenceImage)return;
+    const fitted=fit?{...fit}:null;
+    if(fitted){
+      if(field('bust').checked)fitted.mode='portrait-bust';
+      else delete fitted.mode;
+    }
+    Object.assign(identify(a),{reference:referenceImage,fit:fitted});
+  }
   const human=composer(q('[data-composer]'),{
     measurements:()=>fit?.values,
     onPreview:c=>{draftImage=c;if(composing())paint();},notify:label,description:()=>field('description').value||val('vision'),

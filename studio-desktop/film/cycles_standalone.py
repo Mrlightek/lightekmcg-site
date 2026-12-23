@@ -71,6 +71,7 @@ def write_scene(payload,poses,frame,path):
             op=m['openPBR']
             params.update(ior=op['specular_ior'],coat_weight=op['coat_weight'],coat_roughness=op['coat_roughness'],
                           sheen_weight=op['fuzz_weight'],transmission_weight=op['transmission_weight'])
+        if m.get('photoPigment'):params.update(ior=1.18)
         if m.get('optics')=='cornea/1':
             params.update(ior=1.376,transmission_weight=1.0,roughness=.027)
         if m.get('optics')=='enamel/1':

@@ -269,6 +269,9 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
         ):
             row["values"]["actorId"] = obj["id"]
     validate(result)
+    if image and fit.get("mode") == "portrait-bust":
+        result["shots"][0]["focal"] = 135
+        result["shots"][0]["camera3d"].update(distance=4*height,aperture=16)
     if image:
         result.update(referenceImage=image, referenceFit=fit)
     else:

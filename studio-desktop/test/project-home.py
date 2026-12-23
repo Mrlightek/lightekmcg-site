@@ -314,6 +314,7 @@ with (
             form.locator("[data-field=refFile]").set_input_files(dict(name="granny.png",mimeType="image/png",buffer=plate))
             form.locator("[data-guide]").filter(has_text="fitted").wait_for()
             assert form.locator("[data-fit-image] i").count()==8
+            form.locator("[data-field=bust]").check()
             click("Preview 3D")
             form.locator("[data-badge]").filter(has_text="DRAFT").wait_for(timeout=180000)
             assert not form.locator("[data-shelf]").get_by_text("Nia",exact=True).count()
@@ -376,6 +377,8 @@ with (
             nia=next(a for a in saved["actors"] if a["name"]=="Nia")
             assert nia["castIdentity"]["reference"].startswith("data:image/")
             design=engine.action(dict(action="open",project=nia["castStudy"]["project"]))["document"]
+            assert design["referenceFit"]["mode"]=="portrait-bust"
+            assert design["reconstruction"]["surfaces"]==4
             points=nia["castIdentity"]["fit"]["points"]
             assert abs(points[0][0]-.47)<.02 and abs(points[1][0]-.65)<.02
             assert all(abs(y-.24)<.03 for _,y in points[:2])

@@ -335,6 +335,9 @@ def raster_character(url, fit):
         or np.any((points < 0) | (points > 1))
     ):
         raise ValueError("Choose a clearer front view or adjust the points first.")
+    if fit.get("mode") == "portrait-bust":
+        from film.photo_bust import build
+        return build(url, fit, w, h)
     points *= [w, h]
     cx, ey = points[:2].mean(axis=0)
     gap = abs(points[0, 0] - points[1, 0])

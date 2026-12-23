@@ -1,0 +1,80 @@
+name: Studio standalone Cycles Intel compatibility
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/film/install-cycles.sh'
+      - 'studio-desktop/film/install_intel.py'
+      - 'studio-desktop/film/cycles-intel.lock'
+      - 'studio-desktop/film/cpp/cycles/**'
+      - '.github/workflows/studio-cycles-intel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: studio-cycles-intel-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  standalone:
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the exact managed Intel renderer without a Blender host
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/intel-cycles-evidence"
+          python - <<'PY' 2>&1 | tee "$RUNNER_TEMP/intel-cycles-evidence/install.log"
+          import os
+          from pathlib import Path
+          from film.install_intel import environment, install_wheels, standalone
+          prefix=Path(os.environ['RUNNER_TEMP'])/'intel-native'/'runtime'
+          environment(prefix,'intel.lock')
+          install_wheels(prefix/'bin/python',Path('film/wheels-intel.lock'))
+          standalone(prefix)
+          PY
+          binary="$RUNNER_TEMP/intel-native/runtime/cycles/cycles"
+          test -x "$binary"
+          test "$(lipo -archs "$binary")" = x86_64
+          "$binary" --version
+          shasum -a 256 "$binary" > "$RUNNER_TEMP/intel-cycles-evidence/binary-sha256.txt"
+          otool -L "$binary" > "$RUNNER_TEMP/intel-cycles-evidence/linked-libraries.txt"
+          vtool -show-build "$binary" > "$RUNNER_TEMP/intel-cycles-evidence/build-target.txt"
+          python - <<'PY'
+          import os,re
+          from pathlib import Path
+          s=(Path(os.environ['RUNNER_TEMP'])/'intel-cycles-evidence'/'build-target.txt').read_text()
+          targets=re.findall(r'\bminos\s+(\d+)\.(\d+)',s)
+          assert targets and all((int(a),int(b))<=(11,0) for a,b in targets),s
+          PY
+      - name: Execute native EXR radiance probe on Intel
+        run: |
+          export LIGHTEK_CYCLES_BINARY="$RUNNER_TEMP/intel-native/runtime/cycles/cycles"
+          python - <<'PY'
+          import json,os,platform
+          from pathlib import Path
+          from film.verify_runtime import verify
+          root=Path(os.environ['RUNNER_TEMP'])
+          result=verify(str(root/'intel-native/runtime/bin/python'),('Cycles Standalone',))
+          (root/'intel-cycles-evidence'/'verification.json').write_text(json.dumps(dict(platform=platform.platform(),engines=result,
+              qualification='Intel macOS runner, not the physical Big Sur Mac'),indent=2))
+          assert result['Cycles Standalone']['verified'],result
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: standalone-cycles-intel-evidence
+          path: ${{ runner.temp }}/intel-cycles-evidence/
+          retention-days: 14

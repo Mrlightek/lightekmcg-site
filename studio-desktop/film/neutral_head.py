@@ -166,15 +166,15 @@ def build(url, fit):
         return np.exp(-((x / w) ** 2))
 
     # Cross sections describe half width, anterior and posterior limits.
-    jaw = 0.49 * jaw + 0.51 * cheek
+    jaw = 0.44 * jaw + 0.56 * cheek
     section = np.array(
         [
             [-chin, 0.06, 0.74, 0.59],
             [-chin + 0.028, 0.29, 0.85, 0.42],
             [-chin + 0.1, 0.55, 0.96, 0.05],
-            [-chin + min(0.23, 0.65 * (chin - lip)), jaw * 0.77, 1.005, -0.42],
-            [-lip, jaw, 1.04, -0.83],
-            [-nose, cheek * 0.918, 1, -1.12],
+            [-chin + min(0.23, 0.65 * (chin - lip)), jaw * 0.795, 1.005, -0.42],
+            [-lip, jaw, 1.036, -0.83],
+            [-nose, cheek * 0.95, 1, -1.12],
             [-0.39, cheek, 0.982, -1.40],
             [0, cheek * 0.955, 0.96, -1.54],
             [0.32, cheek * 0.912, 1.01, -1.56],
@@ -240,45 +240,47 @@ def build(url, fit):
     def mound(cx, cy, rx, ry):
         return bell(u - cx, rx) * bell(y - cy, ry)
 
-    d = 0.173 * mound(0.64, -0.43, 0.43, 0.413) + 0.126 * mound(
+    d = 0.14 * mound(0.65, -0.455, 0.44, 0.417) + 0.159 * mound(
         0.72, -0.87, 0.342, 0.465
     )
-    d += 0.112 * mound(0.47, -lip + 0.055, 0.285, 0.347) + 0.035 * mound(
+    d += 0.12 * mound(0.49, -lip + 0.032, 0.34, 0.36) + 0.035 * mound(
         0.78, -lip + 0.165, 0.18, 0.215
     )
-    d += 0.086 * mound(0.46, 0.205, 0.42, 0.15) - 0.063 * mound(0.53, 0.012, 0.34, 0.19)
-    d += 0.057 * mound(0.08, 0.16, 0.14, 0.22)
+    d += 0.066 * mound(0.46, 0.215, 0.45, 0.164) - 0.063 * mound(
+        0.53, 0.012, 0.34, 0.19
+    )
+    d += 0.028 * mound(0.0, 0.16, 0.17, 0.22)
     # Dorsum, tip, paired alae, nostril recesses and columella.
     h = y + nose
-    d += 0.193 * bell(x, 0.19 + 0.046 * bell(h, 0.28)) * bell(h - 0.39, 0.425)
-    d += 0.31 * bell(x, ala * 0.74) * bell(h - 0.177, 0.221)
-    d += 0.226 * bell(u - ala * 0.86, ala * 0.387) * bell(h - 0.128, 0.147)
+    d += 0.164 * bell(x, 0.216 + 0.056 * bell(h, 0.28)) * bell(h - 0.39, 0.425)
+    d += 0.316 * bell(x, ala * 0.754) * bell(h - 0.156, 0.236)
+    d += 0.22 * bell(u - ala * 0.87, ala * 0.446) * bell(h - 0.115, 0.157)
     d -= (
-        0.091
+        0.045
         * bell(u - ala * 0.62, ala * 0.245)
         * bell(h - 0.04 - 0.23 * (u - ala * 0.55), 0.044)
     )
-    d += 0.072 * bell(x, 0.075) * bell(h, 0.068) - 0.05 * bell(
+    d += 0.068 * bell(x, 0.113) * bell(h, 0.102) - 0.05 * bell(
         u - ala * 1.29, 0.045
     ) * bell(h - 0.09, 0.095)
     # Muzzle, philtrum, vermilion, oral fissure and mentolabial fold.
-    d += 0.105 * mound(0.11, -lip + 0.12, 0.422, 0.36)
+    d += 0.091 * mound(0.09, -lip + 0.16, 0.438, 0.37)
     d += 0.024 * bell(u - 0.067, 0.036) * bell(h + 0.088, 0.091)
     a = u / mouth
-    line = y + lip + 0.032 * a * a - 0.013 * bell(x, 0.075)
+    line = y + lip + 0.021 * a * a - 0.013 * bell(x, 0.075)
     taper = np.exp(-(a**4))
     d += taper * (
-        0.074 * bell(line - 0.043 - 0.014 * bell(u - 0.10, 0.068), 0.056)
-        + 0.085 * bell(line + 0.06, 0.07)
-        - 0.042 * bell(line, 0.02)
+        0.057 * bell(line - 0.043 - 0.014 * bell(u - 0.10, 0.068), 0.056)
+        + 0.064 * bell(line + 0.06, 0.07)
+        - 0.031 * bell(line, 0.02)
     )
-    d -= 0.044 * bell(u - mouth, 0.052) * bell(line, 0.058)
-    d += 0.112 * mound(0, -chin + 0.19, 0.36, 0.182) - 0.035 * mound(
+    d -= 0.032 * bell(u - mouth, 0.052) * bell(line, 0.058)
+    d += 0.115 * mound(0, -chin + 0.21, 0.411, 0.195) - 0.019 * mound(
         0, -lip - 0.185, 0.26, 0.05
     )
-    fold = u - (ala + 0.166 * np.tanh(-h * 4) + 0.04)
-    d -= 0.037 * bell(fold, 0.055) * bell(h + 0.24, 0.31)
-    d += 0.073 * bell(fold - 0.106, 0.15) * bell(h + 0.26, 0.31)
+    fold = u - (ala + 0.207 * np.tanh(-h * 3.8) + 0.056)
+    d -= 0.034 * bell(fold, 0.055) * bell(h + 0.24, 0.31)
+    d += 0.082 * bell(fold - 0.118, 0.168) * bell(h + 0.26, 0.31)
     d -= (
         0.027
         * bell(u - mouth - 0.055 + 0.14 * (y + lip), 0.045)
@@ -287,21 +289,21 @@ def build(url, fit):
     # Orbital rims follow the curvature of separate globes.
     dx = u - 0.5
     opening = np.maximum(0, 1 - (dx / 0.232) ** 2)
-    aperture = np.where(x < 0, *s["eyes"])
+    aperture = np.where(x < 0, *s["eyes"]) + 0.021
     mid = y + 0.012 + 0.045 * dx
     upper = mid - aperture * 0.55 * opening
     lower = mid + aperture * 0.45 * opening
-    d += 0.005 * bell(u - 0.085, 0.044) * bell(y - 0.26, 0.16)
-    d -= 0.005 * bell(x, 0.051) * bell(y - 0.29, 0.119)
+    d += 0.001 * bell(u - 0.085, 0.044) * bell(y - 0.26, 0.16)
+    d -= 0.001 * bell(x, 0.051) * bell(y - 0.29, 0.119)
     d += 0.038 * bell(dx, 0.29) * bell(upper - 0.065, 0.047)
     d += 0.059 * bell(dx, 0.244) * bell(mid + 0.154, 0.075) - 0.028 * bell(
         dx, 0.235
     ) * bell(lower + 0.106, 0.032)
     d -= 0.034 * bell(dx, 0.24) * bell(upper - 0.084, 0.028)
-    d -= 0.023 * bell(dx, 0.305) * bell(mid + 0.236 + 0.15 * dx - 0.55 * dx**2, 0.029)
-    d += 0.027 * bell(dx, 0.28) * bell(mid + 0.187 + 0.18 * dx - 0.63 * dx**2, 0.044)
-    d -= 0.01 * bell(dx, 0.24) * bell(mid + 0.269 + 0.18 * dx - 0.71 * dx**2, 0.012)
-    d += 0.031 * bell(dx, 0.33) * bell(mid - 0.192 + 0.37 * dx**2, 0.083)
+    d -= 0.011 * bell(dx, 0.305) * bell(mid + 0.236 + 0.15 * dx - 0.55 * dx**2, 0.029)
+    d += 0.014 * bell(dx, 0.28) * bell(mid + 0.187 + 0.18 * dx - 0.63 * dx**2, 0.044)
+    d -= 0.005 * bell(dx, 0.24) * bell(mid + 0.269 + 0.18 * dx - 0.71 * dx**2, 0.012)
+    d += 0.042 * bell(dx, 0.33) * bell(mid - 0.192 + 0.37 * dx**2, 0.083)
     for i in range(3):
         d -= (
             0.012
@@ -310,20 +312,20 @@ def build(url, fit):
         )
     front = np.maximum(c, 0)
     z += d * front
-    globe = 0.631 + np.sqrt(np.maximum(0.01, 0.29**2 - dx**2 - (y + 0.012) ** 2))
+    globe = 0.635 + np.sqrt(np.maximum(0.01, 0.29**2 - dx**2 - (y + 0.012) ** 2))
     lid = (
         0.021
-        + 0.012 * bell(upper, 0.024)
+        + 0.009 * bell(upper, 0.025)
         - 0.069 * np.clip(np.minimum(-upper, lower) / 0.018 + 0.5, 0, 1)
     )
-    weight = np.clip((0.261 - np.hypot(dx, mid * 1.42)) / 0.103, 0, 1) * np.clip(
+    weight = np.clip((0.268 - np.hypot(dx, mid * 1.34)) / 0.11, 0, 1) * np.clip(
         front * 2, 0, 1
     )
     weight = weight**2 * (3 - 2 * weight)
     # Blend into the malar plane outside the aperture without sinking the rim.
     border = np.maximum(0, np.maximum(upper, -lower))
     rim = globe + lid
-    rim += np.maximum(z - rim, 0) * (1 - np.exp(-((border / 0.064) ** 2)))
+    rim += np.maximum(z - rim, 0) * (1 - np.exp(-((border / 0.047) ** 2)))
     z += weight * (rim - z)
     # Smooth axial junctions away from the measured facial features.
     blend = np.clip((y - 0.315) * 4, 0, 1) + np.clip((-y - lip - 0.11) * 5, 0, 1)
@@ -336,6 +338,48 @@ def build(url, fit):
     soft = np.clip((u - 0.36) * 4, 0, 1) * np.clip((-y - 0.2) * 5, 0, 1)
     for _ in range(5):
         z[1:-1] += soft[1:-1] * (z[:-2] - 2 * z[1:-1] + z[2:]) * 0.24
+    # Diffuse abrupt changes around the sockets while retaining the lid boundary.
+    smooth = (
+        np.clip((abs(mid) - 0.05) * 12, 0, 1) * bell(dx, 0.35) * bell(mid, 0.29) * front
+    )
+    for _ in range(7):
+        z[1:-1] += (
+            0.18
+            * smooth[1:-1]
+            * (
+                z[2:]
+                + z[:-2]
+                + np.roll(z, 1, 1)[1:-1]
+                + np.roll(z, -1, 1)[1:-1]
+                - 4 * z[1:-1]
+            )
+        )
+    # Blend the transition from orbital bone into cheek.
+    outer = bell(dx - 0.275, 0.122) * bell(mid, 0.205) * front
+    for _ in range(11):
+        z += 0.23 * outer * (np.roll(z, 1, 1) + np.roll(z, -1, 1) - 2 * z)
+    # Keep a continuous lid over the lateral globe, including at the canthi.
+    # Use a smooth lower envelope to keep the sclera inside its aperture.
+    radius2 = dx**2 + (y + 0.012) ** 2
+    sphere = 0.635 + np.sqrt(np.maximum(0.00001, 0.29**2 - radius2))
+    distance = np.maximum.reduce((upper, -lower, (abs(dx) - 0.218) * 0.7))
+    layer = (
+        0.026
+        + 0.014 * bell(distance - 0.026, 0.023)
+        + 0.021 * bell(distance - 0.069, 0.041)
+    )
+    layer -= 0.074 * np.clip(0.5 - distance / 0.024, 0, 1)
+    floor = sphere + layer
+    junction = np.clip((0.29 - np.sqrt(radius2)) / 0.043, 0, 1) * np.clip(
+        front * 2, 0, 1
+    )
+    softmax = 0.5 * (floor - z + np.sqrt((floor - z) ** 2 + 0.0005))
+    z += junction * softmax
+    z += (
+        front
+        * bell(dx, 0.21)
+        * (-0.022 * bell(upper - 0.082, 0.019) + 0.013 * bell(upper - 0.114, 0.029))
+    )
     solid("head", x, y, z)
     for sign, side in [(-1, "L"), (1, "R")]:
         a = np.linspace(-np.pi, np.pi, 48, endpoint=False)
@@ -345,13 +389,13 @@ def build(url, fit):
         radius = 0.29 * np.cos(ang)
         radial = np.hypot(radius * sn, 0.29 * np.sin(ang))
         engraving = (
-            0.016 * bell(radial - 0.089, 0.014) + 0.034 * bell(radial, 0.039)
+            0.021 * bell(radial - 0.093, 0.017) + 0.038 * bell(radial, 0.041)
         ) * np.maximum(cs, 0)
         solid(
             "Globe " + side,
             sign * 0.5 + radius * sn,
             -0.012 + 0.29 * np.sin(ang),
-            0.631 + radius * cs - engraving,
+            0.635 + radius * cs - engraving,
         )
         sn, cs = ring(32)
         ang = np.linspace(-1.52, 1.52, 28)[:, None]

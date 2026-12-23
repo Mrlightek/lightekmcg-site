@@ -55,7 +55,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     ${select('sampleTarget','Apply to',['Skin','Eyes','Hair','Wardrobe','Headwrap','Model'])}${btn('measure','Adjust points')}${btn('clearRef','Clear')}<fieldset><legend>3D reference</legend>
     <label><input type="radio" name="referenceMode" data-field="standard" checked> Illustrated rig</label>
     <label><input type="radio" name="referenceMode" data-field="bust"> Photo portrait</label>
-    <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · estimated depth</label></fieldset>
+    <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · estimated depth</label>
+    <label data-inverse hidden><input type="checkbox" data-field="mitsuba" checked> Nevaeh · refine with Mitsuba</label></fieldset>
     <small>The cast project keeps your reference. The separate neutral study uses geometry only.</small><small data-guide></small></div></aside>
     <div data-pane="Direction">
       <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
@@ -176,15 +177,18 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     fit=Array.isArray(saved?.points)&&saved.points.length===8&&saved.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))?saved:null;drawFit();
     marks=null;q('[data-guide]').textContent='';
     field(fit?.mode==='neutral-head'?'gray':fit?.mode==='portrait-bust'?'bust':'standard').checked=true;
+    field('mitsuba').checked=fit?.mitsuba!==false;
+    q('[data-inverse]').hidden=!field('gray').checked;
     referenceImage=url||null;q('[data-reference]').hidden=!url;
     const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
   }
-  for(const key of ['standard','bust','gray'])field(key).onchange=()=>{trial=null;example=false;paint();};
+  for(const key of ['standard','bust','gray','mitsuba'])field(key).onchange=()=>{q('[data-inverse]').hidden=!field('gray').checked;trial=null;example=false;paint();};
   function attach(a){
     if(!referenceImage)return;
     const fitted=fit?{...fit}:field('standard').checked?null:{};
     if(fitted){
-      if(field('gray').checked)fitted.mode='neutral-head';
+      delete fitted.mitsuba;
+      if(field('gray').checked){fitted.mode='neutral-head';fitted.mitsuba=field('mitsuba').checked;}
       else if(field('bust').checked)fitted.mode='portrait-bust';
       else delete fitted.mode;
     }
@@ -554,7 +558,9 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(r){
       const fit=r.document.artistryFit;
       const built=r.document.reconstruction;
-      q('[data-report]').textContent=(built?'LMMI · '+built.surfaces+' surfaces · '+built.joints+' joints · estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
+      const correction=r.document.neutralCorrection;
+      const report=correction?.provider==='Mitsuba'?`Mitsuba · ${correction.trials} trials · fit error ${correction.history[0].toFixed(3)} → ${correction.loss.toFixed(3)} · review likeness · `:'';
+      q('[data-report]').textContent=report+(built?'LMMI · '+built.surfaces+' surfaces · '+built.joints+' joints · estimated depth · ':fit?Object.entries(fit.relativeErrors).map(([k,v])=>k+' '+(v*100).toFixed(2)+'%').join(' · ')+' — contour differences only. ':'Independent concept · no correspondence measurements. ')+(r.linked?selected.castStudy.review:'Unsaved study');
     }else q('[data-report]').textContent=selected?.castIdentity?.raw?'Source measured · ready to adapt':'Select an Artistry portrait from My cast to compare identities.';
   }
   function animate(){

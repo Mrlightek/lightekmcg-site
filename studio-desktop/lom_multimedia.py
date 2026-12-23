@@ -221,7 +221,12 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
     neutral = bool(image and (fit or {}).get("mode") == "neutral-head")
     if neutral:
         from film.neutral_head import build
+        optimize = fit.get("mitsuba", True) is not False
         rig, fit = build(image, fit)
+        fit["mitsuba"] = optimize
+        if optimize:
+            from film.mitsuba_fit import correct
+            correction = correct(image, fit, rig)
         height = 1.7
         raw = image
     elif image:
@@ -288,6 +293,9 @@ def reconstruct_character(raw, scene, *, image=None, fit=None):
         result.pop("referenceImage",None)
         result.pop("artistrySource",None)
         result["referenceFit"]=fit
+        result.pop("neutralCorrection", None)
+        if optimize:
+            result["neutralCorrection"] = correction
         result["shots"][0]["focal"]=105
         result["shots"][0]["camera3d"].update(distance=4.8,aperture=16,targetZ=-.06)
     elif image:

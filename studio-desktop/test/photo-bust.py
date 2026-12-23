@@ -99,6 +99,23 @@ def check_auto_fit():
     geometry, measures = build(raw, {"mode": "neutral-head"})
     assert raw not in json.dumps([geometry, measures], allow_nan=False)
     assert measures["points"] == detected["points"]
+    import os
+
+    if os.getenv("LS_TEST_NATIVE") == "1":
+        from film.mitsuba_fit import correct
+
+        before = np.array(geometry["parts"][0]["points"])
+        report = correct(raw, measures, geometry)
+        assert report["provider"] == "Mitsuba"
+        assert all(np.diff(report["history"]) <= 0)
+        assert report["loss"] <= report["history"][0] + 1e-6
+        assert report["stop"] in ("plateau", "trial budget")
+        after = np.asarray(geometry["parts"][0]["points"])
+        assert np.isfinite(after).all()
+        assert raw not in json.dumps([geometry, report], allow_nan=False)
+        if report["loss"] < report["history"][0] - 1e-6:
+            assert np.any(before != after)
+        print("Mitsuba neutral study, bounded correction and source isolation passed")
     shade = np.linspace(0.6, 1.3, 256)[None, :, None]
     img = Image.fromarray((np.array(im) * shade).clip(0, 255).astype("uint8"))
     corrected = np.array(pigment(img, detected))

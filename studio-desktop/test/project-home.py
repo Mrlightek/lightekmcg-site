@@ -407,6 +407,9 @@ with (
                 ratio=abs(points[4][0]-points[5][0])/abs(points[0][0]-points[1][0])
                 assert design["referenceFit"]["values"]["jaw"]==min(1.15,max(.85,round(ratio/1.72,2)))
             if gray:
+                report=design["neutralCorrection"]
+                assert report["provider"]=="Mitsuba" and report["review"]=="required"
+                assert report["trials"]>24 and report["loss"]<=report["history"][0]+1e-6
                 assert "referenceImage" not in design
                 assert design["reconstruction"]["schema"]=="neutral-head/1"
                 assert nia["castIdentity"]["reference"] not in json.dumps(design)

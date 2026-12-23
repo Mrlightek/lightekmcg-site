@@ -10,8 +10,24 @@ import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight} from '../web/r
 const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
 globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return createCanvas(1,1);}};
 globalThis.Image=Image;
-const [input,output,hairProfile='sculpted']=process.argv.slice(2);
+const [input,output,hairProfile='sculpted',fixtureMode]=process.argv.slice(2);
 const actor=JSON.parse(readFileSync(input)).character;
+if(fixtureMode==='public-ears'){
+ // Synthetic bilateral visible-ear measurements on the public illustration
+ // exercise the same assembly provider, never the user's private material.
+ const [w,h]=actor.modelGuide.sourceSize;
+ const head=actor.modelGuide.guide.regions.find(r=>r.role==='head').polygon;
+ const l=Math.min(...head.map(p=>p[0])),r=Math.max(...head.map(p=>p[0])),t=Math.min(...head.map(p=>p[1])),b=Math.max(...head.map(p=>p[1]));
+ for(const [side,sign,edge] of [['L',1,r],['R',-1,l]]){
+  const role='ear_'+side,cx=edge-sign*(r-l)*.015,cy=t+(b-t)*.48,rx=(r-l)*.075,ry=(b-t)*.115;
+  const polygon=Array.from({length:20},(_,i)=>[cx+rx*Math.cos(i*Math.PI/10),cy+ry*Math.sin(i*Math.PI/10)]);
+  const c=createCanvas(w,h),g=c.getContext('2d');g.fillStyle='#ae7253';g.beginPath();polygon.forEach(([x,y],i)=>i?g.lineTo(x*w,y*h):g.moveTo(x*w,y*h));g.closePath();g.fill();
+  actor.layers[role]={...structuredClone(actor.layers.head),art:c.toDataURL('image/png'),joint:{pivot:[cx,cy],rotation:0}};
+  actor.modelGuide.guide.regions.push({role,pivot:[cx,cy],polygon});
+  actor.modelGuide.visible.push(role);
+ }
+}
+
 const doc=await wishVolumeProject(actor,'wish-volume',actor.name,{hairProfile}),{reconstruction}=doc,rig=doc.stage3d.objects[0].rig;
 assert.ok(actor.modelGuide.visible.every(role=>rig.parts.some(p=>p.name===role)), "Every measured region remains editable");
 if(reconstruction.facialAnatomy?.mouthConstruction)assert.ok(["mouth_interior","teeth_upper","teeth_lower","tongue"].every(role=>rig.parts.some(p=>p.name===role)));
@@ -64,6 +80,45 @@ if(reconstruction.facialAnatomy?.neckConstruction){
  const neck=rig.parts.find(p=>p.name==='neck'),head=rig.nodes.findIndex(n=>n.name==='head'),torso=rig.nodes.findIndex(n=>n.name==='torso');
  assert.ok(neck.weights.some((row,i)=>neck.joints[i][0]===head&&neck.joints[i][1]===torso&&row[0]>.1&&row[1]>.1),'Neck must interpolate actual head and torso joint motion');
 }
+const complexionEvidence={};
+if(reconstruction.facialAnatomy?.complexion){
+ const e=reconstruction.facialAnatomy.complexion,head=rig.parts.find(p=>p.name==='head'),material=rig.materials[head.material];
+ assert.ok(e.headAccepted>100&&e.featurePixels>0&&material.surfaceType==='complexion');
+ const im=new Image();im.src=material.baseMap;await im.decode();
+ assert.deepEqual([im.width,im.height],e.atlas);
+ const c=createCanvas(im.width,im.height),g=c.getContext('2d');g.drawImage(im,0,0);
+ const pixels=g.getImageData(0,0,im.width,im.height).data;
+ const at=(x,y)=>Array.from(pixels.slice((y*im.width+x)*4,(y*im.width+x)*4+3));
+ const chroma=a=>a.map(v=>v/Math.max(1,a.reduce((s,n)=>s+n,0))),seed=chroma(e.seed);
+ let samples=0,maxChromaDelta=0,maxNeckStep=0;
+ for(let y=4;y<im.height-4;y+=4)for(const x of [Math.floor(im.width*.12),Math.floor(im.width*.88)]){
+  const rgb=at(x,y),distance=Math.hypot(...chroma(rgb).map((v,i)=>v-seed[i]));samples++;maxChromaDelta=Math.max(maxChromaDelta,distance);
+  if(y/im.height>=e.neckStart-.02&&y/im.height<=e.neckEnd+.02)maxNeckStep=Math.max(maxNeckStep,Math.hypot(...rgb.map((v,i)=>v-at(x,y-4)[i])));
+ }
+ assert.ok(maxChromaDelta<.14&&maxNeckStep<14,'Inferred skin has foreign pigment or a hard neck stripe '+JSON.stringify({maxChromaDelta,maxNeckStep}));
+ Object.assign(complexionEvidence,{samples,maxChromaDelta,maxNeckStep});
+}
+const earEvidence={};
+for(const [role,e] of Object.entries(reconstruction.facialAnatomy?.earConstruction??{})){
+ const p=rig.parts.find(p=>p.name===role),head=rig.parts.find(p=>p.name==='head'),i=rig.parts.indexOf(p),j=rig.nodes.findIndex(n=>n.name===role);
+ const root=p.surfaceLinks.filter(k=>head.surfaceLinks.includes(k));
+ assert.equal(root.length,e.rootLinks,'Ear boundary must share real skull vertices');
+ assert.deepEqual(p.points[p.surfaceLinks.indexOf(e.lobeLink)],e.lobe);
+ const rest=poseRigForObject({rig,clip:-1},0),turned=poseRigForObject({rig,clip:-1,jointRolls:{[j]:20}},0);
+ let maxMotion=0,rootGap=0;
+ for(const [k,v] of p.indices.entries()){
+  const gap=Math.hypot(...rest[i].positions.slice(k*3,k*3+3).map((x,a)=>x-turned[i].positions[k*3+a]));
+  if(root.includes(p.surfaceLinks[v]))rootGap=Math.max(rootGap,gap);else maxMotion=Math.max(maxMotion,gap);
+ }
+ assert.ok(rootGap<1e-7&&maxMotion>.001,'Ear must move independently without opening skull seam');
+ const hoop=rig.nodes.findIndex(n=>n.name==='earring_'+role.slice(-1));
+ if(hoop>=0&&reconstruction.accessoryAnatomy?.['earring_'+role.slice(-1)]){
+  assert.equal(rig.nodes[hoop].parent,j);
+  assert.ok(Math.hypot(...rig.nodes[hoop].translation)<1e-6,'Hoop pivot must coincide with lobe');
+ }
+ earEvidence[role]={sharedRoots:root.length,rootGap,maxMotion,hoopAttached:hoop>=0};
+}
+if(fixtureMode==='public-ears')assert.deepEqual(Object.keys(earEvidence).sort(),['ear_L','ear_R']);
 const accessoryEvidence={};
 for(const [role,construction] of Object.entries(reconstruction.accessoryAnatomy??{})){
  const p=rig.parts.find(p=>p.name===role),g=groups.get(role);
@@ -228,5 +283,5 @@ if(reconstruction.hairGroom){
  const hairMotion=structuredClone(performance);hairMotion.stage3d.objects[0].rig.clips.push(rig.clips.at(-1));hairMotion.stage3d.objects[0].clip=hairMotion.stage3d.objects[0].rig.clips.length-1;hairMotion.shots=[{...hairViews.shots[1],id:'groom-motion',name:'Groom inertia',start:0}];
  readProject(hairMotion);writeFileSync(output+'/hair-motion.ltkstudio',JSON.stringify(hairMotion));
 }
-writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,hairEvidence,surfaces:stats},null,2));
+writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,complexionEvidence,earEvidence,hairEvidence,surfaces:stats},null,2));
 console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));

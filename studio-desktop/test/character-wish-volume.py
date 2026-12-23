@@ -111,6 +111,23 @@ def verify_face(portrait, performance, output):
                 else:
                     seen[link] = point
     assert count and gap < 1e-7
+    ear_evidence = {}
+    for role, e in performance.get('reconstruction', {}).get('facialAnatomy', {}).get('earConstruction', {}).items():
+        i = by_name[role]
+        head = parts[by_name['head']]
+        links = parts[i]['surfaceLinks']
+        root = set(links) & set(head['surfaceLinks'])
+        assert len(root) == e['rootLinks']
+        joint = next(j for j, node in enumerate(obj['rig']['nodes']) if node['name'] == role)
+        neutral = deepcopy(obj); neutral['clip'] = -1
+        neutral.pop('jointRolls', None)
+        turned = deepcopy(neutral); turned['jointRolls'] = {str(joint): 20}
+        a, b = skin(neutral, 0), skin(turned, 0)
+        delta = np.linalg.norm(a[i] - b[i], axis=1)
+        root_gap = max(float(d) for k, d in zip(links, delta) if k in root)
+        motion = max(float(d) for k, d in zip(links, delta) if k not in root)
+        assert root_gap < 1e-7 and motion > .001
+        ear_evidence[role] = dict(sharedRoots=len(root), nativeRootGapMetres=root_gap, nativeMotionMetres=motion)
     views = render(portrait, output/'face-views', [0, 2, 4], 1920, 1080)
     expressions = render(performance, output/'face-expressions', [0, 1, 2, 3], 1920, 1080)
     # Render an instrumented *copy* of the identical scene: enamel green,
@@ -133,7 +150,7 @@ def verify_face(portrait, performance, output):
     assert len({digest(p) for p in views}) == len(views)
     assert len({digest(p) for p in expressions}) == len(expressions)
     return dict(technical='pass', artistic='pending', nativeMouthRimIncreaseMetres=opened,
-                nativeEyeApertureReduction=closure, nativeFacialWeldComparisons=count, nativeMaxGapMetres=gap,
+                nativeEyeApertureReduction=closure, nativeEarArticulation=ear_evidence, nativeFacialWeldComparisons=count, nativeMaxGapMetres=gap,
                 closedEnamelPixels=closed, openEnamelPixels=opened_pixels,
                 views=[digest(p) for p in views], expressions=[digest(p) for p in expressions],
                 occlusion=[digest(p) for p in masks])
@@ -181,7 +198,7 @@ def verify_hair(orbit, motion, actor, output, evidence):
     rig['materials'].append(dict(base=[1,0,0,1],roughness=.6,metallic=0,traceUnlit=True))
     red=len(rig['materials'])-1
     for p in rig['parts']:
-        if p['material']==head_slot and p['name'] not in ('neck','torso','hips'):p['material']=red
+        if p['material']==head_slot and p['name'] not in ('neck','torso','hips') and not p['name'].startswith('ear_'):p['material']=red
     for i,m in enumerate(rig['materials'][:-1]):
         m.clear();m.update(base=[0,1,0,1] if i in hair_slots else [0,0,0,1],roughness=.6,metallic=0,traceUnlit=True)
     masks=render(diag,output/'hair-masks',times,960,540)

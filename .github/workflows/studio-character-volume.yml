@@ -6,6 +6,7 @@ on:
       - 'studio-desktop/web/wish-volume.mjs'
       - 'studio-desktop/web/wish-surface.mjs'
       - 'studio-desktop/web/wish-anatomy-face.mjs'
+      - 'studio-desktop/web/wish-complexion.mjs'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/wish-hair.mjs'
       - 'studio-desktop/web/hair-review.mjs'
@@ -73,6 +74,7 @@ jobs:
           node test/hair-dynamics.mjs
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
+          node test/character-wish-volume.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-joined-ears" curl-ridge public-ears
           node test/hair-profile.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-hair-profile"
           node test/character-wish-volume.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-ridge-volume" curl-ridge
           python test/hair-render.py --orbit "$RUNNER_TEMP/character-ridge-volume/hair-views.ltkstudio" --motion "$RUNNER_TEMP/character-ridge-volume/hair-motion.ltkstudio" --output "$RUNNER_TEMP/character-ridge-geometry" --geometry-only

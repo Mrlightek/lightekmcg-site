@@ -19,7 +19,7 @@ export function hairReviewScene(doc){
  const headSlot=head.material,red=rig.materials.length;
  rig.materials=rig.materials.map((_,i)=>({base:hairSlots.has(i)?[0,1,0,1]:[0,0,0,1],roughness:.6,metallic:0,traceUnlit:true}));
  rig.materials.push({base:[1,0,0,1],roughness:.6,metallic:0,traceUnlit:true});
- for(const p of rig.parts)if(p.material===headSlot&&!['neck','torso','hips'].includes(p.name))p.material=red;
+ for(const p of rig.parts)if(p.material===headSlot&&!['neck','torso','hips'].includes(p.name)&&!p.name.startsWith('ear_'))p.material=red;
  // Rest guide review only; isolate the candidate and remove artistic
  // grade/animation state. The candidate document itself is never modified.
  o.hairPreview='guide';o.clip=-1;

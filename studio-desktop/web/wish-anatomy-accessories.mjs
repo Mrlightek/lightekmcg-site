@@ -84,13 +84,14 @@ function pendant(cx,cy,z,size,j,material){
  for(let k=0;k<12;k++){const q=(k+1)%12;indices.push(k,k+12,q+12,k,q+12,q);}
  return finish('necklace_pendant',points,indices,material,j);
 }
-export async function buildAnatomicalAccessories(actor,shapes,aspect,ids){
+export async function buildAnatomicalAccessories(actor,shapes,aspect,ids,joinedEars=new Map()){
  const guide=new Map(actor.modelGuide.guide.regions.map(r=>[r.role,r.polygon]));
  const parts=[],consumed=[],metadata={},anchors=new Map(),head=shapes.get('head'),skin=await complexion(actor,head.box);
  const add=(role,component,description)=>{parts.push(component);consumed.push(role);metadata[role]=description;if(component.anchor)anchors.set(role,component.anchor);};
  for(const side of ['R','L']){
   const role='ear_'+side,s=shapes.get(role),id=ids.get(role);
-  if(s&&id!==undefined)add(role,ear(role,s,head,aspect,skin,id),'inferred cupped pinna with helix, concha, antihelix, tragus and lobe');
+  if(joinedEars.has(role))anchors.set(role,joinedEars.get(role));
+  else if(s&&id!==undefined)add(role,ear(role,s,head,aspect,skin,id),'inferred cupped pinna with helix, concha, antihelix, tragus and lobe');
   const hoop='earring_'+side,q=shapes.get(hoop),j=ids.get(hoop);
   if(q&&j!==undefined){
    const [l,t,r,b]=q.box;
@@ -98,8 +99,23 @@ export async function buildAnatomicalAccessories(actor,shapes,aspect,ids){
    // provider for filled studs or unidentified silhouettes.
    if(polygonArea(guide.get(hoop))/((r-l)*(b-t))>.60)continue;
    const rx=(r-l)*aspect*.45,ry=(b-t)*.46,cx=((l+r)*.5-.5)*aspect,cy=.5-(t+b)*.5,sign=side==='L'?1:-1;
-   const radius=Math.min(rx*.20,ry*.105,.0035),attachment=anchors.get(role),cz=(attachment?.[2]??clamp(head.front((l+r)*.5,t)*.6,0,.05))+.005;
+   const radius=Math.min(rx*.20,ry*.105,.0035),attachment=anchors.get(role),cz=joinedEars.has(role)?Math.max(attachment[2]+.005,head.front((l+r)*.5,t)*.75+.026):(attachment?.[2]??clamp(head.front((l+r)*.5,t)*.6,0,.05))+.005;
    const path=Array.from({length:48},(_,k)=>{const a=k*2*Math.PI/48;return [cx+rx*Math.sin(a),cy+ry*Math.cos(a),cz+sign*rx*.65*Math.sin(a)+ry*.09*(1-Math.cos(a))];});
+   if(joinedEars.has(role)){
+    // Top of the hoop is physically anchored to the connected lobe.
+    // Ease the bounded adjustment away from the attachment rather than
+    // shifting the entire measured earring silhouette.
+    const target=joinedEars.get(role),offset=target.map((v,i)=>v-path[0][i]);
+    for(let k=0;k<path.length;k++){
+     const f=(1+Math.cos(k*2*Math.PI/path.length))*.5;
+     path[k]=path[k].map((v,i)=>v+offset[i]*f*f);
+     // The lobe is a rigid attachment; away from it allow the ring to
+     // swing forward to clear the inferred side of the face. Preserve X/Y.
+     const [x,y,z]=path[k],u=x/aspect+.5,v=.5-y,[lo,hi]=head.slice(v);
+     if(v>=head.box[1]&&v<=head.box[3]&&u>=lo&&u<=hi)
+      path[k][2]=z+Math.max(0,head.front(u,v)+radius*2-z)*(1-f*f);
+    }
+   }
    const {points,indices}=tube(path,radius,unit([-sign*.65,0,1]));
    add(hoop,finish(hoop,points,indices,await metal(actor,hoop,q.box),j,path[0]),'closed three-dimensional metal hoop; pivot at measured top attachment');
   }

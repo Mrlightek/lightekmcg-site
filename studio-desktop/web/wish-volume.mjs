@@ -258,7 +258,7 @@ export async function buildWishVolume(actor,{hairProfile='sculpted'}={}){
  for(const role of Object.keys(actor.layers))joint(role);
  const visibleShapes=new Map([...shapes].filter(([role])=>actor.layers[role]&&!actor.layers[role].controlOnly));
  const anatomical=await buildAnatomicalFace(actor,shapes,regions,aspect,ids);
- const accessories=await buildAnatomicalAccessories(actor,shapes,aspect,ids);
+ const accessories=await buildAnatomicalAccessories(actor,shapes,aspect,ids,anatomical?.earAnchors);
  const appendJoint=(name,parent,p)=>{
   const a=p.map(round),id=nodes.length;nodes.push({name,parent,translation:a.map((x,i)=>x-anchors[parent][i])});anchors.push(a);
   bind.push([1,0,0,0,0,1,0,0,0,0,1,0,-a[0],-a[1],-a[2],1]);return id;

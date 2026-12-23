@@ -1,0 +1,50 @@
+{
+ "roles": {
+  "artist": [
+   "create",
+   "reference",
+   "export",
+   "external"
+  ],
+  "reviewer": [
+   "review"
+  ],
+  "librarian": [
+   "create",
+   "publish",
+   "export",
+   "models",
+   "training"
+  ],
+  "agent": [
+   "create"
+  ]
+ },
+ "humanOnly": [
+  "review",
+  "publish",
+  "export",
+  "models",
+  "training",
+  "external",
+  "reference"
+ ],
+ "modes": {
+  "manual": "person acts",
+  "guided": "dryRun, or confirmed=true",
+  "autonomous": "create permission only"
+ },
+ "boundaries": {
+  "note": "Gatekeeper supplied no contract in the snapshot; these are the points it must be called.",
+  "points": [
+   "before intake",
+   "before queue",
+   "before lease",
+   "before external send",
+   "before export",
+   "before publish",
+   "before training"
+  ]
+ },
+ "lci": "Distributed or external actions need an AuthorizationScope. LII does not grant it."
+}

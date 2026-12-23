@@ -1,0 +1,697 @@
+[
+ {
+  "operation": "generate.create",
+  "permission": "create",
+  "request": "lii-operations#generate_create",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence",
+   "weights",
+   "consent"
+  ],
+  "negativeCase": "LII_STALE_EVIDENCE",
+  "kaiso": "liiGenerateCreate",
+  "ui": "Image ▸ Generate",
+  "status": "proposed"
+ },
+ {
+  "operation": "generate.vary",
+  "permission": "create",
+  "request": "lii-operations#generate_vary",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence",
+   "weights",
+   "consent"
+  ],
+  "negativeCase": "LII_CONSENT",
+  "kaiso": "liiGenerateVary",
+  "ui": "Result ▸ Vary",
+  "status": "proposed"
+ },
+ {
+  "operation": "generate.replay",
+  "permission": "create",
+  "request": "lii-operations#generate_replay",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence",
+   "weights",
+   "consent"
+  ],
+  "negativeCase": "LII_QUARANTINED",
+  "kaiso": "liiGenerateReplay",
+  "ui": "Receipt ▸ Replay",
+  "status": "proposed"
+ },
+ {
+  "operation": "generate.cancel",
+  "permission": "create",
+  "request": "lii-operations#generate_cancel",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_STATE",
+  "kaiso": "liiGenerateCancel",
+  "ui": "Queue ▸ Cancel",
+  "status": "proposed"
+ },
+ {
+  "operation": "generate.resume",
+  "permission": "create",
+  "request": "lii-operations#generate_resume",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence",
+   "consent",
+   "state"
+  ],
+  "negativeCase": "LII_STATE",
+  "kaiso": "liiGenerateResume",
+  "ui": "Queue ▸ Resume",
+  "status": "proposed"
+ },
+ {
+  "operation": "reference.ingest",
+  "permission": "reference",
+  "request": "lii-operations#reference_ingest",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "consent"
+  ],
+  "negativeCase": "LII_CONSENT",
+  "kaiso": "liiReferenceIngest",
+  "ui": "References ▸ Add",
+  "status": "proposed"
+ },
+ {
+  "operation": "reference.correct",
+  "permission": "reference",
+  "request": "lii-operations#reference_correct",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "consent",
+   "locked features"
+  ],
+  "negativeCase": "LII_LOCKED",
+  "kaiso": "liiReferenceCorrect",
+  "ui": "Reference ▸ Fix points",
+  "status": "proposed"
+ },
+ {
+  "operation": "reference.delete",
+  "permission": "reference",
+  "request": "lii-operations#reference_delete",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_NOT_FOUND",
+  "kaiso": "liiReferenceDelete",
+  "ui": "Reference ▸ Revoke and erase",
+  "status": "proposed"
+ },
+ {
+  "operation": "style.author",
+  "permission": "create",
+  "request": "lii-operations#style_author",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiStyleAuthor",
+  "ui": "Styles ▸ Save look",
+  "status": "proposed"
+ },
+ {
+  "operation": "character.create",
+  "permission": "create",
+  "request": "lii-operations#character_create",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiCharacterCreate",
+  "ui": "Cast ▸ New",
+  "status": "proposed"
+ },
+ {
+  "operation": "character.addLook",
+  "permission": "create",
+  "request": "lii-operations#character_addLook",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_ORPHAN",
+  "kaiso": "liiCharacterAddLook",
+  "ui": "Cast ▸ Add look",
+  "status": "proposed"
+ },
+ {
+  "operation": "character.addView",
+  "permission": "create",
+  "request": "lii-operations#character_addView",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiCharacterAddView",
+  "ui": "Cast ▸ Turnaround",
+  "status": "proposed"
+ },
+ {
+  "operation": "character.propagate",
+  "permission": "create",
+  "request": "lii-operations#character_propagate",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_CONFLICT",
+  "kaiso": "liiCharacterPropagate",
+  "ui": "Cast ▸ Update views",
+  "status": "proposed"
+ },
+ {
+  "operation": "material.validate",
+  "permission": "create",
+  "request": "lii-operations#material_validate",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_COLOR_SPACE",
+  "kaiso": "liiMaterialValidate",
+  "ui": "Materials ▸ Check",
+  "status": "proposed"
+ },
+ {
+  "operation": "environment.compose",
+  "permission": "create",
+  "request": "lii-operations#environment_compose",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiEnvironmentCompose",
+  "ui": "Sets ▸ Plate",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.inpaint",
+  "permission": "create",
+  "request": "lii-operations#edit_inpaint",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence",
+   "mask",
+   "protected region"
+  ],
+  "negativeCase": "LII_LOCKED",
+  "kaiso": "liiEditInpaint",
+  "ui": "Canvas ▸ Fix area",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.outpaint",
+  "permission": "create",
+  "request": "lii-operations#edit_outpaint",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiEditOutpaint",
+  "ui": "Canvas ▸ Extend",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.relight",
+  "permission": "create",
+  "request": "lii-operations#edit_relight",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence"
+  ],
+  "negativeCase": "LII_NO_EVIDENCE",
+  "kaiso": "liiEditRelight",
+  "ui": "Canvas ▸ Relight",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.restore",
+  "permission": "create",
+  "request": "lii-operations#edit_restore",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence"
+  ],
+  "negativeCase": "LII_NOT_FOUND",
+  "kaiso": "liiEditRestore",
+  "ui": "Canvas ▸ Restore",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.matte",
+  "permission": "create",
+  "request": "lii-operations#edit_matte",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiEditMatte",
+  "ui": "Canvas ▸ Cut out",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.denoise",
+  "permission": "create",
+  "request": "lii-operations#edit_denoise",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence"
+  ],
+  "negativeCase": "LII_APPROVAL",
+  "kaiso": "liiEditDenoise",
+  "ui": "Canvas ▸ Denoise",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.upscale",
+  "permission": "create",
+  "request": "lii-operations#edit_upscale",
+  "response": "lii-operations#response",
+  "queued": true,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "evidence"
+  ],
+  "negativeCase": "LII_RESOURCE",
+  "kaiso": "liiEditUpscale",
+  "ui": "Export ▸ UHD",
+  "status": "proposed"
+ },
+ {
+  "operation": "edit.rollback",
+  "permission": "create",
+  "request": "lii-operations#edit_rollback",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_CONFLICT",
+  "kaiso": "liiEditRollback",
+  "ui": "History ▸ Restore",
+  "status": "proposed"
+ },
+ {
+  "operation": "dimensional.handoff",
+  "permission": "create",
+  "request": "lii-operations#dimensional_handoff",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_UNSUPPORTED",
+  "kaiso": "liiDimensionalHandoff",
+  "ui": "Stage ▸ Send to 3D",
+  "status": "proposed"
+ },
+ {
+  "operation": "evaluation.run",
+  "permission": "create",
+  "request": "lii-operations#evaluation_run",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiEvaluationRun",
+  "ui": "Review ▸ Check",
+  "status": "proposed"
+ },
+ {
+  "operation": "evaluation.approve",
+  "permission": "review",
+  "request": "lii-operations#evaluation_approve",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_APPROVAL",
+  "kaiso": "liiEvaluationApprove",
+  "ui": "Review ▸ Approve",
+  "status": "proposed"
+ },
+ {
+  "operation": "evaluation.correct",
+  "permission": "create",
+  "request": "lii-operations#evaluation_correct",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_INPUT",
+  "kaiso": "liiEvaluationCorrect",
+  "ui": "Review ▸ Auto-correct",
+  "status": "proposed"
+ },
+ {
+  "operation": "rights.publish",
+  "permission": "publish",
+  "request": "lii-operations#rights_publish",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "approval",
+   "LAI rights",
+   "consent"
+  ],
+  "negativeCase": "LII_RIGHTS",
+  "kaiso": "liiRightsPublish",
+  "ui": "Publish",
+  "status": "proposed"
+ },
+ {
+  "operation": "rights.export",
+  "permission": "export",
+  "request": "lii-operations#rights_export",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "private closure"
+  ],
+  "negativeCase": "LII_PRIVATE",
+  "kaiso": "liiRightsExport",
+  "ui": "Export ▸ Package",
+  "status": "proposed"
+ },
+ {
+  "operation": "model.install",
+  "permission": "models",
+  "request": "lii-operations#model_install",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_HASH",
+  "kaiso": "liiModelInstall",
+  "ui": "Models ▸ Install from file",
+  "status": "proposed"
+ },
+ {
+  "operation": "model.verify",
+  "permission": "models",
+  "request": "lii-operations#model_verify",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_NO_WEIGHTS",
+  "kaiso": "liiModelVerify",
+  "ui": "Models ▸ Probe",
+  "status": "proposed"
+ },
+ {
+  "operation": "model.activate",
+  "permission": "models",
+  "request": "lii-operations#model_activate",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_NO_EVIDENCE",
+  "kaiso": "liiModelActivate",
+  "ui": "Models ▸ Activate",
+  "status": "proposed"
+ },
+ {
+  "operation": "model.repair",
+  "permission": "models",
+  "request": "lii-operations#model_repair",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_HASH",
+  "kaiso": "liiModelRepair",
+  "ui": "Models ▸ Repair from file",
+  "status": "proposed"
+ },
+ {
+  "operation": "model.quarantine",
+  "permission": "models",
+  "request": "lii-operations#model_quarantine",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_PERMISSION",
+  "kaiso": "liiModelQuarantine",
+  "ui": "Models ▸ Quarantine",
+  "status": "proposed"
+ },
+ {
+  "operation": "model.rollback",
+  "permission": "models",
+  "request": "lii-operations#model_rollback",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_STATE",
+  "kaiso": "liiModelRollback",
+  "ui": "Models ▸ Use previous",
+  "status": "proposed"
+ },
+ {
+  "operation": "training.dataset",
+  "permission": "training",
+  "request": "lii-operations#training_dataset",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "training consent",
+   "split leakage"
+  ],
+  "negativeCase": "LII_LEAKAGE",
+  "kaiso": "liiTrainingDataset",
+  "ui": "Training ▸ Dataset",
+  "status": "proposed"
+ },
+ {
+  "operation": "training.adapter",
+  "permission": "training",
+  "request": "lii-operations#training_adapter",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_NO_WEIGHTS",
+  "kaiso": "liiTrainingAdapter",
+  "ui": "Training ▸ Register adapter",
+  "status": "proposed"
+ },
+ {
+  "operation": "training.approve",
+  "permission": "review",
+  "request": "lii-operations#training_approve",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency"
+  ],
+  "negativeCase": "LII_CONSENT",
+  "kaiso": "liiTrainingApprove",
+  "ui": "Training ▸ Approve",
+  "status": "proposed"
+ },
+ {
+  "operation": "external.edit",
+  "permission": "external",
+  "request": "lii-operations#external_edit",
+  "response": "lii-operations#response",
+  "queued": false,
+  "gates": [
+   "schema",
+   "role",
+   "mode",
+   "idempotency",
+   "per-send confirmation",
+   "external consent"
+  ],
+  "negativeCase": "LII_CONSENT",
+  "kaiso": "liiExternalEdit",
+  "ui": "Review & send",
+  "status": "proposed"
+ }
+]

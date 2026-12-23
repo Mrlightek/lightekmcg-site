@@ -1,0 +1,104 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-training.v1.schema.json",
+ "title": "lii-training",
+ "$defs": {
+  "dataset": {
+   "type": "object",
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "blob": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "sourceGroup": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 96
+       },
+       "split": {
+        "enum": [
+         "train",
+         "validation",
+         "test"
+        ]
+       },
+       "captionRef": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "consent": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 96
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "blob",
+       "sourceGroup",
+       "split",
+       "captionRef",
+       "consent"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 100000
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "items"
+   ],
+   "additionalProperties": false
+  },
+  "adapter": {
+   "type": "object",
+   "properties": {
+    "base": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "dataset": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "artifact": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "evaluations": {
+     "type": "array",
+     "items": {
+      "$ref": "lii-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "approval": {
+     "enum": [
+      "pending",
+      "approved",
+      "rejected",
+      "withdrawn"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "base",
+    "dataset",
+    "artifact",
+    "evaluations",
+    "approval"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

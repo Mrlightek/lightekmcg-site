@@ -1,0 +1,26 @@
+-- Destroys LII data. Export first; disposable databases only.
+PRAGMA foreign_keys=ON;
+BEGIN IMMEDIATE;
+DROP TRIGGER lii_record_no_update;
+DROP TRIGGER lii_record_no_delete;
+DROP TABLE lii_ticket;
+DROP TABLE lii_request;
+DROP TABLE lii_publication;
+DROP TABLE lii_cache;
+DROP TABLE lii_output;
+DROP TABLE lii_job_event;
+DROP TABLE lii_job;
+DROP TABLE lii_worker;
+DROP TABLE lii_evidence;
+DROP TABLE lii_activation;
+DROP TABLE lii_set_member;
+DROP TABLE lii_model_artifact;
+DROP TABLE lii_blob_consent;
+DROP TABLE lii_consent;
+DROP TABLE lii_edge;
+DROP TABLE lii_head;
+DROP TABLE lii_record;
+DROP TABLE lii_vault;
+DROP TABLE lii_blob;
+DROP TABLE lii_migration;
+COMMIT;

@@ -1,0 +1,125 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-style.v1.schema.json",
+ "title": "lii-style",
+ "$defs": {
+  "style": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "palette": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+     },
+     "minItems": 1,
+     "maxItems": 64
+    },
+    "shapeLanguage": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    },
+    "proportions": {
+     "type": "object",
+     "properties": {
+      "headHeightRatio": {
+       "type": "number",
+       "minimum": 0.08,
+       "maximum": 0.6
+      },
+      "eyeScale": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 2.5
+      },
+      "ext": {
+       "$ref": "lii-common.v1.schema.json#/$defs/ext"
+      }
+     },
+     "required": [
+      "headHeightRatio",
+      "eyeScale"
+     ],
+     "additionalProperties": false
+    },
+    "line": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "edge": {
+     "enum": [
+      "hard",
+      "soft",
+      "mixed"
+     ]
+    },
+    "materialResponse": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    },
+    "lightAndFinish": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    },
+    "complexionPolicy": {
+     "const": "from_subject"
+    },
+    "identityTransfer": {
+     "const": false
+    },
+    "trainedModel": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "benchmarks": {
+     "type": "array",
+     "items": {
+      "$ref": "lii-common.v1.schema.json#/$defs/foreignRef"
+     },
+     "minItems": 0,
+     "maxItems": 16
+    },
+    "lomStyleProfile": {
+     "enum": [
+      "photoreal",
+      "cinematic_stylized",
+      "chibi_caricature",
+      "custom"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "name",
+    "palette",
+    "shapeLanguage",
+    "proportions",
+    "line",
+    "edge",
+    "materialResponse",
+    "lightAndFinish",
+    "complexionPolicy",
+    "identityTransfer",
+    "trainedModel"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

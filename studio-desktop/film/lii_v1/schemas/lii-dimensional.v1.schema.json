@@ -1,0 +1,139 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-dimensional.v1.schema.json",
+ "title": "lii-dimensional",
+ "$defs": {
+  "camera": {
+   "type": "object",
+   "properties": {
+    "imageSize": {
+     "$ref": "lii-common.v1.schema.json#/$defs/size"
+    },
+    "origin": {
+     "const": "top_left"
+    },
+    "pixelCentre": {
+     "const": 0.5
+    },
+    "fx": {
+     "type": "number",
+     "minimum": 1e-06
+    },
+    "fy": {
+     "type": "number",
+     "minimum": 1e-06
+    },
+    "cx": {
+     "type": "number"
+    },
+    "cy": {
+     "type": "number"
+    },
+    "worldToCamera": {
+     "type": "array",
+     "items": {
+      "type": "number"
+     },
+     "minItems": 16,
+     "maxItems": 16
+    },
+    "frame": {
+     "const": "lom_yup_rh_m"
+    },
+    "cameraForward": {
+     "const": "-Z"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "imageSize",
+    "origin",
+    "pixelCentre",
+    "fx",
+    "fy",
+    "cx",
+    "cy",
+    "worldToCamera",
+    "frame",
+    "cameraForward"
+   ],
+   "additionalProperties": false
+  },
+  "handoff": {
+   "type": "object",
+   "properties": {
+    "camera": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "depth": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "depthBasis": {
+     "enum": [
+      "measured",
+      "derived",
+      "unknown"
+     ]
+    },
+    "occlusion": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "fps": {
+     "type": "object",
+     "properties": {
+      "num": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "den": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "ext": {
+       "$ref": "lii-common.v1.schema.json#/$defs/ext"
+      }
+     },
+     "required": [
+      "num",
+      "den"
+     ],
+     "additionalProperties": false
+    },
+    "shotContract": {
+     "enum": [
+      "v1",
+      "v2"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "camera",
+    "depth",
+    "depthBasis",
+    "occlusion",
+    "fps",
+    "shotContract"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -1,0 +1,229 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-character.v1.schema.json",
+ "title": "lii-character",
+ "$defs": {
+  "identity": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "synthetic": {
+     "type": "boolean"
+    },
+    "approvedFeatures": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "lpiIdentityContract": {
+     "$ref": "lii-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "laiCharacter": {
+     "$ref": "lii-common.v1.schema.json#/$defs/laiPin"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "name",
+    "synthetic",
+    "approvedFeatures"
+   ],
+   "additionalProperties": false
+  },
+  "look": {
+   "type": "object",
+   "properties": {
+    "identity": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "style": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "costume": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 120
+    },
+    "pose": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "expression": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "layers": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "role": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "art": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "depth": {
+        "type": "number",
+        "minimum": -100,
+        "maximum": 100
+       },
+       "depthBasis": {
+        "enum": [
+         "authored",
+         "derived",
+         "measured"
+        ]
+       },
+       "pivot": {
+        "$ref": "lii-common.v1.schema.json#/$defs/point"
+       },
+       "content": {
+        "$ref": "lii-common.v1.schema.json#/$defs/visibility"
+       },
+       "mask": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "parent": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "role",
+       "art",
+       "depth",
+       "depthBasis",
+       "pivot",
+       "content"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 64
+    },
+    "interchange": {
+     "enum": [
+      "lightek.cutout-15",
+      "none"
+     ]
+    },
+    "scene": {
+     "$ref": "lii-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "camera": {
+     "$ref": "lii-common.v1.schema.json#/$defs/foreignRef"
+    },
+    "phonemes": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "viseme": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 16
+       },
+       "layer": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "viseme",
+       "layer"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "identity",
+    "style",
+    "costume",
+    "pose",
+    "expression",
+    "layers",
+    "interchange"
+   ],
+   "additionalProperties": false
+  },
+  "view": {
+   "type": "object",
+   "properties": {
+    "identity": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "azimuthDeg": {
+     "type": "number",
+     "minimum": -180,
+     "maximum": 180
+    },
+    "art": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "content": {
+     "$ref": "lii-common.v1.schema.json#/$defs/visibility"
+    },
+    "derivedFrom": {
+     "type": "array",
+     "items": {
+      "$ref": "lii-common.v1.schema.json#/$defs/pin"
+     },
+     "minItems": 0,
+     "maxItems": 8
+    },
+    "stale": {
+     "type": "boolean"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "identity",
+    "azimuthDeg",
+    "art",
+    "content",
+    "derivedFrom",
+    "stale"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

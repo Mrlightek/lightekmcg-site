@@ -1,3 +1,4 @@
+import {mountImages} from "./image-studio.mjs";
 import {openLabelStage} from './label-stage.mjs';
 import {arrangeLabel} from './label-groove.mjs';
 import {openArtistryWorkshop} from './artistry-workshop.mjs';
@@ -238,6 +239,7 @@ async function startStudio() {
 
   configureProductionLibrary(async body=>(await api('library',JSON.stringify(body))).json());
   const lomSend=async request=>(await api('lom',JSON.stringify(request))).json();
+  mountImages(async request=>(await api("lii/operations",JSON.stringify(request))).json());
   if(caps.lom){
     // Source-shipped definitions are registered once per content revision.
     // Evaluators remain native algorithms; editable user derivatives use the same object catalog.

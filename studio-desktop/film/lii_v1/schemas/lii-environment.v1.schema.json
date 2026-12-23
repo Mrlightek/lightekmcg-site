@@ -1,0 +1,123 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-environment.v1.schema.json",
+ "title": "lii-environment",
+ "$defs": {
+  "environment": {
+   "type": "object",
+   "properties": {
+    "layout": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "depthM": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 100000
+       },
+       "plate": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "content": {
+        "$ref": "lii-common.v1.schema.json#/$defs/visibility"
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "id",
+       "depthM",
+       "plate",
+       "content"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 64
+    },
+    "lens": {
+     "type": "object",
+     "properties": {
+      "focalMm": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 1000
+      },
+      "sensorWidthMm": {
+       "type": "number",
+       "minimum": 1,
+       "maximum": 100
+      },
+      "ext": {
+       "$ref": "lii-common.v1.schema.json#/$defs/ext"
+      }
+     },
+     "required": [
+      "focalMm",
+      "sensorWidthMm"
+     ],
+     "additionalProperties": false
+    },
+    "lighting": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "time": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "atmosphere": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "props": {
+     "type": "array",
+     "items": {
+      "$ref": "lii-common.v1.schema.json#/$defs/laiPin"
+     },
+     "minItems": 0,
+     "maxItems": 256
+    },
+    "continuity": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "variantOf": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "camera": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "layout",
+    "lens",
+    "lighting",
+    "time",
+    "atmosphere",
+    "props",
+    "continuity"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

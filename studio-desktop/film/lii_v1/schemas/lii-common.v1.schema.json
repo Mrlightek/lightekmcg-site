@@ -1,0 +1,142 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-common.v1.schema.json",
+ "title": "lii-common",
+ "$defs": {
+  "ext": {
+   "type": "object",
+   "propertyNames": {
+    "pattern": "^[a-z][a-z0-9]*(\\.[a-z][A-Za-z0-9_]*)+$"
+   }
+  },
+  "id": {
+   "type": "string",
+   "pattern": "^lii:[a-zA-Z]+/[a-z0-9][a-z0-9._-]{0,95}$"
+  },
+  "digest": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "pin": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    }
+   },
+   "required": [
+    "id",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "laiPin": {
+   "type": "object",
+   "properties": {
+    "assetId": {
+     "type": "string",
+     "pattern": "^lai:asset/[a-z0-9][a-z0-9._-]{0,95}$"
+    },
+    "revision": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "digest": {
+     "$ref": "#/$defs/digest"
+    }
+   },
+   "required": [
+    "assetId",
+    "revision",
+    "digest"
+   ],
+   "additionalProperties": false
+  },
+  "foreignRef": {
+   "type": "string",
+   "pattern": "^(lom|lmmi|lbi|lci|lpi|lai|shot|film):[A-Za-z0-9._/#:@-]{1,200}$"
+  },
+  "point": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "unit": {
+   "type": "number",
+   "minimum": 0,
+   "maximum": 1
+  },
+  "vec3": {
+   "type": "array",
+   "items": {
+    "type": "number"
+   },
+   "minItems": 3,
+   "maxItems": 3
+  },
+  "rect": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "y": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "w": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "h": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "x",
+    "y",
+    "w",
+    "h"
+   ],
+   "additionalProperties": false
+  },
+  "size": {
+   "type": "array",
+   "items": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 16384
+   },
+   "minItems": 2,
+   "maxItems": 2
+  },
+  "mode": {
+   "enum": [
+    "manual",
+    "guided",
+    "autonomous"
+   ]
+  },
+  "visibility": {
+   "enum": [
+    "observed",
+    "derived",
+    "synthesized",
+    "unknown"
+   ]
+  }
+ }
+}

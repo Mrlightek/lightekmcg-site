@@ -1,0 +1,598 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-generation.v1.schema.json",
+ "title": "lii-generation",
+ "$defs": {
+  "modelArtifact": {
+   "type": "object",
+   "properties": {
+    "digest": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "role": {
+     "enum": [
+      "denoiser",
+      "text_encoder",
+      "tokenizer",
+      "vae",
+      "controlnet",
+      "adapter",
+      "upscaler",
+      "segmenter",
+      "evaluator"
+     ]
+    },
+    "family": {
+     "enum": [
+      "sd15",
+      "other"
+     ]
+    },
+    "bytes": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "format": {
+     "enum": [
+      "safetensors",
+      "gguf",
+      "json",
+      "txt"
+     ]
+    },
+    "source": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 400
+    },
+    "licenseId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "licenseTextDigest": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "redistribution": {
+     "enum": [
+      "allowed",
+      "denied",
+      "unknown"
+     ]
+    },
+    "training": {
+     "enum": [
+      "allowed",
+      "denied",
+      "unknown"
+     ]
+    },
+    "commercialUse": {
+     "enum": [
+      "allowed",
+      "denied",
+      "unknown"
+     ]
+    },
+    "quantization": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "runtimeAbi": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "cpuFeatures": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "sse4.2",
+       "avx",
+       "avx2",
+       "f16c",
+       "fma",
+       "neon"
+      ]
+     },
+     "minItems": 0,
+     "maxItems": 8
+    },
+    "peakRamMiB": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 1
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "diskMiB": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "digest",
+    "role",
+    "family",
+    "bytes",
+    "format",
+    "source",
+    "licenseId",
+    "licenseTextDigest",
+    "redistribution",
+    "training",
+    "commercialUse",
+    "quantization"
+   ],
+   "additionalProperties": false
+  },
+  "modelSet": {
+   "type": "object",
+   "properties": {
+    "family": {
+     "enum": [
+      "sd15",
+      "other"
+     ]
+    },
+    "components": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "role": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32
+       },
+       "digest": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "role",
+       "digest"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 32
+    },
+    "capabilities": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "text_to_image",
+       "image_to_image",
+       "inpaint",
+       "control"
+      ]
+     },
+     "minItems": 1,
+     "maxItems": 8
+    },
+    "samplers": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+     },
+     "minItems": 1,
+     "maxItems": 32
+    },
+    "schedulers": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+     },
+     "minItems": 1,
+     "maxItems": 32
+    },
+    "rng": {
+     "type": "array",
+     "items": {
+      "enum": [
+       "cpu",
+       "accelerator"
+      ]
+     },
+     "minItems": 1,
+     "maxItems": 2
+    },
+    "runtimeAbi": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "family",
+    "components",
+    "capabilities",
+    "samplers",
+    "schedulers",
+    "rng",
+    "runtimeAbi"
+   ],
+   "additionalProperties": false
+  },
+  "generationSpec": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "text_to_image",
+      "image_to_image",
+      "inpaint"
+     ]
+    },
+    "modelSet": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "promptRef": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "negativePromptRef": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 4294967295
+    },
+    "steps": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 150
+    },
+    "width": {
+     "enum": [
+      384,
+      512
+     ]
+    },
+    "height": {
+     "enum": [
+      512,
+      768
+     ]
+    },
+    "sampler": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "scheduler": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "rng": {
+     "enum": [
+      "cpu",
+      "accelerator"
+     ]
+    },
+    "guidance": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 30
+    },
+    "batch": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 4
+    },
+    "initImage": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "strength": {
+     "$ref": "lii-common.v1.schema.json#/$defs/unit"
+    },
+    "mask": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "controls": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "type": {
+        "enum": [
+         "pose",
+         "depth",
+         "edge",
+         "segmentation"
+        ]
+       },
+       "image": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "weight": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 2
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "type",
+       "image",
+       "weight"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 4
+    },
+    "style": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "kind",
+    "modelSet",
+    "promptRef",
+    "negativePromptRef",
+    "seed",
+    "steps",
+    "width",
+    "height",
+    "sampler",
+    "scheduler",
+    "rng",
+    "guidance",
+    "batch"
+   ],
+   "additionalProperties": false
+  },
+  "artwork": {
+   "type": "object",
+   "properties": {
+    "blob": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "width": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 16384
+    },
+    "height": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 16384
+    },
+    "alpha": {
+     "enum": [
+      "opaque",
+      "straight"
+     ]
+    },
+    "matteReview": {
+     "enum": [
+      "not_required",
+      "pending",
+      "accepted",
+      "rejected"
+     ]
+    },
+    "origin": {
+     "enum": [
+      "local_generation",
+      "external_edit",
+      "import",
+      "composite"
+     ]
+    },
+    "contentKind": {
+     "$ref": "lii-common.v1.schema.json#/$defs/visibility"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "blob",
+    "width",
+    "height",
+    "alpha",
+    "matteReview",
+    "origin",
+    "contentKind"
+   ],
+   "additionalProperties": false
+  },
+  "receipt": {
+   "type": "object",
+   "properties": {
+    "job": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "attempt": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "spec": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "backend": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 80
+    },
+    "backendVersion": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 80
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "platform": {
+     "type": "object",
+     "properties": {
+      "system": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 32
+      },
+      "arch": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 16
+      },
+      "osVersion": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 32
+      },
+      "ext": {
+       "$ref": "lii-common.v1.schema.json#/$defs/ext"
+      }
+     },
+     "required": [
+      "system",
+      "arch",
+      "osVersion"
+     ],
+     "additionalProperties": false
+    },
+    "outputs": {
+     "type": "array",
+     "items": {
+      "$ref": "lii-common.v1.schema.json#/$defs/digest"
+     },
+     "minItems": 0,
+     "maxItems": 4
+    },
+    "seconds": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "peakRamMiB": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "replayClass": {
+     "enum": [
+      "bitwise_expected",
+      "perceptual",
+      "not_reproducible",
+      "untested"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "job",
+    "attempt",
+    "spec",
+    "backend",
+    "backendVersion",
+    "platform",
+    "outputs",
+    "seconds",
+    "peakRamMiB",
+    "replayClass"
+   ],
+   "additionalProperties": false
+  },
+  "transportRequest": {
+   "type": "object",
+   "properties": {
+    "prompt": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2000
+    },
+    "seed": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 4294967295
+    },
+    "steps": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 150
+    },
+    "size": {
+     "enum": [
+      "384x512",
+      "512x512",
+      "512x768"
+     ]
+    },
+    "reference": {
+     "type": "string",
+     "pattern": "^data:image/png;base64,[A-Za-z0-9+/]+={0,2}$",
+     "maxLength": 13000000
+    }
+   },
+   "required": [
+    "prompt",
+    "seed",
+    "steps",
+    "size"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -1,0 +1,181 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-evaluation.v1.schema.json",
+ "title": "lii-evaluation",
+ "$defs": {
+  "metric": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "version": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "threshold": {
+     "type": "number"
+    },
+    "direction": {
+     "enum": [
+      "min",
+      "max"
+     ]
+    },
+    "calibrationSet": {
+     "anyOf": [
+      {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "minConfidence": {
+     "$ref": "lii-common.v1.schema.json#/$defs/unit"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "name",
+    "version",
+    "unit",
+    "threshold",
+    "direction",
+    "calibrationSet",
+    "minConfidence"
+   ],
+   "additionalProperties": false
+  },
+  "evaluation": {
+   "type": "object",
+   "properties": {
+    "target": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "technical": {
+     "enum": [
+      "pass",
+      "fail",
+      "not_run"
+     ]
+    },
+    "scores": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "metric": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "value": {
+        "anyOf": [
+         {
+          "type": "number"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "confidence": {
+        "anyOf": [
+         {
+          "$ref": "lii-common.v1.schema.json#/$defs/unit"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "verdict": {
+        "enum": [
+         "pass",
+         "fail",
+         "abstain",
+         "not_run"
+        ]
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "metric",
+       "value",
+       "confidence",
+       "verdict"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "humanApproval": {
+     "anyOf": [
+      {
+       "type": "object",
+       "properties": {
+        "actor": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200
+        },
+        "decision": {
+         "enum": [
+          "approved",
+          "rejected"
+         ]
+        },
+        "ext": {
+         "$ref": "lii-common.v1.schema.json#/$defs/ext"
+        }
+       },
+       "required": [
+        "actor",
+        "decision"
+       ],
+       "additionalProperties": false
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "publicationRights": {
+     "enum": [
+      "granted",
+      "blocked",
+      "unknown"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "target",
+    "technical",
+    "scores",
+    "humanApproval",
+    "publicationRights"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -47,7 +47,7 @@ def clean_png(path, size):
     return bytes(out)
 
 
-def generate(req, root=None):
+def generate(req, root=None, *, recipe=False):
     if not isinstance(req, dict) or set(req) - {
         "prompt",
         "seed",
@@ -138,6 +138,8 @@ def generate(req, root=None):
                 "--output",
                 output.name,
             ]
+            if recipe:
+                args.extend(["--sampling-method","euler_a","--scheduler","discrete","--rng","cpu","--cfg-scale","7"])
             if ref is not None:
                 source = work / "source.png"
                 source.write_bytes(base64.b64decode(ref[len(PREFIX) :], validate=True))

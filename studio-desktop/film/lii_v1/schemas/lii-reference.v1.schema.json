@@ -1,0 +1,187 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-reference.v1.schema.json",
+ "title": "lii-reference",
+ "$defs": {
+  "reference": {
+   "type": "object",
+   "properties": {
+    "blob": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "purpose": {
+     "enum": [
+      "subject",
+      "pose",
+      "wardrobe",
+      "lighting",
+      "style"
+     ]
+    },
+    "consent": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "sensitivity": {
+     "enum": [
+      "public",
+      "private",
+      "restricted"
+     ]
+    },
+    "orientation": {
+     "enum": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+     ]
+    },
+    "size": {
+     "$ref": "lii-common.v1.schema.json#/$defs/size"
+    },
+    "crop": {
+     "$ref": "lii-common.v1.schema.json#/$defs/rect"
+    },
+    "pixelsPerMetre": {
+     "anyOf": [
+      {
+       "type": "number",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "trainingEligible": {
+     "type": "boolean"
+    },
+    "synthetic": {
+     "type": "boolean"
+    },
+    "analysis": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "embeddingScope": {
+     "enum": [
+      "none",
+      "project_only"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "blob",
+    "purpose",
+    "consent",
+    "sensitivity",
+    "orientation",
+    "size",
+    "crop",
+    "pixelsPerMetre",
+    "trainingEligible",
+    "synthetic"
+   ],
+   "additionalProperties": false
+  },
+  "analysis": {
+   "type": "object",
+   "properties": {
+    "landmarks": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "point": {
+        "$ref": "lii-common.v1.schema.json#/$defs/point"
+       },
+       "confidence": {
+        "$ref": "lii-common.v1.schema.json#/$defs/unit"
+       },
+       "origin": {
+        "enum": [
+         "detected",
+         "manual"
+        ]
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "name",
+       "point",
+       "confidence",
+       "origin"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 0,
+     "maxItems": 512
+    },
+    "occlusions": {
+     "type": "array",
+     "items": {
+      "$ref": "lii-common.v1.schema.json#/$defs/rect"
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "segmentation": {
+     "anyOf": [
+      {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "uncertain": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "locked": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+     },
+     "minItems": 0,
+     "maxItems": 64
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "landmarks",
+    "occlusions",
+    "segmentation",
+    "uncertain",
+    "locked"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

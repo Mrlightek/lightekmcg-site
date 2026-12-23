@@ -1,0 +1,117 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-material.v1.schema.json",
+ "title": "lii-material",
+ "$defs": {
+  "textureSet": {
+   "type": "object",
+   "properties": {
+    "laiMaterial": {
+     "$ref": "lii-common.v1.schema.json#/$defs/laiPin"
+    },
+    "sizeM": {
+     "$ref": "lii-common.v1.schema.json#/$defs/point"
+    },
+    "uvSet": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 32
+    },
+    "maps": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "role": {
+        "enum": [
+         "base_color",
+         "normal",
+         "roughness",
+         "metalness",
+         "displacement",
+         "opacity",
+         "thickness"
+        ]
+       },
+       "blob": {
+        "$ref": "lii-common.v1.schema.json#/$defs/digest"
+       },
+       "colorSpace": {
+        "enum": [
+         "srgb_texture",
+         "acescg",
+         "raw"
+        ]
+       },
+       "channels": {
+        "enum": [
+         "r",
+         "g",
+         "b",
+         "a",
+         "rgb",
+         "rgba"
+        ]
+       },
+       "size": {
+        "$ref": "lii-common.v1.schema.json#/$defs/size"
+       },
+       "normalConvention": {
+        "enum": [
+         "opengl_y_plus",
+         "directx_y_minus"
+        ]
+       },
+       "rangeM": {
+        "$ref": "lii-common.v1.schema.json#/$defs/point"
+       },
+       "ext": {
+        "$ref": "lii-common.v1.schema.json#/$defs/ext"
+       }
+      },
+      "required": [
+       "role",
+       "blob",
+       "colorSpace",
+       "channels",
+       "size"
+      ],
+      "additionalProperties": false
+     },
+     "minItems": 1,
+     "maxItems": 16
+    },
+    "deLit": {
+     "enum": [
+      "verified_by_artist",
+      "unverified"
+     ]
+    },
+    "seamless": {
+     "enum": [
+      "passed",
+      "failed",
+      "not_run"
+     ]
+    },
+    "thinFilmNm": {
+     "type": "number",
+     "minimum": 0,
+     "maximum": 100000
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "laiMaterial",
+    "sizeM",
+    "uvSet",
+    "maps",
+    "deLit",
+    "seamless"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

@@ -1,0 +1,89 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-refinement.v1.schema.json",
+ "title": "lii-refinement",
+ "$defs": {
+  "edit": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "enum": [
+      "inpaint",
+      "outpaint",
+      "relight",
+      "restore",
+      "matte",
+      "denoise",
+      "upscale"
+     ]
+    },
+    "source": {
+     "$ref": "lii-common.v1.schema.json#/$defs/pin"
+    },
+    "detail": {
+     "enum": [
+      "source_preserving",
+      "synthesizes_detail"
+     ]
+    },
+    "mask": {
+     "$ref": "lii-common.v1.schema.json#/$defs/digest"
+    },
+    "feather": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 256
+    },
+    "expand": {
+     "$ref": "lii-common.v1.schema.json#/$defs/rect"
+    },
+    "tiles": {
+     "$ref": "#/$defs/tilePlan"
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "kind",
+    "source",
+    "detail"
+   ],
+   "additionalProperties": false
+  },
+  "tilePlan": {
+   "type": "object",
+   "properties": {
+    "output": {
+     "$ref": "lii-common.v1.schema.json#/$defs/size"
+    },
+    "tile": {
+     "type": "integer",
+     "minimum": 64,
+     "maximum": 4096
+    },
+    "overlap": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 1024
+    },
+    "jobClass": {
+     "enum": [
+      "interactive",
+      "approved_uhd"
+     ]
+    },
+    "ext": {
+     "$ref": "lii-common.v1.schema.json#/$defs/ext"
+    }
+   },
+   "required": [
+    "output",
+    "tile",
+    "overlap",
+    "jobClass"
+   ],
+   "additionalProperties": false
+  }
+ }
+}

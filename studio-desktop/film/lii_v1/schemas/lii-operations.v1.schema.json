@@ -1,0 +1,3039 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://lightekmcg.com/schemas/lii/lii-operations.v1.schema.json",
+ "title": "lii-operations",
+ "$defs": {
+  "generate_create": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "generate.create"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "spec": {
+       "$ref": "lii-generation.v1.schema.json#/$defs/generationSpec"
+      }
+     },
+     "required": [
+      "spec"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "generate_vary": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "generate.vary"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "job": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "seed": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "job",
+      "seed"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "generate_replay": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "generate.replay"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "job": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "job"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "generate_cancel": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "generate.cancel"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "job": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "job"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "generate_resume": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "generate.resume"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "job": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "job"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "reference_ingest": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "reference.ingest"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "purpose": {
+       "enum": [
+        "subject",
+        "pose",
+        "wardrobe",
+        "lighting",
+        "style"
+       ]
+      },
+      "consent": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      },
+      "synthetic": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "purpose",
+      "consent",
+      "synthetic"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "reference_correct": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "reference.correct"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "analysis": {
+       "$ref": "lii-reference.v1.schema.json#/$defs/analysis"
+      },
+      "unlock": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+       },
+       "maxItems": 4096
+      }
+     },
+     "required": [
+      "target",
+      "analysis"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "reference_delete": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "reference.delete"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "consent": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      }
+     },
+     "required": [
+      "consent"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "style_author": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "style.author"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "style": {
+       "$ref": "lii-style.v1.schema.json#/$defs/style"
+      }
+     },
+     "required": [
+      "id",
+      "style"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "character_create": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "character.create"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "identity": {
+       "$ref": "lii-character.v1.schema.json#/$defs/identity"
+      }
+     },
+     "required": [
+      "id",
+      "identity"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "character_addLook": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "character.addLook"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "look": {
+       "$ref": "lii-character.v1.schema.json#/$defs/look"
+      }
+     },
+     "required": [
+      "id",
+      "look"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "character_addView": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "character.addView"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "view": {
+       "$ref": "lii-character.v1.schema.json#/$defs/view"
+      }
+     },
+     "required": [
+      "id",
+      "view"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "character_propagate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "character.propagate"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "identity": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "identity"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "material_validate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "material.validate"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "textureSet": {
+       "$ref": "lii-material.v1.schema.json#/$defs/textureSet"
+      }
+     },
+     "required": [
+      "id",
+      "textureSet"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "environment_compose": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "environment.compose"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "environment": {
+       "$ref": "lii-environment.v1.schema.json#/$defs/environment"
+      }
+     },
+     "required": [
+      "id",
+      "environment"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_inpaint": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.inpaint"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "mask": {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      },
+      "protected": {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      }
+     },
+     "required": [
+      "source",
+      "modelSet",
+      "mask"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_outpaint": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.outpaint"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "expand": {
+       "$ref": "lii-common.v1.schema.json#/$defs/size"
+      }
+     },
+     "required": [
+      "source",
+      "modelSet",
+      "expand"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_relight": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.relight"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "lighting": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "source",
+      "modelSet",
+      "lighting"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_restore": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.restore"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "source",
+      "modelSet"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_matte": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.matte"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "source",
+      "modelSet"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_denoise": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.denoise"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "source",
+      "modelSet"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_upscale": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.upscale"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "source": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "tiles": {
+       "$ref": "lii-refinement.v1.schema.json#/$defs/tilePlan"
+      }
+     },
+     "required": [
+      "source",
+      "modelSet",
+      "tiles"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "edit_rollback": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "edit.rollback"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "toRevision": {
+       "type": "integer",
+       "minimum": 1
+      }
+     },
+     "required": [
+      "target",
+      "toRevision"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "dimensional_handoff": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "dimensional.handoff"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "handoff": {
+       "$ref": "lii-dimensional.v1.schema.json#/$defs/handoff"
+      }
+     },
+     "required": [
+      "id",
+      "handoff"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "evaluation_run": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "evaluation.run"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "technical": {
+       "enum": [
+        "pass",
+        "fail",
+        "not_run"
+       ]
+      },
+      "measurements": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "maxItems": 4096
+      }
+     },
+     "required": [
+      "target",
+      "technical",
+      "measurements"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "evaluation_approve": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "evaluation.approve"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "decision": {
+       "enum": [
+        "approved",
+        "rejected"
+       ]
+      },
+      "visualSignoff": {
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "target",
+      "decision",
+      "visualSignoff"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "evaluation_correct": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "evaluation.correct"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "candidates": {
+       "type": "array",
+       "items": {
+        "type": "object"
+       },
+       "maxItems": 4096
+      },
+      "iterations": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "cost": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "override": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 16
+      }
+     },
+     "required": [
+      "candidates",
+      "iterations",
+      "cost"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "rights_publish": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "rights.publish"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "target": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "channel": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 64
+      }
+     },
+     "required": [
+      "target",
+      "channel"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "rights_export": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "rights.export"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "targets": {
+       "type": "array",
+       "items": {
+        "$ref": "lii-common.v1.schema.json#/$defs/pin"
+       },
+       "maxItems": 4096
+      }
+     },
+     "required": [
+      "targets"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "model_install": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "model.install"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "artifact": {
+       "$ref": "lii-generation.v1.schema.json#/$defs/modelArtifact"
+      }
+     },
+     "required": [
+      "artifact"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "model_verify": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "model.verify"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "outcome": {
+       "enum": [
+        "pass",
+        "partial",
+        "fail"
+       ]
+      },
+      "expiresAt": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 32
+      }
+     },
+     "required": [
+      "modelSet",
+      "outcome",
+      "expiresAt"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "model_activate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "model.activate"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "modelSet"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "model_repair": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "model.repair"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "digest": {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      }
+     },
+     "required": [
+      "digest"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "model_quarantine": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "model.quarantine"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      }
+     },
+     "required": [
+      "modelSet",
+      "reason"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "model_rollback": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "model.rollback"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "modelSet": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      }
+     },
+     "required": [
+      "modelSet"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "training_dataset": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "training.dataset"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "dataset": {
+       "$ref": "lii-training.v1.schema.json#/$defs/dataset"
+      }
+     },
+     "required": [
+      "id",
+      "dataset"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "training_adapter": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "training.adapter"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "base": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "dataset": {
+       "$ref": "lii-common.v1.schema.json#/$defs/pin"
+      },
+      "artifact": {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      }
+     },
+     "required": [
+      "id",
+      "base",
+      "dataset",
+      "artifact"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "training_approve": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "training.approve"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200
+      },
+      "decision": {
+       "enum": [
+        "approved",
+        "rejected",
+        "withdrawn"
+       ]
+      }
+     },
+     "required": [
+      "id",
+      "decision"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "external_edit": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "operation",
+    "requestId",
+    "idempotencyKey",
+    "actor",
+    "mode",
+    "dryRun",
+    "expectedRevision",
+    "args"
+   ],
+   "properties": {
+    "operation": {
+     "const": "external.edit"
+    },
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "idempotencyKey": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "actor": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 200
+    },
+    "mode": {
+     "enum": [
+      "manual",
+      "guided",
+      "autonomous"
+     ]
+    },
+    "dryRun": {
+     "type": "boolean"
+    },
+    "confirmed": {
+     "type": "boolean"
+    },
+    "expectedRevision": {
+     "anyOf": [
+      {
+       "type": "integer",
+       "minimum": 0
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "consent": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 96
+      },
+      "confirmation": {
+       "const": "send-one-edit"
+      },
+      "reference": {
+       "$ref": "lii-common.v1.schema.json#/$defs/digest"
+      }
+     },
+     "required": [
+      "consent",
+      "confirmation",
+      "reference"
+     ],
+     "additionalProperties": false
+    }
+   }
+  },
+  "response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "requestId",
+    "status"
+   ],
+   "properties": {
+    "requestId": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 96
+    },
+    "status": {
+     "enum": [
+      "ok",
+      "dry_run",
+      "accepted",
+      "blocked",
+      "failed"
+     ]
+    },
+    "result": {
+     "type": "object"
+    },
+    "error": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "code",
+      "message"
+     ],
+     "properties": {
+      "code": {
+       "type": "string",
+       "pattern": "^LII_[A-Z_]+$"
+      },
+      "message": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 400
+      }
+     }
+    }
+   }
+  }
+ }
+}

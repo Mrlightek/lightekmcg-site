@@ -1,3 +1,4 @@
+import {mountLocalImages} from './lii.mjs';
 // Provider-independent brief. Exporting this text never sends reference bytes.
 export function illustrationBrief(direction,identity='photo'){
  const brief=String(direction||'').trim().slice(0,1200);
@@ -114,6 +115,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  <small>Use a transparent full-length painting, or add a reference above to commission one.</small>
  <div class="lc-bar"><label>Identity <select data-id><option value="photo">New character</option><option value="alternate">Shelly · alternate look</option></select></label>
  <button type="button" data-load>Import artwork</button><input type="file" hidden accept="image/png,image/webp"></div>
+ <details data-local-images></details>
  <details><summary>Nevaeh · illustration brief</summary>
  <textarea readonly rows="6" aria-label="Illustration brief"></textarea>
  <small>Optional external rendering uses OPENAI_API_KEY and may incur charges. Only the selected reference, Shelly artwork and brief are sent to OpenAI. Importing artwork stays local.</small>
@@ -123,12 +125,12 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  <div class="lc-grid">${[['neck','Head',19,40],['waist','Waist',41,56],['wrist','Wrists',57,69],['ankle','Ankles',84,97]].map(([key,title,min,max])=>`<label>${title}<input data-cut="${key}" type="range" min="${min}" max="${max}" step=".1"></label>`).join('')}</div>
  <div class="lc-bar"><button type="button" data-fit>Rebuild layers</button><button type="button" data-keep>Add illustrated actor</button></div></div>
  <small role="status"></small>`;
- const q=s=>host.querySelector(s),inputs=[...host.querySelectorAll('[data-cut]')],view=q('canvas');
+ const q=s=>host.querySelector(s),inputs=[...host.querySelectorAll('[data-cut]')],view=q('[data-proof] canvas');
  const status=t=>{q('small[role]').textContent=t;label(t);};
  const brief=()=>illustrationBrief(direction(),q('[data-id]').value);
  let source,actor,busy=false;
- function refresh(){q('textarea').value=brief();}
- host.ontoggle=refresh;host.querySelector('details').ontoggle=refresh;
+ function refresh(){q('textarea[readonly]').value=brief();}
+ host.ontoggle=refresh;q('textarea[readonly]').closest('details').ontoggle=refresh;
  q('[data-id]').onchange=()=>{refresh();if(actor)actor.modelGuide.look=q('[data-id]').value==='alternate'?'alternate':'original';};
  async function run(fn){
    if(busy)return;
@@ -158,6 +160,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    for(const f of inputs)f.value=actor.modelGuide.cuts[f.dataset.cut]*100;
    q('[data-proof]').hidden=false;drawGuides();status('15 layers ready · inspect the cuts before casting.');
  }
+ mountLocalImages(q('[data-local-images]'),{studio,photo,direction,run,build,status});
  q('[data-load]').onclick=()=>q('input[type=file]').click();
  q('input[type=file]').onchange=e=>run(async()=>{
    const f=e.target.files[0];e.target.value='';

@@ -4393,7 +4393,7 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
-    production:lomSend,flush:flushObjects,illustrateCast:async request=>(await api('portrait/illustrate',JSON.stringify(request))).json(),traceCast:art=>autotracePortrait(art,api,true),
+    production:lomSend,flush:flushObjects,localImage:async request=>(await api('lii/generate',JSON.stringify(request))).json(),illustrateCast:async request=>(await api('portrait/illustrate',JSON.stringify(request))).json(),traceCast:art=>autotracePortrait(art,api,true),
     recent:async()=>caps.lom?(await lomSend({action:'recentProjects'})).projects:null,
     reopen:async id=>{
       await flushObjects();

@@ -1,3 +1,4 @@
+import {facialControls} from './ocular-rig.mjs';
 export const rigEditorState=()=>({part:0,vertex:0,joint:1,slot:0,root:1,tip:1,morph:0,
   boneName:'New joint',bone:[0,.25,0],face:'0,1,2',clipName:'New motion',morphName:'Expression',mapping:''});
 
@@ -14,7 +15,7 @@ export function rigInspector(ui,object,state) {
   const chain=object.ik?.[0], morph=part.morphs?.[Math.min(state.morph,part.morphs.length-1)];
   const vector=(label,key,values,min,max)=>'<div class="group">'+['X','Y','Z'].map((axis,i)=>
     field(label+' '+axis,key+i,values[i],min,max,.01)).join('')+'</div>';
-  const names=new Set(rig.parts.flatMap(p=>(p.morphs??[]).map(m=>m.name)));
+  const names=facialControls(rig);
   const gaze=['R','L'].filter(s=>['left','right','up','down'].every(d=>names.has('Gaze '+s+' '+d)));
   const gazeFields=gaze.map(s=>{
     const v=d=>object.morphWeights?.['Gaze '+s+' '+d]??0;

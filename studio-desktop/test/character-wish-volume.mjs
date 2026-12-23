@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {wishVolumeProject} from '../web/cast-volume.mjs';
-import {validateRig,poseRigForObject,solveRigPose} from '../web/stage3d-assets.mjs';
+import {validateRig,poseRigForObject,solveRigPose,resolveFacialGaze} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
 import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight,setGazeAxis} from '../web/rig-authoring.mjs';
 const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
@@ -33,7 +33,7 @@ assert.ok(actor.modelGuide.visible.every(role=>rig.parts.some(p=>p.name===role))
 if(reconstruction.facialAnatomy?.mouthConstruction)assert.ok(["mouth_interior","teeth_upper","teeth_lower","tongue"].every(role=>rig.parts.some(p=>p.name===role)));
 assert.equal(reconstruction.approval,'pending');
 assert.deepEqual(reconstruction.missingViews,['profile','back','occluded surfaces']);
-const triangles=validateRig(rig),stats=[];
+const triangles=validateRig(rig),stats=[],fullGlobe=reconstruction.facialAnatomy?.gazeConstruction?.schema==='wish-ocular-globe/1';
 let multi=0,morphs=0;
 const groups=new Map(),seams=new Map();
 for(const part of rig.parts){
@@ -106,17 +106,18 @@ if(reconstruction.facialAnatomy?.opticalSurface?.schema==='wish-ocular-surface/1
  assert.equal(eye.physicalSurface,'ocular/1');assert.equal(skin.physicalSurface,'skin/1');
  const original=skin.normalMap;delete skin.normalMap;assert.throws(()=>validateRig(rig),/requires its embedded optical maps/);skin.normalMap=original;
  assert.notEqual(iris.material,rig.parts.find(p=>p.name==='head').material);
- assert.ok(['eye_R','eye_L','iris_R','iris_L'].every(r=>rig.parts.find(p=>p.name===r).material===iris.material));
+ assert.ok((fullGlobe?['eye_R','iris_R']:['eye_R','eye_L','iris_R','iris_L']).every(r=>rig.parts.find(p=>p.name===r).material===iris.material));
+ if(fullGlobe)assert.notEqual(rig.parts.find(p=>p.name==='iris_L').material,iris.material);
  assert.ok(e.eyes.every(x=>x.measuredSamples>20&&x.mappedPixels>100));
  for(const a of e.eyes)if(a.sourceHighlightSamples)assert.ok(a.mappedHighlightPixels>0);
  const decoded=async url=>{const im=new Image();im.src=url;await im.decode();const g=createCanvas(im.width,im.height).getContext('2d');g.drawImage(im,0,0);return {w:im.width,h:im.height,p:g.getImageData(0,0,im.width,im.height).data};};
  const sr=await decoded(skin.surfaceMap),nm=await decoded(skin.normalMap),er=await decoded(eye.surfaceMap),ep=await decoded(eye.baseMap);
  assert.deepEqual([sr.w,sr.h],reconstruction.facialAnatomy.skinMicrostructure.atlas);
- assert.deepEqual([ep.w,ep.h],e.atlas);
+ assert.deepEqual([ep.w,ep.h],fullGlobe?e.globeAtlas:e.atlas);
  let lo=255,hi=0,nonflat=0,wet=0,matte=0;
  for(let i=0;i<sr.p.length;i+=4){lo=Math.min(lo,sr.p[i+1]);hi=Math.max(hi,sr.p[i+1]);assert.equal(sr.p[i+2],0);if(Math.abs(nm.p[i]-128)>4||Math.abs(nm.p[i+1]-128)>4)nonflat++;}
  for(let i=0;i<er.p.length;i+=4){if(er.p[i+1]<65)wet++;if(er.p[i+1]>140)matte++;}
- assert.ok(lo<112&&hi>135&&nonflat>1000&&wet>100&&matte>1000);
+ assert.ok(lo<112&&hi>135&&nonflat>1000&&wet>100&&(fullGlobe||matte>1000));
  Object.assign(opticEvidence,{roughnessByteRange:[lo,hi],nonflatNormals:nonflat,wetTexels:wet,matteTexels:matte,source:e.eyes});
 }
 const earEvidence={};
@@ -169,7 +170,7 @@ if(reconstruction.facialAnatomy?.gazeConstruction?.controls?.length){
  const pose=weights=>poseRigForObject({...o,clip:-1,morphWeights:weights},0);
  const gap=(a,b)=>Math.max(...a.map((v,i)=>Math.abs(v-b[i])));
  const eyelid=side=>rig.parts.map((p,i)=>({p,i})).filter(({p})=>['eye_'+side,'iris_'+side].includes(p.name));
- let minAreaRatio=1,irisMotion={},lashRootGap=0;
+ let minAreaRatio=1,irisMotion={},lashRootGap=0,maxRigidEdgeError=0;
  for(const side of ['R','L']){
   const other=side==='R'?'L':'R',i=idx('iris_'+side);
   if(i<0)continue;
@@ -180,6 +181,11 @@ if(reconstruction.facialAnatomy?.gazeConstruction?.controls?.length){
    assert.ok(delta>.001,side+' gaze did not move iris-bearing vertices');irisMotion[side+' '+dirs.join('+')]=delta;
    assert.equal(gap(posed[idx('iris_'+other)].positions,neutral[idx('iris_'+other)].positions),0,'Gaze affected opposite eye');
    for(const {i} of eyelid(side))for(let k=0;k<neutral[i].positions.length;k+=9){
+    if(fullGlobe){
+     const edge=(p,a,b)=>Math.hypot(...[0,1,2].map(j=>p[k+a*3+j]-p[k+b*3+j]));
+     for(const [a,b] of [[0,1],[1,2],[2,0]])maxRigidEdgeError=Math.max(maxRigidEdgeError,Math.abs(edge(neutral[i].positions,a,b)-edge(posed[i].positions,a,b)));
+     continue;
+    }
     const area=a=>(a[k+3]-a[k])*(a[k+7]-a[k+1])-(a[k+4]-a[k+1])*(a[k+6]-a[k]);
     const a=area(neutral[i].positions),b=area(posed[i].positions);
     if(Math.abs(a)>1e-8){assert.ok(a*b>0,'Gaze inverted an anterior surface triangle');minAreaRatio=Math.min(minAreaRatio,b/a);}
@@ -189,6 +195,16 @@ if(reconstruction.facialAnatomy?.gazeConstruction?.controls?.length){
   for(const {i} of eyelid(side))assert.equal(gap(closed[i].positions,closedGaze[i].positions),0,'Gaze reopened a fully closed lid');
   const cancel=pose({[prefix+'left']:1,[prefix+'right']:1});
   assert.equal(gap(cancel[i].positions,neutral[i].positions),0,'Opposing gaze commands do not cancel');
+ }
+ if(fullGlobe){
+  assert.ok(maxRigidEdgeError<1e-8,'Globe deformed rather than rotated');
+  for(const g of rig.nodes.filter(n=>n.gaze)){
+   assert.equal(g.parent,rig.nodes.findIndex(n=>n.name==='head'));
+   const key='ocular-globe-'+g.gaze.side,mesh=groups.get(key);
+   assert.equal(new Set(rig.parts.filter(p=>p.surfaceGroup===key).flatMap(p=>p.points.map(v=>v.join(',')))).size-mesh.edge.size+mesh.triangles,2);
+  }
+  const broken=structuredClone(rig);broken.nodes.find(n=>n.gaze).gaze.center[0]+=.01;
+  assert.throws(()=>validateRig(broken),/ocular globe or lid contact/);
  }
  // The actual lash root (centroid of its first triangular section) must
  // remain at its measured canonical lid vertex under combined expression.
@@ -222,7 +238,11 @@ if(reconstruction.facialAnatomy?.gazeConstruction?.controls?.length){
  }
  const axisObject={rig,morphWeights:{}};setGazeAxis(axisObject,'R','x',-.8);setGazeAxis(axisObject,'L','y',.5);
  assert.equal(axisObject.morphWeights['Gaze R left'],.8);assert.equal(axisObject.morphWeights['Gaze R right'],0);assert.equal(axisObject.morphWeights['Gaze L up'],.5);
- Object.assign(detailEvidence,{irisMotion,minAreaRatio,lashRootGap,lashFibers:Object.values(reconstruction.facialAnatomy.lashConstruction??{}).reduce((n,v)=>n+v.fibers,0),blinkGaze:'pass',opposingGaze:'pass',lipProfile:'lip/1',linkedLidEdit:'pass',directGazeControls:'pass'});
+ if(fullGlobe){
+  const joints=rig.nodes.flatMap((n,i)=>n.gaze?[i]:[]);
+  detailEvidence.gazeParity=[{'Gaze R left':.75,'Gaze L up':.8},{'Gaze R up':.5,'Gaze R right':.9,'Blink R':.4},{'Gaze L left':1,'Gaze L right':1}].map(weights=>({weights,joints,matrices:solveRigPose(rig,-1,0,undefined,undefined,[],undefined,undefined,undefined,resolveFacialGaze(weights)).filter((_,i)=>joints.includes(i))}));
+ }
+ Object.assign(detailEvidence,{irisMotion,minAreaRatio:fullGlobe?null:minAreaRatio,maxRigidEdgeError,lashRootGap,lashFibers:Object.values(reconstruction.facialAnatomy.lashConstruction??{}).reduce((n,v)=>n+v.fibers,0),blinkGaze:'pass',opposingGaze:'pass',lipProfile:'lip/1',linkedLidEdit:'pass',directGazeControls:'pass'});
 }
 // Pose the actual rig, then measure the distance along duplicated section
 // border vertices instead of merely asserting that some positions moved.

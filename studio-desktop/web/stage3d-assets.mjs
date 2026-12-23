@@ -1,3 +1,4 @@
+import {gazeRotation,lidCorrections,validateOcularRig} from './ocular-rig.mjs';
 import {fiberMesh,groomPlan} from './hair-render.mjs';
 import {liveHairAngles,hairRotation,validateHairDynamics,hairIntrusion} from './hair-dynamics.mjs';
 const assetLimit=8_000_000;
@@ -181,6 +182,7 @@ export function validateRig(r) {
         !p.weights.every(v=>numbers(v,4)&&v.every(w=>w>=0&&w<=1)))throw new Error('Invalid character mesh weights.');
     }
   }
+  validateOcularRig(r);
   for(const clip of r.clips){
     if(!clip||typeof clip.name!=='string'||clip.name.length>100||!Array.isArray(clip.channels)||clip.channels.length>256)
       throw new Error('Invalid character animation.');
@@ -277,7 +279,7 @@ export function posedHairProbe(rig,worlds){
  return (l,p)=>Math.max(0,...relative.get(rig.nodes[l.mid].parent).map((at,i)=>hairIntrusion(at(p),[cfg.profiles[i]])));
 }
 
-export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnly) {
+export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnly,gazeWeights={}) {
   const offsets=rig.nodes.map(()=>({})),matrices=[];
   const channels=rig.clips[clip]?.channels??[];
   const seconds=channels.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
@@ -299,7 +301,8 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnl
   const locals=rig.nodes.map((node,i)=>{
     const local=matrix(node,offsets[i]),turn=poses?.[i]??(pose?.joint===i?pose.turn:0);
     const yaw=yaws?.[i]??0;
-    return yaw||turn?multiply(local,matrix({rotation:jointRotation(yaw,turn)},{})):local;
+    const posed=yaw||turn?multiply(local,matrix({rotation:jointRotation(yaw,turn)},{})):local;
+    return node.gaze?multiply(posed,matrix({rotation:gazeRotation(node.gaze,gazeWeights)},{})):posed;
   });
   function world(i){
     if(matrices[i])return matrices[i];
@@ -352,7 +355,8 @@ export function resolveFacialGaze(weights){
 }
 export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blend,hairQuality='guide',hairScale=1) {
   morphWeights=resolveFacialGaze(morphWeights);
-  const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws,blend);
+  const matrices=solveRigPose(rig,clip,time,pose,poses,ik,yaws,blend,undefined,morphWeights);
+  const lidDepths=lidCorrections(rig,morphWeights);
   const world=i=>matrices[i];
   const palettes=rig.skins.map(s=>s.joints.map((joint,i)=>multiply(world(joint),s.bind[i])));
   const plans=new Map(groomPlan(rig,hairQuality,hairScale).map(p=>[p.index,p]));
@@ -361,7 +365,8 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
     const activeMorphs=(part.morphs??[]).filter(target=>morphWeights[target.name]>0);
     const lips=rig.nodes[part.node].name?.startsWith('Lip ')&&morphWeights.mouth;
     const points=part.points.map((vertex,i)=>{
-      const point=activeMorphs.reduce((p,target)=>p.map((n,axis)=>n+target.deltas[i][axis]*morphWeights[target.name]),lips?vertex.slice():vertex);
+      let point=activeMorphs.reduce((p,target)=>p.map((n,axis)=>n+target.deltas[i][axis]*morphWeights[target.name]),lips?vertex.slice():vertex);
+      const dz=lidDepths.get(part)?.get(i);if(dz){if(point===vertex)point=point.slice();point[2]+=dz;}
       if(lips){
         const {round,spread,seal}=lips;
         const x=point[0]+.0028,u=Math.min(1,Math.abs(x)/.076),w=1-u*u;
@@ -392,7 +397,7 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
     });
     if(plans.has(partIndex))return {fiberMesh:fiberMesh(points,plans.get(partIndex)),material:{...rig.materials[part.material],normalMap:undefined,roughness:Math.max(.34,rig.materials[part.material].roughness)},slot:part.material};
     let directions=null;
-    if(part.normals&&activeMorphs.length){
+    if(part.normals&&(activeMorphs.length||lidDepths.has(part))){
       // Positions already include skinning. Retain smooth shared vertices on
       // moving surfaces and the authored splits on hard edges.
       directions=points.map(()=>[0,0,0]);
@@ -424,7 +429,7 @@ export function poseRig(rig,clip,time,pose,poses,morphWeights={},ik=[],yaws,blen
   });
   // Morph normals must be accumulated across every welded section, not on
   // individual material patches. This uses actually deformed triangles.
-  const groups=new Set(rig.parts.filter(p=>p.surfaceLinks&&p.morphs?.some(m=>morphWeights[m.name]>0)).map(p=>p.surfaceGroup));
+  const groups=new Set(rig.parts.filter(p=>p.surfaceLinks&&(p.morphs?.some(m=>morphWeights[m.name]>0)||lidDepths.has(p))).map(p=>p.surfaceGroup));
   for(const group of groups){
     const sums=new Map(),members=rig.parts.map((p,i)=>({p,i})).filter(({p})=>p.surfaceGroup===group&&p.surfaceLinks);
     for(const {p,i} of members){

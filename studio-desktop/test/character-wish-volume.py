@@ -37,6 +37,11 @@ def run(actor, output, motion_frames=4):
             assert reopened == doc
             assert engine.action(dict(action='castRevision', project=record['id'], commit=record['head']))['document'] == doc
             docs.append(reopened)
+        if (output/'gaze-performance.ltkstudio').exists():
+            gaze=json.loads((output/'gaze-performance.ltkstudio').read_text())
+            record=engine.action(dict(action='import',document=gaze))['project']
+            assert engine.action(dict(action='open',project=record['id']))['document']==gaze
+            assert engine.action(dict(action='castRevision',project=record['id'],commit=record['head']))['document']==gaze
     # Native cinema uses a distinct Python skin evaluator. Verify the same
     # canonical border under that evaluator and the actual film binding.
     bound = bind_stage(prepare_cast(deepcopy(docs[1])))
@@ -56,6 +61,15 @@ def run(actor, output, motion_frames=4):
                 elif key not in seen:
                     seen[key] = part['name'], v
     assert compared > 0 and max_gap < 1e-7, 'Native cinema evaluator separated a joined surface'
+    if (parity:=receipt.get('detailEvidence',{}).get('gazeParity')):
+        neutral=deepcopy(obj);neutral['clip']=-1;neutral.pop('filmExpressions',None)
+        error=0.
+        for sample in parity:
+            matrices=world_poses(dict(neutral,morphWeights=sample['weights']),0)
+            actual=np.asarray([matrices[j].T.flatten() for j in sample['joints']])
+            error=max(error,float(np.max(np.abs(actual-np.asarray(sample['matrices'])))))
+        assert error<1e-9,('Viewport/native globe rotations diverged',error)
+        receipt['nativeGlobeMatrixParity']=error
     receipt.update(nativeFilmBinding='pass', nativeSkinBorderComparisons=compared, nativeSkinMaxGapMetres=max_gap)
     views = render(docs[0], output/'views', [0, 2, 4, 6], 1920, 1080)
     motion = render(docs[1], output/'motion', [4*i/motion_frames for i in range(motion_frames)], 1920, 1080)
@@ -96,7 +110,24 @@ def verify_face(portrait, performance, output):
             a, b = t[:, 1]-t[:, 0], t[:, 2]-t[:, 0]
             area += float(np.abs(a[:,0]*b[:,1] - a[:,1]*b[:,0]).sum()*.5)
         return area
-    closure = {side: 1-lens_area(2, side)/lens_area(0, side) for side in ('R', 'L')}
+    full=performance.get('reconstruction',{}).get('facialAnatomy',{}).get('gazeConstruction',{}).get('schema')=='wish-ocular-globe/1'
+    if full:
+        # Mark the *whole rigid globe* in an instrumented actual render.
+        # A successful blink is occlusion by moving lids, never shrinkage.
+        mask=deepcopy(performance);mask['stage3d']['sky']='#000000'
+        rig=mask['stage3d']['objects'][0]['rig']
+        slots={p['material']:p['name'][-1] for p in rig['parts'] if p.get('surfaceGroup','').startswith('ocular-globe-')}
+        for i,m in enumerate(rig['materials']):
+            side=slots.get(i);m.clear();m.update(base=[0,1,0,1] if side=='R' else [1,0,0,1] if side=='L' else [0,0,0,1],roughness=.6,metallic=0,traceUnlit=True)
+        frames=render(mask,output/'ocular-occlusion',[0,2],1280,720)
+        def count(path,side):
+            a=np.asarray(Image.open(path).convert('RGB'));k=1 if side=='R' else 0
+            return int(np.count_nonzero((a[:,:,k]>180)&(a[:,:,1-k]<35)&(a[:,:,2]<35)))
+        closure={}
+        for side in ('R','L'):
+            before,after=[count(p,side) for p in frames];assert before>20,('No visible globe',side)
+            closure[side]=1-after/before
+    else:closure = {side: 1-lens_area(2, side)/lens_area(0, side) for side in ('R', 'L')}
     assert min(closure.values()) > .85, f'Native blink did not close lens: {closure}'
     count, gap = 0, 0.0
     for frame in posed:

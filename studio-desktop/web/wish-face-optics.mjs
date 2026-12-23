@@ -68,7 +68,7 @@ export async function ocularSurface(actor,face,guide){
    let sum=0;const rgb=[0,0,0];for(const a of best){const k=1/(4+a.dist);sum+=k;for(let i=0;i<3;i++)rgb[i]+=a.c[i]*k;}
    if(sum)corrected.set(key,rgb.map(v=>v/sum));
   }
-  return {s,eb,radial,source,corrected,valid:valid.length,pixels:0,correctedPixels:0};
+  return {s,eb,ib,center,rx,ry,radial,source,corrected,valid:valid.length,samples:valid.filter(a=>!removed.has(a.y*w+a.x)),uv,pixels:0,correctedPixels:0};
  }));
  for(let y=0;y<h;y++){
   const ty=y/(h-1),v=mix(b[1],b[3],ty/.45),q=ty<=.45?face.section(v):null;
@@ -93,7 +93,48 @@ export async function ocularSurface(actor,face,guide){
    rgba(pigment.data.data,i,...c);rgba(surface.data.data,i,255,rough*255,0);
   }
  }
- return {material:{name:'Eye · relightable measured pigment',physicalSurface:'ocular/1',base:[1,1,1,1],baseMap:encode(pigment.c,pigment.g,pigment.data),surfaceMap:encode(surface.c,surface.g,surface.data),metallic:0,roughness:1},
+ // Globe-specific two-chart atlas. The iris samples stay on the rotating
+ // mesh; the hidden circumference and posterior sclera are inferred.
+ function globeMaterial(side,ratio){
+  const e=sides.find(e=>e.s===side),w2=512,h2=256,base=imageData(w2,h2),gloss=imageData(w2,h2);
+  const X=u=>clamp(Math.round((u-b[0])/(b[2]-b[0])*(w-1)),0,w-1),Y=v=>clamp(Math.round((v-b[1])/(b[3]-b[1])*(fh-1)),0,fh-1);
+  const sclera=[];
+  for(let y=Y(e.eb[1]);y<=Y(e.eb[3]);y++)for(let x=X(e.eb[0]);x<=X(e.eb[2]);x++){
+   const c=e.source(x,y);if(c[3]>180&&e.radial(...e.uv(x,y))>1.10&&lum(c)>100&&Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3))<65)sclera.push(c);
+  }
+  sclera.sort((a,b)=>lum(a)-lum(b));const white=sclera[Math.floor(sclera.length*.72)]??[213,196,180];
+  const tone=white.slice(0,3).map((v,i)=>clamp(v*.93,115,209));
+  // A compact iris disk, sampling the actual guide. Fill occluded pixels
+  // from the nearest measured radial band rather than inventing eye color.
+  const disk=128,colors=[];
+  const bins=Array.from({length:16},()=>[]);
+  for(const a of e.samples)bins[Math.min(15,Math.floor(a.r*16))].push(a);
+  for(let y=0;y<disk;y++)for(let x=0;x<disk;x++){
+   const dx=(x/(disk-1)*2-1),dy=(y/(disk-1)*2-1),r=Math.hypot(dx,dy),sx=X(e.center[0]+dx*e.rx),sy=Y(e.center[1]+dy*e.ry),c=e.source(sx,sy);
+   let col=e.corrected.get(sy*w+sx);
+   if(!col&&r<=1&&c[3]>130&&inPoly(guide.get('iris_'+side),...e.uv(sx,sy)))col=c.slice(0,3);
+   if(!col){
+    const k=Math.min(15,Math.floor(r*16));let best=null,dist=Infinity;
+    for(const a of [...(bins[Math.max(0,k-1)]??[]),...bins[k],...(bins[Math.min(15,k+1)]??[])]){
+     const d=(a.x-sx)**2+(a.y-sy)**2;if(d<dist){dist=d;best=a;}
+    }
+    col=(best??e.samples[0]).c.slice(0,3);
+   }
+   colors.push(col);
+  }
+  for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){
+   const front=x<w2/2,cx=front?.25:.75,dx=(x/(w2-1)-cx)/.24,dy=(y/(h2-1)-.5)/.48,r=Math.hypot(dx,dy),q=r/ratio,i=(y*w2+x)*4;
+   let color=tone.map((v,k)=>v*(1-.10*clamp(r)**4)+(k===0?5:0)*clamp(r)**4),rough=.24;
+   if(front&&q<1.045){
+    const xx=clamp(Math.round((dx/ratio*.5+.5)*(disk-1)),0,disk-1),yy=clamp(Math.round((dy/ratio*.5+.5)*(disk-1)),0,disk-1);
+    const a=colors[yy*disk+xx],t=1-smooth((q-.96)/.085);
+    color=color.map((v,k)=>mix(v,a[k],t));rough=mix(.24,.14,t);
+   }
+   rgba(base.data.data,i,...color);rgba(gloss.data.data,i,255,rough*255,0);
+  }
+  return {name:'Eye '+side+' · globe pigment and wet cornea',physicalSurface:'ocular/1',base:[1,1,1,1],baseMap:encode(base.c,base.g,base.data),surfaceMap:encode(gloss.c,gloss.g,gloss.data),metallic:0,roughness:1};
+ }
+ return {globeMaterial,material:{name:'Eye · relightable measured pigment',physicalSurface:'ocular/1',base:[1,1,1,1],baseMap:encode(pigment.c,pigment.g,pigment.data),surfaceMap:encode(surface.c,surface.g,surface.data),metallic:0,roughness:1},
   evidence:{schema:'wish-ocular-surface/1',atlas:[w,h],source:'measured visible eye/iris pigment; localized neutral iris highlight replacement',geometry:'inferred exposed anterior optical cap; no full eyeball or refractive corneal layer',eyes:sides.map(e=>({side:e.s,measuredSamples:e.valid,sourceHighlightSamples:e.corrected.size,mappedHighlightPixels:e.correctedPixels,mappedPixels:e.pixels}))}};
 }
 // Repeatable, UV-anchored fine relief and regional oiliness. Not recovered

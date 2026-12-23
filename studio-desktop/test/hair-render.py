@@ -139,7 +139,7 @@ def run(orbit,motion,out,geometry_only=False):
         import base64
         from PIL import Image
         optical_parts=[];optical_poses={};profiles={}
-        for role in ('head','iris_R','upper_lip'):
+        for role in ('head','eye_R','iris_R','eye_L','iris_L','upper_lip'):
             pi=next(i for i,p in enumerate(obj['rig']['parts']) if p['name']==role)
             part=obj['rig']['parts'][pi];material_=obj['rig']['materials'][part['material']]
             style=dict(name=material_['name'],color=material_['base'][:3],roughness=material_['roughness'],metalness=material_['metallic'])

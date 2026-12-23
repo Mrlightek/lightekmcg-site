@@ -1,5 +1,6 @@
 """Frame channels shared by the LOM catalog, Kaiso and native film workers."""
 from math import isfinite
+from film.ocular_rig import facial_controls
 
 def req(ok,message):
     if not ok:raise ValueError(message)
@@ -11,7 +12,7 @@ def channels(o):
     for i,node in enumerate(rig.get('nodes',[])):
         for kind in ('jointYaws','jointRolls'):
             yield (kind,node.get('name') or str(i),i)
-    for name in sorted({m['name'] for p in rig.get('parts',[]) for m in p.get('morphs',[])}):
+    for name in sorted(facial_controls(rig)):
         yield ('expression',name,None)
     for i,rule in enumerate(o.get('ik',[])):
         yield ('ik',str(rule['root'])+'To'+str(rule['tip']),i)

@@ -3,6 +3,7 @@ import math
 import numpy as np
 from pathlib import Path
 from film_scene import req
+from film.ocular_rig import gaze_angles, lid_corrections
 
 def quaternion(q):
     q=np.asarray(q,dtype=float); n=np.linalg.norm(q)
@@ -98,12 +99,16 @@ def world_poses(obj,time):
         blended=ozz({"a":a,"b":b,"weight":w})["poses"]
         for i,(v,p) in enumerate(zip(values,blended)):
             v["translation"]=p[:3];v["rotation"]=p[3:];v["scale"]=np.array(v["scale"])*(1-w)+np.array(second[i]["scale"])*w
+    gaze=expression_weights(obj,time)
     local=[]
     for i,(n,v) in enumerate(zip(nodes,values)):
         m=np.array(n["matrix"]).reshape(4,4).T if "matrix" in n else trs(v["translation"],v["rotation"],v["scale"])
         p=obj.get("pose",{});roll=obj.get("jointRolls",{}).get(str(i),p.get("turn",0) if p.get("joint")==i else 0)
         yaw=obj.get("jointYaws",{}).get(str(i),0)
-        local.append(m@trs(q=axq([0,1,0],yaw))@trs(q=axq([0,0,1],roll)))
+        m=m@trs(q=axq([0,1,0],yaw))@trs(q=axq([0,0,1],roll))
+        if n.get('gaze'):
+            yaw,pitch=gaze_angles(n['gaze'],gaze);m=m@trs(q=axq([0,1,0],yaw))@trs(q=axq([1,0,0],pitch))
+        local.append(m)
     def solve():
         cache={}
         def world(i,seen=()):
@@ -157,16 +162,23 @@ def resolve_facial_gaze(weights):
         for d,a in (('left',-x),('right',x),('up',y),('down',-y)):out[key(d)]=max(0,a)*f
     return out
 
+def expression_weights(obj,time):
+    morphs=dict(obj.get('morphWeights',{}))
+    for name,keys in obj.get('filmExpressions',{}).items():morphs[name]=float(np.interp(time,[k['time'] for k in keys],[k['value'] for k in keys]))
+    return resolve_facial_gaze(morphs)
+
 def skin(obj,time,worlds=None):
     rig=obj["rig"];worlds=world_poses(obj,time) if worlds is None else worlds
     palettes=[np.array([worlds[j]@np.array(s["bind"][i]).reshape(4,4).T for i,j in enumerate(s["joints"])]) for s in rig["skins"]]
-    morphs=dict(obj.get("morphWeights",{}))
-    for name,keys in obj.get("filmExpressions",{}).items():morphs[name]=float(np.interp(time,[k["time"] for k in keys],[k["value"] for k in keys]))
-    morphs=resolve_facial_gaze(morphs)
-    fit=rig["fit"];m=placement(obj,time);result=[]
+    morphs=expression_weights(obj,time)
+    fit=rig["fit"];m=placement(obj,time);result=[];vertices=[]
     for p in rig["parts"]:
         v=np.array(p["points"],dtype=float)
         for target in p.get("morphs",[]):v+=np.asarray(target["deltas"])*morphs.get(target["name"],0)
+        vertices.append(v)
+    correction=lid_corrections(rig,vertices)
+    for i,(p,v) in enumerate(zip(rig["parts"],vertices)):
+        for k,dz in correction.get(i,{}).items():v[k,2]+=dz
         if rig.get('tissueSolver')=='tetrahedral/1' and p.get('name')=='head':
             from film.lai_v1.soft_volume import deform
             v=deform(p,np.asarray(p['points'],dtype=float),v,obj.get('filmExpressions',{}),time)

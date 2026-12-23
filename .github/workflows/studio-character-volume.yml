@@ -9,6 +9,10 @@ on:
       - 'studio-desktop/web/wish-complexion.mjs'
       - 'studio-desktop/web/wish-face-optics.mjs'
       - 'studio-desktop/web/wish-face-detail.mjs'
+      - 'studio-desktop/web/wish-ocular-globe.mjs'
+      - 'studio-desktop/web/ocular-rig.mjs'
+      - 'studio-desktop/film/ocular_rig.py'
+      - 'studio-desktop/film/frame_links.py'
       - 'studio-desktop/test/wish-facial-detail.py'
       - 'studio-desktop/film/character_materials.py'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
@@ -102,6 +106,8 @@ jobs:
             ${{ runner.temp }}/character-volume/face-views/*.png
             ${{ runner.temp }}/character-volume/face-expressions/*.png
             ${{ runner.temp }}/character-volume/enamel-occlusion/*.png
+            ${{ runner.temp }}/character-volume/ocular-occlusion/*.png
+            ${{ runner.temp }}/character-volume/gaze-performance.ltkstudio
             ${{ runner.temp }}/character-volume/hair-views.ltkstudio
             ${{ runner.temp }}/character-volume/hair-motion.ltkstudio
             ${{ runner.temp }}/character-volume/hair-views/*.png

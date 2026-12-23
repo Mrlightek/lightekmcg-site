@@ -3,6 +3,7 @@ from copy import deepcopy
 import math
 import re
 from film_scene import num,vec,req,preset
+from film.ocular_rig import facial_controls,validate_ocular_rig
 
 def validate_surface_links(rig):
     """The native film boundary must preserve the same welded edit contract."""
@@ -111,6 +112,7 @@ def validate(doc):
             if "morphs" in p:
                 req(len(p["morphs"])<=32 and all(len(m["deltas"])==len(v) and all(vec(d,-2,2) for d in m["deltas"]) for m in p["morphs"]),"Invalid facial target.")
         validate_surface_links(r)
+        validate_ocular_rig(r)
         req(o.get("clip",-1)==-1 or idx(o["clip"],len(clips)),"Invalid selected animation.")
         for c in clips:
             req(len(c["channels"])<=256,"Animation channel limit.")
@@ -123,8 +125,11 @@ def validate(doc):
             req(idx(rule.get("root"),len(nodes)) and idx(rule.get("tip"),len(nodes)) and vec(rule.get("target"),-12,12) and num(rule.get("influence"),0,1),"Invalid IK chain.")
         if "filmBlend" in o:
             b=o["filmBlend"];req(idx(b.get("clip"),len(clips)),"Unknown blend clip.");curve(b["keys"])
+        names=facial_controls(r)
+        if "morphWeights" in o:
+            w=o["morphWeights"];req(type(w) is dict and set(w)<=names and all(num(v,0,1) for v in w.values()),"Unknown or invalid facial control.")
         if "filmExpressions" in o:
-            expressions=o["filmExpressions"];names={m["name"] for p in parts for m in p.get("morphs",[])}
+            expressions=o["filmExpressions"]
             req(type(expressions) is dict and set(expressions)<=names,"Unknown facial shape.")
             for keys in expressions.values():curve(keys)
         if "filmCloth" in o:

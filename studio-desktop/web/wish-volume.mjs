@@ -278,6 +278,9 @@ export async function buildWishVolume(actor,{hairProfile='sculpted'}={}){
  }
  // Rebase each joint after changing its measured attachment point.
  for(const [role,a] of accessories.anchors)anchors[ids.get(role)]=a.map(round);
+ for(const [side,g] of Object.entries(anatomical?.globes??{})){
+  const {joint,irisRadius,...gaze}=g;anchors[joint]=g.center;nodes[joint].gaze=gaze;
+ }
  for(const [id,node] of nodes.entries()){
   const a=anchors[id];node.translation=a.map((v,i)=>v-(anchors[node.parent]?.[i]??0));
   bind[id]=[1,0,0,0,0,1,0,0,0,0,1,0,-a[0],-a[1],-a[2],1];

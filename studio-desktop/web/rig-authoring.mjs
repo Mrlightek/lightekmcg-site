@@ -1,3 +1,4 @@
+import {facialControls} from './ocular-rig.mjs';
 import {validateRig} from './stage3d-assets.mjs';
 
 const identity=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];
@@ -194,7 +195,7 @@ export function validateJoinedSurfaces(rig){
 export function setGazeAxis(object,side,axis,value){
  if(!['R','L'].includes(side)||!['x','y'].includes(axis)||!Number.isFinite(value)||value<-1||value>1)throw Error('Invalid gaze axis.');
  const prefix='Gaze '+side+' ',dirs=axis==='x'?['left','right']:['down','up'];
- if(!dirs.every(d=>object.rig?.parts.some(p=>p.morphs?.some(m=>m.name===prefix+d))))throw Error('Character is missing measured gaze geometry.');
+ if(!object.rig||!dirs.every(d=>facialControls(object.rig).has(prefix+d)))throw Error('Character is missing measured gaze geometry.');
  (object.morphWeights??={})[prefix+dirs[0]]=Math.max(0,-value);
  object.morphWeights[prefix+dirs[1]]=Math.max(0,value);
 }
@@ -207,12 +208,12 @@ export function validateRigEdits(object){
       m.deltas.length!==part.points.length||!m.deltas.every(delta=>vec(delta,-2,2))))throw new Error('Invalid mesh morph target.');
   }
   if(object.morphWeights!==undefined&&(!object.morphWeights||Array.isArray(object.morphWeights)||typeof object.morphWeights!=='object'||
-    Object.entries(object.morphWeights).some(([key,value])=>!rig.parts.some(p=>p.morphs?.some(m=>m.name===key))||
+    Object.entries(object.morphWeights).some(([key,value])=>!facialControls(rig).has(key)||
       !Number.isFinite(value)||value<0||value>1)))throw new Error('Invalid morph weight.');
   const curve=keys=>Array.isArray(keys)&&keys.length>0&&keys.length<=256&&keys.every((k,i)=>k&&Number.isFinite(k.time)&&k.time>=0&&k.time<=60&&Number.isFinite(k.value)&&k.value>=0&&k.value<=1&&(!i||k.time>keys[i-1].time));
   if(object.filmBlend!==undefined&&(!object.filmBlend||!natural(object.filmBlend.clip,rig.clips.length)||!curve(object.filmBlend.keys)))throw Error('Invalid animation blend.');
   if(object.filmExpressions!==undefined&&(!object.filmExpressions||typeof object.filmExpressions!=='object'||Array.isArray(object.filmExpressions)||
-    Object.entries(object.filmExpressions).some(([name,keys])=>!rig.parts.some(p=>p.morphs?.some(m=>m.name===name))||!curve(keys))))throw Error('Invalid timed facial expressions.');
+    Object.entries(object.filmExpressions).some(([name,keys])=>!facialControls(rig).has(name)||!curve(keys))))throw Error('Invalid timed facial expressions.');
   if(object.filmCloth!==undefined){
     const c=object.filmCloth,p=rig.parts[c?.part];
     if(!p||p.surfaceGroup?.includes('+')||!["bullet","pbd"].includes(c.solver??"bullet")||!Array.isArray(c.pins)||!c.pins.length||c.pins.length>=p.points.length||new Set(c.pins).size!==c.pins.length||c.pins.some(i=>!natural(i,p.points.length))||

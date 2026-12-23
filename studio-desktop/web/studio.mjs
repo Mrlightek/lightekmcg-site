@@ -1,3 +1,4 @@
+import {editHairLock} from './hair-dynamics.mjs';
 import {dialoguePlan,exrPlan,requireLine} from './output-inputs.mjs';
 import {mountAssetMap} from "./asset-map.mjs";
 import {mountImages} from "./image-studio.mjs";
@@ -4003,6 +4004,14 @@ async function startStudio() {
     const [,kind,property,detail]=key.split('-');
     const stage=project.stage3d, object=selectedObject3D();
     if(key==='3d-object-characterType'){if(input.value)object.characterType=input.value;else delete object.characterType;}
+    else if(kind==='hair'){
+      if(property==='select'){
+        if(!object.rig?.hairDynamics?.locks.some(l=>l.mid===n))throw new Error('Choose a groom lock.');
+        if(object.pose)object.jointRolls??={[object.pose.joint]:object.pose.turn};
+        object.pose={joint:n,turn:object.jointRolls?.[n]??0};drawPanel();renderFrame();return;
+      }
+      object.rig=editHairLock(object.rig,Number(detail),property,n);
+    }
     else if(kind==='scan'){changeScanProperty(object,property,detail,input,n);}
     else if(kind==='eye'){changeEyeProperty(property,input,n);}
     else if(kind==='detail'){

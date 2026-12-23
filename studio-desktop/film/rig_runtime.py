@@ -47,6 +47,30 @@ def sample(rig,index,time):
     for c in channels:nodes[c["node"]][c["path"]]=interpolate(c,t)
     return nodes
 
+def hair_driver(obj,rig,index,t):
+    """Sample the actual animated head ancestor chain, including clip blend.
+    Use the canonical shortest-hemisphere normalized quaternion interpolation
+    for driver sampling; do not invoke a native process for every substep."""
+    nodes=rig['nodes'];values=sample(rig,obj.get('clip',-1),t)
+    if (blend:=obj.get('filmBlend')):
+        second=sample(rig,blend['clip'],t)
+        at=obj.get('clipStart',0)+t/obj.get('clipRate',1)
+        w=float(np.interp(at,[x['time'] for x in blend['keys']],[x['value'] for x in blend['keys']]))
+    else:second=None
+    chain=[];i=index
+    while i>=0:chain.append(i);i=nodes[i]['parent']
+    result=np.eye(4)
+    for i in reversed(chain):
+        n,v=nodes[i],values[i]
+        if second is not None:
+            v={k:np.asarray(x)*(1-w)+np.asarray(second[i][k])*w for k,x in v.items()}
+            q=np.asarray(values[i]['rotation']);r=np.asarray(second[i]['rotation'])
+            v['rotation']=quaternion(q*(1-w)+(r if q@r>=0 else -r)*w)
+        m=np.array(n['matrix']).reshape(4,4).T if 'matrix' in n else trs(v['translation'],v['rotation'],v['scale'])
+        p=obj.get('pose',{});roll=obj.get('jointRolls',{}).get(str(i),p.get('turn',0) if p.get('joint')==i else 0);yaw=obj.get('jointYaws',{}).get(str(i),0)
+        result=result@m@trs(q=axq([0,1,0],yaw))@trs(q=axq([0,0,1],roll))
+    return result.T[:,:3].tolist()
+
 def world_poses(obj,time):
     rig=obj["rig"];nodes=rig["nodes"]
     t=max(0,time-obj.get("clipStart",0))*obj.get("clipRate",1)
@@ -93,6 +117,12 @@ def world_poses(obj,time):
                 if length<1e-10:axis=np.cross(a,[0,1,0] if abs(a[0])>.8 else [1,0,0]);length=np.linalg.norm(axis)
                 angle=min(.64,math.acos(dot));local[i]=local[i]@trs(q=[*(axis/length*math.sin(angle/2)),math.cos(angle/2)])
                 worlds=solve()
+    if rig.get('hairDynamics') and t>0 and (obj.get('clip',-1)>=0 or obj.get('filmBlend')):
+        from film.hair_dynamics import angles
+        cfg=rig['hairDynamics']
+        for i,(x,y,z) in angles(cfg,t,lambda at:hair_driver(obj,rig,cfg['driver'],at)).items():
+            local[i]=local[i]@trs(q=axq([0,0,1],math.degrees(z)))@trs(q=axq([0,1,0],math.degrees(y)))@trs(q=axq([1,0,0],math.degrees(x)))
+        worlds=solve()
     return worlds
 
 def placement(obj,time):

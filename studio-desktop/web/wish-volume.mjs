@@ -307,9 +307,8 @@ export async function buildWishVolume(actor){
  const channels=[['head',.10,1],['forearm_R',-.14,2],['forearm_L',.10,2],['torso',.025,2],['earring_R',.12,2],['earring_L',-.12,2]]
   .filter(([k])=>ids.has(k)).map(([k,a,axis])=>({node:ids.get(k),path:'rotation',mode:'LINEAR',times:[0,1,2,3,4],
    values:[0,a,0,-a,0].map(t=>[0,1,2,3].map(i=>i===3?Math.cos(t/2):i===axis?Math.sin(t/2):0))}));
- if(groom)channels.push(...groom.channels);
  const bottom=Math.min(...parts.map(p=>Math.min(...p.points.map(v=>v[1]))));
- const rig={nodes,parts,materials,skins:[{joints:nodes.map((_,i)=>i),bind}],fit:{center:[0,0,0],size:1,bottom},clips:[{name:'WDD articulation study',channels}]};
+ const rig={nodes,parts,materials,...(groom?{hairDynamics:groom.dynamics}:{}),skins:[{joints:nodes.map((_,i)=>i),bind}],fit:{center:[0,0,0],size:1,bottom},clips:[{name:'WDD articulation study',channels}]};
  const triangles=validateRig(rig);
  if(triangles>60000)throw Error('Volume exceeds the film binding triangle budget.');
  return {rig,reconstruction:{schema:'wish-character-volume/1',provider:'LS semantic volume',surfaces:parts.length,joints:nodes.length,triangles,

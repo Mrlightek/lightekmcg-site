@@ -1,3 +1,4 @@
+import {liveHairAngles,hairRotation,validateHairDynamics} from './hair-dynamics.mjs';
 const assetLimit=8_000_000;
 const components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 const kinds={5120:[1,'getInt8',127],5121:[1,'getUint8',255],5122:[2,'getInt16',32767],
@@ -153,6 +154,7 @@ export function validateRig(r) {
     let current=node,depth=0;
     while(current?.parent>=0){current=r.nodes[current.parent];if(++depth>r.nodes.length)throw new Error('Character rig hierarchy has a cycle.');}
   }
+  if(r.hairDynamics!==undefined)validateHairDynamics(r.hairDynamics,r.nodes);
   for(const skin of r.skins){
     if(!skin||!Array.isArray(skin.joints)||!skin.joints.length||skin.joints.length>256||
       !skin.joints.every(exists)||!Array.isArray(skin.bind)||skin.bind.length!==skin.joints.length||
@@ -250,7 +252,7 @@ export function jointRotation(yaw,roll){
   return [Math.sin(y)*Math.sin(z),Math.sin(y)*Math.cos(z),Math.cos(y)*Math.sin(z),Math.cos(y)*Math.cos(z)];
 }
 
-export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend) {
+export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnly) {
   const offsets=rig.nodes.map(()=>({})),matrices=[];
   const channels=rig.clips[clip]?.channels??[];
   const seconds=channels.reduce((max,c)=>Math.max(max,c.times[c.times.length-1]),0);
@@ -279,6 +281,7 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend) {
     const {parent}=rig.nodes[i];
     return matrices[i]=parent<0?locals[i]:multiply(world(parent),locals[i]);
   }
+  if(driverOnly!==undefined)return world(driverOnly);
   for(const rule of ik){
     if(!rule.influence)continue;
     const chain=[];
@@ -300,6 +303,12 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend) {
         matrices.length=0;
       }
     }
+  }
+  if(rig.hairDynamics&&time>0&&(channels.length||blend)){
+    const cfg=rig.hairDynamics;
+    const angles=liveHairAngles(cfg,time,t=>solveRigPose(rig,clip,t,pose,poses,[],yaws,blend?.at?{...blend,weight:blend.at(t)}:blend,cfg.driver));
+    for(const [i,a] of angles)locals[i]=multiply(locals[i],matrix({rotation:hairRotation(a)},{}));
+    matrices.length=0;
   }
   return rig.nodes.map((_,i)=>world(i));
 }
@@ -403,7 +412,7 @@ export function poseRigForObject(object,time){
   const elapsed=Math.max(0,time-(object.clipStart??0))*(object.clipRate??1);
   const morphs={...object.morphWeights,mouth:object.mouth};
   for(const [name,keys] of Object.entries(object.filmExpressions??{}))morphs[name]=curveAt(keys,time);
-  const b=object.filmBlend,blend=b?{clip:b.clip,weight:curveAt(b.keys,time)}:undefined;
+  const b=object.filmBlend,blend=b?{clip:b.clip,weight:curveAt(b.keys,time),at:t=>curveAt(b.keys,(object.clipStart??0)+t/(object.clipRate??1))}:undefined;
   return poseRig(object.rig,object.clip??-1,elapsed,object.pose,object.jointRolls,morphs,object.ik,object.jointYaws,blend);
 }
 

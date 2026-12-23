@@ -61,6 +61,9 @@ def validate(doc):
             seen=set()
             while i!=-1:
                 req(i not in seen,"Cyclic skeleton.");seen.add(i);i=nodes[i]["parent"]
+        if 'hairDynamics' in r:
+            from film.hair_dynamics import validate
+            validate(r['hairDynamics'],nodes)
         for sk in skins:
             req(len(sk["joints"])==len(sk["bind"]) and 0<len(sk["joints"])<=256 and all(idx(j,len(nodes)) for j in sk["joints"]) and all(len(b)==16 and all(num(v,-10000,10000) for v in b) for b in sk["bind"]),"Invalid inverse bind matrices.")
         mats=r.get("materials",[]);req(type(mats) is list and len(mats)<=64,"Invalid character material list.")

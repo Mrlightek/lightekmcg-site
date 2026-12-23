@@ -8,6 +8,11 @@ on:
       - 'studio-desktop/web/wish-anatomy-face.mjs'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/wish-hair.mjs'
+      - 'studio-desktop/web/hair-dynamics.mjs'
+      - 'studio-desktop/web/stage3d-controls.mjs'
+      - 'studio-desktop/film/hair_dynamics.py'
+      - 'studio-desktop/film/rig_runtime.py'
+      - 'studio-desktop/test/hair-dynamics.mjs'
       - 'studio-desktop/web/rig-authoring.mjs'
       - 'studio-desktop/web/rig-inspector.mjs'
       - 'studio-desktop/web/studio.mjs'
@@ -52,6 +57,7 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           node test/wish-accessories.mjs
+          node test/hair-dynamics.mjs
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
       - uses: actions/upload-artifact@v4

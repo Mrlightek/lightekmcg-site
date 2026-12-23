@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import lom
 from film.stage_preview import render
-from film.rig_runtime import skin
+from film.rig_runtime import skin, world_poses
 from film_binding import bind_stage, validate_surface_links
 from film.lai_v1.library import prepare_cast
 from copy import deepcopy
@@ -62,7 +62,7 @@ def run(actor, output, motion_frames=4):
     if len(docs) >= 4:
         receipt['facialOutcome'] = verify_face(docs[2], docs[3], output)
     if len(docs) == 6:
-        receipt['hairOutcome'] = verify_hair(docs[4], docs[5], actor, output)
+        receipt['hairOutcome'] = verify_hair(docs[4], docs[5], actor, output, receipt['hairEvidence'])
     verify(output, receipt, views, motion)
     print('PASS: native four-view render, animated frames and LOM revision roundtrip', flush=True)
 
@@ -138,14 +138,25 @@ def verify_face(portrait, performance, output):
                 views=[digest(p) for p in views], expressions=[digest(p) for p in expressions],
                 occlusion=[digest(p) for p in masks])
 
-def verify_hair(orbit, motion, actor, output):
+def verify_hair(orbit, motion, actor, output, evidence):
     """Verify actual secondary skin motion and visible hair from nine views."""
     obj=bind_stage(prepare_cast(deepcopy(motion)))['stage3d']['objects'][0]
     rig=obj['rig']; groom=motion['reconstruction']['hairGroom']
     moving={l[k] for l in groom['locks'] for k in ('bendJoint','tipJoint')}
     rigid=deepcopy(obj)
-    rigid['rig']['clips'][0]['channels']=[c for c in rig['clips'][0]['channels'] if c['node'] not in moving]
+    rigid['rig'].pop('hairDynamics')
+    assert not any(c['node'] in moving for c in rig['clips'][obj['clip']]['channels'])
     a,b=skin(obj,.9),skin(rigid,.9)
+    parity=0.
+    for f in evidence['parity']:
+        worlds=world_poses(obj,f['time'])
+        actual=np.array([worlds[i].T.flatten() for i in evidence['parityJoints']])
+        parity=max(parity,float(np.max(np.abs(actual-np.asarray(f['matrices'])))))
+    assert parity<1e-7, f'Live hair viewport/native solver diverged: {parity}'
+    before=world_poses(obj,.55);world_poses(obj,2.3);after=world_poses(obj,.55)
+    assert np.array_equal(before,after)
+    evidence.pop('parity');evidence.pop('parityJoints')
+
     by_name={p['name']:i for i,p in enumerate(rig['parts'])}
     root_max=tip_max=0.; animated=0
     for lock in groom['locks']:
@@ -200,7 +211,7 @@ def verify_hair(orbit, motion, actor, output):
     tx=xx.min()-sx*x.min();ty=yy.min()-sy*y.min()
     board=Image.fromarray((hair*255).astype('uint8')).transform((frontal.shape[1],frontal.shape[0]),Image.Transform.AFFINE,(1/sx,0,-tx/sx,0,1/sy,-ty/sy),resample=Image.Resampling.NEAREST)
     expected=np.asarray(board)>127;intersection=int(np.logical_and(expected,frontal).sum());union=int(np.logical_or(expected,frontal).sum())
-    return dict(technical='pass',artistic='pending',nativeAnimatedLocks=int(animated),nativeRootMaxGapMetres=root_max,nativeTipMaxDisplacementMetres=tip_max,viewSHA256=[digest(p) for p in views],maskPixelCounts=counts,
+    return dict(technical='pass',artistic='pending',nativeViewportMatrixMaxGap=parity,nativeRandomAccess='pass',nativeAnimatedLocks=int(animated),nativeRootMaxGapMetres=root_max,nativeTipMaxDisplacementMetres=tip_max,viewSHA256=[digest(p) for p in views],maskPixelCounts=counts,
                 approximateFrontSilhouetteIoU=intersection/max(1,union),alignment='visible head bounding box, independent XY scale; perspective and hidden guide occlusion approximate',hiddenSurfaceLikeness='unverified')
 
 

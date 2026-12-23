@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
 import {wishVolumeProject} from '../web/cast-volume.mjs';
-import {validateRig,poseRigForObject} from '../web/stage3d-assets.mjs';
+import {validateRig,poseRigForObject,solveRigPose} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
 import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight} from '../web/rig-authoring.mjs';
 const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
@@ -130,14 +130,15 @@ if(reconstruction.hairGroom){
  assert.ok(byName.has('hair_scalp')&&groom.crownLocks>=8&&groom.locks.length>=4);
  assert.ok(groom.fiberCount>=groom.locks.length);
  const moving=new Set(groom.locks.flatMap(l=>[l.bendJoint,l.tipJoint])),rigidRig=structuredClone(rig);
- rigidRig.clips[0].channels=rigidRig.clips[0].channels.filter(c=>!moving.has(c.node));
+ delete rigidRig.hairDynamics;
+ assert.equal(rig.hairDynamics.schema,'ls-live-hair/1');
  const bend=poseRigForObject({...o,clip:0},.9),rigid=poseRigForObject({...o,rig:rigidRig,clip:0},.9);
  let rootMax=0,tipMax=0,animatedLocks=0,components=0;
  for(const lock of groom.locks){
   const {p,i}=byName.get(lock.part),g=groups.get(lock.part),m=rig.materials[p.material];
   assert.ok(m.surfaceType==='hair'&&m.metallic===0&&m.baseMap&&m.normalMap,'Hair must have local strand material maps');
   assert.equal(rig.nodes[lock.bendJoint].parent,lock.rootJoint);assert.equal(rig.nodes[lock.tipJoint].parent,lock.bendJoint);
-  assert.equal(rig.clips[0].channels.filter(c=>[lock.bendJoint,lock.tipJoint].includes(c.node)).length,2);
+  assert.equal(rig.clips[0].channels.filter(c=>[lock.bendJoint,lock.tipJoint].includes(c.node)).length,0);
   const euler=new Set(p.points.map(v=>v.join(','))).size-g.edge.size+g.triangles;
   assert.equal(euler,2*(1+lock.fiberCount),lock.part+' closed strand components');components+=1+lock.fiberCount;
   let tip=0;
@@ -151,7 +152,21 @@ if(reconstruction.hairGroom){
  }
  assert.ok(rootMax<1e-7,'Hair root slid under secondary motion');
  assert.ok(animatedLocks>=Math.ceil(groom.locks.length*.7)&&tipMax>.001,'No independently deformed hair');
- hairEvidence={locks:groom.locks.length,crownLocks:groom.crownLocks,closedFiberComponents:components,animatedLocks,rootMaxGap:rootMax,tipMaxDisplacement:tipMax,triangleBudget:triangles};
+ // Independent authored head motion: no bend tracks, distinct axis and
+ // timing. Replay out of order and compare against a rigid control.
+ const head=rig.hairDynamics.driver,torso=rig.nodes.findIndex(n=>n.name==='torso'),custom=structuredClone(rig);
+ const q=a=>[Math.sin(a/2),0,0,Math.cos(a/2)];
+ custom.clips=[{name:'Independent head nod and torso sway',channels:[{node:head,path:'rotation',mode:'LINEAR',times:[0,.35,.7,1.2,2,4],values:[0,.24,-.14,.18,0,0].map(q)},{node:torso,path:'translation',mode:'LINEAR',times:[0,.7,1.4,4],values:[0,.045,-.025,0].map(x=>(rig.nodes[torso].translation??[0,0,0]).map((v,i)=>v+(i===0?x:0)))}]}];
+ const staticCustom=structuredClone(custom);delete staticCustom.hairDynamics;
+ const sampleCustom=t=>poseRigForObject({...o,rig:custom,clip:0},t);
+ const first=sampleCustom(.55);sampleCustom(1.5);const replay=sampleCustom(.55),control=poseRigForObject({...o,rig:staticCustom,clip:0},.55);
+ let newMotion=0;for(const l of groom.locks){const {i}=byName.get(l.part); assert.deepEqual(first[i].positions,replay[i].positions);newMotion=Math.max(newMotion,...first[i].positions.map((v,j)=>Math.abs(v-control[i].positions[j])));}
+ assert.ok(newMotion>.001,'Independent clip did not drive live hair');
+ // Persist independent clip to exercise native skin/render from same data.
+ rig.clips.push(custom.clips[0]);
+ const joints=custom.hairDynamics.locks.flatMap(l=>[l.mid,l.tip]);
+ const parity=[.15,.55,.9,1.5,2.5,3.9].map(time=>({time,matrices:solveRigPose(custom,0,time).filter((_,i)=>joints.includes(i))}));
+ hairEvidence={independentClipDisplacement:newMotion,liveRandomAccess:'pass',parity,parityJoints:joints.slice().sort((a,b)=>a-b),locks:groom.locks.length,crownLocks:groom.crownLocks,closedFiberComponents:components,animatedLocks,rootMaxGap:rootMax,tipMaxDisplacement:tipMax,triangleBudget:triangles};
 }
 const changed=rest.filter((r,i)=>r.positions.some((v,j)=>Math.abs(v-motion[i].positions[j])>1e-5)).length;
 assert.ok(changed>=3,'3D animation must deform multiple meshes');
@@ -210,7 +225,7 @@ if(reconstruction.hairGroom){
  const hairViews=structuredClone(restored);hairViews.duration=18;
  hairViews.shots=angles.map((angle,i)=>({...restored.shots[0],id:'groom-'+i,name:i===8?'Crown':`Hair orbit ${angle}°`,start:i*2,focal:45,camera3d:{azimuth:angle,elevation:i===8?65:0,distance,targetX:(lo[0]+hi[0])/2*object.width,targetY,targetZ:0}}));
  readProject(hairViews);writeFileSync(output+'/hair-views.ltkstudio',JSON.stringify(hairViews));
- const hairMotion=structuredClone(performance);hairMotion.shots=[{...hairViews.shots[1],id:'groom-motion',name:'Groom inertia',start:0}];
+ const hairMotion=structuredClone(performance);hairMotion.stage3d.objects[0].rig.clips.push(rig.clips.at(-1));hairMotion.stage3d.objects[0].clip=hairMotion.stage3d.objects[0].rig.clips.length-1;hairMotion.shots=[{...hairViews.shots[1],id:'groom-motion',name:'Groom inertia',start:0}];
  readProject(hairMotion);writeFileSync(output+'/hair-motion.ltkstudio',JSON.stringify(hairMotion));
 }
 writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,hairEvidence,surfaces:stats},null,2));

@@ -3,6 +3,7 @@
 // This is a mesh groom for the native 60k-triangle film binding, not a
 // strand-per-human-hair simulation. The rear is explicitly inferred.
 import {chainProfile,normalField} from './wish-surface.mjs';
+import {hairIntrusion} from './hair-dynamics.mjs';
 const PI=Math.PI,TAU=PI*2;
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t);};
@@ -34,21 +35,42 @@ async function palette(actor,regions,shapes){
  const highlight=swatch(colors.front.length?colors.front:all,.85,front);
  return {root,front,back,highlight,samples:all.length};
 }
+// Local structure tensor measures the direction of painted/photographic
+// fibers; it supplies a soft guide, not a texture projection. The authored
+// S-wave term retains continuous locks through ambiguous/occluded samples.
+async function flowField(actor,role,guide){
+ const art=actor.layers[role]?.art;if(!art||!guide)return ()=>0;
+ const im=new Image();im.src=art;await im.decode();
+ const w=280,h=420,c=canvas(w,h),ctx=c.getContext('2d',{willReadFrequently:true});
+ ctx.drawImage(im,0,0,w,h);const data=ctx.getImageData(0,0,w,h).data;
+ const gray=new Float32Array(w*h),mask=new Uint8Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,j=i*4;gray[i]=.2126*data[j]+.7152*data[j+1]+.0722*data[j+2];mask[i]=data[j+3]>220&&inside(guide.polygon,x/w,y/h)?1:0;}
+ return (u,v)=>{
+  const x=Math.round(u*w),y=Math.round(v*h);let xx=0,xy=0,yy=0;
+  for(let dy=-6;dy<=6;dy+=2)for(let dx=-6;dx<=6;dx+=2){
+   const X=x+dx,Y=y+dy,i=Y*w+X;if(X<2||X>=w-2||Y<2||Y>=h-2||![i,i-1,i+1,i-w,i+w].every(k=>mask[k]))continue;
+   const a=(gray[i+1]-gray[i-1])*w,b=(gray[i+w]-gray[i-w])*h,weight=Math.exp(-(dx*dx+dy*dy)/45);
+   xx+=a*a*weight;xy+=a*b*weight;yy+=b*b*weight;
+  }
+  const strength=Math.hypot(xx-yy,2*xy)/(xx+yy+1);
+  const a=.5*Math.atan2(2*xy,xx-yy);return clamp(-Math.tan(a),-2,2)*strength;
+ };
+}
 // Procedural longitudinal micro-pigment and tangent-space micro-ridges. No
 // raster from the source art is emitted: only robust, masked color swatches.
 function fiberMaterial(name,root,tip,variant=0){
- const w=192,h=192,c=canvas(w,h),g=c.getContext('2d'),img=g.createImageData(w,h),nc=canvas(w,h),ng=nc.getContext('2d'),nm=ng.createImageData(w,h);
+ const w=256,h=192,c=canvas(w,h),g=c.getContext('2d'),img=g.createImageData(w,h),nc=canvas(w,h),ng=nc.getContext('2d'),nm=ng.createImageData(w,h);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const u=x/(w-1),v=y/(h-1),t=smooth(v/.54),phase=TAU*(u*19+.06*Math.sin(v*7+variant)),fine=TAU*(u*47+.08*Math.sin(v*11));
-  const ridge=.075*Math.sin(phase)+.035*Math.sin(fine)+.07*Math.sin(TAU*(u*3+variant*.19))+.03*Math.sin(v*17+variant);
+  const u=x/(w-1),v=y/(h-1),t=smooth(v/.32),phase=TAU*(u*29+.06*Math.sin(v*7+variant)),fine=TAU*(u*73+.08*Math.sin(v*11));
+  const ridge=.11*Math.sin(phase)+.055*Math.sin(fine)+.12*Math.sin(TAU*(u*4+variant*.19))+.03*Math.sin(v*17+variant);
   const i=(y*w+x)*4;
   for(let k=0;k<3;k++)img.data[i+k]=Math.round(255*clamp(mix(root[k],tip[k],t)*(1+ridge)));
   img.data[i+3]=255;
-  const xSlope=.105*Math.cos(phase)+.038*Math.cos(fine),ySlope=.025*Math.sin(v*13);
+  const xSlope=.065*Math.cos(phase)+.025*Math.cos(fine),ySlope=.025*Math.sin(v*13);
   const n=norm([-xSlope,-ySlope,1]);for(let k=0;k<3;k++)nm.data[i+k]=Math.round((n[k]*.5+.5)*255);nm.data[i+3]=255;
  }
  g.putImageData(img,0,0);ng.putImageData(nm,0,0);
- return {name,base:[1,1,1,1],metallic:0,roughness:.43+variant*.02,baseMap:c.toDataURL('image/png'),normalMap:nc.toDataURL('image/png'),surfaceType:'hair'};
+ return {name,base:[1,1,1,1],metallic:0,roughness:.39+variant*.018,baseMap:c.toDataURL('image/png'),normalMap:nc.toDataURL('image/png'),surfaceType:'hair'};
 }
 function signedVolume(points,indices){let v=0;for(let i=0;i<indices.length;i+=3){const [a,b,c]=indices.slice(i,i+3).map(j=>points[j]);v+=dot(a,cross(b,c))/6;}return v;}
 function finish(name,points,indices,uv,joints,weights){
@@ -79,7 +101,7 @@ function crownSurface(head,rear,aspect){
  const rx=Math.max((hr-hl)*aspect*.52,(box[2]-box[0])*aspect*.41),rz=Math.max(.035,(hr-hl)*aspect*.49),depth=(hb-top)*.57;
  function limit(theta){
   const front=Math.max(0,Math.cos(theta)),back=Math.max(0,-Math.cos(theta));
-  return 1.00+.43*(1-front)+.34*back+.06*Math.sin(theta);
+  return .91+.50*(1-front)+.34*back+.12*Math.sin(theta)+.055*Math.sin(theta*5);
  }
  function at(theta,a,offset=0){
   const n=norm([Math.sin(a)*Math.sin(theta),Math.cos(a),Math.sin(a)*Math.cos(theta)]);
@@ -92,10 +114,12 @@ function crownSurface(head,rear,aspect){
   const u=(x-center)/(rx*r);if(Math.abs(u)>=1)return -Infinity;
   const theta=Math.asin(u);return a<=limit(theta)+.04?rz*r*Math.cos(theta)-.004:-Infinity;
  }
- return {top,center,rx,rz,depth,limit,at,frontAt};
+ function direction(theta,a){return [Math.sin(a)*Math.sin(theta),Math.cos(a),Math.sin(a)*Math.cos(theta)];}
+ function fromDirection(d,offset){d=norm(d);return at(Math.atan2(d[0],d[2]),Math.acos(clamp(d[1],-1,1)),offset);}
+ return {top,center,rx,rz,depth,limit,at,frontAt,direction,fromDirection};
 }
 function scalp(cap,j){
- const points=[],indices=[],uv=[],joints=[],weights=[],n=48,rows=10;
+ const points=[],indices=[],uv=[],joints=[],weights=[],n=32,rows=8;
  function put(p,t){points.push(p.map(round));uv.push(t);joints.push([j,j,j,j]);weights.push([1,0,0,0]);return points.length-1;}
  const peak=put(cap.at(0,0,-.002).p,[.5,0]),rings=[];
  for(let r=1;r<=rows;r++){
@@ -117,7 +141,7 @@ function scalp(cap,j){
 // the root or hem. All actual mesh rings sample the continuous centerline.
 function smoothPath(samples){
  let a=samples;
- for(let pass=0;pass<4;pass++){
+ for(let pass=0;pass<1;pass++){
   a=a.map((s,i)=>{
    if(i===0||i===a.length-1)return s;
    const p=[-2,-1,0,1,2].map(k=>a[clamp(i+k,0,a.length-1)]),w=[1,4,6,4,1];
@@ -128,7 +152,7 @@ function smoothPath(samples){
 // A swept closed solid, with an elliptical cross-section and separate
 // longitudinal fiber tubes. Each lock has one editable mesh and two
 // articulated bend joints. Fiber UV.v follows the actual strand direction.
-function swept(name,samples,root,mid,tip,side,fibers=2){
+function swept(name,samples,root,mid,tip,side,fibers=2,coreSides=8){
  const points=[],indices=[],uv=[],joints=[],weights=[],frames=samples.map((s,i)=>{
   const t=norm(sub(samples[Math.min(samples.length-1,i+1)].p,samples[Math.max(0,i-1)].p));
   const normal=norm(s.n??[0,0,side]),a=norm(cross(t,normal)),b=norm(cross(a,t));
@@ -155,51 +179,16 @@ function swept(name,samples,root,mid,tip,side,fibers=2){
    indices.push(end,rings.at(-1)[q],rings.at(-1)[k]);
   }
  }
- tube(samples.map(s=>s.p),samples.map(s=>[s.rx,s.rz]),8);
+ tube(samples.map(s=>s.p),samples.map(s=>[s.rx,s.rz]),coreSides);
  // Fine surface fibers follow the same smoothed centerline; the coarser
  // mesh resolution is intentional for a CPU-friendly authoring groom.
  for(let f=0;f<fibers;f++){
-  const phi=mix(.25*PI,.75*PI,(f+.5)/fibers);
-  const path=samples.map((s,i)=>{const {a,b}=frames[i],angle=phi+.10*Math.sin(i*.28+f);return add(add(s.p,a,s.rx*Math.cos(angle)*.95),b,s.rz*Math.sin(angle)*1.00);});
-  const radii=samples.map(s=>{const v=Math.max(.00013,Math.min(.0013,s.rx*.09,s.rz*.22));return [v,v*.78];});
-  tube(path,radii,3,3);
+  const phi=mix(.12*PI,.88*PI,(f+.5)/fibers);
+  const path=samples.map((s,i)=>{const {a,b}=frames[i],angle=phi+.10*Math.sin(i*.28+f);return add(add(s.p,a,s.rx*Math.cos(angle)*.95),b,s.rz*Math.sin(angle)*1.035);});
+  const radii=samples.map(s=>{const v=Math.max(.00009,Math.min(.00065,s.rx*.055,s.rz*.16));return [v,v*.78];});
+  tube(path,radii,3,5);
  }
  return finish(name,points,indices,uv,joints,weights);
-}
-function quaternion(a,axis){return [0,1,2,3].map(i=>i===3?Math.cos(a/2):i===axis?Math.sin(a/2):0);}
-function rotateZ(p,c,a){const x=p[0]-c[0],y=p[1]-c[1],co=Math.cos(a),si=Math.sin(a);return [c[0]+x*co-y*si,c[1]+x*si+y*co,p[2]];}
-function rotateY(p,c,a){const x=p[0]-c[0],z=p[2]-c[2],co=Math.cos(a),si=Math.sin(a);return [c[0]+x*co+z*si,p[1],c[2]-x*si+z*co];}
-function headAngle(t){const k=Math.min(3,Math.floor(t)),a=[0,.10,0,-.10,0];return mix(a[k],a[k+1],t-k);}
-// Deterministic, fixed-step damped inertia; bake onto real joints so the
-// viewport and native film skin evaluators execute the identical curves.
-// A conservative centerline envelope reduces swing near head/body support.
-// Roots are weighted to the semantic hair joint, never to the moving bends.
-function secondary(lock,clearance,headPivot){
- const times=[],m=[],p=[],dt=1/120;let a=0,b=0,av=0,bv=0;
- const {samples,mid,tip,midP,tipP,side,index}=lock;
- let limited=0;
- for(let i=0;i<=480;i++){
-  const t=i*dt,h=headAngle(t),velocity=i?(h-headAngle((i-1)*dt))/dt:0;
-  av+=(-36*a-8*av-velocity*(15+index%4*.7))*dt;a=clamp(a+av*dt,-.13,.13);
-  bv+=(-25*b-6*bv+(a-b)*19-velocity*8)*dt;b=clamp(b+bv*dt,-.18,.18);
-  if(i%5)continue;
-  let factor=1;
-  // Restrict bend where centerline/radius would enter a rest-body envelope.
-  // This is a sampled proxy guard, not an all-strand physical collision solve.
-  function safe(f){
-   for(let k=4;k<samples.length;k+=2){
-    const s=samples[k],u=k/(samples.length-1);if(u<.34)continue;
-    const w=smooth((u-.22)/.37),z=smooth((u-.57)/.39);
-    const q=rotateY(rotateZ(rotateZ(s.p,tipP,b*f*z),midP,a*f*w),headPivot,h);
-    const d=clearance(q[0],q[1]),limit=Math.min(s.rz*.52,.008);
-    if(side>0&&Number.isFinite(d.front)&&q[2]<d.front+limit||side<0&&Number.isFinite(d.back)&&q[2]>d.back-limit)return false;
-   }return true;
-  }
-  while(factor>.0625&&!safe(factor)){factor*=.5;limited++;}
-  if(!safe(factor))factor=0;
-  times.push(t);m.push(quaternion(a*factor,2));p.push(quaternion(b*factor,2));
- }
- return {channels:[{node:mid,path:'rotation',mode:'LINEAR',times,values:m},{node:tip,path:'rotation',mode:'LINEAR',times,values:p}],limited};
 }
 export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,headPivot){
  const roles=['hair_back','hair_front','hair_curl'].filter(r=>shapes.has(r)&&ids.has(r)&&!actor.layers[r].controlOnly);
@@ -207,53 +196,98 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
  const head=shapes.get('head'),rear=shapes.get('hair_back'),clearance=proxy(shapes,aspect),tones=await palette(actor,regions,shapes);
  const [hl,ht,hr,hb]=head.box,center=(hl+hr)/2,headWidth=(hr-hl)*aspect;
  const blonde=tones.front.map((v,k)=>mix(v,tones.highlight[k],.38)),deep=tones.root.map((v,k)=>mix(v,blonde[k],.18)),rearTip=tones.back.map((v,k)=>mix(v,blonde[k],.74));
- const materials=[fiberMaterial('Root / scalp pigment',deep,deep,0),fiberMaterial('Warm lowlight fibers',tones.root,blonde.map(v=>v*.81),1),fiberMaterial('Measured midtone fibers',deep,blonde,2),fiberMaterial('Measured highlight fibers',deep,tones.highlight,3),fiberMaterial('Inferred rear hair pigment',deep,rearTip,1),fiberMaterial('Curl continuation fibers',blonde.map(v=>v*.72),blonde,2),fiberMaterial('Swept crown highlights',tones.root,blonde.map(v=>v*.65),1)];
- const parts=[],locks=[],channels=[],frontPaths=[],consumed=roles.slice();
+ const materials=[fiberMaterial('Root / scalp pigment',deep,deep,0),fiberMaterial('Warm lowlight fibers',tones.root,blonde.map(v=>v*.81),1),fiberMaterial('Measured midtone fibers',deep,blonde,2),fiberMaterial('Measured highlight fibers',deep,tones.highlight,3),fiberMaterial('Inferred rear hair pigment',deep,rearTip,1),fiberMaterial('Curl continuation fibers',blonde.map(v=>v*.72),blonde,2),fiberMaterial('Swept crown highlights',tones.root,blonde.map(v=>v*.77),1)];
+ const parts=[],locks=[],dynamics=[],frontPaths=[],consumed=roles.slice();
+ const profiles=[['head'],['torso','hips'],['garment_bodice','garment_skirt']].filter(g=>shapes.has(g[0])).map(g=>{
+  const p=chainProfile(g.filter(r=>shapes.has(r)),shapes,aspect);
+  return Array.from({length:33},(_,i)=>{const v=mix(p.box[1]+.00001,p.box[3]-.00001,i/32),q=p.section(v);return [.5-v,(q.center-.5)*aspect,Math.max(.0001,q.rx*aspect),q.z,Math.max(.0001,q.rz)].map(round);});
+ });
  const scalpj=ids.get('head'),cap=crownSurface(head,rear??shapes.get(roles[0]),aspect);parts.push({part:scalp(cap,scalpj),material:materials[0]});
  // The crown is covered by overlapping curved locks radiating away from a
  // swept part rather than left as an exposed smooth helmet. Root pigment
  // and direction continue onto the long sections.
+ const frontShape=shapes.get('hair_front')??shapes.get(roles[0]),sweep=section(frontShape,frontShape.box[1]+(frontShape.box[3]-frontShape.box[1])*.50).center<center?1:-1;
+ const flow=await flowField(actor,'hair_front',regions.get('hair_front'));
+ const nearPart=section(frontShape,frontShape.box[1]+(frontShape.box[3]-frontShape.box[1])*.095),
+  measuredPart=(nearPart.center+sweep*nearPart.width*.18-.5)*aspect;
+ const partTheta=sweep*clamp(Math.abs(Math.asin(clamp((measuredPart-cap.center)/cap.rx,-.8,.8))),.29,.62),partLine=[];
+ // Parallel roots begin along the observed off-centre part. Curve across
+ // the cap toward the temples, instead of radiating from a single pole.
  const crownCount=10;
  for(let k=0;k<crownCount;k++){
-  const thetaEnd=mix(-PI,PI,(k+.5)/crownCount),samples=[],steps=18;
+  const side=k<6?-sweep:sweep,rank=k<6?k:k-6,total=k<6?6:4,
+   q=(rank+.5)/total,thetaEnd=side*mix(.24,PI*.98,q),
+   root=cap.direction(partTheta,mix(.83,.06,q)),end=cap.direction(thetaEnd,cap.limit(thetaEnd)*1.10),samples=[],steps=15;
   for(let j=0;j<=steps;j++){
-   const t=j/steps,theta=thetaEnd+.48*(1-t)*Math.sin(thetaEnd-.45),alpha=mix(.065,cap.limit(thetaEnd)*1.02,t),taper=Math.max(.1,Math.min(1,smooth(t/.14),smooth((1-t)/.11)));
-   const {p,n}=cap.at(theta,alpha,.0028),rx=Math.max(.0012,cap.rx*Math.sin(alpha)*TAU/crownCount*.56)*taper,rz=Math.max(.0008,.0037*taper);
+   const t=j/steps,dir=norm(root.map((v,i)=>mix(v,end[i],t))),bend=Math.sin(PI*t)*.13;
+   dir[0]+=side*bend;dir[1]+=.06*Math.sin(PI*t);
+   const {p,n}=cap.fromDirection(dir,.0022+.002*Math.sin(PI*t)+.0008*(rank%3)),taper=Math.max(.12,Math.min(1,smooth(t/.13),smooth((1-t)/.09)));
+   const rx=(.010+.010*Math.sin(PI*t)+.006*q)*taper,rz=(.0025+.0015*Math.sin(PI*t))*taper;
    samples.push({p,n,rx,rz});
   }
-  const name='hair_crown_'+String(k+1).padStart(2,'0'),part=swept(name,samples,scalpj,scalpj,scalpj,1,0);
-  parts.push({part,material:materials[k<5?6:0]});
+  if(k<6)partLine.push(samples[0].p.map(round));
+  const name='hair_crown_'+String(k+1).padStart(2,'0'),part=swept(name,samples,scalpj,scalpj,scalpj,1,2,10);
+  parts.push({part,material:materials[k<6?(k%3===0?3:6):k%2?1:6]});
+ }
+ // Short temple sweep bridges the measured side part to the opposite
+ // temple, following the scalp rather than projecting over the eye.
+ for(let k=0;k<2;k++){
+  const samples=[],start=cap.direction(partTheta,mix(.68,.87,k)),end=cap.direction(sweep*mix(1.06,1.48,k),cap.limit(sweep*mix(1.06,1.48,k))*1.05);
+  for(let j=0;j<=12;j++){
+   const t=j/12,dir=norm(start.map((v,i)=>mix(v,end[i],t)));dir[1]+=.04*Math.sin(PI*t);
+   const {p,n}=cap.fromDirection(dir,.0032+k*.001),fade=Math.max(.12,Math.min(1,smooth(t/.15),smooth((1-t)/.14)));
+   samples.push({p,n,rx:(.009+.007*Math.sin(PI*t))*fade,rz:.0036*fade});
+  }
+  parts.push({part:swept('hair_temple_sweep_'+k,samples,scalpj,scalpj,scalpj,1,1),material:materials[k===0?0:1]});
+ }
+ // Individually tapered short growth along the irregular frontal hairline.
+ // They are separate, editable closed geometry, rigidly pinned to the scalp.
+ const edge=[];
+ for(let k=0;k<12;k++){
+  const theta=mix(-1.17,1.17,(k+.5)/12),samples=[];
+  for(let j=0;j<=6;j++){
+   const t=j/6,a=cap.limit(theta)+.075*t-.06,info=cap.at(theta+sweep*.10*t*t,a,.0019+.001*Math.sin(PI*t));
+   samples.push({...info,rx:.0011*(1-.86*t),rz:.00048*(1-.8*t)});
+  }
+  const name='hair_edge_'+String(k+1).padStart(2,'0');parts.push({part:swept(name,samples,scalpj,scalpj,scalpj,1,0,4),material:materials[0]});edge.push(name);
  }
  // A bounded groom fits the existing native triangle budget. Use the measured
  // region width/length to vary lock count, without requiring a fixed hairstyle.
  for(const role of roles){
   const s=shapes.get(role),isRear=role==='hair_back',curl=role==='hair_curl',side=isRear?-1:1;
-  const [l,t,r,b]=s.box,span=b-t,count=isRear?10:curl?4:9,steps=isRear?28:curl?24:30;
+  const [l,t,r,b]=s.box,span=b-t,count=isRear?9:curl?4:10,steps=isRear?24:curl?25:31;
   for(let k=0;k<count;k++){
-   const frac=(k+.5)/count,phase=k*.91+(curl?1.6:0),samples=[];
+   const frac=(k+.5)/count,phase=k*(isRear?.36:curl?.41:.13)+(curl?1.2:0),samples=[];let drift=0;
    for(let j=0;j<=steps;j++){
     const u=j/steps,start=t+Math.min(span*.05,.008)*(k%4)/3,end=b-Math.min(span*.07,.016)*(k%5)/4;
     const v=mix(start,end,u),q=section(s,v),width=q.width*aspect;
     let x,z,rx,rz,n=[0,0,side];
     const taper=Math.max(.12,Math.min(1,smooth(u/.09),smooth((1-u)/.17)));
     if(isRear){
-     const theta=mix(PI*.53,PI*1.47,frac)+.075*Math.sin(u*TAU*1.28+phase)*smooth(u/.18);
+     const theta=mix(PI*.53,PI*1.47,frac)+.20*Math.sin(u*TAU*1.95+phase)*smooth(u/.18);
      const radial=width*.46,rootScale=mix(.38,1,smooth(u/.26));
      x=(q.center-.5)*aspect+radial*Math.sin(theta)*rootScale;
      const hDepth=v<hb?Math.max(.025,head.radius(center,clamp(v,ht+1e-5,hb-1e-5))):.035;
-     z=-(hDepth+.021)*Math.abs(Math.cos(theta))-.016-.039*smooth((v-hb)/.15);
-     rx=Math.max(.0014,radial*PI/count*.83)*taper;rz=rx*.72;
+     z=-(hDepth+.021)*Math.abs(Math.cos(theta))-.016-.039*smooth((v-hb)/.15)+.021*Math.sin(u*TAU*1.95+phase)*smooth(u/.15);
+     rx=Math.max(.0014,radial*PI/count*.77)*taper;rz=rx*.72;
      n=norm([Math.sin(theta)*.73,0,Math.cos(theta)]);
     }else{
-     const wave=.135*Math.sin(u*TAU*(curl?1.30:1.55)+phase*.34)*smooth(u/.12)*Math.sin(PI*frac);
-     const f=clamp(frac+wave,.035,.965);
+     const baseX=q.center+(frac-.5)*q.width,field=flow(baseX,v);
+     drift=clamp(drift*.82+field*.006,-.025,.025);
+     // Coherent broad S-curls: stronger in the middle, tapered at the
+     // scalp and ends; phase variation leaves individual sweeping lanes.
+     const wphase=u*TAU*(curl?1.65:2.05)+phase+(curl?.7:-.6);
+     const envelope=smooth(u/.16)*smooth((1-u)/.09);
+     const wave=(.23+.035*Math.sin(PI*frac))*Math.sin(wphase)*envelope;
+     const f=clamp(frac+wave*Math.sin(PI*frac)+drift/Math.max(q.width,.04)*.20,.018,.982);
      x=(q.center-.5)*aspect+(f-.5)*width;
-     // Preserve the observed front sweep while progressively opening 3D
-     // depth. A second curl layer attaches over the longer main locks.
-     rx=Math.max(.0016,width/count*(curl?.38:.85))*taper;rz=Math.max(.0012,rx*(curl?.68:.72));
-     z=.023+.032*smooth((v-ht)/.13)+.018*Math.sin(u*TAU*(curl?1.1:1.4)+phase*.35)*smooth(u/.12)+.004*Math.sin(phase);
+     // A rounder outward-facing ribbon follows the alternating near/far
+     // turns. Cross sections remain individually tapered and UV-aligned.
+     rx=Math.max(.0016,width/count*(curl?.48:.93))*taper*(.90+.13*Math.cos(wphase));
+     rz=Math.max(.0010,rx*(curl?.66:.64));
+     z=.025+.034*smooth((v-ht)/.13)+.024*Math.cos(wphase)*envelope+.006*Math.sin(phase);
      if(curl)z+=mix(-.014,.006,smooth(u/.42));
-     else z=Math.max(z,cap.frontAt(x,v)+rz+.0028);
+     else z=Math.max(z,cap.frontAt(x,v)+rz+.003);
      if(v<ht)z=Math.max(z,headWidth*.37*smooth((v-t)/Math.max(.012,ht-t)));
     }
     const d=clearance(x,.5-v);
@@ -273,11 +307,12 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
    const serial=k+1,name=k===0?role:role+'_lock_'+String(serial).padStart(2,'0'),root=ids.get(role),midP=smoothed[Math.round(steps*.36)].p,tipP=smoothed[Math.round(steps*.72)].p;
    const mid=addJoint(name+'_bend',root,midP),tip=addJoint(name+'_tip',mid,tipP);
    const material=isRear?(k%5===0?materials[2]:materials[4]):curl?materials[5]:materials[1+(k%5===0?0:k%3===0?2:1)];
-   const fibers=isRear?1:2,part=swept(name,smoothed,root,mid,tip,side,fibers);
-   parts.push({part,material});const lock={name,role,root,mid,tip,midP,tipP,side,index:k,samples:smoothed,fibers};
-   const motion=secondary(lock,clearance,headPivot);channels.push(...motion.channels);
-   locks.push({part:name,role,rootJoint:root,bendJoint:mid,tipJoint:tip,centerline:smoothed.map(s=>s.p.map(round)),fiberCount:fibers,limitedSamples:motion.limited});
+   const fibers=isRear?2:3,part=swept(name,smoothed,root,mid,tip,side,fibers,isRear||curl?8:10);
+   parts.push({part,material});
+   dynamics.push({mid,tip,midP:midP.map(round),tipP:tipP.map(round),stiffness:isRear?42:35+k%4*2,damping:9,inertia:6.5+k%3*.8,
+    samples:smoothed.flatMap((s,j)=>j>=steps*.30&&j%2===0?[[j/steps,...s.p.map(round),hairIntrusion(s.p,profiles)]]:[])});
+   locks.push({part:name,role,rootJoint:root,bendJoint:mid,tipJoint:tip,centerline:smoothed.map(s=>s.p.map(round)),fiberCount:fibers});
   }
  }
- return {parts,consumed,channels,metadata:{schema:'wish-hair-groom/1',status:'technical study',scalp:'fitted inferred mesh',crownLocks:crownCount,strandType:'closed tapered mesh locks with separate longitudinal fiber tubes',palettes:tones,locks,fiberCount:locks.reduce((n,l)=>n+l.fiberCount,0),motion:'fixed-step damped inertia with conservative sampled centerline guard; baked joint curves',hidden:'inferred rear hair and scalp depth',artistic:'pending'}};
+ return {parts,consumed,dynamics:{schema:'ls-live-hair/1',driver:scalpj,profiles,locks:dynamics},metadata:{schema:'wish-hair-groom/1',status:'technical study',scalp:'fitted inferred mesh',crownLocks:crownCount,strandType:'closed tapered mesh locks with separate longitudinal fiber tubes',palettes:tones,locks,fiberCount:locks.reduce((n,l)=>n+l.fiberCount,0),crownFiberCount:crownCount*2+2,edgeFilaments:edge,partLine,flow:'measured local structure tensor with phase-coherent S-wave guides',motion:'live deterministic fixed-step damped inertia, source animation driver, conservative sampled rest-body collision guard',hidden:'inferred rear hair and scalp depth',artistic:'pending'}};
 }

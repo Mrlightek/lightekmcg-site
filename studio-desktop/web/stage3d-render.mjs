@@ -239,7 +239,11 @@ void main(){
     ambient+=film*rimGain*.14;
   }else if(shading>1.5||surfaceType>5.5){
     float strand=dot(fiberTangent,h);
-    direct+=mix(film,vec3(.52,.30,.17),.35)*pow(max(0.0,1.0-strand*strand),36.0)*key*(surfaceType>5.5?.34:.62);
+    if(surfaceType>5.5){
+      float primary=pow(max(0.0,1.0-(strand-.085)*(strand-.085)),58.0);
+      float secondary=pow(max(0.0,1.0-(strand+.17)*(strand+.17)),18.0);
+      direct+=(vec3(.95,.83,.64)*primary*.17+mix(film,vec3(.63,.39,.18),.25)*secondary*.15)*key*max(.12,nl);
+    }else direct+=mix(film,vec3(.52,.30,.17),.35)*pow(max(0.0,1.0-strand*strand),36.0)*key*.62;
   }
   if(surfaceType>.5&&surfaceType<1.5){
     float band=pow(max(0.0,1.0-abs(dot(h,normalize(vec3(.16,1.0,.08))))),4.0);

@@ -100,6 +100,7 @@ function rigControls({field,select,heading,duration,button},object) {
   const {rig}=object;
   const joints=[...new Set(rig.skins.flatMap(skin=>skin.joints))];
   const joint=object.pose?.joint??joints[0];
+  const live=rig.hairDynamics,lock=live?.locks.find(l=>l.mid===joint||l.tip===joint)??live?.locks[0];
   return heading('Character performance',
     select('Animation clip','3d-object-clip',[[-1,'Bind pose'],...rig.clips.map((clip,i)=>[i,clip.name])],object.clip??-1)+
     '<div class="group">'+field('Clip start (s)','3d-object-clipStart',object.clipStart??0,0,duration-1/24,1/24)+
@@ -109,7 +110,12 @@ function rigControls({field,select,heading,duration,button},object) {
       field('Joint roll (°)','3d-pose-turn',object.jointRolls?.[joint]??object.pose?.turn??0,-180,180,1)+
       button('Reset joint offsets','data-action="3d-joints-clear"'):'')+
     rig.materials.map((m,i)=>select(m.name??'Material '+(i+1),'3d-shading-'+i,
-      [['default',m.traceUnlit?'Baked color':'Use object shader'],['standard','PBR'],['skin','Skin'],['hair','Hair']],object.materialStyles?.[i]??'default')).join(''));
+      [['default',m.traceUnlit?'Baked color':'Use object shader'],['standard','PBR'],['skin','Skin'],['hair','Hair']],object.materialStyles?.[i]??'default')).join(''))+
+    (lock?heading('Live hair dynamics',
+      select('Groom lock','3d-hair-select',live.locks.map(l=>[l.mid,rig.nodes[l.mid].name]),lock.mid)+
+      field('Bend stiffness','3d-hair-stiffness-'+lock.mid,lock.stiffness,10,100,1)+
+      field('Damping','3d-hair-damping-'+lock.mid,lock.damping,2,24,.5)+
+      field('Inertial response','3d-hair-inertia-'+lock.mid,lock.inertia,0,20,.25)): '');
 }
 
 export function gripControls({field,select},camera,objects=[]) {

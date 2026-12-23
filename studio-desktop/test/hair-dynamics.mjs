@@ -1,0 +1,23 @@
+// Independent live groom contract and editable inspector settings.
+import assert from 'node:assert/strict';
+import {editHairLock,liveHairAngles,validateHairDynamics} from '../web/hair-dynamics.mjs';
+import {solveRigPose} from '../web/stage3d-assets.mjs';
+import {extendedObjectControls} from '../web/stage3d-controls.mjs';
+const nodes=[{name:'Head',parent:-1},{name:'Lock bend',parent:0,translation:[0,-.1,0]},{name:'Lock tip',parent:1,translation:[0,-.10,0]}];
+const cfg={schema:'ls-live-hair/1',driver:0,profiles:[],locks:[{mid:1,tip:2,midP:[0,-.1,0],tipP:[0,-.2,0],stiffness:35,damping:9,inertia:7,samples:[[.8,0,-.3,0,0]]}]};
+const clip={name:'Independent head swing',channels:[{node:0,path:'rotation',mode:'LINEAR',times:[0,.4,.8,1.5],values:[0,.4,-.3,0].map(v=>[0,Math.sin(v/2),0,Math.cos(v/2)])}]};
+const rig={nodes,hairDynamics:cfg,clips:[clip],skins:[{joints:[0,1,2]}],materials:[]};
+validateHairDynamics(cfg,nodes);
+assert.throws(()=>validateHairDynamics({...cfg,locks:[{...cfg.locks[0],tip:0}]},nodes));
+assert.throws(()=>editHairLock(rig,1,'inertia',21));
+const off=editHairLock(rig,2,'inertia',0);
+assert.equal(rig.hairDynamics.locks[0].inertia,7);
+const animated=solveRigPose(rig,0,.5),rigid=solveRigPose(off,0,.5);
+assert.deepEqual(animated[0],rigid[0]);
+assert.notDeepEqual(animated[2],rigid[2]);
+solveRigPose(rig,0,1.2);assert.deepEqual(solveRigPose(rig,0,.5),animated);
+const stationary=solveRigPose(rig,-1,.5),initial=solveRigPose(rig,-1,0);
+assert.deepEqual(stationary,initial);
+const html=extendedObjectControls({field:(label,key)=>key,select:(label,key)=>key,heading:(title,content)=>title+content,picker:()=>'',check:()=>'',button:()=>'',duration:4},{kind:'character',rig,pose:{joint:2,turn:0}});
+assert.ok(html.includes('3d-hair-inertia-1')&&html.includes('3d-hair-stiffness-1'));
+console.log('PASS: live arbitrary clip, pinned driver, deterministic scrubbing, inspector edits, malformed contract rejection');

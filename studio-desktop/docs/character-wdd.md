@@ -279,7 +279,7 @@ Adapt to 3D now uses `wish-hair.mjs` for the measured hair roles. Its fitted
 scalp and swept crown locks are inferred from the measured cranial and hair
 envelopes. Each long lock is a closed varying-radius swept mesh with
 individual longitudinal fiber tubes, UVs, normals and separate skin weights.
-The source outlines supply the front sweep, side fall and observed lengths.
+The source outlines and masked image structure tensors supply the front sweep, side fall and observed lengths. Parallel roots along an off-center part, coherent S-wave paths, short temple growth and individual tapered edge fibers replace the radial crown. The rear is inferred from the observed length and envelope. Each lock is independently weighted; fine fibers and lock UVs follow the actual curve.
 The rear volume is explicitly inferred, not a measured 360-degree capture.
 The original raster hair shells are no longer emitted by this path.
 
@@ -288,25 +288,28 @@ excluding facial and accessory guide polygons. Only color swatches feed a
 procedural longitudinal base-color and normal chart; no photo pixels,
 jewelry, or facial texture are copied into the hair material. The native
 Studio stage derives the strand direction from the actual UV tangent field
-for directional specular response. Surface maps remain an ordinary
+for two shifted directional specular lobes, with dielectric roughness. Surface maps remain an ordinary
 serializable material contract, with zero metallic value. This stage
 material is not a claim of an independently verified Cycles hair BSDF.
 
 Each long lock has two named, editable bend/tip joints under its semantic
 hair root. Root vertices keep their root influence and tips blend gradually
-through the bend chain. A deterministic spring/damper integrates a
-head-driven inertia preview at 120 Hz and bakes 24-Hz joint keys. A sampled
-centerline/radius proxy near head and torso reduces the bend when it risks
-penetration. The guard is conservative and approximate; it is not an exact
-mesh-to-mesh or strand-to-strand contact simulation, and the baked preview
-is tied to the authored head-turn clip rather than a live arbitrary-motion
-physics solver. The mesh, UV, material, pose and curve data remain editable
-in the existing LS rig inspector.
+through the bend chain. The persisted `ls-live-hair/1` rig contract stores the bend chains,
+stiffness, damping, inertia and sampled collision profiles. The viewport
+and Python film evaluator integrate the same bounded 60-Hz damped spring
+over the preceding 0.8 seconds of actual animated head ancestry (including
+torso movement and blended clip poses); no per-hair animation channels are
+required. Random-access scrubbing is deterministic. The sampled
+rest-body centerline guard compares additional penetration against the
+rest contact baseline; it is not a full posed-body, strand-to-strand,
+world-space wind, or exact mesh contact solver. The rig inspector exposes
+each lock's spring settings, alongside the existing mesh, material and
+joint controls.
 
 The WDD acceptance harness requires positive-volume manifold lock/fiber
 components, the expected Euler characteristic per lock, valid bone
 hierarchies and material maps, and real tip deformation compared with a
-head-matched rigid control while the root remains attached. It tests both
+head-matched rigid control while the root remains attached. An independent nod-and-torso-sway clip without hair channels verifies live dynamic deformation, exact random-access replay, and viewport/native matrix parity. It tests both
 the JS viewport and native Python film skin evaluator, preserving existing
 face and neck outcomes and the 60,000 triangle budget. It persists the
 orbit and groom motion projects through LOM and renders eight horizontal

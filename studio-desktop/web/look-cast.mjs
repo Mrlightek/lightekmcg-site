@@ -5,6 +5,7 @@ import {assetWorkspace} from './asset-workspace.mjs';
 import {partProfile} from './anatomy-library.mjs';
 import {reference as portraitExample,shelly,criteria} from './shelly.mjs';
 import {volumeStudy,castingScene,referencePreview} from './cast-volume.mjs';
+import {reviewHairGroom,compareHairReviews} from './hair-review.mjs';
 import {sketch} from './cast-sketch.mjs';
 import {castingPlate,preview} from './cast-preview.mjs';
 import {fabricateCharacter} from './character-fabrication.mjs';
@@ -408,8 +409,20 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(!a)actorRequired();
     if(!independent&&['character-wish-rig/1','character-guide/1'].includes(a.modelGuide?.schema)){
       const study=await volumeStudy({studio,name:a.name,cutout:a,depth:+field('volumeDepth').value});
-      studies.set(a.id,study);screen='Compare';show('Identity');
       const reconstruction=study.document.reconstruction;
+      let previous=studies.get(a.id)?.document;
+      if(!previous&&a.castStudy){const r=await send({action:'castRevision',project:a.castStudy.project,commit:a.castStudy.commit});previous=r.document;}
+      if(previous?.reconstruction?.hairGroom&&reconstruction?.hairGroom){
+        const baseline=previous.reconstruction.hairReview??await reviewHairGroom(a,previous,(canvas,scene)=>studio.thumbnail(canvas,0,scene));
+        const decision=compareHairReviews(baseline,reconstruction.hairReview);
+        if(!decision.automaticReplacement)throw Error(decision.reason);
+        reconstruction.hairReviewComparison=decision;
+      }
+      if(a!==selected)return;
+      studies.set(a.id,study);screen='Compare';show('Identity');
+      if(reconstruction?.hairReview){
+        label('Measured front hair contour '+(reconstruction.hairReview.approximateFrontSilhouetteIoU*100).toFixed(1)+'% overlap · side/rear inferred · artistic review required.');return;
+      }
       label(reconstruction?.facialAnatomy?.mouthConstruction?'Connected facial anatomy · editable lids, lips and oral geometry · inferred depth and unverified hidden surfaces.':reconstruction?.schema==='wish-character-volume/1'?'Inferred 3D volume · front registered · sides and back unverified.':'Layered 3D study · profile and hidden surfaces need review.');return;
     }
     const params=studyRequest(a);

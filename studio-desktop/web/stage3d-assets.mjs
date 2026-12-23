@@ -1,5 +1,5 @@
 import {fiberMesh,groomPlan} from './hair-render.mjs';
-import {liveHairAngles,hairRotation,validateHairDynamics} from './hair-dynamics.mjs';
+import {liveHairAngles,hairRotation,validateHairDynamics,hairIntrusion} from './hair-dynamics.mjs';
 const assetLimit=8_000_000;
 const components={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};
 const kinds={5120:[1,'getInt8',127],5121:[1,'getUint8',255],5122:[2,'getInt16',32767],
@@ -161,6 +161,10 @@ export function validateRig(r) {
       !skin.joints.every(exists)||!Array.isArray(skin.bind)||skin.bind.length!==skin.joints.length||
       !skin.bind.every(matrix=>numbers(matrix,16)))throw new Error('Invalid character skin.');
   }
+  if(r.hairDynamics?.profileJoints){
+    const bound=new Set(r.skins[0]?.joints??[]);
+    if([...r.hairDynamics.profileJoints,...r.hairDynamics.locks.map(l=>r.nodes[l.mid].parent)].some(j=>!bound.has(j)))throw Error('Pose-aware hair collision joints need inverse bind matrices.');
+  }
   let triangles=0;
   for(const p of r.parts){
     if(!p||!exists(p.node)||!Array.isArray(p.points)||p.points.length>40_000||!p.points.every(v=>numbers(v,3))||
@@ -253,6 +257,25 @@ export function jointRotation(yaw,roll){
   return [Math.sin(y)*Math.sin(z),Math.sin(y)*Math.cos(z),Math.cos(y)*Math.sin(z),Math.cos(y)*Math.cos(z)];
 }
 
+// Precompute relative bind-space transforms from each hair root to each
+// actually posed collision joint. This includes primary clip/pose/IK changes.
+export function posedHairProbe(rig,worlds){
+ const cfg=rig.hairDynamics;if(!cfg?.profileJoints)return undefined;
+ const skin=rig.skins[0],palettes=new Map(skin.joints.map((id,i)=>[id,multiply(worlds[id],skin.bind[i])]));
+ const relative=new Map();
+ for(const l of cfg.locks){
+  const root=rig.nodes[l.mid].parent,from=palettes.get(root);
+  if(relative.has(root))continue;
+  relative.set(root,cfg.profileJoints.map(id=>{
+   const to=palettes.get(id),at=p=>inverseDirection(to,vectorSubtract(transform(from,p),positionOf(to)));
+   const o=at([0,0,0]);if(!o)throw Error('Singular posed hair collision transform.');
+   const axes=[[1,0,0],[0,1,0],[0,0,1]].map(p=>vectorSubtract(at(p),o));
+   return p=>o.map((n,i)=>n+axes[0][i]*p[0]+axes[1][i]*p[1]+axes[2][i]*p[2]);
+  }));
+ }
+ return (l,p)=>Math.max(0,...relative.get(rig.nodes[l.mid].parent).map((at,i)=>hairIntrusion(at(p),[cfg.profiles[i]])));
+}
+
 export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnly) {
   const offsets=rig.nodes.map(()=>({})),matrices=[];
   const channels=rig.clips[clip]?.channels??[];
@@ -307,7 +330,7 @@ export function solveRigPose(rig,clip,time,pose,poses,ik=[],yaws,blend,driverOnl
   }
   if(rig.hairDynamics&&time>0&&(channels.length||blend)){
     const cfg=rig.hairDynamics;
-    const angles=liveHairAngles(cfg,time,t=>solveRigPose(rig,clip,t,pose,poses,[],yaws,blend?.at?{...blend,weight:blend.at(t)}:blend,cfg.driver));
+    const angles=liveHairAngles(cfg,time,t=>solveRigPose(rig,clip,t,pose,poses,[],yaws,blend?.at?{...blend,weight:blend.at(t)}:blend,cfg.driver),posedHairProbe(rig,rig.nodes.map((_,i)=>world(i))));
     for(const [i,a] of angles)locals[i]=multiply(locals[i],matrix({rotation:hairRotation(a)},{}));
     matrices.length=0;
   }

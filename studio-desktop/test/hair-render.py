@@ -45,7 +45,7 @@ def run(orbit,motion,out,geometry_only=False):
     assert max_error<2e-6 and uv_error<2e-6 and normal_error<2e-5,(max_error,uv_error,normal_error)
     assert motion_delta>.001,motion_delta
     assert material(dict(roughness=.2,metalness=.6))['metalness']==0
-    from film.hair_dynamics import angles,contact_gap,validate
+    from film.hair_dynamics import angles,contact_gap,validate,sample_position
     cfg=obj['rig']['hairDynamics'];validate(cfg,obj['rig']['nodes'])
     contact_error=0.;min_margin=1.
     for row in data.pop('contactSamples',[]):
@@ -56,6 +56,24 @@ def run(orbit,motion,out,geometry_only=False):
     assert contact_error<1e-7 and min_margin>=-1e-10
     if cfg.get('contacts'):assert data['guardInterventions']>0 and data['contactChecks']>=len(cfg['contacts'])*12
     data.update(contactParity=contact_error,nativeContactMinMargin=min_margin)
+
+    from film.rig_runtime import world_poses,posed_hair_probe
+    pose_error=0.;pose_min_margin=1.;pose_count=0
+    rigid=deepcopy(obj);rigid['rig'].pop('hairDynamics')
+    for row in data.pop('posedSamples',[]):
+        probe=posed_hair_probe(obj['rig'],world_poses(rigid,row['time']))
+        native=angles(cfg,row['time'],lambda at:hair_driver(obj,obj['rig'],cfg['driver'],at),probe)
+        depths=[]
+        for lock in cfg['locks']:
+            for s in lock['samples']:
+                depth=probe(lock,sample_position(lock,s,native))
+                baseline=max(s[4],probe(lock,s[1:4]))
+                pose_min_margin=min(pose_min_margin,baseline+.002-depth)
+                depths.append(depth);pose_count+=1
+        pose_error=max(pose_error,float(np.max(np.abs(np.asarray(depths)-row['depths']))))
+    assert pose_error<1e-7 and pose_min_margin>=-1e-10
+    assert pose_count==data['posedBodyChecks']
+    data.update(posedBodyParity=pose_error,nativePosedBodyMinMargin=pose_min_margin)
 
     # Exercise the actual standalone XML emitter with a compact guide archive.
     from film_binding import bind_stage

@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {groomPlan,groomScale,fiberMesh} from '../web/hair-render.mjs';
-import {poseRigForObject,solveRigPose} from '../web/stage3d-assets.mjs';
+import {poseRigForObject,solveRigPose,posedHairProbe} from '../web/stage3d-assets.mjs';
 import {nativeMeshFrame} from '../web/metal-mesh.mjs';
-import {liveHairAngles,hairContactGap,validateHairDynamics} from '../web/hair-dynamics.mjs';
+import {liveHairAngles,hairContactGap,hairSamplePosition,validateHairDynamics} from '../web/hair-dynamics.mjs';
 const doc=JSON.parse(fs.readFileSync(process.argv[2])),obj=doc.stage3d.objects.find(o=>o.rig?.hairDynamics);
 const before=JSON.stringify(obj.rig);
 const plans=groomPlan(obj.rig),detail=groomPlan(obj.rig,'detail');
@@ -52,5 +52,30 @@ if(contacts.length){
   contactSamples.push({time,gaps:contacts.map(c=>hairContactGap(cfg,c,guarded))});
  }
 }
+// Actual articulated body profiles: compare the existing rest-only guard
+// against the new pose-specific guard on the same primary animation.
+const posedSamples=[];let posedBodyChecks=0,posedBodyInterventions=0,posedBodyMinMargin=1,posedBodyMaxUnguarded=0;
+if(cfg.profileJoints){
+ const rigid={...obj.rig};delete rigid.hairDynamics;
+ assert(cfg.profileJoints.some(j=>obj.rig.nodes[j].name.startsWith('upper_arm_')));
+ for(const time of [.12,.3,.55,.8,.9,1.15,1.5,1.8,2.3,2.8,3.2,3.9]){
+  const driver=t=>solveRigPose(obj.rig,obj.clip,t,obj.pose,obj.jointRolls,[],obj.jointYaws,undefined,cfg.driver);
+  const probe=posedHairProbe(obj.rig,solveRigPose(rigid,obj.clip,time,obj.pose,obj.jointRolls,[],obj.jointYaws));
+  const restGuard=liveHairAngles(cfg,time,driver),guard=liveHairAngles(cfg,time,driver,probe),rows=[];
+  let intervened=false;
+  for(const lock of cfg.locks)for(const sample of lock.samples){
+   const base=Math.max(sample[4],probe(lock,sample.slice(1,4)));
+   const before=probe(lock,hairSamplePosition(lock,sample,restGuard))-base-.002;
+   const after=probe(lock,hairSamplePosition(lock,sample,guard));
+   const margin=base+.002-after;assert(margin>=-1e-10);
+   posedBodyChecks++;posedBodyMinMargin=Math.min(posedBodyMinMargin,margin);
+   posedBodyMaxUnguarded=Math.max(posedBodyMaxUnguarded,before);if(before>1e-10)intervened=true;rows.push(after);
+  }
+  if(intervened)posedBodyInterventions++;
+  posedSamples.push({time,depths:rows});
+ }
+ assert(posedBodyInterventions>0,'Expected the authored head/body motion to exercise the posed guard');
+ assert.throws(()=>validateHairDynamics({...cfg,profileJoints:[-1]},obj.rig.nodes));
+}
 assert.equal(JSON.stringify(obj.rig),before);
-fs.writeFileSync(process.argv[3],JSON.stringify({plans,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,samples}));
+fs.writeFileSync(process.argv[3],JSON.stringify({plans,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));

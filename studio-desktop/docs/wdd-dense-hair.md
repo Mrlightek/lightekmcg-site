@@ -75,3 +75,39 @@ with Pillow in this test harness to avoid requiring the unavailable MaterialX,
 OIIO and OTIO stack. It is provider-level evidence only; it does not replace
 the full film pipeline or certify standalone Cycles/Mitsuba, final image
 quality, all angles' hidden-surface likeness, or Intel Mac performance.
+
+## Contour-locked groom, posed-body guard and non-regression review
+
+The measured alpha union of front and curl artwork supplies row extents;
+small triangular row averaging suppresses isolated antialiasing samples.
+The original semantic scanline envelope is the fallback for occluded rows.
+A bounded monotonic warp redistributes lanes *inside* that envelope instead
+of moving the entire groom with a sinusoid. A reduced distal taper, short
+stagger, rounded cross sections and alternating depth groups maintain full
+curl volume through the tips without adding triangles to the authoring rig.
+Crown and rear radii are constrained relative to the measured head, with the
+rear still inferred. This does not reconstruct unseen surfaces from evidence.
+
+New rigs optionally store `profileJoints` aligned with the rest-body profiles
+(head, torso, wardrobe and independently posed arms/forearms). Both evaluators
+build relative root-to-body bind-space transforms using actual pre-secondary
+pose matrices, including primary animation and posed limbs. The sampled
+swept-shell guard limits new penetration relative to the same primary pose
+with rigid hair; the existing rest-body and neighboring-lock constraints
+remain in force. It preserves the authored primary pose and cannot remove
+intersections already authored into that pose. This is **not** exact
+triangle/cloth/per-strand contact; implicit joint-bound profiles approximate
+deforming anatomy. Old rigs without the optional array retain their behavior.
+
+`Adapt to 3D` now invokes the actual Studio guide renderer with diagnostic
+material slots on a copy of the candidate. The production review aligns
+measured alpha to visible head bounds and records a source hash, intersection,
+union-derived overlap and pending artistic status on the editable document.
+Automatic rebuilds for the *same measured source* retain the previous study
+if the candidate score regresses or has no valid evidence. A changed source
+starts a new benchmark; user artistic acceptance remains separate. The
+diagnostic is not a photometric similarity, identity or hidden-surface score.
+The public acceptance worker exercises the same production review scene and
+measurement with real EGL pixels, and measures pose-aware sample margins,
+actual guard interventions and JS/Python depth parity. It also verifies
+that a lower-scoring candidate cannot automatically replace a stronger one.

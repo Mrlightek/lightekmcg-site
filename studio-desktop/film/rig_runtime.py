@@ -71,6 +71,20 @@ def hair_driver(obj,rig,index,t):
         result=result@m@trs(q=axq([0,1,0],yaw))@trs(q=axq([0,0,1],roll))
     return result.T[:,:3].tolist()
 
+def posed_hair_probe(rig,worlds):
+    from film.hair_dynamics import intrusion
+    cfg=rig.get('hairDynamics',{})
+    if 'profileJoints' not in cfg:return None
+    skin=rig['skins'][0]
+    palettes={j:worlds[j]@np.asarray(skin['bind'][i]).reshape(4,4).T for i,j in enumerate(skin['joints'])}
+    inverses=[np.linalg.inv(palettes[j]) for j in cfg['profileJoints']]
+    parents={l['mid']:rig['nodes'][l['mid']]['parent'] for l in cfg['locks']}
+    relative={j:[(m@palettes[j])[:3].tolist() for m in inverses] for j in set(parents.values())}
+    def probe(lock,p):
+        return max([0]+[intrusion([row[0]*p[0]+row[1]*p[1]+row[2]*p[2]+row[3] for row in m],[profile])
+                        for m,profile in zip(relative[parents[lock['mid']]],cfg['profiles'])])
+    return probe
+
 def world_poses(obj,time):
     rig=obj["rig"];nodes=rig["nodes"]
     t=max(0,time-obj.get("clipStart",0))*obj.get("clipRate",1)
@@ -120,7 +134,7 @@ def world_poses(obj,time):
     if rig.get('hairDynamics') and t>0 and (obj.get('clip',-1)>=0 or obj.get('filmBlend')):
         from film.hair_dynamics import angles
         cfg=rig['hairDynamics']
-        for i,(x,y,z) in angles(cfg,t,lambda at:hair_driver(obj,rig,cfg['driver'],at)).items():
+        for i,(x,y,z) in angles(cfg,t,lambda at:hair_driver(obj,rig,cfg['driver'],at),posed_hair_probe(rig,worlds)).items():
             local[i]=local[i]@trs(q=axq([0,0,1],math.degrees(z)))@trs(q=axq([0,1,0],math.degrees(y)))@trs(q=axq([1,0,0],math.degrees(x)))
         worlds=solve()
     return worlds

@@ -211,7 +211,19 @@ def verify_hair(orbit, motion, actor, output, evidence):
     tx=xx.min()-sx*x.min();ty=yy.min()-sy*y.min()
     board=Image.fromarray((hair*255).astype('uint8')).transform((frontal.shape[1],frontal.shape[0]),Image.Transform.AFFINE,(1/sx,0,-tx/sx,0,1/sy,-ty/sy),resample=Image.Resampling.NEAREST)
     expected=np.asarray(board)>127;intersection=int(np.logical_and(expected,frontal).sum());union=int(np.logical_or(expected,frontal).sum())
-    return dict(technical='pass',artistic='pending',nativeViewportMatrixMaxGap=parity,nativeRandomAccess='pass',nativeAnimatedLocks=int(animated),nativeRootMaxGapMetres=root_max,nativeTipMaxDisplacementMetres=tip_max,viewSHA256=[digest(p) for p in views],maskPixelCounts=counts,
+    # Exercise the production front-review scene/measurement (the same
+    # helper called from Adapt to 3D) using the actual EGL stage provider.
+    review_input=output/'review-input.ltkstudio'
+    review_scene=output/'review-scene.ltkstudio'
+    review_receipt=output/'hair-review.json'
+    review_input.write_text(json.dumps(orbit))
+    subprocess.run(['node',str(ROOT/'test/hair-review.mjs'),'scene',str(actor),str(review_input),str(review_scene)],check=True)
+    review_frame=render(json.loads(review_scene.read_text()),output/'production-hair-review',[0],960,540)[0]
+    subprocess.run(['node',str(ROOT/'test/hair-review.mjs'),'measure',str(actor),str(review_frame),str(review_receipt)],check=True)
+    review=json.loads(review_receipt.read_text())
+    assert abs(review['approximateFrontSilhouetteIoU']-intersection/max(1,union))<.025,review
+    review_input.unlink();review_scene.unlink()
+    return dict(technical='pass',artistic='pending',productionReview=review,nativeViewportMatrixMaxGap=parity,nativeRandomAccess='pass',nativeAnimatedLocks=int(animated),nativeRootMaxGapMetres=root_max,nativeTipMaxDisplacementMetres=tip_max,viewSHA256=[digest(p) for p in views],maskPixelCounts=counts,
                 approximateFrontSilhouetteIoU=intersection/max(1,union),alignment='visible head bounding box, independent XY scale; perspective and hidden guide occlusion approximate',hiddenSurfaceLikeness='unverified')
 
 

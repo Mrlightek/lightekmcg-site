@@ -2,6 +2,7 @@ import {blankProject} from './project.mjs';
 import {blankStage3D,newObject3D,validateStage3D,parseOBJ} from './stage3d-project.mjs';
 import {loadStageTextures,parseGLB} from './stage3d-assets.mjs';
 import {buildWishVolume} from './wish-volume.mjs';
+import {reviewHairGroom} from './hair-review.mjs';
 
 // Distance to the nearest transparent pixel controls loft radius. Retain holes
 // and disjoint islands. Front and back share a perimeter through a side wall.
@@ -102,6 +103,10 @@ export async function wishVolumeProject(actor,id,name=actor.name){
 export async function volumeStudy({studio,name,file,image,color,depth,cutout}){
   if(cutout?.modelGuide?.schema==='character-wish-rig/1'){
     const doc=await wishVolumeProject(cutout,studio.id(),name);await loadStageTextures(doc.stage3d);
+    if(doc.reconstruction.hairGroom){
+      try{doc.reconstruction.hairReview=await reviewHairGroom(cutout,doc,(canvas,scene)=>studio.thumbnail(canvas,0,scene));}
+      catch(error){doc.reconstruction.hairReviewUnavailable=error.message;}
+    }
     const canvas=document.createElement('canvas');canvas.width=960;canvas.height=540;
     studio.thumbnail(canvas,0,doc);
     return {document:doc,preview:canvas.toDataURL(),image:canvas};

@@ -67,6 +67,10 @@ def validate(doc):
             validate(r['hairDynamics'],nodes)
         for sk in skins:
             req(len(sk["joints"])==len(sk["bind"]) and 0<len(sk["joints"])<=256 and all(idx(j,len(nodes)) for j in sk["joints"]) and all(len(b)==16 and all(num(v,-10000,10000) for v in b) for b in sk["bind"]),"Invalid inverse bind matrices.")
+        cfg=r.get('hairDynamics',{})
+        if 'profileJoints' in cfg:
+            bound=set(skins[0]['joints']) if skins else set()
+            req(all(j in bound for j in cfg['profileJoints']+[nodes[l['mid']]['parent'] for l in cfg['locks']]),'Pose-aware hair collision joints need inverse bind matrices.')
         mats=r.get("materials",[]);req(type(mats) is list and len(mats)<=64,"Invalid character material list.")
         from film.character_contract import valid_map,MAP_KEYS
         if "characterDesign" in o:

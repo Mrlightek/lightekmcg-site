@@ -8,6 +8,8 @@ on:
       - 'studio-desktop/web/wish-anatomy-face.mjs'
       - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/wish-hair.mjs'
+      - 'studio-desktop/web/hair-review.mjs'
+      - 'studio-desktop/test/hair-review.mjs'
       - 'studio-desktop/web/hair-dynamics.mjs'
       - 'studio-desktop/web/hair-render.mjs'
       - 'studio-desktop/film/hair_render.py'
@@ -90,6 +92,8 @@ jobs:
             ${{ runner.temp }}/character-volume/hair-motion.ltkstudio
             ${{ runner.temp }}/character-volume/hair-views/*.png
             ${{ runner.temp }}/character-volume/hair-masks/*.png
+            ${{ runner.temp }}/character-volume/hair-review.json
+            ${{ runner.temp }}/character-volume/production-hair-review/*.png
             ${{ runner.temp }}/character-dense-hair/receipt.json
             ${{ runner.temp }}/character-dense-hair/orbit/*.png
             ${{ runner.temp }}/character-dense-hair/motion/*.png

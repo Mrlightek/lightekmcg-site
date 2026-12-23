@@ -28,7 +28,7 @@ JS_TESTS=(
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--browser",action="store_true",help="Exercise actual local Web Audio and canvas outcomes using Playwright")
+    parser.add_argument("--browser",action="store_true",help="Exercise actual local Web Audio, canvas outcomes and portrait planning using Playwright")
     parser.add_argument("--recipes",action="store_true",help="Render 17 local review recipes and exercise production encoders using the configured film runtime")
     args=parser.parse_args()
     node=shutil.which("node")
@@ -45,6 +45,8 @@ def main():
     if args.browser:
         print("Z→A · media-authoring-outcome.py (browser)",flush=True)
         subprocess.run([sys.executable,str(ROOT/"test"/"media-authoring-outcome.py")],cwd=ROOT,check=True)
+        print("Z→A · lpi-ui.py (browser)",flush=True)
+        subprocess.run([sys.executable,str(ROOT/"test"/"lpi-ui.py")],cwd=ROOT,check=True)
     if args.recipes:
         for test in ("lpi-encoders.py","lpi-review-outcome.py"):
             print("Z→A · "+test+" (film runtime)",flush=True)

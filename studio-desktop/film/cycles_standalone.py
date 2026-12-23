@@ -184,3 +184,4 @@ def render(payload,out):
     finally:
         if dn:dn[1]()
         poses.close()
+    return "OIDN" if dn else None

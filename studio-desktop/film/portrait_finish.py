@@ -231,7 +231,7 @@ def encode_performance(out):
         '-i',str(out/'mix.wav'),'-vf',
         'scale=out_color_matrix=bt709:out_range=tv,format=yuv444p,colorspace=ispace=bt709:iprimaries=bt709:itrc=iec61966-2-1:irange=tv:all=bt709:range=tv:format=yuv420p',
         '-colorspace','bt709','-color_trc','bt709','-color_primaries','bt709','-color_range','tv',
-        '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac',
+        '-c:v','libx264','-crf','15','-pix_fmt','yuv420p','-c:a','aac','-ar','48000','-ac','2',
         '-movflags','+faststart',str(out/'master.mp4')],check=True,timeout=600)
 
 

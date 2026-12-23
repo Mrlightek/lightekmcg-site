@@ -258,6 +258,8 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     const complexion=field('Skin palette',brief.design.complexion,['warm','deep']);
     const wardrobe=field('Blouse palette',brief.design.wardrobe,['indigo','terracotta']);
     const focal=field('Lens (65–90 mm)',brief.focal);
+    const renderer=field('Renderer',brief.renderer==='cycles-host'?'Optional hosted Cycles':'Standalone Cycles',['Standalone Cycles','Optional hosted Cycles']);
+    renderer.setAttribute('aria-label','Renderer');
     const accent=field('Pronunciation',brief.voice.accent,['trinidadEnglish','trinidadElder']);
     const emotion=field('Delivery',brief.voice.emotion,['neutral','warm','quiet']);
     const pace=field('Words per minute',brief.voice.pace);
@@ -308,7 +310,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
         const portraitBrief={fictional:true,name:name.value.trim(),context:context.value.trim(),
           ...(brief.unit?.text===text.value.trim()?{unit:brief.unit}:{}),
           ...(proportions?.value==='Artistry'?{artistry:brief.artistry}:{}),
-          text:text.value.trim(),focal:Number(focal.value),
+          text:text.value.trim(),focal:Number(focal.value),renderer:renderer.value==='Optional hosted Cycles'?'cycles-host':'cycles',
           design:{face:face.value,age:Number(age.value),complexion:complexion.value,hair:hair.value,wardrobe:wardrobe.value},
           voice:{accent:accent.value,emotion:emotion.value,pace:Number(pace.value),f0Hz:Number(pitch.value)}};
         for(const {group,key,input,label} of controls){

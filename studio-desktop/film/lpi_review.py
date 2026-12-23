@@ -491,6 +491,7 @@ def stage(doc, ops, out, w, h, frames, still, record):
         else [dict(id=scene["shot"], first=0, end=1)]
     )
     files = []
+    denoisers=[]
     for i, shot in enumerate(shots):
         scene["shot"] = shot["id"]
         directory = native / str(i)
@@ -506,6 +507,7 @@ def stage(doc, ops, out, w, h, frames, still, record):
             "still" if still else "clip",
             publish=False,
         )
+        denoisers.append(info.get("denoiser"))
         first = shot.get("source", 0)
         end = first + shot["end"] - shot["first"]
         if end > info["frames"]:
@@ -562,7 +564,7 @@ def stage(doc, ops, out, w, h, frames, still, record):
             ]
             if attire:
                 record("wardrobe.build", attire)
-    return files
+    return files,bool(denoisers) and all(d=="OIDN" for d in denoisers)
 
 
 def render_picture(doc, ops, out, w, h, frames, still, ref, record, layers):
@@ -571,8 +573,9 @@ def render_picture(doc, ops, out, w, h, frames, still, ref, record, layers):
         record("asset.ingest", dict(plate="plate"))
         record("asset.hash_verify", hashlib.sha256(still_plate.tobytes()).hexdigest())
     files = []
+    oidn=False
     if "render.cycles_host" in ops:
-        files = stage(doc, ops, out, w, h, frames, still, record)
+        files,oidn = stage(doc, ops, out, w, h, frames, still, record)
     elif "render.realtime_preview" in ops and not layers:
         from film.stage_preview import render
 
@@ -596,7 +599,7 @@ def render_picture(doc, ops, out, w, h, frames, still, ref, record, layers):
                 raise ValueError("Missing picture frame")
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         if "render.denoise" in ops:
-            if "portraitBrief" in doc:
+            if oidn:
                 record("render.denoise", "Cycles linear pass with OIDN")
             else:
                 rgb = cv2.bilateralFilter(rgb, 5, 20, 3)

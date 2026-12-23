@@ -75,6 +75,17 @@ def check(out):
     ) as z:
         assert b"&lt;first&gt;" in z.read("index.html")
     print("PASS WAV, TIFF, EXR sequence and escaped HTML branch bundle")
+    # Use the actual portrait delivery encoder with the 24 kHz authored dialogue clock.
+    from film.portrait_finish import encode_performance
+    from shutil import copyfile
+    resolved=out/"resolved";resolved.mkdir()
+    for j in range(6):copyfile(out/("review-%04d.png"%(j%3)),resolved/("frame-%04d.png"%j))
+    subprocess.run(["ffmpeg","-y","-v","error","-f","lavfi","-i",
+                    "sine=frequency=260:sample_rate=24000:duration=0.25","-ac","2",str(out/"mix.wav")],check=True)
+    encode_performance(out)
+    proof=inspect_media(out/"master.mp4",6,128,96,True)
+    assert proof["audioRate"]==48000 and proof["audioChannels"]==2
+    print("PASS actual portrait encoder resamples 24 kHz authored dialogue to 48 kHz stereo delivery")
 
 
 with TemporaryDirectory() as td:

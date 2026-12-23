@@ -14,6 +14,7 @@ def digest(path):
 
 
 def inspect_media(path, frames, width, height, audio):
+    timeout=min(1800,max(180,frames*4))
     streams = json.loads(
         subprocess.check_output(
             [
@@ -26,7 +27,7 @@ def inspect_media(path, frames, width, height, audio):
                 "json",
                 str(path),
             ],
-            timeout=180,
+            timeout=timeout,
         )
     )["streams"]
     tracks = {s["codec_type"]: s for s in streams}
@@ -59,7 +60,7 @@ def inspect_media(path, frames, width, height, audio):
     subprocess.run(
         ["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-f", "null", "-"],
         check=True,
-        timeout=180,
+        timeout=timeout,
     )
     return dict(
         streams=list(tracks),

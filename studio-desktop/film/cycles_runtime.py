@@ -162,7 +162,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
         payload['restored']=restore_frames(resume_from,out,payload,arrays)
     (out/'cycles-scene.json').write_text(json.dumps(payload))
     # Host executable and script paths are trusted installation paths, not project payload.
-    if standalone:cycles_standalone.render(payload,out)
+    denoiser=None
+    if standalone:denoiser=cycles_standalone.render(payload,out)
     else:
         result=subprocess.run([binary,'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(Path(__file__).with_name('cycles_host.py')),'--',str(out.resolve())],timeout=3500)
         if result.returncode:raise RuntimeError('Optional hosted Cycles render failed.')
@@ -198,6 +199,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     raw.unlink()
             finally:
                 dn[1]()
+            denoiser='OIDN'
     if not (out/'preview.png').is_file():raise RuntimeError('Cycles renderer produced no preview.')
     if mode=='clip' and step==1 and (publish or not payload['portrait']):common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
     timeline=otio.schema.Timeline(name=doc['title']);track=otio.schema.Track(name='Picture',kind=otio.schema.TrackKind.Video)
@@ -205,6 +207,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
     receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
     receipt['materials']=common.material_receipt(compiled,mx)
+    receipt['denoiser']=denoiser
     if resume_from is not None:receipt['restoredFrames']=payload['restored']
     if publish:
         (out/'receipt.pending').write_text(json.dumps(receipt,indent=2));(out/'receipt.pending').replace(out/'receipt.json')

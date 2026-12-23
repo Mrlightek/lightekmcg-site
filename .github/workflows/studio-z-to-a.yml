@@ -69,5 +69,6 @@ jobs:
       - name: Verify actual editable media and recipe outputs
         run: |
           python test/media-authoring-outcome.py
+          python test/lpi-ui.py
           python test/lpi-encoders.py
           python test/lpi-review-outcome.py

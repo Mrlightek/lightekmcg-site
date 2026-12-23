@@ -12,6 +12,9 @@ def review_renderer(doc):
     """Native by default; the optional hosted provider requires explicit selection."""
     return "cycles-host" if (doc.get("filmScene") or {}).get("renderer")=="cycles-host" else "cycles"
 
+def portrait_renderer(doc):
+    return (doc.get("portraitBrief") or {}).get("renderer",review_renderer(doc))
+
 RATE=48000
 LAYER_OPS={"paint.vector_raster","rig.portrait_2_5d","composite.multiplane"}
 IDENTITY_OPS={"identity.landmarks","identity.measure_ratios","identity.correspond","identity.similarity","anatomy.fit_landmarks"}
@@ -83,6 +86,25 @@ def take_segments(doc, frames):
     return lines
 
 
+def cycles_stage_blockers(doc):
+    scene=doc.get("filmScene") or {}
+    if not scene.get("stageBinding"):
+        return ["Bind a Cycles stage before rendering this recipe"]
+    try:
+        from film_scene import validate
+        from film_binding import validate as validate_binding
+        validate(scene,doc["shots"],doc["duration"])
+        validate_binding(doc)
+        objects=doc["stage3d"]["objects"]
+        if any(o["kind"]!="character" for o in objects):
+            raise ValueError("Cycles requires rigged stage characters; construct set geometry in the film scene")
+        if any(o["shape"] not in ("cube","rectangle","billboard") or o.get("filmMotion") for o in scene["filmObjects"]):
+            raise ValueError("Cycles requires static film-set cubes and planes")
+    except (ValueError,KeyError,TypeError,ArithmeticError) as exc:
+        return ["Cycles stage: "+str(exc)[:180]]
+    return []
+
+
 def review_blockers(doc,ops,profile,audio_only):
     """Match the actual review branches, in the same project coordinate system."""
     errors=[]
@@ -132,20 +154,7 @@ def review_blockers(doc,ops,profile,audio_only):
             try:decode_asset(asset)
             except ValueError as exc:errors.append(str(exc))
     if "render.cycles_host" in ops:
-        if not scene.get("stageBinding"):
-            errors.append("Bind a Cycles stage before rendering this recipe")
-        else:
-            try:
-                from film_scene import validate
-                from film_binding import validate as validate_binding
-                validate(scene,doc["shots"],duration)
-                validate_binding(doc)
-                if any(o["kind"]!="character" for o in objects):
-                    raise ValueError("Cycles requires rigged stage characters; construct set geometry in the film scene")
-                if any(o["shape"] not in ("cube","rectangle","billboard") or o.get("filmMotion") for o in scene["filmObjects"]):
-                    raise ValueError("Cycles requires static film-set cubes and planes")
-            except (ValueError,KeyError,TypeError,ArithmeticError) as exc:
-                errors.append("Cycles stage: "+str(exc)[:180])
+        errors.extend(cycles_stage_blockers(doc))
     if "render.realtime_preview" in ops and not LAYER_OPS & ops and not objects:
         errors.append("Author a visible 3D stage for realtime preview")
     if "physics.cloth" in ops and not any(o.get("filmCloth") for o in objects):
@@ -197,7 +206,7 @@ def runtime_modules(ops,profile,audio_only,master=False,doc=None):
     return sorted(modules)
 
 
-def verify_runtime_inputs(modules,renderer=None,volume=False,sparse_stage=False):
+def verify_runtime_inputs(modules,renderer=None,volume=False,sparse_stage=False,portrait=False,denoise=False):
     """Called in the exact configured worker interpreter before allocating a job."""
     import importlib
     for name in modules:
@@ -215,3 +224,19 @@ def verify_runtime_inputs(modules,renderer=None,volume=False,sparse_stage=False)
         probe=inventory()
         if probe["status"]!="available":
             raise RuntimeError(probe.get("reason","OpenVDB runtime unavailable"))
+
+    if denoise:
+        from film.native_worker import denoiser
+        import numpy as np
+        dn=denoiser(np)
+        if not dn:raise RuntimeError("Repair the native OIDN denoiser before this delivery")
+        try:
+            plate=dn[0](np.ones((16,16,3),dtype=np.float32))
+            if plate.shape!=(16,16,3) or not np.isfinite(plate).all():
+                raise RuntimeError("OIDN denoiser produced invalid radiance")
+        finally:dn[1]()
+    if portrait:
+        from film.human_author import verify_sources
+        from film.episode_cast import surface
+        verify_sources()
+        surface(procedural=True)

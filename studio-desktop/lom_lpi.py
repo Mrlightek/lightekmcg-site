@@ -146,6 +146,17 @@ def hardware(folder):
     )
 
 
+def stage_providers(cap,recipe,doc):
+    """Resolve the registry's abstract Cycles stage to the actual chosen provider."""
+    keys=cap["providers"]
+    if cap["id"]=="lpi.cap.render.cycles_host":
+        from film.lpi_inputs import review_renderer,portrait_renderer
+        ops={s["capability"][8:] for s in recipe["stages"]}
+        chosen=portrait_renderer(doc) if {"face.lipsync_timing","identity.correspond"}<=ops else review_renderer(doc)
+        return ["lpi.lib.cycles" if chosen=="cycles-host" else "lpi.lib.cycles_standalone"]
+    return keys
+
+
 def schedule(ctx, recipe, hw):
     """Resolve an immutable, revision-pinned work graph without submitting side effects."""
     probes = latest(ctx["db"])
@@ -155,7 +166,7 @@ def schedule(ctx, recipe, hw):
     for k in order(graph(recipe)):
         stage = lookup[k]
         cap = CAP[stage["capability"]]
-        providers = [LIB[p]["name"] for p in cap["providers"]]
+        providers = [LIB[p]["name"] for p in stage_providers(cap,recipe,ctx["doc"])]
         versions = {
             name: probes[name]["componentVersion"]
             for name in providers
@@ -170,6 +181,7 @@ def schedule(ctx, recipe, hw):
                 inputs=inputs,
                 parameters=recipe["parameters"],
                 engines=versions,
+                providers=providers,
                 platform=hw["platform"],
                 arch=hw["arch"],
                 registry=SHA,
@@ -190,7 +202,7 @@ def schedule(ctx, recipe, hw):
                 wave=wave,
                 dependencies=[i["id"] for i in parents],
                 versions=versions,
-                requiresProbe=bool(providers and not versions),
+                requiresProbe=bool(set(providers)-set(versions)),
             ),
         )
     return rows
@@ -244,11 +256,22 @@ def source_plan(doc, recipe):
             blockers.append("Bind an Artistry portrait brief")
         if not doc.get("artistrySource"):
             blockers.append("Import a .ltkcharacter in the portrait brief")
+        if not blockers:
+            try:
+                import lom_lbi
+                lom_lbi.context_for_document(doc)
+                if identity(doc["artistrySource"])!=doc["portraitBrief"].get("artistry"):
+                    raise ValueError("Artistry ratios changed. Reimport the source.")
+            except (ValueError,TypeError,KeyError) as exc:
+                blockers.append(str(exc))
     elif {"resource.admit", "render.cycles_host"} <= operations:
         if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
             blockers.append("Bind a Cycles character stage for UHD review.")
-        if not 0 < seconds <= 15:
+        if type(seconds) not in (int,float) or not 0 < seconds <= 15:
             blockers.append("UHD review supports shots up to 15 seconds")
+        if not blockers:
+            from film.lpi_inputs import cycles_stage_blockers
+            blockers.extend(cycles_stage_blockers(doc))
     else:
         from film.lpi_inputs import review_blockers
         blockers.extend(review_blockers(doc,operations,delivery(recipe),recipe["media"]==["audio"]))
@@ -276,14 +299,14 @@ def plan(ctx, recipe="auto"):
     r = REC[recipe]
     hw = hardware(ctx["engine"].path.parent)
     stages = order(graph(r))
-    needs = {c for s in r["stages"] for c in CAP[s["capability"]]["providers"]}
+    needs = {c for s in r["stages"] for c in stage_providers(CAP[s["capability"]],r,doc)}
     return dict(
         requestedDeliveries=r["deliveryProfiles"],
         inputs=r["requiredInputs"],
         graph=dependencies(r),
         sourcePlan=source_plan(doc, r),
         workItems=schedule(ctx, r, hw),
-        readiness=readiness(ctx["db"], r),
+        readiness=readiness(ctx["db"], r,doc),
         recipe=recipe,
         title=r["title"],
         registry=SHA,
@@ -321,6 +344,10 @@ def portrait_job(ctx,preview):
     art = from_bytes(raw.encode())
     if ctx["doc"]["portraitBrief"].get("artistry") != art:
         raise ValueError("Artistry ratios changed. Reimport the source.")
+    from film.lpi_inputs import portrait_renderer
+    lom_lbi.context_for_document(ctx["doc"])
+    renderer=portrait_renderer(ctx["doc"])
+    check_recipe_runtime(ctx["doc"],{"render.cycles_host","render.denoise","voice.synthesize"},{"container":"mp4"},master=not preview,portrait=True,selected_renderer=renderer)
     source = lom_lbi.direct(ctx)
     p.update(
         identity=art,
@@ -329,7 +356,7 @@ def portrait_job(ctx,preview):
         durationPolicy="fitDialogue",
         delivery=dict(still=[2160, 3840], clip=[1920, 1080], fps=[24, 1]),
     )
-    source.update(lpi=p, artistrySource=raw,identityReview=preview)
+    source.update(lpi=p, artistrySource=raw,identityReview=preview,renderer=renderer)
     if preview:
         p.update(jobClass="identityReview",delivery=dict(still=[864,1536]))
         return film_jobs.direct(ctx["engine"],ctx["row"],source,dict(mode="still",identityReview=True,lpi=True))
@@ -346,16 +373,17 @@ def master_recipe(ctx, recipe):
     return run_recipe(ctx, recipe, master=True)
 
 
-def check_recipe_runtime(doc,ops,profile,audio_only=False,master=False):
+def check_recipe_runtime(doc,ops,profile,audio_only=False,master=False,portrait=False,selected_renderer=None):
     """Check the selected provider and its real worker dependencies before allocation."""
     import film_jobs
     from film.lpi_inputs import runtime_modules,review_renderer
     from film.managed import acquire_runtime,CURRENT
     modules=runtime_modules(ops,profile,audio_only,master=master,doc=doc)
-    renderer=review_renderer(doc) if "render.cycles_host" in ops else None
+    renderer=(selected_renderer or review_renderer(doc)) if "render.cycles_host" in ops else None
     scene=doc.get("filmScene") or {}
     atmosphere=scene.get("filmAtmosphere") or {}
-    options=dict(modules=modules,renderer=renderer,volume="volume.store" in ops,
+    options=dict(modules=modules,renderer=renderer,volume="volume.store" in ops,portrait=portrait,
+                 denoise=bool(renderer and "render.denoise" in ops and (master or portrait or doc.get("portraitBrief"))),
                  sparse_stage=bool(renderer and atmosphere.get("density",0)>0 and atmosphere.get("field")))
     with acquire_runtime():
         try:
@@ -529,6 +557,9 @@ def review(out, p):
         or abs(float(audio["duration"]) - count / 24) > 1 / 24
     ):
         raise ValueError("LPI delivery mismatch")
+    from film.lpi_media import inspect_media
+    delivered=inspect_media(out/"master.mp4",count,*target["clip"],True)
+    still=inspect_media(out/"portrait.png",1,*target["still"],False)
     hashes = []
     for i in range(count):
         frame = out / "resolved" / ("frame-%04d.png" % i)
@@ -543,6 +574,7 @@ def review(out, p):
         deliveryMismatches=issues,
         frames=count,
         frameHashes=hashes,
+        deliveryEvidence=dict(still=still,performance=delivered),
         technical="fail" if issues else "pass",
         approval="pending",
         humanReview=["identity", "skin and eyes", "expression", "accent and age", "rights"],
@@ -671,19 +703,19 @@ def dependencies(recipe):
     }
 
 
-def readiness(db, recipe):
+def readiness(db, recipe, doc=None):
     checks = latest(db)
     results = {}
     for stage in recipe["stages"]:
         cap = CAP[stage["capability"]]
-        providers = [LIB[k]["name"] for k in cap["providers"]]
+        providers = [LIB[k]["name"] for k in stage_providers(cap,recipe,doc or {})]
         passed = [k for k in providers if checks.get(k, {}).get("outcome") == "pass"]
         results[stage["key"]] = dict(
-            adapter=adapter(cap["id"]),
+            adapter="film.standaloneFrame" if cap["id"]=="lpi.cap.render.cycles_host" and "Cycles Standalone" in providers else adapter(cap["id"]),
             providers=providers,
             probed=passed,
             operation=cap["kaiso"],
-            status="providerProbed" if passed else "probeRequired" if providers else "operationReview",
+            status="providerProbed" if providers and set(providers)==set(passed) else "probeRequired" if providers else "operationReview",
         )
     return results
 
@@ -722,9 +754,9 @@ def recommend(ctx, family):
     for r in REC.values():
         if family != "all" and family != r["family"]:
             continue
-        stages = readiness(ctx["db"], r)
+        stages = readiness(ctx["db"], r,ctx["doc"])
         measured = [s for s in stages.values() if s["providers"]]
-        ratio = sum(bool(s["probed"]) for s in measured) / max(1, len(measured))
+        ratio = sum(s["status"]=="providerProbed" for s in measured) / max(1, len(measured))
         choices.append(
             dict(
                 id=r["id"],
@@ -860,15 +892,18 @@ def uhd(ctx):
 
     doc = ctx["doc"]
     scene = doc.get("filmScene", {})
-    if not scene.get("stageBinding") or scene["renderer"] not in ("cycles-host", "cycles"):
+    if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
         raise ValueError("Bind a Cycles character stage for UHD review.")
+    from film.lpi_inputs import cycles_stage_blockers
+    blockers=cycles_stage_blockers(doc)
+    if blockers:raise ValueError(" · ".join(blockers))
     if not 0 < doc["duration"] <= 15:
         raise ValueError("UHD review supports shots up to 15 seconds")
     hw = hardware(ctx["engine"].path.parent)
     frames = round(24 * doc["duration"])
     if frames < 1 or hw["freeMiB"] < 1024 + frames * 96 or (hw["ceilingMiB"] or 0) < 4096:
         raise ValueError("UHD review needs 4 GiB memory and 96 MiB scratch per frame plus 1 GiB")
-    check_recipe_runtime(doc,{"render.cycles_host"},{"container":"mp4"},master=True)
+    check_recipe_runtime(doc,{"render.cycles_host","render.denoise"},{"container":"mp4"},master=True)
     return film_jobs.direct(ctx["engine"], ctx["row"], doc, dict(mode="clip", lpi=True, uhdReview=True))
 
 
@@ -949,7 +984,9 @@ def encode_uhd(doc, folder, result):
         a["channels"],
     ) != (3840, 2160, "hevc", "yuv420p10le", result["frames"], "48000", 2):
         raise ValueError("UHD encode failed validation")
-    result.update(jobClass="uhdReview", finalApproved=False)
+    from film.lpi_media import inspect_media
+    evidence=inspect_media(folder/"master.mp4",result["frames"],3840,2160,True)
+    result.update(jobClass="uhdReview", finalApproved=False,deliveryEvidence=evidence)
     return result
 
 
@@ -1255,7 +1292,7 @@ def assess(ctx, job):
         subjectHash=digest(result["outputs"]),
         metrics=metrics,
         gates=evaluate_quality(metrics),
-        disposition=assess_approval(ctx["db"], REC[result["plan"]["recipe"]], metrics),
+        disposition=assess_approval(ctx["db"], REC[result["plan"]["recipe"]], metrics,doc),
         corruptFrames=failures,
         deliveryMismatches=issues,
         finalApproved=False,
@@ -1421,9 +1458,9 @@ def invalidate(ctx, recipe, stage):
     return dict(recipe=recipe, invalidated=invalidated(REC[recipe], [stage]))
 
 
-def assess_approval(db, recipe, metrics):
-    stages = readiness(db, recipe)
-    evidence = [k for k, s in stages.items() if s["providers"] and not s["probed"]]
+def assess_approval(db, recipe, metrics,doc=None):
+    stages = readiness(db, recipe,doc)
+    evidence = [k for k, s in stages.items() if s["status"]=="probeRequired"]
     gates = evaluate_quality(metrics)
     failed = sorted(
         {

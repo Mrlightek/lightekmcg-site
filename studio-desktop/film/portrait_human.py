@@ -10,7 +10,7 @@ from film.character_surface import png_map
 from film_scene import validate
 import film_binding
 
-def compose(brief, out, take):
+def compose(brief, out, take, renderer="cycles-host"):
     name=brief['name']
     scene=dict(heading='INT. VERANDA - NIGHT',recipe='interior',actions=[name+' smiles'],
                designs={name:brief['design']})
@@ -18,7 +18,7 @@ def compose(brief, out, take):
     with wave.open(str(out/'mix.wav'),'wb') as fp:
         fp.setparams((1,2,RATE,0,'NONE',''))
         fp.writeframes(pcm)
-    film,_=build_set(scene,'cycles-host',out,None,bench=False)
+    film,_=build_set(scene,renderer,out,None,bench=False)
     doc=build_shot(scene,[name],[name],0,frames,lines,surface(procedural=True),film,True)
     obj=doc['stage3d']['objects'][0]
     # Fit lips to the same phone boundaries as the recorded PCM.
@@ -223,7 +223,7 @@ def dialogue(take,out):
 
 def produce(source,out):
     brief=source['portraitBrief']
-    doc,frames=compose(brief,out,source.get('performanceTake') or source['lmmiTakes']['dialogue'])
+    doc,frames=compose(brief,out,source.get('performanceTake') or source['lmmiTakes']['dialogue'],source.get('renderer',brief.get('renderer','cycles-host')))
     doc=style(doc,brief)
     doc['shots'][0]['focal']=source['focal']
     for key in ('lbi','lmmi','lmmiTakes'):doc[key]=source[key]

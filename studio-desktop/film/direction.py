@@ -101,8 +101,17 @@ def register(capability, definitions):
 
     @capability("nevaeh.createHuman","Create a 4K portrait and speaking take from a saved portrait brief.",requires=("lbi.buildContextPack",))
     def portrait(ctx):
-        import lom_lbi
-        return film_jobs.direct(ctx["engine"],ctx["row"],lom_lbi.direct(ctx),dict(mode="clip",portrait=True))
+        import lom_lbi,lom_lpi
+        from film.lpi_inputs import portrait_renderer
+        doc=ctx["doc"]
+        lom_lbi.context_for_document(doc)
+        renderer=portrait_renderer(doc)
+        hw=lom_lpi.hardware(ctx["engine"].path.parent)
+        if hw["freeMiB"]<6144 or (hw["ceilingMiB"] or 0)<2048:
+            raise ValueError("Portrait delivery requires 6 GiB scratch and a 2 GiB memory budget")
+        lom_lpi.check_recipe_runtime(doc,{"render.cycles_host","render.denoise","voice.synthesize"},{"container":"mp4"},master=True,portrait=True,selected_renderer=renderer)
+        source=lom_lbi.direct(ctx);source["renderer"]=renderer
+        return film_jobs.direct(ctx["engine"],ctx["row"],source,dict(mode="clip",portrait=True))
 
     @capability("nevaeh.produce3D","Direct a 1080p episode with anatomical characters, facial acting, dialogue and editable LOM shots.")
     def production(ctx):

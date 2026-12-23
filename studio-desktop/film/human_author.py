@@ -9,6 +9,21 @@ from film.character_surface import skin_detail, iris_map, eye_mesh, groom, hair_
 ROOT=Path(__file__).resolve().parents[1]/"assets/film"
 DATA=ROOT/"anatomy"
 
+MORPH_NAMES=["eye-left-closure","eye-right-closure","mouth-corner-puller","eyebrows-left-inner-up","eyebrows-right-inner-up","eye-left-slit","eye-right-slit","eyebrows-left-down","eyebrows-right-down","mouth-open","mouth-pursing","mouth-depression","mouth-elevation","mouth-compression","neck-platysma"]
+
+def verify_sources():
+    required=[ROOT/"human.obj",DATA/"elder-skin.jpg"]
+    required += [DATA/(name+".gz") for name in (
+        "african-female-young.target","african-female-old.target","default.mhskel",
+        "default_weights.mhw","female_elegantsuit01.mhclo","female_elegantsuit01.obj",
+        *(name+".target" for name in MORPH_NAMES))]
+    missing=[p.name for p in required if not p.is_file() or not p.stat().st_size]
+    if missing:raise ValueError("Restore the local anatomy library: "+", ".join(missing))
+    for p in required:
+        if p.suffix==".gz":gzip.decompress(p.read_bytes()).decode()
+    return required
+
+
 def read(name):return gzip.decompress((DATA/(name+".gz")).read_bytes()).decode()
 def target(name,n):
     d=np.zeros((n,3))
@@ -99,7 +114,7 @@ def build(age=1,design=None):
             nearest=body[np.argmin(np.sum((v[body]-v[i])**2,axis=1))]
             return influences[nearest] or [(ids["head"]-1,1)]
         return influences[i]
-    morph_names=["eye-left-closure","eye-right-closure","mouth-corner-puller","eyebrows-left-inner-up","eyebrows-right-inner-up","eye-left-slit","eye-right-slit","eyebrows-left-down","eyebrows-right-down","mouth-open","mouth-pursing","mouth-depression","mouth-elevation","mouth-compression","neck-platysma"]
+    morph_names=MORPH_NAMES
     morphs=[target(n+".target",len(v))*.1 for n in morph_names]
     parts=[];materials=[]
     def material(name,base,rough=.65,metal=0,texture=None,alpha=False):

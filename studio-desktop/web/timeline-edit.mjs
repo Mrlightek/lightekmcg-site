@@ -103,8 +103,35 @@ export function freezePicture(project){
   });
 }
 
-export function writeRange(project,clip,id=clip.id){
+// A finished cut depends on the exact scene interval and the selected
+// source frames. Resolve them before writing to the editable project.
+const integer=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
+function validRange(item,start,capacity,picture=false){
+  return item&&integer(start,0,capacity-1)&&integer(item.length,1,capacity-start)
+      &&integer(item.inFrame,0,timelineLimit*2-1)&&item.inFrame+item.length<=timelineLimit*2
+      &&(!picture||integer(item.sourceLength,1,timelineLimit));
+}
+function requireMediaRange(item,range){
+  if(item.media!==undefined&&(!range||!integer(item.media?.frames,1,timelineLimit*2)||
+    range.inFrame+range.length>item.media.frames))
+    throw new Error('The picture edit extends beyond its rendered source frames.');
+}
+
+export function prepareTimelineRange(project,clip,id=clip.id){
   const {kind,item,start,length,inFrame,sourceLength}=clip;
+  if(!['picture','voice','music','caption'].includes(kind))throw new Error('Choose a supported timeline track.');
+  if(typeof id!=='string'||!id||!validRange(clip,start,timelineCapacity(project),kind==='picture'))
+    throw new Error('A timeline clip has an invalid edit range.');
+  if(kind!=='music'&&(!item||typeof item!=='object'))throw new Error('Select a source for this timeline clip.');
+  if(kind==='picture')requireMediaRange(item,clip);
+  if(kind==='caption'&&(!integer(sourceLength,1,timelineLimit*2)||inFrame>timelineLimit))
+    throw new Error('The caption has an invalid source range.');
+  if(kind==='voice'&&!Array.isArray(item.takes))throw new Error('Select an editable dialogue source.');
+  return {kind,item,start,length,inFrame,sourceLength,id};
+}
+
+export function writeRange(project,clip,id=clip.id){
+  const {kind,item,start,length,inFrame,sourceLength}=prepareTimelineRange(project,clip,id);
   if(kind==='caption'){
     const next={...item,id,start,length,inFrame,sourceLength:Math.max(sourceLength,inFrame+length)};
     project.captions=[...(project.captions??[]).filter(cue=>cue.id!==id),next].sort((a,b)=>a.start-b.start);
@@ -142,14 +169,10 @@ export function removeTimelineClip(project,clip){
 
 export function validateTimeline(project){
   const capacity=timelineCapacity(project);
-  const integer=(value,min,max)=>Number.isInteger(value)&&value>=min&&value<=max;
-  function range(item,at,picture=false){
-    return item&&integer(at,0,capacity-1)&&integer(item.length,1,capacity-at)
-      &&integer(item.inFrame,0,timelineLimit*2-1)&&item.inFrame+item.length<=timelineLimit*2
-      &&(!picture||integer(item.sourceLength,1,timelineLimit));
-  }
+  const range=(item,at,picture=false)=>validRange(item,at,capacity,picture);
   const {timelineEdited,scoreClips}=project;
   validateCaptions(project,capacity);
+  for(const shot of project.shots)requireMediaRange(shot,shot.edit);
   if((timelineEdited!==undefined&&typeof timelineEdited!=='boolean')
      ||project.shots.some(shot=>(shot.timelineHidden!==undefined&&
         (shot.timelineHidden!==true||!timelineEdited||project.shots.length!==1||shot.start!==0||shot.edit!==undefined))

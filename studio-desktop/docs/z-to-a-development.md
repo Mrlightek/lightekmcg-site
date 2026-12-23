@@ -19,6 +19,8 @@ For captured 2D and 2.5D cutout motion, the desired result is a complete set of 
 
 For a delivery chunk, begin with the encoded video's expected frame count, resolution and audio. The encoder requires a render source and an audio decision. The renderer requires the configured worker, shot range and the exact media inputs. The queue validates saved input bytes and checks worker configuration before scheduling, and verifies the source digests again before starting the worker.
 
+For timeline editing, start with the exact rendered source frames selected by the final cut. Split and move operations preserve the source range, validate the edit against the scene capacity, and reject out-of-bounds rendered frames before writing changes. Imported timeline ranges use the same media bounds. The test exercises a split, a move and the resulting picture selection, including a deliberate picture gap.
+
 For Kaiso, start with the returned document. Walk the declared ports to all source nodes and resolve the saved object or project revisions before evaluation. Derived results become available through the typed graph. The composition preview continues to evaluate the real operations and requires a receipt before applying the result.
 
 ## Run the acceptance suite

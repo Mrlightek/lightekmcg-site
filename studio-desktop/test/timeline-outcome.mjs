@@ -1,0 +1,30 @@
+// End result: independent cuts of one rendered source retain exactly
+// the source frames selected by their editor, even after timeline moves.
+import assert from 'node:assert/strict';
+import {pictureTrack,pictureAt,writeRange,adjustedRange,validateTimeline,timelineBounds} from '../web/timeline-edit.mjs';
+const shot={id:'master',name:'Master',start:0,media:{frames:48},edit:{inFrame:0,length:48,sourceLength:48}};
+const project={duration:3,timelineEdited:true,shots:[shot],lines:[]};
+const master=pictureTrack(project)[0];
+writeRange(project,{...master,length:24});
+writeRange(project,{...master,start:24,length:24,inFrame:24},'second');
+validateTimeline(project);
+assert.deepEqual(timelineBounds(project),{start:0,end:48});
+const second=pictureTrack(project)[1];
+assert.deepEqual([second.start,second.length,second.inFrame],[24,24,24]);
+assert.equal(pictureAt(project,1).id,'second');
+const moved=adjustedRange(project,second,'move',48);
+writeRange(project,moved);
+validateTimeline(project);
+assert.equal(pictureAt(project,1.5),undefined);
+assert.equal(pictureAt(project,2).inFrame,24);
+assert.deepEqual(timelineBounds(project),{start:0,end:72});
+assert.deepEqual(shot.edit,{inFrame:0,length:48,sourceLength:48});
+const source=JSON.stringify(project);
+assert.throws(()=>writeRange(project,{...master,length:25,inFrame:24},'outside'),/source/i);
+assert.throws(()=>writeRange(project,{...master,start:70,length:4},'outside'),/range/i);
+assert.throws(()=>writeRange(project,{...master,kind:'not-a-track'},'bad'),/track/i);
+assert.equal(JSON.stringify(project),source);
+const imported=structuredClone(project);
+imported.shots[1].edit.inFrame=30;
+assert.throws(()=>validateTimeline(imported),/source/i);
+console.log('Rendered source split, timeline splice, move, and frame-bound dependency checks passed');

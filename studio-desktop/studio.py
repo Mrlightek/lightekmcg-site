@@ -255,6 +255,9 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 ready = detect_blender_bridge(ROOT, binary, str(addon) if addon else None)
                 with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
                     self.send_json(author_character(json.loads(self.body(74_000_000)), ready))
+            elif path == ["", "api", "lii", "correct"]:
+                from film.lii import correct_portrait
+                self.send_json(correct_portrait(json.loads(self.body(6_210_000))))
             elif path == ["", "api", "lii", "generate"]:
                 from film.lii import generate
                 self.send_json(generate(json.loads(self.body(3_130_000))))

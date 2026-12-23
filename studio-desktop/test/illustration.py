@@ -65,7 +65,7 @@ def build(page, file=None, name="Example", alternate=False):
             mimeType="image/webp",
             buffer=base64.b64decode(art.split(",")[1]),
         )
-    page.locator("input[type=file]").set_input_files(file)
+    page.locator("input[type=file]:not([data-file])").set_input_files(file)
     page.locator("[data-proof]").wait_for(state="visible", timeout=30000)
     page.locator("[data-fit]").click()
     page.locator("[data-keep]").click()

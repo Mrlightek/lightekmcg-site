@@ -1,3 +1,4 @@
+import {portraitFile} from './characters.mjs';
 // Derive a colour curve from opaque paint only. No geometry from the
 // style character is copied into the subject's conditioning image.
 async function shellyColour(ctx,w,h){
@@ -29,6 +30,10 @@ async function shellyColour(ctx,w,h){
 export function mountLocalImages(host,{studio,photo,direction,run,build,status}){
  host.innerHTML=`<summary>Generate locally · LII</summary>
  <small>CPU preview · requires the local model. For cutouts, ask for one full-length figure on a plain contrasting background.</small>
+ <div class="lc-bar"><button type="button" data-private>Choose private photo</button>
+ <input type="file" hidden data-file accept="image/jpeg,image/png,image/webp">
+ <button type="button" hidden data-clear>Clear private photo</button></div>
+ <small data-privacy>Private photos stay out of project history and the paid editor. Only save a result after reviewing it.</small>
  <label>Image direction<textarea rows="3" maxlength="1200" data-prompt placeholder="Describe an image or use the character description"></textarea></label>
  <div class="lc-grid">
  <label>Finish<select data-finish><option value="plain">As described</option><option value="shelly">Shelly · illustrated portrait</option></select></label>
@@ -38,18 +43,42 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
  <label><input data-source type="checkbox"> Use selected reference locally</label></div>
  <label data-redraw-row hidden>Redraw <output>46%</output><input type="range" data-redraw min="25" max="75" value="46"><small>Lower values stay closer to the photo. Higher values allow more changes.</small></label>
  <small data-note hidden>Nevaeh uses the selected photo for composition and Shelly for colour and art direction. Likeness needs review.</small>
+ <label data-auto-row hidden><input type="checkbox" checked data-auto> Nevaeh · restore facial contours and age detail locally</label>
  <button type="button" data-generate>Generate preview</button>
  <div hidden data-result><div style="display:flex;align-items:center;gap:6px"><img hidden alt="Original reference" style="width:48%"><canvas style="max-width:100%;max-height:420px;background:#263343"></canvas></div>
  <p data-info></p>
  <label>Background removal<input data-tolerance type="range" min="0" max="140" value="0"></label>
  <small>Samples the top left corner. Review the outline before separating layers.</small>
+ <label><input type="checkbox" data-reviewed> I reviewed the transparent outline</label>
  <div class="lc-bar"><a download="Lightek-preview.png">Save PNG</a>
  <button type="button" data-separate>Use as illustrated actor</button></div></div>`;
  const q=s=>host.querySelector(s),view=q('canvas'),ctx=view.getContext('2d');
- let original;
+ let original,privatePhoto;
+ function resetPreview(){
+   original=null;view.width=1;
+   q('[data-result]').hidden=true;
+   q('[data-result] img').removeAttribute('src');
+   q('a').removeAttribute('href');
+   q('[data-info]').textContent='';
+   q('[data-reviewed]').checked=false;
+ }
+ q('[data-private]').onclick=()=>q('[data-file]').click();
+ q('[data-file]').onchange=()=>run(async()=>{
+   const input=q('[data-file]'),file=input.files[0];input.value='';
+   if(!file)return;
+   privatePhoto=await portraitFile(file);
+   resetPreview();q('[data-source]').checked=true;
+   q('[data-clear]').hidden=false;
+   q('[data-privacy]').textContent='Private photo selected for this local preview only. Clear it when finished.';
+ });
+ q('[data-clear]').onclick=()=>{
+   privatePhoto=null;resetPreview();q('[data-source]').checked=false;
+   q('[data-clear]').hidden=true;
+   q('[data-privacy]').textContent='Private photo cleared from this panel.';
+ };
  q('[data-finish]').onchange=()=>{
    const portrait=q('[data-finish]').value==='shelly';
-   q('[data-note]').hidden=!portrait;
+   q('[data-note]').hidden=!portrait;q('[data-auto-row]').hidden=!portrait;
    q('[data-redraw-row]').hidden=!portrait;
    if(portrait){q('[data-source]').checked=true;q('[data-size]').value='512x512';q('[data-steps]').value='12';}
  };
@@ -82,14 +111,19 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    }
    q('a').href=view.toDataURL();
  }
- q('[data-tolerance]').oninput=matte;
- q('[data-separate]').onclick=()=>run(()=>build(q('a').href));
+ q('[data-tolerance]').oninput=()=>{q('[data-reviewed]').checked=false;matte();};
+ q('[data-separate]').onclick=()=>run(()=>{
+   if(!q('[data-reviewed]').checked)throw Error('Review the matte before separating the actor.');
+   return build(q('a').href);
+ });
  q('[data-generate]').onclick=()=>run(async()=>{
    const req={prompt:q('[data-prompt]').value.trim()||direction(),size:q('[data-size]').value,
      steps:Number(q('[data-steps]').value),seed:Number(q('[data-seed]').value)};
    if(!req.prompt.trim())throw Error('Describe the image first.');
    const portrait=q('[data-finish]').value==='shelly';
-   const url=q('[data-source]').checked?photo():null;
+   const url=q('[data-source]').checked?(privatePhoto||photo()):null;
+   const auto=portrait&&q('[data-auto]').checked;
+   let reference;
    if(portrait&&!url)throw Error('Select a reference for the Shelly portrait.');
    if(q('[data-source]').checked){
      if(!url)throw Error('Add a reference above first.');
@@ -100,6 +134,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
      g.fillStyle='#eee';g.fillRect(0,0,w,h);
      g.drawImage(img,(w-img.width*scale)/2,(h-img.height*scale)/2,img.width*scale,img.height*scale);
      if(portrait){
+       if(auto)reference=c.toDataURL();
        await shellyColour(g,w,h);
        req.finish='shelly';req.redraw=Number(q('[data-redraw]').value);
      }
@@ -114,7 +149,15 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    },1000);
    let result;
    try{result=await studio.localImage(req);}finally{clearInterval(timer);}
-   const {art,receipt}=result;
+   const {receipt}=result;
+   let art=result.art,review='';
+   if(auto){
+     status('Checking contours and fine lines locally…');
+     const correction=await studio.correctPortrait({reference,candidate:art,consent:'local-review-once'});
+     art=correction.art;
+     review=' · '+correction.evaluation.iterations+' detail checks · Review likeness';
+   }
+   resetPreview();
    const img=new Image();img.src=art;await img.decode();
    view.width=img.width;view.height=img.height;ctx.drawImage(img,0,0);
    const before=q('[data-result] img');
@@ -123,7 +166,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    view.style.maxWidth=url?'48%':'100%';
    original=ctx.getImageData(0,0,img.width,img.height);
    q('[data-tolerance]').value=0;matte();
-   q('[data-info]').textContent=[receipt.mode,receipt.size,'Seed '+receipt.seed,receipt.steps+' steps',elapsed()+'s','Model '+receipt.model.slice(0,10)].join(' · ');
+   q('[data-info]').textContent=[receipt.mode,receipt.size,'Seed '+receipt.seed,receipt.steps+' steps',elapsed()+'s','Model '+receipt.model.slice(0,10)].join(' · ')+review;
    q('[data-result]').hidden=false;
    status('Local preview ready. Save it or review the cutout.');
  });

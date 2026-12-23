@@ -197,3 +197,58 @@ def generate(req, root=None):
             return dict(art=PREFIX + base64.b64encode(data).decode(), receipt=receipt)
     finally:
         LOCK.release()
+
+
+def correct_portrait(request):
+    """Measure aligned source and render inside Studio. No client scores or LOM writes."""
+    import sys
+
+    if (
+        not isinstance(request, dict)
+        or set(request) != {"reference", "candidate", "consent"}
+        or request["consent"] != "local-review-once"
+    ):
+        raise ValueError("Local portrait review requires a reference and a preview.")
+    with tempfile.TemporaryDirectory(prefix="lii-review-") as directory:
+        work = Path(directory)
+        for key in ("reference", "candidate"):
+            value = request[key]
+            if (
+                not isinstance(value, str)
+                or not value.startswith(PREFIX)
+                or len(value) > 3100000
+            ):
+                raise ValueError("Expected local PNG previews.")
+            path = work / (key + ".png")
+            path.write_bytes(base64.b64decode(value[len(PREFIX) :], validate=True))
+            if key == "reference":
+                size = verify_png(path)
+                if size not in SIZES.values():
+                    raise ValueError("Unsupported review dimensions.")
+            else:
+                verify_png(path, size)
+        worker = Path(__file__).with_name("lii_correct.py").resolve()
+        managed = ROOT.parent / "film-managed/current/bin/python"
+        for python in dict.fromkeys([sys.executable, str(managed)]):
+            try:
+                result = subprocess.run(
+                    [python, str(worker), str(work)],
+                    cwd=work,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    timeout=60,
+                    check=True,
+                )
+                break
+            except (subprocess.SubprocessError, OSError):
+                continue
+        else:
+            raise ValueError(
+                "Portrait review needs the verified film Python with NumPy, Pillow and SciPy."
+            )
+        data = clean_png(work / "corrected.png", size)
+        return dict(
+            art=PREFIX + base64.b64encode(data).decode(),
+            evaluation=json.loads(result.stdout),
+            sha256=hashlib.sha256(data).hexdigest(),
+        )

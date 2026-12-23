@@ -340,7 +340,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         Engines sharing a component are restored together.
 
         Save Checkpoint replaces the baseline after every engine passes.
-        Keep Studio open until maintenance finishes.
+        Maintenance can finish in the background after you quit.
         """
         scroll.documentView = filmLog
         panel.contentView?.addSubview(scroll)
@@ -356,7 +356,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     private func filmBusy(_ busy: Bool) {
         filmPicker.isEnabled = !busy
         for button in filmButtons { button.isEnabled = !busy }
-        filmPanel?.standardWindowButton(.closeButton)?.isEnabled = !busy
     }
 
     @objc private func performFilmMaintenance(_ sender: NSButton) {
@@ -441,7 +440,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         guard let script = Bundle.main.url(forResource: "install_intel", withExtension: "py", subdirectory: "film") else {
             transition(.filmFinished(success: false, complete: false))
             filmStatus.stringValue = "Missing bundled film installer"
-            openFilmMaintenance(nil)
+            if operation != "startup" { openFilmMaintenance(nil) }
             return
         }
         transition(.filmPhase(operation == "rollback" ? .rollingBack : .checking))
@@ -461,9 +460,21 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         task.arguments = python.hasPrefix("/") ? args : [python] + args
         task.currentDirectoryURL = script.deletingLastPathComponent().deletingLastPathComponent()
         task.environment = env
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = pipe
+        // An anonymous file lets the installer finish even when the app
+        // closes its reader. A pipe would break on the next progress write.
+        let fm = FileManager.default
+        let logURL = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        guard fm.createFile(atPath: logURL.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              let reader = try? FileHandle(forReadingFrom: logURL),
+              let writer = try? FileHandle(forWritingTo: logURL) else {
+            try? fm.removeItem(at: logURL)
+            transition(.filmFinished(success: false, complete: false))
+            filmStatus.stringValue = "Unable to prepare the maintenance log"
+            return
+        }
+        try? fm.removeItem(at: logURL)
+        task.standardOutput = writer
+        task.standardError = writer
         filmLog.string = ""
         filmStatus.stringValue = "Running · " + title
         filmBusy(true)
@@ -472,7 +483,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             filmLog.string = error.localizedDescription
             filmStatus.stringValue = "Unable to start maintenance"
             transition(.filmFinished(success: false, complete: false))
-            filmPanel?.makeKeyAndOrderFront(nil)
+            if operation != "startup" { filmPanel?.makeKeyAndOrderFront(nil) }
             filmTask = nil
             filmBusy(false)
             return
@@ -482,10 +493,16 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             resolution.fileHandleForWriting.closeFile()
         }
         DispatchQueue.global(qos: .utility).async {
+            defer { reader.closeFile() }
             var buffer = ""
             while true {
-                let bytes = pipe.fileHandleForReading.availableData
-                if bytes.isEmpty { break }
+                let running = task.isRunning
+                let bytes = reader.readData(ofLength: 32768)
+                if bytes.isEmpty {
+                    if !running { break }
+                    Thread.sleep(forTimeInterval: 0.15)
+                    continue
+                }
                 let text = String(decoding: bytes, as: UTF8.self)
                 buffer += text
                 let parts = buffer.components(separatedBy: "\n")
@@ -514,18 +531,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                 self.filmBusy(false)
                 let success = task.terminationStatus == 0
                 self.transition(.filmFinished(success: success, complete: operation != "diagnose" || selected == nil))
-                if !success && operation == "startup" { self.openFilmMaintenance(nil) }
             }
         }
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if filmTask != nil {
-            filmPanel?.makeKeyAndOrderFront(nil)
-            NSSound.beep()
-            return .terminateCancel
-        }
-        return .terminateNow
     }
 
     private func addCommand(_ title: String, _ command: String, to menu: NSMenu, key: String = "",

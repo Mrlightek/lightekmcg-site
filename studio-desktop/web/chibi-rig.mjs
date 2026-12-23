@@ -195,8 +195,8 @@ export function setChibiKey(r,bone,kind,t,values){
 
 // Import the supplied engine's portable rig directory, without executing it.
 export async function importChibiDirectory(files,readData){
-  const entries=[...files],manifest=entries.find(f=>f.name==='rig.json');
-  if(!manifest||manifest.size>500_000)throw Error('Choose the exported rig folder containing rig.json and layers.');
+  const entries=[...files],manifests=entries.filter(f=>f.name==='rig.json'),manifest=manifests[0];
+  if(manifests.length!==1||manifest.size>500_000)throw Error('Choose the exported rig folder containing rig.json and layers.');
   const dir=(manifest.webkitRelativePath||manifest.name).replace(/rig\.json$/,'');
   function find(path){return entries.find(f=>(f.webkitRelativePath||f.name)===dir+path);}
   const r=JSON.parse(await manifest.text());
@@ -206,6 +206,10 @@ export async function importChibiDirectory(files,readData){
     const file=find(path);if(!file){if(required)throw Error('Rig is missing '+path);return undefined;}
     size+=file.size;if(size>24_000_000)throw Error('Rig images exceed the import budget.');
     return readData(file);
+  }
+  if(Array.isArray(r.canvas)&&!r.format){
+    const {importAuthoredLayers}=await import('./chibi-layered.mjs');
+    return importAuthoredLayers(r,img);
   }
   for(const part of r.parts){
     if(typeof part.file!=='string'||!/^layers\/[A-Za-z0-9_-]+\.png$/.test(part.file))throw Error('Invalid layer path.');

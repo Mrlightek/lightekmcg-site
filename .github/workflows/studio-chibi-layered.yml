@@ -1,0 +1,61 @@
+name: Studio layered character WDD
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/web/chibi-layered.mjs'
+      - 'studio-desktop/web/chibi-trace-workshop.mjs'
+      - 'studio-desktop/web/chibi-rig.mjs'
+      - 'studio-desktop/web/studio.mjs'
+      - 'studio-desktop/test/chibi-layered-*'
+      - '.github/workflows/studio-chibi-layered.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  layered-character:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install real local rendering and browser test providers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install pillow numpy playwright
+          python -m playwright install --with-deps chromium
+          npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
+      - name: Trace, import independent painted layers, key joints and render
+        run: |
+          node test/chibi-rig.mjs
+          node test/chibi-authoring-outcome.mjs
+          node test/chibi-layered-outcome.mjs "$RUNNER_TEMP/layered"
+          python test/chibi-layered-delivery.py --evidence "$RUNNER_TEMP/layered"
+      - name: Exercise the actual Studio character workshop and native project persistence
+        run: |
+          python test/chibi-layered-workshop.py --evidence "$RUNNER_TEMP/layered"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-layered-character-evidence
+          path: |
+            ${{ runner.temp }}/layered/receipt.json
+            ${{ runner.temp }}/layered/delivery-receipt.json
+            ${{ runner.temp }}/layered/workshop-receipt.json
+            ${{ runner.temp }}/layered/character.ltkactor
+            ${{ runner.temp }}/layered/imported.ltkactor
+            ${{ runner.temp }}/layered/performance.ltkstudio
+            ${{ runner.temp }}/layered/performance.mp4
+            ${{ runner.temp }}/layered/workshop.png
+            ${{ runner.temp }}/layered/worker.log

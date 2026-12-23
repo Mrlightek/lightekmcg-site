@@ -4,6 +4,7 @@ import argparse
 import shutil
 import subprocess
 import sys
+import tempfile
 
 ROOT=Path(__file__).resolve().parents[1]
 PYTHON_TESTS=("outcome_planning.py","production_assets.py","runtime_assets.py",
@@ -38,6 +39,9 @@ def main():
         for name in names:
             print("Z→A · "+name,flush=True)
             subprocess.run([interpreter,str(ROOT/"test"/name)],cwd=ROOT,check=True)
+    with tempfile.TemporaryDirectory() as folder:
+        print("Z→A · intelligence-registry.py (portrait HTTP input contract)",flush=True)
+        subprocess.run([sys.executable,str(ROOT/"test"/"intelligence-registry.py"),str(Path(folder)/"test.db"),"--portrait-only"],cwd=ROOT,check=True)
     sys.path.insert(0,str(ROOT))
     import film_jobs
     print("Z→A · native-preview-outcome.py (film runtime)",flush=True)

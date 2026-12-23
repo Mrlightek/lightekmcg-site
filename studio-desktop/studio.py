@@ -224,6 +224,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json({"ready": True})
             elif path == ["", "api", "voice"]:
                 self.voice()
+            elif path == ["", "api", "voice", "native-phoneme"]:
+                from dialogue.native_phoneme import native_dialogue_take
+                request = json.loads(self.body(4096))
+                self.send_json(native_dialogue_take(request.get("text"), request.get("frames")))
             elif path == ["", "api", "setup"]:
                 request = json.loads(self.body(2048))
                 if request.get("dismiss") is True:

@@ -11,6 +11,7 @@ import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
 import {heldPropKinds} from './held-props.mjs';
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {openTraceWorkshop} from './chibi-trace-workshop.mjs';
+import {openGlamWorkshop} from './glam-workshop.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {buildVaultToHorizon} from './vault-horizon.mjs';
 import {mountHumanWorkshop} from './human-workshop.mjs';
@@ -3290,6 +3291,8 @@ async function startStudio() {
       '<div class="actions">'+button('Rig character image','data-action="character-chibi-image"')+
       button('Import painted layers or ChibiRig folder','data-action="character-chibi-import"')+
       button('Trace artwork and sample photo colors','data-action="character-chibi-trace"')+
+      button('Paint original glamour character','data-action="character-glam-new"')+
+      (r?.meta?.glamRecipe?button('Rebuild glamour art as a variant','data-action="character-glam-variant"'):'')+
       button('Set up local image rigging','data-action="character-chibi-setup"')+'</div>'));
     if(!r)return intro;
     const bone=r.bones.find(b=>b.name===chibiBone)??r.bones[0];chibiBone=bone.name;
@@ -3504,6 +3507,13 @@ async function startStudio() {
       chibiMode=key==='character-chibi-edit'?'edit':key==='character-chibi-derive'?'derive':'new';chibiOpen=true;drawPanel();return;
     }
     if(key==='character-chibi-image'){$('chibi-image-file').click();return;}
+    if(key==='character-glam-new'||key==='character-glam-variant'){
+      const current=project,revision=projectRevision,actor=key==='character-glam-variant'?selectedActor():null;
+      openGlamWorkshop({initial:actor?.chibiRig?.meta?.glamRecipe??null,install:async(result,name)=>{
+        if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed during painting. Reopen the workshop.');
+        await addChibi(result,name);
+      }});return;
+    }
     if(key==='character-chibi-trace'){
       const current=project,revision=projectRevision;openTraceWorkshop({install:async(result,name)=>{
         if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed during tracing. Reopen the workshop.');
@@ -4844,7 +4854,7 @@ async function startStudio() {
         select('Selected take','take',[['','Silence'],...line.takes.map(t=>[t.id,t.label])],line.active||'')+
         (activeTake(line)&&!speaker?.voiceOnly?field('Mouth timing (ms)','lip-offset',activeTake(line).lipOffset ?? 0,-1000,1000,10)+
           '<p>Negative moves the mouth earlier. Positive moves it later.</p>':'')+
-        '<div class="actions">'+button('Generate take','data-action="voice"')+
+        '<div class="actions">'+button('Generate take','data-action="voice"')+button('Generate native phoneme-timed take','data-action="voice-native-phoneme"')+
         button('Audition','data-action="audition" '+(!activeTake(line)?'disabled':''))+
       (caps.rhubarb&&!speaker?.voiceOnly?button('Align selected take','data-action="align" '+(!activeTake(line)?'disabled':'')):'')+'</div>'+
         '<label>Add recorded take<input type="file" data-field="audio" accept="audio/*"></label>'+
@@ -4857,6 +4867,7 @@ async function startStudio() {
             button('Use built-in voice','data-action="clear-reference"'):''):'')+
         '<div class="actions">'+add+'</div>'+
         '<p>'+ (speaker?.voiceOnly?'Off-screen voice · mix and trim on the dialogue track.':activeTake(line)?.alignment==='rhubarb'?'Transcript-aligned lip sync.':
+        activeTake(line)?.source==='lmmi-native-phoneme'?'Native voice · generated phoneme timing, not recorded-voice alignment.':
         caps.rhubarb?'Rhubarb ready for new or existing WAV takes.':'Audio-driven preview. Install Rhubarb for lip sync.')+'</p>'+
         button('Local dependency setup','data-action="local-dependency-setup"')+
         button('Voice effects & pitch stepper','data-action="rack-open"'))+dialogueControls(line,heading);
@@ -5762,6 +5773,22 @@ async function startStudio() {
     const line=selectedLine();
     if(key==='clear-reference'&&line){
       references.delete(line.actor);drawPanel();return;
+    }
+    if(key==='voice-native-phoneme'){
+      requireLine(line?.text);if(!project.actors.some(a=>a.id===line.actor))throw Error('Assign a cast member first.');
+      checkDialogueSlots(line,null);
+      const current=project,revision=projectRevision,frames=Math.min(720,Math.floor((project.duration-line.start)*24)),text=line.text;
+      if(frames<24)throw Error('Allow at least one second on the timeline for a native take.');
+      const trigger=$('panel').querySelector('[data-action=voice-native-phoneme]');trigger.disabled=true;
+      status('Synthesizing native dialogue and phoneme timing…');
+      try{
+        const take=await api('voice/native-phoneme',JSON.stringify({text,frames})).then(r=>r.json());
+        if(project!==current||projectRevision!==revision||exporting||sequenceLoading)return;
+        if(take.source!=='lmmi-native-phoneme'||take.alignment!=='local-phoneme-timing'||!take.cues?.length)throw Error('Native provider did not return phoneme timing.');
+        const candidate={...current,lines:current.lines.map(l=>l===line?{...l,takes:[...l.takes,take],active:take.id}:l)};
+        readProject(candidate);stop();commitTimelineEdit(candidate);redraw();status('Native dry take ready · generated phoneme timing');
+      }finally{trigger.disabled=false;}
+      return;
     }
     if(key==='voice') {
       requireLine(line?.text);

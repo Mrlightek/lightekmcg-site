@@ -1,0 +1,62 @@
+name: Studio original glamour WDD
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/web/glam-*.mjs'
+      - 'studio-desktop/web/chibi-rig.mjs'
+      - 'studio-desktop/web/mouth.mjs'
+      - 'studio-desktop/web/studio.mjs'
+      - 'studio-desktop/dialogue/native_phoneme.py'
+      - 'studio-desktop/studio.py'
+      - 'studio-desktop/test/glam-*'
+      - '.github/workflows/studio-glam-character.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  glamour:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: studio-desktop
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install local providers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          python -m pip install numpy pillow playwright
+          python -m playwright install --with-deps chromium
+          npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
+      - name: Execute actual generation, pose, rendering, voice and LOM
+        run: |
+          node test/chibi-rig.mjs
+          node test/chibi-authoring-outcome.mjs
+          node test/glam-character-outcome.mjs "$RUNNER_TEMP/glam"
+          python test/glam-character-delivery.py --evidence "$RUNNER_TEMP/glam"
+      - name: Exercise actual Studio workshop
+        run: python test/glam-workshop.py --evidence "$RUNNER_TEMP/glam"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-glamour-evidence
+          path: |
+            ${{ runner.temp }}/glam/*receipt.json
+            ${{ runner.temp }}/glam/*.ltkactor
+            ${{ runner.temp }}/glam/speaking.ltkstudio
+            ${{ runner.temp }}/glam/*.mp4
+            ${{ runner.temp }}/glam/neutral.png
+            ${{ runner.temp }}/glam/pose.png
+            ${{ runner.temp }}/glam/variant.png
+            ${{ runner.temp }}/glam/workshop.png
+            ${{ runner.temp }}/glam/worker.log

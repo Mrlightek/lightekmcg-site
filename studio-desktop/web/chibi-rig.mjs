@@ -1,6 +1,7 @@
 import {validIK,sampleIK,solveIK,angleDelta} from './chibi-ik.mjs';
 import {mouthShapes} from './performance-library.mjs';
 import {validateHumanGraph} from './human-character-graph.mjs';
+import {validateGlamRecipe} from './glam-schema.mjs';
 // Studio implementation of the supplied ChibiRig 1.0 canvas transform contract.
 const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
 const name=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(v)&&!['__proto__','constructor','prototype'].includes(v);
@@ -73,6 +74,7 @@ export function validateChibiRig(r){
   validIK(r,r.ik,600);
   if(!Array.isArray(r.clips)||r.clips.length>128||r.clips.some(c=>!Object.prototype.hasOwnProperty.call(r.animations??{},c.name)||!finite(c.start,0,600)||!finite(c.duration,.01,600)||(c.blend!==undefined&&(!c.blend||!['replace','add'].includes(c.blend.mode)||!finite(c.blend.weight,0,1)||!finite(c.blend.in,0,600)||!finite(c.blend.out,0,600)))))throw Error('Invalid animation clips.');
   if(r.meta?.characterComposition!==undefined)validateHumanGraph(r.meta.characterComposition,true);
+  if(r.meta?.glamRecipe!==undefined)validateGlamRecipe(r.meta.glamRecipe);
   return r;
 }
 

@@ -30,7 +30,10 @@ const blend = (a,b,w) => a.map((v,i)=>v+(b[i]-v)*w);
 
 function articulation(take, cue) {
   const pose = mouthPose(cue?.value);
-  if(take.alignment !== 'rhubarb') return [pose[0]*.39,1,0,0,0,0,0];
+  // Generated native voice supplies actual phone boundaries. Keep this
+  // separate from Rhubarb and from energy-only estimates of unknown audio.
+  const measured=take.alignment==='rhubarb'||(take.alignment==='local-phoneme-timing'&&take.source==='lmmi-native-phoneme');
+  if(!measured) return [pose[0]*.39,1,0,0,0,0,0];
   return pose;
 }
 

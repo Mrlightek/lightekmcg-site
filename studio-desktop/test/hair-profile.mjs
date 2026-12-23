@@ -30,9 +30,9 @@ const chosen=await selectHairStudy(async profile=>{
   actual.push(profile);
  });
 });
-assert.deepEqual(actual,['layered','sculpted','contour']);
+assert.deepEqual(actual,['curl-ridge','layered','sculpted','contour']);
 const selection=chosen.reconstruction.hairProfileSelection;
-assert(selection.candidates.every(c=>c.review),'All real profile reviews must succeed');
+assert(selection.candidates.every(c=>c.review&&Number.isFinite(c.review.foreheadBandHairIoU)),'All real profile reviews must succeed');
 assert.equal(new Set(selection.candidates.map(c=>c.review.sourceHash)).size,1);
 const scored=selection.candidates.map(c=>c.review.approximateFrontSilhouetteIoU);
 assert.equal(chosen.reconstruction.hairReview.approximateFrontSilhouetteIoU,Math.max(...scored));

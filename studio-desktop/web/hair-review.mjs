@@ -60,15 +60,19 @@ export function measureHairReview(source,pixels,w,h){
  }
  const [x,y,x2,y2]=bounds(source.face,source.w,source.h),[a,b,a2,b2]=bounds(face,w,h);
  const sx=(a2-a+1)/(x2-x+1),sy=(b2-b+1)/(y2-y+1),tx=a-sx*x,ty=b-sy*y;
- let intersection=0,union=0,expected=0,observed=0;
+ let intersection=0,union=0,expected=0,observed=0,foreheadIntersection=0,foreheadUnion=0;
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const u=Math.floor((i+.5-tx)/sx),v=Math.floor((j+.5-ty)/sy);
   const target=u>=0&&u<source.w&&v>=0&&v<source.h?source.hair[v*source.w+u]:0,actual=hair[j*w+i];
   expected+=target;observed+=actual;intersection+=target&&actual?1:0;union+=target||actual?1:0;
+  // Localized frontal band near the source head/forehead. This is
+  // deliberately a separate diagnostic, not a fabricated likeness score.
+  const band=u>=x-(x2-x)*.12&&u<=x2+(x2-x)*.12&&v>=y-(y2-y)*.24&&v<=y+(y2-y)*.39;
+  if(band){foreheadIntersection+=target&&actual?1:0;foreheadUnion+=target||actual?1:0;}
  }
  const hb=bounds(hair,w,h);
  if(expected<100||observed<100||hb[0]<=1||hb[1]<=1||hb[2]>=w-2||hb[3]>=h-2)throw Error('Review groom missing or cropped.');
- return {schema:'ls-hair-review/1',sourceHash:source.sourceHash,approximateFrontSilhouetteIoU:intersection/union,intersectionPixels:intersection,expectedPixels:expected,observedPixels:observed,alignment:'visible head bounds, independent XY scale',artistic:'pending',hiddenSurfaceLikeness:'unverified'};
+ return {schema:'ls-hair-review/1',sourceHash:source.sourceHash,approximateFrontSilhouetteIoU:intersection/union,intersectionPixels:intersection,expectedPixels:expected,observedPixels:observed,foreheadBandHairIoU:foreheadUnion?foreheadIntersection/foreheadUnion:null,foreheadBandIntersectionPixels:foreheadIntersection,foreheadBandUnionPixels:foreheadUnion,alignment:'visible head bounds, independent XY scale',artistic:'pending',hiddenSurfaceLikeness:'unverified'};
 }
 export async function reviewHairGroom(actor,doc,render){
  const source=await hairReviewSource(actor),scene=hairReviewScene(doc);
@@ -88,11 +92,11 @@ export function compareHairReviews(previous,candidate){
 
 // Build the editable geometry profiles and compare actual rendered source
 // evidence. Keep failures visible, never assign a fabricated score, and
-// prefer the layered profile on a true tie. The selected canonical
+// prefer the source-ridge profile on a true tie. The selected canonical
 // document is the only one persisted; artwork and rig are not duplicated.
 export async function selectHairStudy(build,review){
  const candidates=[];let selected=null;
- for(const profile of ['layered','sculpted','contour']){
+ for(const profile of ['curl-ridge','layered','sculpted','contour']){
   let doc;
   try{doc=await build(profile);}
   catch(error){candidates.push({profile,error:String(error.message??error)});continue;}

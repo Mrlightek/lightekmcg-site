@@ -238,3 +238,51 @@ film dependencies, denoiser availability and Intel Big Sur execution
 must be certified independently. Artistic benchmark acceptance remains
 open (especially distinct curl volume, continuous side-part coverage,
 and inferred side/rear anatomy).
+
+
+## Source-ridge groom and measured hairline
+
+The production selector evaluates four actual rendered candidates
+(`curl-ridge`, `layered`, `sculpted`, `contour`) against the **same**
+source hash and retains the highest observed frontal guide silhouette IoU.
+The new candidate extends the layered profile without exceeding the
+existing authoring or dense-render triangle budget.
+
+* The provider samples the visible forehead alpha across neighboring
+  columns, fits supported angular rays of the outer scalp, smooths the
+  corrections and leaves unsupported temples/rear rays inferred. The fit
+  affects actual cap geometry, its short growth and the exact root triangle
+  anchors. It is not a new painted frontal mask.
+* A soft image-space luminance-ridge measurement influences the lateral
+  paths of the long and short swept locks within their measured envelope.
+  The lower tiers have pronounced wave relief and more sustained tip volume.
+* The dark root bed and differentiated crown/temple pigments suppress the
+  previous light seams. Every front lock has its own nine longitudinal
+  pigment stops, measured using robust local color quantiles (with explicit
+  fallback to the source palette on unsupported samples). The procedural
+  chart contains no projected reference pixels. The hosted Cycles worker,
+  stage provider and mesh fallback consume those same maps.
+* The new `foreheadBandHairIoU` is a localized render diagnostic using the
+  same face-bound alignment as the whole frontal guide comparison. It is
+  **not** a verified face-likeness or overall artistic-quality metric.
+
+Reproduce with a measured semantic actor:
+
+```sh
+node test/hair-profile.mjs /path/to/character.ltkactor /tmp/ridge-select
+node test/character-wish-volume.mjs /path/to/character.ltkactor /tmp/ridge-volume curl-ridge
+python test/hair-render.py --orbit /tmp/ridge-volume/hair-views.ltkstudio   --motion /tmp/ridge-volume/hair-motion.ltkstudio --output /tmp/ridge-geometry --geometry-only
+LIGHTEK_CYCLES_HOST=/path/to/trusted/local/host   python test/hair-pathtrace.py --source /tmp/ridge-volume/hair-views.ltkstudio   --output /tmp/ridge-front --spp 16 --require-curves
+```
+
+The geometry gate measures the physical outer scalp ring at supported
+hairline rays against their source targets and compares the inferred
+unfitted cap error. It decodes each actual material texture and verifies
+its nine pigment samples, independent material slots and the preserved root
+color. The existing root pinning, authored motion, native/browser pose
+parity, sampled contact and curve-packet gates remain in force. The source
+may favor a different candidate; no profile is universally better. Neither
+the localized metric nor the improved highlights constitute artistic
+benchmark approval. Individual strand simulation, true hidden-surface
+likeness, standalone rendering and Intel Big Sur execution remain separate
+gates.

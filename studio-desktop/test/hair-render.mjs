@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
 import {groomPlan,groomScale,fiberMesh} from '../web/hair-render.mjs';
 import {poseRigForObject,solveRigPose,posedHairProbe} from '../web/stage3d-assets.mjs';
 import {nativeMeshFrame} from '../web/metal-mesh.mjs';
@@ -115,6 +116,44 @@ if(doc.reconstruction.hairGroom.layeredLocks==='measured-area-quantiles/1'){
  }
  assert(layered.posedRootMaxGap<1e-7&&layered.primaryEditDisplacement>.001,'Primary hair edit slid a scalp root or failed to deform the free lock');
 }
+// Confirm the actual outer cap ring follows the measured forehead rays
+// and each freely editable front guide has its own sampled pigment chart.
+const ridge={supportedRays:0,unfittedMeanError:0,fittedMeanError:0,pigmentMaps:0,pigmentMaxError:0};
+if(doc.reconstruction.hairGroom.curlRidge==='source-ridge-hairline/1'){
+ const groom=doc.reconstruction.hairGroom,scalp=obj.rig.parts.find(p=>p.name==='hair_scalp'),rings=8,sides=32;
+ const top=.5-scalp.points[0][1]-.002,depth=(.5-top-scalp.points.at(-1)[1])/.9;
+ for(const ray of groom.hairlineFit){
+  if(!ray.confidence){assert.equal(ray.target,null);continue;}
+  const q=(ray.theta+Math.PI)/(Math.PI*2)*sides,i=Math.floor(q);
+  const y0=scalp.points[1+(rings-1)*sides+i][1],y1=scalp.points[1+(rings-1)*sides+(i+1)%sides][1];
+  const actual=.5-y0-(q-i)*(y1-y0),before=top+depth*(1-Math.cos(ray.base))+.003*Math.cos(ray.base);
+  ridge.unfittedMeanError+=Math.abs(before-ray.target);ridge.fittedMeanError+=Math.abs(actual-ray.target);ridge.supportedRays++;
+ }
+ if(ridge.supportedRays){
+  ridge.unfittedMeanError/=ridge.supportedRays;ridge.fittedMeanError/=ridge.supportedRays;
+  // Finite tessellation and smoothing can give negligible deviations on
+  // easy sources. A meaningful extra error must never be introduced.
+  assert(ridge.fittedMeanError<=ridge.unfittedMeanError+.0015);
+ }
+ const require=createRequire(import.meta.url),{Image,createCanvas}=require('@napi-rs/canvas'),slots=new Set();
+ for(const lock of locks.filter(l=>l.role!=='hair_back')){
+  assert.equal(lock.pigmentStops.length,9);
+  assert.deepEqual(lock.pigmentStops[0],groom.palettes.root.map(x=>Math.round(x*1e6)/1e6));
+  const p=obj.rig.parts.find(p=>p.name===lock.part),m=obj.rig.materials[p.material];
+  assert(!slots.has(p.material));slots.add(p.material);
+  const im=new Image();im.src=m.baseMap;await im.decode();const c=createCanvas(im.width,im.height),g=c.getContext('2d');
+  g.drawImage(im,0,0);
+  for(let i=0;i<9;i++){
+   const y=Math.round(i/8*(im.height-1)),row=g.getImageData(0,y,im.width,1).data;
+   for(let k=0;k<3;k++){
+    const mean=Array.from({length:im.width},(_,j)=>row[j*4+k]/255).reduce((a,b)=>a+b,0)/im.width;
+    ridge.pigmentMaxError=Math.max(ridge.pigmentMaxError,Math.abs(mean-lock.pigmentStops[i][k]));
+   }
+  }
+ }
+ ridge.pigmentMaps=slots.size;
+ assert(ridge.pigmentMaps===fronts.length+curls.length&&ridge.pigmentMaxError<.09);
+}
 let contactChecks=0,contactMinMargin=1,guardInterventions=0;
 const contactSamples=[];
 if(contacts.length){
@@ -154,4 +193,4 @@ if(cfg.profileJoints){
  assert.throws(()=>validateHairDynamics({...cfg,profileJoints:[-1]},obj.rig.nodes));
 }
 assert.equal(JSON.stringify(obj.rig),before);
-fs.writeFileSync(process.argv[3],JSON.stringify({plans,sculpted,layered,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));
+fs.writeFileSync(process.argv[3],JSON.stringify({plans,sculpted,layered,ridge,guideTriangles:obj.rig.parts.reduce((n,p)=>n+p.indices.length/3,0),fiberCount:sum(plans,'count'),fiberTriangles:sum(plans,'triangles'),detailTriangles:sum(detail,'triangles'),crowdScale:scale,contactCount:contacts.length,contactChecks,contactMinMargin,guardInterventions,contactSamples,posedSamples,posedBodyChecks,posedBodyInterventions,posedBodyMinMargin,posedBodyMaxUnguarded,samples}));

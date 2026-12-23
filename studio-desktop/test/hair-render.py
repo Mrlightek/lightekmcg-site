@@ -88,7 +88,7 @@ def run(orbit,motion,out,geometry_only=False):
     assert pose_error<1e-7 and pose_min_margin>=-1e-10
     assert pose_count==data['posedBodyChecks']
     data.update(posedBodyParity=pose_error,nativePosedBodyMinMargin=pose_min_margin)
-    if docs[1]['reconstruction']['hairGroom'].get('geometryProfile')=='layered':
+    if docs[1]['reconstruction']['hairGroom'].get('geometryProfile') in ('layered','curl-ridge'):
         groom=docs[1]['reconstruction']['hairGroom']
         custom=deepcopy(obj);custom['clip']=0
         custom['rig']['clips']=[dict(name='Primary hair layer rotation',channels=[

@@ -41,15 +41,56 @@ function polygon(ctx,r,w,h){
  r.polygon.forEach(([x,y],i)=>ctx[i?'lineTo':'moveTo'](x*w,y*h));
  ctx.closePath();ctx.fillStyle='#fff';ctx.fill();
 }
-const inferredColor=(data,owners,w,h,x,y,role,parent)=>{
- // Nearest visible parent pixels around the boundary. This is only a flat
- // local color reconstruction, never an inferred 3D face or invisible anatomy.
- for(let d=2;d<=160;d+=2)for(const [dx,dy] of [[0,-d],[-d,0],[d,0],[0,d],[-d,-d],[d,-d],[-d,d],[d,d]]){
-  const X=x+dx,Y=y+dy;if(X<0||Y<0||X>=w||Y>=h)continue;
-  const i=Y*w+X;if(owners[i]===parent&&data[i*4+3]>180)return [data[i*4],data[i*4+1],data[i*4+2],255];
+// Reconstruct the hidden *2D* background from the closest parent boundary.
+// Sample all directions instead of copying a single nearest pixel (which left
+// visible radial streaks), then diffuse the interior while holding boundary
+// colours fixed. These pixels are inferred and are not recovered anatomy.
+const directions=[[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]],cardinal=directions.slice(0,4);
+function inferredColor(data,owners,w,h,x,y,parent){
+ let total=0,r=0,g=0,b=0;
+ for(const [dx,dy] of directions)for(let d=2;d<=120;d+=2){
+  const X=x+dx*d,Y=y+dy*d;if(X<0||Y<0||X>=w||Y>=h)break;
+  const j=Y*w+X,k=j*4;if(owners[j]!==parent||data[k+3]<180)continue;
+  const weight=1/Math.pow(d*Math.hypot(dx,dy)+4,1.7);
+  r+=data[k]*weight;g+=data[k+1]*weight;b+=data[k+2]*weight;total+=weight;break;
  }
- return null;
-};
+ return total?[r/total,g/total,b/total,255]:null;
+}
+function smoothPatch(layer,data,owners,parent,w,h,group){
+ const d=layer.data,active=[];
+ let x0=w,y0=h,x1=0,y1=0;
+ for(let i=0;i<owners.length;i++){
+  if(!group[owners[i]]||!data[i*4+3])continue;
+  const x=i%w,y=(i-x)/w,C=inferredColor(data,owners,w,h,x,y,parent);
+  if(!C)continue;
+  d.set(C,i*4);active.push(i);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+ }
+ if(!active.length)return 0;
+ // Jacobi passes eliminate nearest-neighbour stripes. Only inferred pixels
+ // are ever altered. Keep actual source pixels at known parent boundaries.
+ const X=Math.max(0,x0-1),Y=Math.max(0,y0-1),W=Math.min(w-1,x1+1)-X+1,H=Math.min(h-1,y1+1)-Y+1;
+ let from=new Float32Array(W*H*3),to=new Float32Array(from.length),known=new Uint8Array(W*H);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const i=(Y+y)*w+X+x,j=y*W+x,k=i*4;
+  if(d[k+3]){known[j]=1;from.set(d.subarray(k,k+3),j*3);}
+  else if(owners[i]===parent&&data[k+3]>180){known[j]=1;from.set(data.subarray(k,k+3),j*3);}
+ }
+ const local=active.map(i=>((i/w|0)-Y)*W+(i%w-X));
+ for(let pass=0;pass<56;pass++){
+  to.set(from);
+  for(const j of local){
+   const x=j%W,y=(j-x)/W;let n=0,r=0,g=0,b=0;
+   for(const [dx,dy] of cardinal){
+    if(x+dx<0||x+dx>=W||y+dy<0||y+dy>=H)continue;
+    const q=j+dx+dy*W;if(!known[q])continue;const p=q*3;n++;r+=from[p];g+=from[p+1];b+=from[p+2];
+   }
+   if(n){to[j*3]=r/n;to[j*3+1]=g/n;to[j*3+2]=b/n;}
+  }
+  [from,to]=[to,from];
+ }
+ active.forEach((i,j)=>{const k=local[j]*3;for(let c=0;c<3;c++)d[i*4+c]=from[k+c];});
+ return active.length;
+}
 export async function separateWishArtwork(url,base,guide=null){
  const {source,box,guide:proposal,benchmark}=await inspectWishSource(url);
  guide=guide??proposal;
@@ -81,14 +122,11 @@ export async function separateWishArtwork(url,base,guide=null){
    joint:{pivot:region?.pivot??cutoutPivot(id),rotation:0}};
   if(count)visible.push(id);else layer.controlOnly=true;
   if(count&&parent&&needsFill.has(id)){
-   dest.fill(0);let restored=0;
-   // Cover the entire eye group, including iris and lashes, underneath a blink.
-   const group=roles.map((r,i)=>i===k||(/^eye_/.test(id)&&descendant(r,id)));
-   for(let i=0;i<owners.length;i++){
-    if(!group[owners[i]]||!data[i*4+3])continue;
-    const shade=inferredColor(data,owners,w,h,i%w,Math.floor(i/w),k,ids.get(parent));
-    if(shade){layerImage.data.set(shade,i*4);restored++;}
-   }
+   dest.fill(0);
+   // Cover whole eye and mouth groups so adjacent features cannot expose a
+   // second independently sampled patch with a different colour seam.
+   const group=roles.map((r,i)=>i===k||(/^eye_/.test(id)&&descendant(r,id))||(id==='upper_lip'&&r==='lower_lip'));
+   const restored=smoothPatch(layerImage,data,owners,ids.get(parent),w,h,group);
    if(restored){out.putImageData(layerImage,0,0);layer.underpaint=out.canvas.toDataURL('image/png');inferred.push(id);}
   }
   layers[id]=layer;
@@ -101,7 +139,7 @@ export async function separateWishArtwork(url,base,guide=null){
  let width=upper?Math.max(...upper.polygon.map(p=>p[0]))-Math.min(...upper.polygon.map(p=>p[0])):.1;
  const actor={...base,art:original,layers,illustrated:true,layerMode:'flat',mouth,mouthWidth:clamp(width,.03,.35),
   modelGuide:{schema:'character-wish-rig/1',sourceSize:[w,h],guide,benchmark:benchmark?wishBenchmark.sourceSHA256:null,
-   visible,controlOnly:Object.keys(layers).filter(k=>layers[k].controlOnly),inferredUnderpaint:inferred,
+   underpaintMethod:'harmonic-v2',visible,controlOnly:Object.keys(layers).filter(k=>layers[k].controlOnly),inferredUnderpaint:inferred,
    missingFace:required,missingBody:bodyMissing,missingViews:['profile','back','occluded surfaces'],approval:'pending'}};
  if(!validWishRig(actor))throw Error('Character contains an invalid joint or guide.');
  return actor;
@@ -114,9 +152,112 @@ function expression(role,face,speech){
  if(/^eye_/.test(role))return [0,0,1,Math.max(.07,1-blink*.93),0];
  if(/^iris_/.test(role))return [gaze*.005,(face.gazeDown||0)*.004,1,1,0];
  if(/^brow_/.test(role))return [0,-brow*.008,1,1,0];
- if(role==='upper_lip')return [0,-open*.002,wide,1,0];
- if(role==='lower_lip')return [0,open*.014,wide,1,0];
+ // Lip articulation is a fixed-corner texture deformation in drawLip, not
+ // translation of the entire lip polygon. Keep editor transforms independent.
+ if(role==='upper_lip'||role==='lower_lip')return [0,0,1,1,0];
  return [0,0,1,1,0];
+}
+const guideRegion=(actor,role)=>actor.modelGuide?.guide?.regions.find(r=>r.role===role);
+function corners(actor,role,w,h){
+ const r=guideRegion(actor,role);if(!r)return null;
+ const p=r.polygon.map(([x,y])=>[x*w,y*h]);
+ const l=Math.min(...p.map(q=>q[0])),rr=Math.max(...p.map(q=>q[0])),span=rr-l;
+ if(span<1)return null;
+ const midpoint=arr=>[arr.reduce((v,q)=>v+q[0],0)/arr.length,arr.reduce((v,q)=>v+q[1],0)/arr.length];
+ return [midpoint(p.filter(q=>q[0]<=l+span*.035)),midpoint(p.filter(q=>q[0]>=rr-span*.035))];
+}
+function eyeAngle(actor,role,w,h){
+ const c=corners(actor,role,w,h);return c?Math.atan2(c[1][1]-c[0][1],c[1][0]-c[0][0]):0;
+}
+function mouthShape(actor,w,h){
+ const a=corners(actor,'upper_lip',w,h),b=corners(actor,'lower_lip',w,h);
+ if(!a||!b)return null;
+ const L=[(a[0][0]+b[0][0])/2,(a[0][1]+b[0][1])/2],R=[(a[1][0]+b[1][0])/2,(a[1][1]+b[1][1])/2];
+ return {L,R,span:R[0]-L[0]};
+}
+function mouthMotion(speech){
+ return {open:clamp(speech?.[0]||0),wide:clamp(speech?.[1]??1,.6,1.4)};
+}
+function movingMouth(speech){const m=mouthMotion(speech);return m.open>.015||Math.abs(m.wide-1)>.015;}
+function lipShift(role,shape,w,h,x,speech){
+ const {open,wide}=mouthMotion(speech),u=clamp((x-shape.L[0])/Math.max(1,shape.span)),fall=Math.sin(Math.PI*u);
+ const dy=(role==='upper_lip'?-Math.min(h*.003,shape.span*.055):Math.min(h*.014,shape.span*.25))*open*fall;
+ return [(wide-1)*shape.span*.12*Math.sin(2*Math.PI*u)*-1,dy];
+}
+function verticalBounds(region,x,w,h){
+ const hits=[],p=region.polygon;
+ for(let i=0;i<p.length;i++){
+  const [a,b]=p[i],[c,d]=p[(i+1)%p.length],l=a*w,r=c*w;
+  if((l<=x&&x<r)||(r<=x&&x<l))hits.push((b+(d-b)*(x-l)/(r-l))*h);
+ }
+ return hits.length?[Math.min(...hits),Math.max(...hits)]:null;
+}
+function drawCavity(ctx,actor,w,h,speech){
+ const shape=mouthShape(actor,w,h),{open}=mouthMotion(speech);if(!shape||open<.015)return;
+ const upper=guideRegion(actor,'upper_lip'),lower=guideRegion(actor,'lower_lip');if(!upper||!lower)return;
+ const top=[],bottom=[],{L,R,span}=shape;
+ for(let i=0;i<=48;i++){
+  const x=L[0]+span*i/48,a=verticalBounds(upper,x,w,h),b=verticalBounds(lower,x,w,h);
+  if(!a||!b)continue;
+  const [dx,dy]=lipShift('upper_lip',shape,w,h,x,speech),[,by]=lipShift('lower_lip',shape,w,h,x,speech);
+  top.push([x+dx,a[1]+dy-1]);bottom.push([x+dx,b[0]+by+1]);
+ }
+ if(top.length<2)return;
+ const minY=Math.min(...top.map(p=>p[1])),maxY=Math.max(...bottom.map(p=>p[1]));
+ if(maxY<=minY)return;
+ const grad=ctx.createLinearGradient(0,minY,0,maxY);
+ grad.addColorStop(0,'#32131b');grad.addColorStop(.52,'#160a0e');grad.addColorStop(1,'#642d38');
+ ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(...L);for(const p of top)ctx.lineTo(...p);ctx.lineTo(...R);
+ for(const p of bottom.reverse())ctx.lineTo(...p);ctx.closePath();ctx.fill();
+}
+const lipPixels=new WeakMap();
+function drawLip(ctx,actor,role,img,w,h,speech){
+ const r=guideRegion(actor,role);
+ if(!r||!movingMouth(speech)){ctx.drawImage(img,0,0,w,h);return;}
+ const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height,shape=mouthShape(actor,iw,ih);
+ if(!shape){ctx.drawImage(img,0,0,w,h);return;}
+ // Inverse resample one compact texture patch per lip. Premultiplied bilinear
+ // interpolation eliminates visible stripes from the earlier strip renderer.
+ const x0=Math.max(0,Math.floor(Math.min(...r.polygon.map(p=>p[0]))*iw)-2),x1=Math.min(iw,Math.ceil(Math.max(...r.polygon.map(p=>p[0]))*iw)+2);
+ const y0=Math.max(0,Math.floor(Math.min(...r.polygon.map(p=>p[1]))*ih)-2),y1=Math.min(ih,Math.ceil(Math.max(...r.polygon.map(p=>p[1]))*ih)+2);
+ if(x1<=x0||y1<=y0)return;
+ const sw=x1-x0,sh=y1-y0;
+ let cached=lipPixels.get(img);
+ const key=[x0,y0,sw,sh].join(':');
+ if(!cached||cached.key!==key){
+  const src=make(sw,sh);src.drawImage(img,x0,y0,sw,sh,0,0,sw,sh);cached={key,bytes:src.getImageData(0,0,sw,sh).data};lipPixels.set(img,cached);
+ }
+ const px=Math.ceil(shape.span*.08)+3,py=Math.ceil(Math.min(ih*.014,shape.span*.25))+3,left=x0-px,top=y0-py,W=sw+px*2,H=sh+py*2;
+ const out=make(W,H),frame=out.createImageData(W,H),d=frame.data,source=cached.bytes;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const targetX=left+x+.5;let u=targetX;
+  for(let i=0;i<4;i++)u=targetX-lipShift(role,shape,iw,ih,u,speech)[0];
+  const [,dy]=lipShift(role,shape,iw,ih,u,speech),v=top+y+.5-dy;
+  const fx=u-x0-.5,fy=v-y0-.5,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy;
+  let alpha=0,red=0,green=0,blue=0;
+  for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+   const X=ix+i,Y=iy+j;if(X<0||X>=sw||Y<0||Y>=sh)continue;
+   const k=(Y*sw+X)*4,t=(i?tx:1-tx)*(j?ty:1-ty)*source[k+3];
+   alpha+=t;red+=source[k]*t;green+=source[k+1]*t;blue+=source[k+2]*t;
+  }
+  if(alpha>0){const k=4*(y*W+x);d[k]=red/alpha;d[k+1]=green/alpha;d[k+2]=blue/alpha;d[k+3]=alpha;}
+ }
+ out.putImageData(frame,0,0);
+ ctx.drawImage(out.canvas,left*w/iw,top*h/ih,W*w/iw,H*h/ih);
+}
+function drawClosedLid(ctx,actor,role,w,h,blink){
+ const c=corners(actor,role,w,h);if(!c)return;
+ const [L,R]=c,span=Math.hypot(R[0]-L[0],R[1]-L[1]);
+ const alpha=clamp((blink-.67)/.26);
+ if(!alpha)return;
+ ctx.save();ctx.globalAlpha*=alpha;ctx.lineCap='round';ctx.lineJoin='round';
+ // Inferred closed crease; restrained dark brown, not a new photographed eye.
+ const y=(L[1]+R[1])/2,mid=(L[0]+R[0])/2;
+ ctx.beginPath();ctx.moveTo(...L);ctx.quadraticCurveTo(mid,y+span*.13,...R);
+ ctx.strokeStyle='#5b3429';ctx.lineWidth=Math.max(1,span*.035);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(...L);ctx.quadraticCurveTo(mid,y+span*.10,...R);
+ ctx.strokeStyle='#281820';ctx.lineWidth=Math.max(.8,span*.018);ctx.stroke();
+ ctx.restore();
 }
 function transform(ctx,actor,role,w,h,time,face,speech){
  const chain=[];for(let r=role;r;r=cutoutParents[r])if(actor.layers[r])chain.unshift(r);
@@ -125,7 +266,9 @@ function transform(ctx,actor,role,w,h,time,face,speech){
   const last=cutoutChain(actor.layers,r,time).at(-1);
   const [x,y,sx,sy,angle]=expression(r,face,speech);
   ctx.translate((l.x+x)*w,(l.y+y)*h);ctx.translate(p[0]*w,p[1]*h);
-  ctx.rotate((last?.angle??0)+angle);ctx.scale((l.scaleX??1)*sx,(l.scaleY??1)*sy);
+  ctx.rotate((last?.angle??0)+angle);
+  const axis=/^eye_/.test(r)?eyeAngle(actor,r,w,h):0;
+  ctx.rotate(axis);ctx.scale((l.scaleX??1)*sx,(l.scaleY??1)*sy);ctx.rotate(-axis);
   ctx.translate(-p[0]*w,-p[1]*h);
  }
 }
@@ -137,22 +280,24 @@ export function drawWishArtwork(ctx,actor,images,w,h,t,face={},speech=[0,1],pan=
  for(const role of backOrder){
   const layer=actor.layers[role];if(!layer||layer.controlOnly)continue;
   const img=images.get(layer.art);if(!img)continue;
-  const patch=images.get(layer.underpaint);
-  if(patch&&role!=='lower_lip'&&changed(actor,layer,role,face,speech,t)){
+  const patch=images.get(layer.underpaint),blink=clamp(face.blink||0);
+  const isLip=role==='upper_lip'||role==='lower_lip',isEye=/^eye_/.test(role),isEyeChild=/^(iris|lash)_/.test(role);
+  const activated=(isLip&&movingMouth(speech))||changed(actor,layer,role,face,speech,t);
+  if(patch&&(role!=='lower_lip'||!movingMouth(speech))&&!(isEyeChild&&blink>.03)&&activated){
    ctx.save();if(cutoutParents[role])transform(ctx,actor,cutoutParents[role],w,h,t,face,speech);
    ctx.drawImage(patch,0,0,w,h);ctx.restore();
   }
-  if(role==='upper_lip'){
-   const lower=actor.layers.lower_lip,lowerPatch=images.get(lower?.underpaint);
-   if(lowerPatch&&changed(actor,lower,'lower_lip',face,speech,t)){ctx.save();transform(ctx,actor,'head',w,h,t,face,speech);ctx.drawImage(lowerPatch,0,0,w,h);ctx.restore();}
-  }
-  if(role==='upper_lip'&&speech?.[0]>.02){
-   const [x,y]=actor.mouth,r=actor.mouthWidth/2,opening=clamp(speech[0]);
+  if(role==='upper_lip'&&movingMouth(speech)){
    ctx.save();transform(ctx,actor,'head',w,h,t,face,speech);
-   ctx.fillStyle='#371923';ctx.beginPath();ctx.ellipse(x*w,(y+opening*.005)*h,r*w*.88,opening*.010*h,0,0,Math.PI*2);ctx.fill();ctx.restore();
+   if(actor.modelGuide.underpaintMethod!=='harmonic-v2'){const old=images.get(actor.layers.lower_lip?.underpaint);if(old)ctx.drawImage(old,0,0,w,h);}
+   drawCavity(ctx,actor,w,h,speech);ctx.restore();
   }
+  if(isEye&&blink>.67){
+   ctx.save();transform(ctx,actor,'head',w,h,t,face,speech);drawClosedLid(ctx,actor,role,w,h,blink);ctx.restore();
+  }
+  if((isEye||isEyeChild)&&blink>=.93)continue;
   if(!layer.opacity)continue;
-  ctx.save();ctx.globalAlpha*=layer.opacity;transform(ctx,actor,role,w,h,t,face,speech);
+  ctx.save();ctx.globalAlpha*=layer.opacity*((isEye||isEyeChild)&&blink>.67?1-clamp((blink-.67)/.26):1);transform(ctx,actor,role,w,h,t,face,speech);
   if(actor.layerMode==='depth')ctx.translate(pan*layer.depth,0);
   let drawn=img;
   const mask=images.get(layer.mask);
@@ -161,7 +306,7 @@ export function drawWishArtwork(ctx,actor,images,w,h,t,face={},speech=[0,1],pan=
    stencil.drawImage(img,0,0);stencil.globalCompositeOperation='destination-in';
    stencil.drawImage(mask,0,0,stencil.canvas.width,stencil.canvas.height);drawn=stencil.canvas;
   }
-  ctx.drawImage(drawn,0,0,w,h);ctx.restore();
+  if(isLip)drawLip(ctx,actor,role,drawn,w,h,speech);else ctx.drawImage(drawn,0,0,w,h);ctx.restore();
  }
 }
 export function wishArtSources(actor){

@@ -176,7 +176,8 @@ def generate(req, root=None, *, recipe=False):
                     args.extend(
                         [
                             "--negative-prompt",
-                            "clay, plastic, blurry, text, watermark, distorted eyes, extra fingers, extra limbs, duplicate person, cropped head, cropped feet",
+                            "clay, plastic, blurry, text, watermark, distorted eyes, extra fingers, extra limbs, duplicate person, cropped head, cropped feet"
+                            + (", headshot, closeup, portrait crop, poster, magazine cover, title, lettering, collage, held objects" if finish == "wdd-full" else ""),
                         ]
                     )
             try:

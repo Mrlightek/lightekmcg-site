@@ -1,0 +1,21 @@
+// Execute the actual face-reference composer on two authorized local photos.
+import {createRequire} from 'node:module';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+const require=createRequire(import.meta.url),{createCanvas,Image}=require('@napi-rs/canvas');
+globalThis.document={createElement:()=>createCanvas(1,1)};globalThis.Image=Image;
+const {alignWishFace}=await import('../web/wish-face-reference.mjs');
+const {prepareWishPhoto}=await import('../web/wish-photo.mjs');
+const [wardrobe,face,marks,out]=process.argv.slice(2),options=JSON.parse(readFileSync(marks,'utf8'));
+const encode=p=>{const b=readFileSync(p);return 'data:image/'+(b[0]===255?'jpeg':b.toString('ascii',0,4)==='RIFF'?'webp':'png')+';base64,'+b.toString('base64');};
+const input=encode(wardrobe),art=encode(face);
+const aligned=await alignWishFace(input,art,options);
+const {reference,...meta}=await prepareWishPhoto(input,'cropped',{...options,art});
+const original=await prepareWishPhoto(input,'cropped');
+const bytes=data=>Buffer.from(data.split(',')[1],'base64');
+const hash=b=>createHash('sha256').update(b).digest('hex');
+if(meta.registration.anchorErrorPx>0.01||meta.registration.corePixels<100||hash(bytes(original.reference))===hash(bytes(reference)))throw Error('Registration did not change real conditioning pixels.');
+mkdirSync(out,{recursive:true});
+writeFileSync(out+'/registered.png',bytes(aligned.art));writeFileSync(out+'/conditioning.png',bytes(reference));writeFileSync(out+'/wardrobe-only.png',bytes(original.reference));
+writeFileSync(out+'/registration.json',JSON.stringify({...meta,wardrobeSHA256:hash(readFileSync(wardrobe)),faceSHA256:hash(readFileSync(face)),conditioningSHA256:hash(bytes(reference)),singleReferenceSHA256:hash(bytes(original.reference)),generation:'not executed',identity:'human review pending'},null,2));
+console.log(meta.registration);

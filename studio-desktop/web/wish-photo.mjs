@@ -1,8 +1,15 @@
 // Local-only conditioning and optional bounded refinement. No provider fallback.
+import {alignWishFace} from './wish-face-reference.mjs';
+import {prepareWishPose} from './wish-pose-conditioning.mjs';
 const context=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c.getContext('2d',{willReadFrequently:true});};
-export async function prepareWishPhoto(url,framing='full'){
+export async function prepareWishPhoto(url,framing='full',faceReference=null){
  if(!['full','cropped'].includes(framing))throw Error('Select the source photo framing.');
- const im=new Image();im.src=url;await im.decode();
+ const registered=faceReference?.art?await alignWishFace(url,faceReference.art,faceReference):null;
+ if(framing==='cropped'&&faceReference?.wardrobePoints?.length===3){
+  const out=await prepareWishPose(registered?.art??url,faceReference.wardrobePoints);
+  return {reference:out.reference,sourceSize:out.pose.sourceSize,conditioningSize:[512,768],framing,pose:out.pose,...(registered?{registration:registered.receipt}:{}),inferred:out.pose.inferred};
+ }
+ const im=new Image();im.src=registered?.art??url;await im.decode();
  const w=512,h=768,g=context(w,h);
  const maxHeight=framing==='cropped'?h*.69:h*.95;
  const scale=Math.min(w*.94/im.naturalWidth,maxHeight/im.naturalHeight);
@@ -10,7 +17,7 @@ export async function prepareWishPhoto(url,framing='full'){
  g.fillStyle='#dddddd';g.fillRect(0,0,w,h);
  g.drawImage(im,(w-dw)/2,framing==='cropped'?h*.025:(h-dh)/2,dw,dh);
  return {reference:g.canvas.toDataURL('image/png'),sourceSize:[im.naturalWidth,im.naturalHeight],
-  conditioningSize:[w,h],framing,inferred:framing==='cropped'?['unseen body','unseen wardrobe','footwear']:[]};
+  conditioningSize:[w,h],framing,...(registered?{registration:registered.receipt}:{}),inferred:framing==='cropped'?['unseen body','unseen wardrobe','footwear']:[]};
 }
 export function removeWishMatte(frame,threshold){
  if(!Number.isFinite(threshold)||threshold<0||threshold>140)throw Error('Invalid matte tolerance.');
@@ -54,4 +61,31 @@ export async function refineWishTile(studio,source,region,prompt,seed){
  }
  g.putImageData(d,x,y);
  return {art:g.canvas.toDataURL('image/png'),receipt:result.receipt,region};
+}
+// A technical composition check, not a semantic identity/artistic score.
+// Assesses the largest connected foreground component, so isolated lettering
+// or border specks cannot masquerade as the missing legs of a cropped image.
+export function assessWishFraming(frame){
+ const {width:w,height:h,data:d}=frame,seen=new Uint8Array(w*h),queue=new Uint32Array(w*h);
+ let best=null;
+ for(let i=0;i<seen.length;i++){
+  if(seen[i]||d[i*4+3]<128)continue;
+  let n=0,x0=w,x1=0,y0=h,y1=0;
+  const bands=new Uint32Array(10),cols=new Uint32Array(w);
+  function visit(j){if(!seen[j]&&d[j*4+3]>=128){seen[j]=1;queue[n++]=j;}}
+  visit(i);
+  for(let j=0;j<n;j++){
+   const k=queue[j],x=k%w,y=(k-x)/w;
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+   bands[Math.min(9,Math.floor(y/h*10))]++;if(y>=h*.87)cols[x]++;
+   if(x)visit(k-1);if(x+1<w)visit(k+1);if(y)visit(k-w);if(y+1<h)visit(k+w);
+  }
+  if(!best||n>best.pixels)best={pixels:n,box:[x0,y0,x1,y1],bands:[...bands],bottomColumns:cols.filter(x=>x>=2).length};
+ }
+ if(!best)return {schema:'character-framing/1',result:'reject',reasons:['No connected foreground'],review:'pending'};
+ const [x0,y0,x1,y1]=best.box,ratio=(y1-y0+1)/h,coverage=best.pixels/(w*h),reasons=[];
+ if(ratio<.78||y0>h*.16||y1<h*.87)reasons.push('Dominant figure does not span a complete head-to-foot canvas.');
+ if(coverage>.82||x0===0||x1===w-1||y0===0||y1===h-1)reasons.push('Matte touches the canvas boundary or includes too much background.');
+ if(best.bottomColumns<w*.07||best.bands[8]<w*h*.006||best.bands[9]<w*h*.002)reasons.push('The lower-body and footwear region is not sufficiently occupied.');
+ return {schema:'character-framing/1',result:reasons.length?'reject':'candidate',heightRatio:ratio,coverage,...best,reasons,review:'pending'};
 }

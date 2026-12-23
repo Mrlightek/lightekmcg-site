@@ -39,6 +39,10 @@ def voice(folder):
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*a): pass
+    def do_GET(self):
+        if self.path=='/__character_wdd__':
+            self.send_response(200);self.send_header('Content-Type','text/html');self.end_headers();self.wfile.write(b'<!doctype html><html><body></body></html>');return
+        return super().do_GET()
 
 def run(args):
     out=args.output.resolve();out.mkdir(parents=True,exist_ok=True)
@@ -49,7 +53,7 @@ def run(args):
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or None,headless=True,args=['--no-sandbox'])
             page=browser.new_page();page.set_default_timeout(120000)
-            page.goto(f'http://127.0.0.1:{server.server_port}/assets/production/shelly.webp')
+            page.goto(f'http://127.0.0.1:{server.server_port}/__character_wdd__')
             source=url(args.benchmark) if args.benchmark else page.evaluate("async()=> (await (await import('/shelly.mjs')).shelly('example')).art")
             print('Build actual semantic rig',flush=True)
             page.evaluate("""async ([source,line])=>{

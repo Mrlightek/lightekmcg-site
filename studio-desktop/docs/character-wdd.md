@@ -57,3 +57,39 @@ artwork, generated candidate and rig evidence from the private benchmark
 exercise must not be committed. Human visual review, actual likeness from
 photo, broad automatic landmark accuracy, full 3D and final Big Sur native
 validation remain distinct open gates.
+
+
+## WDD iteration: two-photo registration and complete-figure conditioning
+
+- For a cropped source, mark the wardrobe photo's image-left pupil,
+  image-right pupil and mouth center. Optionally add an authorized close-up;
+  mark the same three landmarks on it. Preview and confirm the actual
+  conditioning image. Source images stay local and are not saved in project
+  history. The affine face registration has bounded exposure adjustment and
+  an inward feather; it is not automated identity detection or verification.
+- Cropped photos now produce an explicitly inferred full-length pose scaffold
+  with the registered source face and upper wardrobe samples. The guide is
+  deliberately not deliverable art. It gives the diffusion provider visible
+  limbs and footwear instead of an empty lower canvas.
+- The live gate separates native execution from full-figure composition:
+  border-connected matte plus dominant connected foreground, canvas coverage
+  and lower-body occupancy. The previous real native CI candidate rendered
+  successfully but had a dominant foreground height of 62.89%, no bottom
+  occupancy, and was visually a cropped head, so it fails this new gate.
+  A passing framing result is only a candidate for human visual approval.
+- Semantic rig underpainting now uses multi-direction parent samples and
+  harmonic relaxation. Eye closure uses the measured eyelid axis and
+  inferred tapered crease; lips move via fixed-corner inverse resampling
+  with an internally shaded cavity. The benchmark neutral pose remains exact.
+  Hidden surfaces, natural teeth/tongue, true 3D and expressive motion quality
+  are independent unfulfilled WDD gates.
+
+To reproduce multi-reference input with authorized photos and a JSON file of
+normalized wardrobePoints and facePoints (left pupil, right pupil, lip center):
+
+```bash
+node test/character-face-reference.mjs wardrobe.jpg face.jpg marks.json /tmp/wdd-input
+python test/character-photo-live.py --photo wardrobe.jpg --marks marks.json --face face.jpg --output /tmp/wdd-photo
+```
+
+The runner uses a public photograph, never the private benchmark photos.

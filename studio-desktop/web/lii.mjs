@@ -1,5 +1,5 @@
 import {portraitFile} from './characters.mjs';
-import {prepareWishPhoto,refineWishTile,removeWishMatte} from './wish-photo.mjs';
+import {prepareWishPhoto,refineWishTile,removeWishMatte,assessWishFraming} from './wish-photo.mjs';
 // Derive a colour curve from opaque paint only. No geometry from the
 // style character is copied into the subject's conditioning image.
 async function shellyColour(ctx,w,h){
@@ -45,6 +45,21 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
  <label data-redraw-row hidden>Redraw <output>46%</output><input type="range" data-redraw min="25" max="75" value="46"><small>Lower values stay closer to the photo. Higher values allow more changes.</small></label>
  <small data-note hidden>Nevaeh uses the selected photo for composition and Shelly for colour and art direction. Likeness needs review.</small>
  <label data-framing-row hidden>Source framing<select data-framing><option value="full">Full-body source photo</option><option value="cropped">Cropped photo · infer unseen lower body</option></select></label>
+ <div data-face-reference hidden>
+ <div class="lc-bar"><button type="button" data-layout-choose>Mark cropped wardrobe photo</button><button type="button" data-face-choose>Add close-up face reference</button>
+ <input type="file" data-face-file hidden accept="image/jpeg,image/png,image/webp">
+ <button type="button" data-face-clear hidden>Clear face reference</button></div>
+ <div data-face-controls hidden>
+ <small>Mark image-left pupil, image-right pupil, then the center of the lips. The close-up is optional. Only use photographs you have permission to use.</small>
+ <div class="lc-grid">
+ <div><label>Wardrobe photo</label><canvas data-wardrobe-points style="width:100%;height:auto;cursor:crosshair;touch-action:none"></canvas><button type="button" data-wardrobe-reset>Reset points</button></div>
+ <div data-close-up hidden><label>Close-up photo</label><canvas data-face-points style="width:100%;height:auto;cursor:crosshair;touch-action:none"></canvas><button type="button" data-face-reset>Reset points</button></div></div>
+ <label data-face-weight-row hidden>Face reference contribution<input data-face-weight type="range" min="25" max="100" value="82"></label>
+ <button type="button" data-face-preview>Preview generation input</button>
+ <img data-face-composite hidden alt="Full conditioning preview" style="max-width:100%;max-height:360px">
+ <label><input type="checkbox" data-face-reviewed> I reviewed the face and composition</label>
+ <small data-face-status>Private local conditioning only; visual identity is not automatically verified.</small>
+ </div></div>
  <label data-auto-row hidden><input type="checkbox" checked data-auto> Nevaeh · restore facial contours and age detail locally</label>
  <button type="button" data-generate>Generate preview</button>
  <div hidden data-result><div style="display:flex;align-items:center;gap:6px"><img hidden alt="Original reference" style="width:48%"><canvas style="max-width:100%;max-height:420px;background:#263343"></canvas></div>
@@ -56,8 +71,59 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
  <label><input type="checkbox" data-reviewed> I reviewed the transparent outline</label>
  <div class="lc-bar"><a download="Lightek-preview.png">Save PNG</a>
  <button type="button" data-separate>Use as illustrated actor</button></div></div>`;
- const q=s=>host.querySelector(s),view=q('canvas'),ctx=view.getContext('2d');
- let original,privatePhoto,draft,polished;
+ const q=s=>host.querySelector(s),view=q('[data-result] canvas'),ctx=view.getContext('2d');
+ let original,privatePhoto,draft,polished,facePhoto,wardrobeArt,reviewedInput;
+ const wardrobePoints=[],facePoints=[], faceCanvases={wardrobe:q('[data-wardrobe-points]'),face:q('[data-face-points]')};
+ function dirtyFace(){
+   reviewedInput=null;
+   q('[data-face-reviewed]').checked=false;q('[data-face-composite]').hidden=true;q('[data-face-composite]').removeAttribute('src');
+   q('[data-face-status]').textContent='Review the registered face before generation.';
+ }
+ async function drawPoints(kind){
+   const c=faceCanvases[kind],url=kind==='wardrobe'?wardrobeArt:facePhoto,points=kind==='wardrobe'?wardrobePoints:facePoints;
+   if(!url){c.width=1;c.height=1;return;}
+   const im=new Image();im.src=url;await im.decode();const scale=Math.min(1,600/im.naturalWidth,750/im.naturalHeight);
+   c.width=Math.round(im.naturalWidth*scale);c.height=Math.round(im.naturalHeight*scale);
+   const g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);
+   points.forEach(([x,y],i)=>{g.fillStyle='#0be7ff';g.strokeStyle='#101820';g.lineWidth=2;g.beginPath();g.arc(x*c.width,y*c.height,7,0,Math.PI*2);g.fill();g.stroke();g.font='bold 16px sans-serif';g.fillText(String(i+1),x*c.width+9,y*c.height-7);});
+ }
+ function referenceOptions(){return {art:facePhoto,wardrobePoints:wardrobePoints.map(p=>p.slice()),facePoints:facePoints.map(p=>p.slice()),weight:+q('[data-face-weight]').value/100};}
+ async function syncWardrobe(){
+   const next=privatePhoto||photo();if(!next)throw Error('Choose the wardrobe photograph first.');
+   if(wardrobeArt!==next){wardrobeArt=next;wardrobePoints.length=0;dirtyFace();}
+   await drawPoints('wardrobe');
+ }
+ for(const kind of ['wardrobe','face']){
+   const c=faceCanvases[kind],points=kind==='wardrobe'?wardrobePoints:facePoints;
+   c.addEventListener('click',e=>{
+     if(points.length===3)return;
+     const r=c.getBoundingClientRect();if(!r.width||!r.height)return;
+     points.push([Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))]);
+     dirtyFace();drawPoints(kind).catch(e=>status(e.message));
+   });
+   q('[data-'+kind+'-reset]').onclick=()=>{points.length=0;dirtyFace();drawPoints(kind).catch(e=>status(e.message));};
+ }
+ q('[data-layout-choose]').onclick=()=>run(async()=>{await syncWardrobe();q('[data-face-controls]').hidden=false;});
+ q('[data-face-choose]').onclick=()=>q('[data-face-file]').click();
+ q('[data-face-file]').onchange=()=>run(async()=>{
+   const file=q('[data-face-file]').files[0];q('[data-face-file]').value='';if(!file)return;
+   await syncWardrobe();facePhoto=await portraitFile(file);facePoints.length=0;dirtyFace();
+   q('[data-face-controls]').hidden=false;q('[data-face-clear]').hidden=false;q('[data-close-up]').hidden=false;q('[data-face-weight-row]').hidden=false;await drawPoints('face');
+ });
+ q('[data-face-clear]').onclick=()=>{
+   facePhoto=null;facePoints.length=0;dirtyFace();
+   q('[data-face-clear]').hidden=true;q('[data-close-up]').hidden=true;q('[data-face-weight-row]').hidden=true;
+   faceCanvases.face.width=faceCanvases.face.height=1;
+ };
+ q('[data-face-weight]').oninput=dirtyFace;
+ q('[data-face-preview]').onclick=()=>run(async()=>{
+   await syncWardrobe();if((q('[data-framing]').value==='cropped'||facePhoto)&&wardrobePoints.length!==3)throw Error('Mark all three wardrobe landmarks first.');
+   const result=await prepareWishPhoto(wardrobeArt,q('[data-framing]').value,referenceOptions());
+   reviewedInput=result;
+   q('[data-face-composite]').src=result.reference;q('[data-face-composite]').hidden=false;
+   q('[data-face-reviewed]').checked=false;
+   q('[data-face-status]').textContent=(result.registration?'Aligned '+result.registration.blendedPixels.toLocaleString()+' face-region pixels. ':'')+(result.pose?'The full-body pose guide includes inferred unseen anatomy and clothing. It is NOT generated artwork. ':'')+'Check framing and likeness, then confirm.';
+ });
  function resetPreview(){
    original=null;view.width=1;
    draft=null;polished=null;q('[data-detail]').hidden=true;
@@ -72,23 +138,25 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    const input=q('[data-file]'),file=input.files[0];input.value='';
    if(!file)return;
    privatePhoto=await portraitFile(file);
+   if(facePhoto)await syncWardrobe();
    resetPreview();q('[data-source]').checked=true;
    q('[data-clear]').hidden=false;
    q('[data-privacy]').textContent='Private photo selected for this local preview only. Clear it when finished.';
  });
  q('[data-clear]').onclick=()=>{
-   privatePhoto=null;resetPreview();q('[data-source]').checked=false;
+   privatePhoto=null;q('[data-face-clear]').click();wardrobeArt=null;wardrobePoints.length=0;faceCanvases.wardrobe.width=faceCanvases.wardrobe.height=1;q('[data-face-controls]').hidden=true;resetPreview();q('[data-source]').checked=false;
    q('[data-clear]').hidden=true;
    q('[data-privacy]').textContent='Private photo cleared from this panel.';
  };
  q('[data-finish]').onchange=()=>{
    const portrait=q('[data-finish]').value==='shelly';
    const full=q('[data-finish]').value==='wdd-full';
-   q('[data-note]').hidden=!portrait&&!full;q('[data-auto-row]').hidden=!portrait;
+   q('[data-face-reference]').hidden=!full;q('[data-note]').hidden=!portrait&&!full;q('[data-note]').textContent=full?'Full-body character · use the wardrobe photo alone or register a second close-up. Review all inferred details.':'Nevaeh uses the selected photo for composition and Shelly for colour and art direction. Likeness needs review.';q('[data-auto-row]').hidden=!portrait;
    q('[data-redraw-row]').hidden=!portrait&&!full;q('[data-framing-row]').hidden=!full;
    if(portrait){q('[data-source]').checked=true;q('[data-size]').value='512x512';q('[data-steps]').value='12';}
    if(full){q('[data-source]').checked=true;q('[data-size]').value='512x768';q('[data-steps]').value='24';q('[data-redraw]').value='64';q('output').textContent='64%';}
  };
+ q('[data-framing]').onchange=()=>{dirtyFace();if(q('[data-framing]').value==='cropped'){q('[data-redraw]').value='58';q('output').textContent='58%';}};
  q('[data-redraw]').oninput=()=>{q('output').textContent=q('[data-redraw]').value+'%';};
  function matte(){
    const w=view.width,h=view.height,threshold=+q('[data-tolerance]').value;
@@ -124,6 +192,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
  q('[data-tolerance]').oninput=()=>{q('[data-reviewed]').checked=false;matte();};
  q('[data-separate]').onclick=()=>run(()=>{
    if(!q('[data-reviewed]').checked)throw Error('Review the matte before separating the actor.');
+   if(q('[data-finish]').value==='wdd-full'){const report=assessWishFraming(ctx.getImageData(0,0,view.width,view.height));if(report.result==='reject')throw Error(report.reasons.join(' '));}
    return build(q('a').href);
  });
  async function display(url){
@@ -151,7 +220,9 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    if(q('[data-source]').checked){
      if(!url)throw Error('Add a reference above first.');
      if(full){
-       const input=await prepareWishPhoto(url,q('[data-framing]').value);
+       const staged=q('[data-framing]').value==='cropped';
+       if(staged||facePhoto){await syncWardrobe();if(!reviewedInput||!q('[data-face-reviewed]').checked||wardrobePoints.length!==3)throw Error('Mark the wardrobe photo, preview and confirm the full generation input first.');}
+       const input=staged||facePhoto?reviewedInput:await prepareWishPhoto(url,q('[data-framing]').value);
        req.size='512x768';req.reference=input.reference;req.finish='wdd-full';req.redraw=Number(q('[data-redraw]').value);
        if(input.inferred.length)req.prompt=(req.prompt.slice(0,1000)+'; thoughtfully design the unseen lower body and shoes, which are not present in the original photo');
      }else{

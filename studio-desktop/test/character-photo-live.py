@@ -11,13 +11,20 @@ def main():
     p.add_argument('--photo',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--framing',choices=['full','cropped'],default='cropped')
+    p.add_argument('--marks',type=Path,help='Reviewed normalized wardrobePoints, and optional facePoints')
+    p.add_argument('--face',type=Path,help='Optional secondary face photo')
     p.add_argument('--prompt',default='Preserve the subject and wardrobe. Full-length original stylized adult character, refined detailed materials, natural hands and shoes.')
     a=p.parse_args();a.output.mkdir(exist_ok=True,parents=True)
     conditioned=a.output/'conditioning.png'
-    prep=json.loads(subprocess.check_output(['node',str(ROOT/'test/character-photo-prepare.mjs'),str(a.photo.resolve()),str(conditioned.resolve()),a.framing]))
+    cmd=['node',str(ROOT/'test/character-photo-prepare.mjs'),str(a.photo.resolve()),str(conditioned.resolve()),a.framing]
+    if a.marks:cmd.append(str(a.marks.resolve()))
+    if a.face:
+        if not a.marks:raise ValueError('Select reviewed marks for both reference images.')
+        cmd.append(str(a.face.resolve()))
+    prep=json.loads(subprocess.check_output(cmd))
     receipt={'preparation':prep,'generation':'blocked','artistic':'pending','rigging':'not yet executed'}
     try:
-        req=dict(prompt=a.prompt,reference=lii.PREFIX+base64.b64encode(conditioned.read_bytes()).decode(),size='512x768',finish='wdd-full',steps=24,redraw=64,seed=42)
+        req=dict(prompt=a.prompt,reference=lii.PREFIX+base64.b64encode(conditioned.read_bytes()).decode(),size='512x768',finish='wdd-full',steps=24,redraw=58 if prep.get('pose') else 64,seed=42)
         result=lii.generate(req)
         data=base64.b64decode(result['art'].split(',',1)[1],validate=True)
         candidate=a.output/'candidate.png';candidate.write_bytes(data)
@@ -27,6 +34,11 @@ def main():
         native=result['receipt'];assert native['mode']=='img2img' and native['finish']=='wdd-full'
         assert native['referenceSHA256']==prep['conditioningSHA256'] and native['sha256']==hashlib.sha256(data).hexdigest()
         receipt.update(generation='executed',native=native)
+        framing=json.loads(subprocess.check_output(['node',str(ROOT/'test/character-photo-framing.mjs'),str(candidate),str(a.output/'matte.png')]))
+        receipt['framing']=framing
+        if framing['result']!='candidate':
+            receipt['artistic']='rejected-framing'
+            raise ValueError('Native generation executed but the complete-figure composition gate rejected the output.')
     except Exception as error:
         receipt['error']=str(error)
         raise

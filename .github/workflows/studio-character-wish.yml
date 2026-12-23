@@ -7,6 +7,8 @@ on:
       - 'studio-desktop/web/semantic-artwork.mjs'
       - 'studio-desktop/web/illustration.mjs'
       - 'studio-desktop/web/wish-photo.mjs'
+      - 'studio-desktop/web/wish-face-reference.mjs'
+      - 'studio-desktop/web/wish-pose-conditioning.mjs'
       - 'studio-desktop/web/lii.mjs'
       - 'studio-desktop/film/lii.py'
       - 'studio-desktop/test/character-wish*'
@@ -80,11 +82,14 @@ jobs:
       - name: Render an actual photo-conditioned candidate from a public test photograph
         run: |
           python -c 'from skimage import data; from PIL import Image; import os; Image.fromarray(data.astronaut()).save(os.environ["RUNNER_TEMP"]+"/public-astronaut.png")'
-          python test/character-photo-live.py --photo "$RUNNER_TEMP/public-astronaut.png" --output "$RUNNER_TEMP/photo-wish"
+          printf '%s' '{"wardrobePoints":[[0.395,0.204],[0.470,0.204],[0.438,0.278]],"weight":0.82}' > "$RUNNER_TEMP/public-marks.json"
+          python test/character-photo-live.py --photo "$RUNNER_TEMP/public-astronaut.png" --marks "$RUNNER_TEMP/public-marks.json" --output "$RUNNER_TEMP/photo-wish"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: photo-conditioned-candidate
           path: |
             ${{ runner.temp }}/photo-wish/candidate.png
+            ${{ runner.temp }}/photo-wish/conditioning.png
+            ${{ runner.temp }}/photo-wish/matte.png
             ${{ runner.temp }}/photo-wish/photo-receipt.json

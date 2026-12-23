@@ -220,3 +220,51 @@ There is no anatomical muscle simulation, collision-tested dentition,
 verified side/rear likeness, or evidence of a successfully generated
 benchmark-quality character from the original photographs. Native Cycles
 rendering and the Intel Big Sur execution environment remain separate gates.
+
+## WDD iteration: neck continuity and modeled accessories
+
+**Wish:** turn or tilt the character's head without a visible split from the
+torso, edit the neck as its own semantic mesh, and retain actual metal hoops
+and a modeled necklace/bracelet when viewed at different angles.
+
+The same Adapt to 3D provider now extends the connected facial shell into
+the torso and hips. It replaces the lower cranial and upper trunk caps with
+a shared, weighted neck ring sequence. The new `neck` face set shares weld
+IDs, normals, UVs and skin weights with adjacent parts. Its blend from head
+to torso motion is part of normal rig execution, and the face morph field
+fades before the lower neck boundary. The atlas preserves face/trunk pigment
+and infers a neck complexion from measured skin, rather than stretching
+unknown hair or background pixels across the join.
+
+Measured visible ears gain cupped pinna geometry with a raised helix,
+depressed concha, antihelix, tragus and lobe. The cranial contour retreats
+only within the measured pinna envelope; the unobserved opposite ear is
+not invented as a measured feature. Thin perimeter-shaped earring guides
+produce closed tubular hoops at real attachment pivots, with a separate
+articulation channel; filled or unidentified guides keep the previous
+explicit detail provider. A draped necklace and bracelet are volumetric
+closed loops, with a separate solid cross pendant only when the measured
+necklace outline supports it. Their metallic color is sampled locally from
+the accessory artwork. Rings remain on the legacy provider until individual
+finger anatomy and physical placement are available.
+
+The existing WDD acceptance harness now requires a connected
+head/neck/trunk manifold, nonzero blended head-to-torso weights, and closed
+positive-volume accessory surfaces (Euler characteristic zero for loops;
+two for the pinna). Hoop pivots must lie within the measured modeled
+attachment. The same viewport and film evaluator must preserve the
+canonical welds through articulation, edits and facial expressions. It
+reopens the actual projects through LOM and renders front, oblique, profile,
+rear, articulation and expression views. No private photo or character
+output is checked into Git. Artistic likeness is not certified by the
+manifold/skin tests: the back, pinna anatomy, chain path and neck depth
+remain inferred; fine hair, realistic skin/materials, hands, feet,
+garment construction, physical jewelry motion/collisions and cinematic
+benchmark quality remain open.
+
+The public accessory fixture runs `node test/wish-accessories.mjs`: it
+exercises the same provider with synthetic contours, confirms a filled
+stud is not mislabeled as a hoop, verifies a measured cross generates a
+separate closed pendant, and verifies a neutral-metal bracelet does not
+inherit the gold swatch. The volume CI job runs this fixture before the
+independent public character reconstruction and native rendering.

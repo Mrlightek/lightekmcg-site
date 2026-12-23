@@ -56,6 +56,27 @@ for(const [name,g] of groups){
  assert.ok(g.volume>0,name+' nonpositive enclosed volume '+g.volume);
  stats.push({role:name,parts:g.parts,triangles:g.triangles,volume:g.volume});
 }
+// Anatomy prerequisites: closed shell, head-to-torso cross-weighting,
+// closed hollow metal loops and the actual attachment pivot are testable.
+if(reconstruction.facialAnatomy?.neckConstruction){
+ const group=stats.find(g=>g.role==='head+facial-anatomy+neck+trunk');
+ assert.ok(group?.parts.includes('head')&&group.parts.includes('neck')&&group.parts.includes('torso'));
+ const neck=rig.parts.find(p=>p.name==='neck'),head=rig.nodes.findIndex(n=>n.name==='head'),torso=rig.nodes.findIndex(n=>n.name==='torso');
+ assert.ok(neck.weights.some((row,i)=>neck.joints[i][0]===head&&neck.joints[i][1]===torso&&row[0]>.1&&row[1]>.1),'Neck must interpolate actual head and torso joint motion');
+}
+const accessoryEvidence={};
+for(const [role,construction] of Object.entries(reconstruction.accessoryAnatomy??{})){
+ const p=rig.parts.find(p=>p.name===role),g=groups.get(role);
+ assert.ok(p&&g&&g.volume>0);
+ const vertices=new Set(p.points.map(v=>v.join(','))).size,euler=vertices-g.edge.size+g.triangles;
+ assert.equal(euler,role.startsWith('ear_')?2:0,role+' topology');
+ if(role.startsWith('earring_')){
+  const node=rig.nodes.findIndex(n=>n.name===role),a=rig.skins[0].bind[node].slice(12,15).map(v=>-v);
+  const min=Math.min(...p.points.map(v=>Math.hypot(...v.map((x,i)=>x-a[i]))));
+  assert.ok(min<.006,'Hoop pivot must lie at its top attachment');
+ }
+ accessoryEvidence[role]={construction,closedVolume:g.volume,euler,triangles:g.triangles};
+}
 assert.ok(stats.some(g=>g.parts.length>1),'Expected continuous multi-section anatomy');
 assert.ok(multi>0&&morphs>0);
 doc.duration=8;
@@ -113,7 +134,7 @@ performance.stage3d.objects[0].filmExpressions={'Jaw open':[{time:0,value:0},{ti
 readProject(performance);
 writeFileSync(output+'/articulation.ltkstudio',JSON.stringify(performance));
 if(reconstruction.facialAnatomy?.mouthConstruction){
- const facial=rig.parts.filter(p=>p.surfaceGroup==='head+facial-anatomy');
+ const facial=rig.parts.filter(p=>p.surfaceGroup?.startsWith('head+facial-anatomy')&&!['neck','torso','hips'].includes(p.name));
  const positions=facial.flatMap(p=>p.points),lo=[0,1,2].map(k=>Math.min(...positions.map(p=>p[k]))),hi=[0,1,2].map(k=>Math.max(...positions.map(p=>p[k]))),o=restored.stage3d.objects[0];
  const center=lo.map((v,i)=>(v+hi[i])/2);
  const close=a=>({azimuth:a,elevation:0,distance:Math.max(1.45,(hi[1]-lo[1])*o.height*4.0),targetX:center[0]*o.width,targetY:(center[1]-rig.fit.bottom)*o.height,targetZ:hi[2]*o.depth*.35});
@@ -148,5 +169,5 @@ if(reconstruction.facialAnatomy?.mouthConstruction){
  assert.ok(gap(1)-gap(0)>.002,'Viewport lip rim did not open');
 }
 
-writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',surfaces:stats},null,2));
+writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,surfaces:stats},null,2));
 console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));

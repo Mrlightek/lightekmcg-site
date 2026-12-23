@@ -6,6 +6,7 @@ on:
       - 'studio-desktop/web/wish-volume.mjs'
       - 'studio-desktop/web/wish-surface.mjs'
       - 'studio-desktop/web/wish-anatomy-face.mjs'
+      - 'studio-desktop/web/wish-anatomy-accessories.mjs'
       - 'studio-desktop/web/rig-authoring.mjs'
       - 'studio-desktop/web/rig-inspector.mjs'
       - 'studio-desktop/web/studio.mjs'
@@ -14,6 +15,7 @@ on:
       - 'studio-desktop/web/look-cast.mjs'
       - 'studio-desktop/web/stage3d-assets.mjs'
       - 'studio-desktop/test/character-wish-volume*'
+      - 'studio-desktop/test/wish-accessories.mjs'
       - '.github/workflows/studio-character-volume.yml'
   workflow_dispatch:
 
@@ -47,6 +49,7 @@ jobs:
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
+          node test/wish-accessories.mjs
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
       - uses: actions/upload-artifact@v4

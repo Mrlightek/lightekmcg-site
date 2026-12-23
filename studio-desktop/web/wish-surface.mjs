@@ -60,10 +60,21 @@ export function chainProfile(roles,shapes,aspect){
   const step=Math.min(.009,span*.028),sample=[[-2,1],[-1,4],[0,6],[1,4],[2,1]];
   const [lo,hi]=sample.reduce((a,[t,w])=>{const s=raw(clamp(v+t*step,y0+1e-6,y1-1e-6));return [a[0]+s[0]*w/16,a[1]+s[1]*w/16];},[0,0]);
   const progress=clamp((v-y0)/span);let center=(lo+hi)/2;
+  // A measured pinna belongs to the ear shell, not the cranial side.
+  // Reduce only the lateral cranial envelope at its attachment, never
+  // the facial landmarks or the opposite (possibly unobserved) side.
+  let left=lo,right=hi;
+  if(kind==='head')for(const side of ['L','R']){
+   const ear=shapes.get('ear_'+side);if(!ear)continue;
+   const [el,et,er,eb]=ear.box,fade=smooth((v-et+.014)/.025)*smooth((eb+.014-v)/.025);
+   if(side==='L')right=Math.max(left+.01,right-(er-el)*.32*fade);
+   else left=Math.min(right-.01,left+(er-el)*.32*fade);
+  }
+  center=(left+right)/2;
   // A rounded cap tapers only the endpoint. There are no caps or radius
   // discontinuities at internal section boundaries.
   const taper=Math.sqrt(Math.max(.0004,Math.min(1,progress*22,(1-progress)*22)));
-  let rx=Math.max(.00035,(hi-lo)*.5*taper),worldRadius=rx*aspect;
+  let rx=Math.max(.00035,(right-left)*.5*taper),worldRadius=rx*aspect;
   let z=0,rz=worldRadius*.84;
   if(kind==='torso'){rz=worldRadius*.61;z=-.003;}
   if(kind==='head'){rz=support.radius(center,v);}
@@ -148,7 +159,7 @@ export const headSurfaceMaterial=(actor,profile,faceRoles)=>material(actor,profi
 async function material(actor,profile,faceRoles=[]){
  const {roles,box,section}=profile,kind=roles[0],w=faceRoles.length?768:384,h=w,source=makeCanvas(w,h),g=source.getContext('2d',{willReadFrequently:true});
  for(const role of roles){
-  for(const [child,layer] of Object.entries(actor.layers))if(cutoutParents[child]===role&&layer.underpaint)await drawLayer(g,layer.underpaint,box,w,h);
+  for(const [child,layer] of Object.entries(actor.layers))if(cutoutParents[child]===role&&layer.underpaint&&!(kind==='head'&&child.startsWith('ear_')))await drawLayer(g,layer.underpaint,box,w,h);
  }
  for(const role of roles)await drawLayer(g,actor.layers[role].art,box,w,h);
  for(const role of faceRoles.sort((a,b)=>rankFace(a)-rankFace(b)))await drawLayer(g,actor.layers[role].art,box,w,h);

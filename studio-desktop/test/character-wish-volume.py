@@ -98,7 +98,7 @@ def verify_face(portrait, performance, output):
     for frame in posed:
         seen = {}
         for p, vertices in zip(parts, frame):
-            if p.get('surfaceGroup') != 'head+facial-anatomy':
+            if not p.get('surfaceGroup','').startswith('head+facial-anatomy'):
                 continue
             for link, point in zip(p['surfaceLinks'], vertices):
                 if link in seen:

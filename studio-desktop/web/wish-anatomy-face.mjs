@@ -77,9 +77,17 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   return q.z+q.rz*front + d*smooth(front/.35);
  };
  const skinUV=(u,v)=>{const q=profile.section(v);return [.5+Math.asin(clamp((u-q.center)/q.rx,-1,1))/(2*Math.PI),clamp((v-y0)/h)];};
+ // Connect the lower head to the torso before semantic partitioning.
+ const trunk=chainProfile(shapes.has('hips')?['torso','hips']:['torso'],shapes,aspect);
+ const joinV=Math.min(trunk.box[3]-.02,Math.max(y1+.032,trunk.box[1]+.047));
+ const collar=trunk.section(joinV),neckCenter=mix((x0+x1)/2,collar.center,.60);
+ const neckRX=Math.min((x1-x0)*.235,collar.rx*.68),neckRZ=neckRX*aspect*.83,neckZ=-span*.12;
+ const neckStart=Math.min(y1-h*.018,mouth[3]+Math.max(.003,h*.035));
+ const torsoV=v=>.55+.45*clamp((v-trunk.box[1])/(trunk.box[3]-trunk.box[1]));
+ const faceV=v=>clamp(v)*.45;
  const pts=[],uv=[],src=[],morphData=[],faces=new Map(),seamCopies=new Map();
  const add=(u,v,z=baseDepth(u,v),tex=skinUV(u,v),custom={})=>{
-  const i=pts.length;pts.push([round((u-.5)*aspect),round(.5-v),round(z)]);uv.push(tex);src.push([u,v]);morphData.push(custom);return i;
+  const i=pts.length;pts.push([round((u-.5)*aspect),round(.5-v),round(z)]);uv.push(custom.body?tex:[tex[0],faceV(tex[1])]);src.push([u,v]);morphData.push(custom);return i;
  };
  const face=(role,a,b,c)=>{if(!faces.has(role))faces.set(role,[]);faces.get(role).push(a,b,c);};
  // Use fewer rear columns than front where anatomical features need resolution.
@@ -89,16 +97,22 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  const grid=[];
  for(let j=0;j<=rows;j++){
   const v=vv(j),q=profile.section(v),ring=[];
+  const t=smooth((v-neckStart)/Math.max(.0001,last-neckStart));
+  function lower(theta,u,z){
+   return [mix(u,neckCenter+neckRX*Math.sin(theta),t),mix(z,neckZ+neckRZ*Math.cos(theta),t)];
+  }
   for(let k=0;k<=frontN;k++){
    const theta=mix(-Math.PI/2,Math.PI/2,k/frontN),u=q.center+q.rx*Math.sin(theta);
-   ring.push(add(u,v,baseDepth(u,v),[.25+k/frontN*.5,(v-y0)/h]));
+   const [x,z]=lower(theta,u,baseDepth(u,v));
+   ring.push(add(x,v,z,[.25+k/frontN*.5,(v-y0)/h]));
   }
   for(let k=1;k<backN;k++){
    const theta=Math.PI/2+k*Math.PI/backN,u=q.center+q.rx*Math.sin(theta),z=q.z+q.rz*Math.cos(theta);
    const t=(theta/Math.PI+1)/2;
-   const index=add(u,v,z,[t<=1?t:t-1,(v-y0)/h],{rear:true});
+   const [x,d]=lower(theta,u,z);
+   const index=add(x,v,d,[t<=1?t:t-1,(v-y0)/h],{rear:true});
    ring.push(index);
-   if(k===backN/2)seamCopies.set(index,add(u,v,z,[0,(v-y0)/h],{rear:true}));
+   if(k===backN/2)seamCopies.set(index,add(x,v,d,[0,(v-y0)/h],{rear:true}));
   }
   grid.push(ring);
  }
@@ -135,10 +149,45 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   const origA=grid[j][k],origB=grid[j+1][k],a=seamCopies.get(origA)??origA,b=seamCopies.get(origB)??origB,c=grid[j+1][(k+1)%n],d=grid[j][(k+1)%n];
   face(k<frontN?roleFor(a,b,c):'head',a,b,c);face(k<frontN?roleFor(a,c,d):'head',a,c,d);
  }
- for(const j of [0,rows]){
+ for(const j of [0]){
   const q=profile.section(vv(j)),center=add(q.center,j===0?y0:y1,q.z,[.5,j===0?0:1],{rear:true});
   for(let k=0;k<n;k++){const a=grid[j][k],b=grid[j][(k+1)%n];if(j===0)face('head',center,a,b);else face('head',center,b,a);}
  }
+ // Continue the exact lower ring into the neck and trunk; never cap
+ // either end of the connection. Shared points retain canonical weld IDs.
+ const angle=k=>k<=frontN?mix(-Math.PI/2,Math.PI/2,k/frontN):Math.PI/2+(k-frontN)*Math.PI/backN;
+ function trunkRing(v,neckT=null){
+  const ring=[],q=trunk.section(v);
+  for(let k=0;k<n;k++){
+   const theta=angle(k),a=(theta+Math.PI)/(2*Math.PI),u=a>1?a-1:a;
+   const p=trunk.vertex(v,theta,q);
+   const x=neckT===null?p[0]:mix((neckCenter-.5+neckRX*Math.sin(theta))*aspect,p[0],smooth(neckT));
+   const z=neckT===null?p[2]:mix(neckZ+neckRZ*Math.cos(theta),p[2],smooth(neckT));
+   const texY=neckT===null?torsoV(v):mix(.45,torsoV(joinV),neckT);
+   const flags={body:true,neckT:neckT===null?1:neckT};
+   const i=add(x/aspect+.5,v,z,[u,texY],flags);ring.push(i);
+   if(k===frontN+backN/2)seamCopies.set(i,add(x/aspect+.5,v,z,[0,texY],flags));
+  }return ring;
+ }
+ function attach(prev,ring,role){
+  for(let k=0;k<n;k++){
+   const a=seamCopies.get(prev[k])??prev[k],b=seamCopies.get(ring[k])??ring[k],c=ring[(k+1)%n],d=prev[(k+1)%n];
+   face(role,a,b,c);face(role,a,c,d);
+  }
+ }
+ let previous=grid.at(-1);
+ for(let i=1;i<=8;i++){const t=i/8,v=mix(last,joinV,t),r=trunkRing(v,t);attach(previous,r,'neck');previous=r;}
+ for(let j=0;j<trunk.roles.length;j++){
+  const from=j===0?joinV:trunk.boundaries[j],to=trunk.boundaries[j+1];
+  if(to<=from)continue;
+  const count=Math.max(5,Math.ceil(29*(to-from)/(trunk.box[3]-joinV)));
+  for(let i=1;i<=count;i++){
+   const v=Math.min(mix(from,to,i/count),trunk.box[3]-.00015),r=trunkRing(v);
+   attach(previous,r,trunk.roles[j]);previous=r;
+  }
+ }
+ const end=trunk.section(trunk.box[3]-.00015),cap=add(end.center,trunk.box[3],end.z,[.5,1],{body:true,neckT:1});
+ for(let k=0;k<n;k++)face(trunk.roles.at(-1),cap,previous[(k+1)%n],previous[k]);
  const teethSpecs=[];
  for(const w of windows){
   // Boundary traversal: clockwise in image coordinates -> oriented front
@@ -213,6 +262,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  const morphNames=['Jaw open','Lip round','Lip spread','Lip seal','Blink R','Blink L','Brow R','Brow L'];
  function delta(name,i){
   const [u,v]=src[i],p=morphData[i],fall=Math.max(0,1-((u-mc[0])/Math.max(mw,.0001))**2),jaw=span*.095;
+  if(p.body)return [0,0,0];
   if(name==='Jaw open'){
    if(p.lipRim)return [0,(p.upper?jaw*.12:-jaw)*Math.max(.07,fall),0];
    if(p.lipEdge)return [0,(p.upper?jaw*.07:-jaw*.73)*Math.max(.05,fall),0];
@@ -240,16 +290,25 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   return [0,0,0];
  }
  // Compute normals over the entire manifold; partition only after assembly.
- const triangles=[...faces.values()].flat(),normals=normalField(pts,triangles),j=ids.get('head'),group='head+facial-anatomy';
+ const triangles=[...faces.values()].flat(),normals=normalField(pts,triangles),j=ids.get('head'),group='head+facial-anatomy+neck+trunk';
  const canonical=new Map([...seamCopies].map(([a,b])=>[b,a]));
  const texture=await headSurfaceMaterial(actor,profile,all.map(([r])=>r).filter(r=>r!=='head'));
- const material={...texture,name:'Connected complexion and measured facial pigments',roughness:.56,metallic:0};
+ const trunkTexture=await headSurfaceMaterial(actor,trunk,[]);
+ const atlas=await connectedAtlas(texture.baseMap,trunkTexture.baseMap,clamp((joinV-trunk.box[1])/(trunk.box[3]-trunk.box[1])));
+ const material={...texture,baseMap:atlas,name:'Connected face, neck and torso complexion',roughness:.56,metallic:0};
+ function influence(i){
+  const p=morphData[i],v=src[i][1];if(!p.body)return {joints:[j,j,j,j],weights:[1,0,0,0]};
+  const t=smooth(p.neckT),torso=ids.get('torso'),hips=ids.get('hips')??torso;
+  if(t<1)return {joints:[j,torso,j,j],weights:[1-t,t,0,0]};
+  const h=trunk.roles.length>1?smooth((v-trunk.boundaries[1]+.025)/.05):0;
+  return {joints:[torso,hips,torso,torso],weights:[1-h,h,0,0]};
+ }
  const dark={name:'Oral mucosa',base:[.135,.032,.039,1],roughness:.75,metallic:0};
  const result=[];
  for(const [role,ind] of faces){
   const used=[...new Set(ind)],map=new Map(used.map((n,i)=>[n,i]));
-  const morphs=morphNames.map(name=>({name,deltas:used.map(i=>delta(name,i).map(round))})).filter(m=>m.deltas.some(d=>d.some(Boolean)));
-  result.push({part:{name:role,node:0,skin:0,surfaceGroup:group,surfaceLinks:used.map(i=>canonical.get(i)??i),points:used.map(i=>pts[i]),normals:used.map(i=>normals[i]),uv:used.map(i=>uv[i]),indices:ind.map(i=>map.get(i)),joints:used.map(()=>[j,j,j,j]),weights:used.map(()=>[1,0,0,0]),morphs},material:role==='mouth_interior'?dark:material});
+  const morphs=morphNames.map(name=>({name,deltas:used.map(i=>delta(name,i).map(d=>round(d*(1-smooth((src[i][1]-neckStart)/Math.max(.0001,last-neckStart))))))})).filter(m=>m.deltas.some(d=>d.some(Boolean)));
+  result.push({part:{name:role,node:0,skin:0,surfaceGroup:group,surfaceLinks:used.map(i=>canonical.get(i)??i),points:used.map(i=>pts[i]),normals:used.map(i=>normals[i]),uv:used.map(i=>uv[i]),indices:ind.map(i=>map.get(i)),joints:used.map(i=>influence(i).joints),weights:used.map(i=>influence(i).weights),morphs},material:role==='mouth_interior'?dark:material});
  }
  // A true closed oral assembly is independent of the facial shell.
  // Approximate enamel shapes remain behind the neutral slit, move with jaw.
@@ -272,7 +331,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   result.push(component('tongue',points,indices,{name:'Tongue',base:[.43,.10,.14,1],roughness:.47,metallic:0},j,[0,-span*.062,0]));
  }
  if(all.some(([role])=>!result.some(({part})=>part.name===role)))throw Error('Review the feature contours: every measured facial region requires editable geometry.');
- return {parts:result,consumed:all.map(([r])=>r),metadata:{schema:'wish-face-anatomy/1',source:'measured facial contours',hidden:'inferred depth, oral anatomy and eye lens curvature',eyeConstruction:'welded lid and exposed lens, not full ocular globes',mouthConstruction:'welded lip rim and recessed cavity with independent dentition and tongue',controlNames:morphNames,artistic:'pending'}};
+ return {parts:result,consumed:[...all.map(([r])=>r),...trunk.roles],metadata:{schema:'wish-face-anatomy/1',source:'measured facial contours',hidden:'inferred depth, oral anatomy and eye lens curvature',eyeConstruction:'welded lid and exposed lens, not full ocular globes',mouthConstruction:'welded lip rim and recessed cavity with independent dentition and tongue',neckConstruction:'continuous face-neck-trunk topology with head-to-torso weights; inferred profile',controlNames:morphNames,artistic:'pending'}};
 }
 function ellipsoid(points,indices,c,r,n,rows,power=1){
  const shape=v=>Math.sign(v)*Math.abs(v)**power;
@@ -291,4 +350,25 @@ function ellipsoid(points,indices,c,r,n,rows,power=1){
 }
 function component(name,points,indices,material,j,open){
  return {part:{name,node:0,skin:0,points,indices,normals:normalField(points,indices),uv:points.map(()=>[0,0]),joints:points.map(()=>[j,j,j,j]),weights:points.map(()=>[1,0,0,0]),...(open?{morphs:[{name:'Jaw open',deltas:points.map(()=>open.map(round))}]}:{})},material};
+}
+
+// Compose two measured charts with an inferred periodic pigment transition.
+async function connectedAtlas(face,body,from){
+ const load=async url=>{const im=new Image();im.src=url;await im.decode();return im;};
+ const [a,b]=await Promise.all([load(face),load(body)]),c=document.createElement('canvas');c.width=768;c.height=1536;
+ const g=c.getContext('2d'),w=c.width,h=c.height,f=Math.round(.45*h),start=Math.round(.55*h),join=Math.round((.55+.45*from)*h);
+ g.drawImage(a,0,0,w,f);g.drawImage(b,0,start,w,h-start);
+ // Infer the missing neck complexion from the actual face. A filled guide
+ // edge can contain hair or shadow; never stretch such pixels into a stripe.
+ const src=g.getImageData(0,Math.floor(f*.60),w,Math.floor(f*.26)).data,sw=[];
+ for(let i=0;i<src.length;i+=4)if(src[i]>75&&src[i]>src[i+1]*1.08&&src[i]>src[i+2]*1.15)sw.push([src[i],src[i+1],src[i+2]]);
+ sw.sort((a,b)=>a[0]-b[0]);const sample=sw.slice(Math.floor(sw.length*.32),Math.ceil(sw.length*.68));
+ const color=sample.length?[0,1,2].map(k=>sample.reduce((v,p)=>v+p[k],0)/sample.length):[155,91,58];
+ const low=Math.floor(f*.965),high=Math.min(h,join+24),band=g.getImageData(0,low,w,high-low);
+ for(let y=low;y<high;y++)for(let x=0;x<w;x++){
+  const i=((y-low)*w+x)*4,t=y<f?smooth((y-low)/(f-low)):y<join?1:1-smooth((y-join)/(high-join));
+  const wave=1+.025*Math.cos((x/w-.5)*Math.PI*2);
+  for(let k=0;k<3;k++)band.data[i+k]=mix(band.data[i+k],color[k]*wave,t);
+  band.data[i+3]=255;
+ }g.putImageData(band,0,low);return c.toDataURL('image/png');
 }

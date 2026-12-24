@@ -32,16 +32,16 @@ fi
 set -euo pipefail
 test -s /var/lib/lightek/cloud-os/ready.json
 for service in postgresql redis-server docker lightek-site-web lightek-site-studio-ingest lightek-minio nginx; do systemctl is-active --quiet "$service"; done
-! systemctl is-active --quiet lightek-site-worker
-! systemctl is-enabled --quiet lightek-site-worker
-! systemctl is-enabled --quiet lightek-agent.timer
+if systemctl is-active --quiet lightek-site-worker; then echo "Ordinary worker active" >&2; exit 1; fi
+if systemctl is-enabled --quiet lightek-site-worker; then echo "Ordinary worker enabled" >&2; exit 1; fi
+if systemctl is-enabled --quiet lightek-agent.timer; then echo "Gatekeeper enrollment timer enabled" >&2; exit 1; fi
 grep -qx 'STUDIO_CLOUD_HOST_MODE=mac_vm' /etc/lightek/site.env
 grep -qx 'STUDIO_CLOUD_BACKBONE=0' /etc/lightek/site.env
 grep -qx 'STUDIO_CPU_RENDER_SLOTS=1' /etc/lightek/site.env
 grep -qx 'LLM_ENABLED=false' /etc/lightek/site.env
 test "$(stat -c %a /etc/lightek/site.env)" = 600
-! grep -q '^MINIO_ROOT_' /etc/lightek/site.env
-! id -nG lightek | tr ' ' '\n' | grep -qx docker
+if grep -q '^MINIO_ROOT_' /etc/lightek/site.env; then echo 'Root storage credentials exposed to Rails' >&2; exit 1; fi
+if id -nG lightek | tr ' ' '\n' | grep -qx docker; then echo 'Rails has privileged Docker access' >&2; exit 1; fi
 pg_isready -h 127.0.0.1
 redis-cli ping | grep -qx PONG
 curl -fsS --cacert /etc/lightek/lab-tls.crt https://localhost:8443/up >/dev/null
@@ -53,7 +53,8 @@ mc() { docker run --rm -i --pull never --network host --memory 192m --memory-swa
 # Actual scoped object write/read/delete, no private or approved asset.
 printf 'lightek-cloud-os-boot-fixture' | mc pipe studio/studio-private/boot-fixture >/dev/null
 test "$(mc cat studio/studio-private/boot-fixture)" = lightek-cloud-os-boot-fixture
-! curl -fsS http://127.0.0.1:9000/studio-private/boot-fixture >/dev/null 2>&1
+status=$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:9000/studio-private/boot-fixture)
+[[ "$status" == 403 ]] || { echo "Anonymous object access did not return 403: $status" >&2; exit 1; }
 mc rm studio/studio-private/boot-fixture >/dev/null
 unset MC_HOST_studio
 docker image inspect "$STUDIO_MEDIA_IMAGE" >/dev/null

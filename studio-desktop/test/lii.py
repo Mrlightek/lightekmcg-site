@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 import zlib
@@ -18,7 +19,7 @@ from film import lii, lii_setup
 REQUEST = dict(prompt="a blue porcelain bowl", seed=42, steps=6, size="384x512")
 
 
-def fixture():
+def fixture(width=384, height=512, pixel=0):
     def chunk(name, data):
         return (
             struct.pack(">I", len(data))
@@ -29,9 +30,9 @@ def fixture():
 
     return (
         b"\x89PNG\r\n\x1a\n"
-        + chunk(b"IHDR", struct.pack(">IIBBBBB", 384, 512, 8, 2, 0, 0, 0))
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
         + chunk(b"tEXt", b"prompt\0private")
-        + chunk(b"IDAT", zlib.compress(b"\0" * (384 * 3 + 1) * 512))
+        + chunk(b"IDAT", zlib.compress((b"\0" + bytes([pixel]) * (width * 3)) * height))
         + chunk(b"IEND", b"")
     )
 
@@ -77,10 +78,11 @@ class Local(unittest.TestCase):
             self.assertEqual((cwd / "brief.txt").read_text(), REQUEST["prompt"])
             self.assertEqual("--init-img" in args, len(dirs) == 2)
             (cwd / "result.png").write_bytes(fixture())
+            return {}
 
         with (
             patch.dict(os.environ, OPENAI_API_KEY="fixture"),
-            patch.object(subprocess, "run", process),
+            patch.object(lii, "run_bounded", process),
         ):
             first = lii.generate(REQUEST, self.path)
             second = lii.generate(dict(REQUEST, reference=first["art"]), self.path)
@@ -99,10 +101,20 @@ class Local(unittest.TestCase):
         config = dict(json.loads(meta.read_text()), revision=lii_setup.REVISION)
         meta.write_text(json.dumps(config))
 
-        def fake(req, runtime):
+        def fake(req, runtime, _measurement, _diagnostics):
+            # Synthetic fixture only; the test does not certify a real model.
             mode = "img2img" if req.get("reference") else "txt2img"
+            source = runtime / "fixture.png"
+            source.write_bytes(fixture(256, 320, 42 if mode == "img2img" else 7))
+            raw = lii.clean_png(source, (256, 320))
+            _measurement.update(peakRSSBytes=1024, addressSpaceCeilingBytes=lii.CPU_CAP_BYTES)
+            import hashlib
+            ref = req.get("reference")
             return dict(
-                art="fixture", receipt=dict(config, mode=mode, sha256=mode[0] * 64)
+                art=lii.PREFIX + base64.b64encode(raw).decode(),
+                receipt=dict(config, mode=mode, size="256x320",
+                             sha256=hashlib.sha256(raw).hexdigest(),
+                             referenceSHA256=hashlib.sha256(base64.b64decode(ref[len(lii.PREFIX):])).hexdigest() if ref else None)
             )
 
         with patch.object(lii, "generate", side_effect=fake) as inference:
@@ -112,9 +124,19 @@ class Local(unittest.TestCase):
             self.assertEqual(inference.call_count, 2)
             lii_setup.ensure(root, strict=True)
             self.assertEqual(inference.call_count, 4)
-            (self.path / "probe.json").write_text("corrupt")
+            self.assertTrue(lii_setup.tested(self.path, config))
+            # A saved receipt alone must never activate a model.
+            (self.path / lii_setup.PROBE_FILES[0]).unlink()
+            self.assertFalse(lii_setup.tested(self.path, config))
             lii_setup.ensure(root)
             self.assertEqual(inference.call_count, 6)
+            (self.path / lii_setup.PROBE_FILES[1]).write_bytes(b"not a PNG")
+            self.assertFalse(lii_setup.tested(self.path, config))
+            lii_setup.ensure(root)
+            self.assertEqual(inference.call_count, 8)
+            (self.path / "probe.json").write_text("corrupt")
+            lii_setup.ensure(root)
+            self.assertEqual(inference.call_count, 10)
         self.cli.write_text("damaged")
         with patch.object(
             subprocess, "run", side_effect=subprocess.CalledProcessError(1, "setup")
@@ -138,7 +160,7 @@ class Local(unittest.TestCase):
             (cwd / "result.png").write_bytes(fixture())
 
         ref = lii.PREFIX + base64.b64encode(fixture()).decode()
-        with patch.object(subprocess, "run", process):
+        with patch.object(lii, "run_bounded", process):
             result = lii.generate(
                 dict(REQUEST, reference=ref, finish="shelly", redraw=32), self.path
             )
@@ -150,10 +172,58 @@ class Local(unittest.TestCase):
             "import resource,json; print(json.dumps(resource.getrlimit(resource.RLIMIT_AS)))"]))
         soft,hard=json.loads(result)
         self.assertTrue(0 < soft <= hard <= 5120*1024**2)
+        checks = lii.verify_cpu_limit()
+        self.assertTrue(checks["oversizedMappingRejected"])
+        metrics = lii.run_bounded([sys.executable, "-c", "a=bytearray(8*1024*1024)"],
+            cwd=self.path, env=os.environ.copy(), timeout=10, stdout=None, stderr=None)
+        self.assertTrue(0 < metrics["peakRSSBytes"] <= lii.CPU_CAP_BYTES)
+        with self.assertRaises(subprocess.TimeoutExpired):
+            lii.run_bounded([sys.executable, "-c", "import time; time.sleep(30)"],
+                cwd=self.path, env=os.environ.copy(), timeout=0.2, stdout=None, stderr=None)
+
+    def test_native_child_retains_production_lock(self):
+        # Actual child process, not a model. A killed Studio parent must not
+        # release the inherited flock while its native worker is still alive.
+        from film import managed
+        script = """from pathlib import Path
+from film import managed, lii
+import os, sys
+managed.ROOT = Path(sys.argv[1])
+with managed.acquire_production() as lease:
+    lii.run_bounded([sys.executable, "-c",
+        "from pathlib import Path; import time; Path('ready').touch(); time.sleep(2)"],
+        cwd=managed.ROOT, env=os.environ.copy(), timeout=10,
+        stdout=None, stderr=None, lease=lease)
+"""
+        root = Path(__file__).resolve().parents[1]
+        with patch.object(managed, "ROOT", self.path):
+            parent = subprocess.Popen([sys.executable, "-c", script, str(self.path)], cwd=root)
+            try:
+                deadline=time.monotonic()+5
+                while not (self.path / "ready").exists() and time.monotonic()<deadline:
+                    time.sleep(0.02)
+                self.assertTrue((self.path / "ready").exists())
+                parent.kill()
+                parent.wait(5)
+                with self.assertRaisesRegex(ValueError, "production render"):
+                    managed.acquire_production()
+                deadline=time.monotonic()+5
+                while True:
+                    try:
+                        with managed.acquire_production():
+                            break
+                    except ValueError:
+                        if time.monotonic()>=deadline:
+                            raise
+                        time.sleep(0.1)
+            finally:
+                if parent.poll() is None:
+                    parent.kill()
+                    parent.wait(5)
 
     def test_failure(self):
         with patch.object(
-            subprocess, "run", side_effect=subprocess.TimeoutExpired(["test"], 1)
+            lii, "run_bounded", side_effect=subprocess.TimeoutExpired(["test"], 1)
         ):
             with self.assertRaisesRegex(ValueError, f"{lii.generation_timeout() // 60} minutes"):
                 lii.generate(REQUEST, self.path)

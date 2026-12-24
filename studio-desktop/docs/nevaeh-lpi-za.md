@@ -127,3 +127,52 @@ runtime and available RAM”. No output artifact or success receipt exists.
 The adapter suppresses worker stderr; precise failure cause is unverified.
 Status: `FAILED_LOCAL_PROVIDER_PROBE`, `UNVERIFIED_ON_MAC`. No external fallback
 or additional live probe executed. The control-plane remains blocked.
+
+## Local SD 1.5 character evidence and CPU enforcement
+
+This increment changes no schema or endpoint and leaves the existing Gatekeeper
+dispatch block in place. The owner schema says Gatekeeper supplied no LII
+authorization contract; neither the Rails registered-capability check for
+another operation nor a Studio LCI governance-read grant establishes creative
+execution permission. A separately reviewed Gatekeeper policy binding is still
+required at intake, queue and lease.
+
+On the target Mac, from the updated source directory, with Studio production
+jobs stopped and previously installed, license-reviewed weights:
+
+    python3 -B -m film.lii_setup --probe-only
+
+This command does not download anything. It rechecks the pinned engine and
+weights and runs two small (256 x 320, four steps, seed 42) CPU provider probes
+using an original synthetic character prompt and its generated reference.
+Normal LII provisioning also runs this revised probe. The probe uses the
+existing production flock and CPU adapter; it does not accept private user
+inputs or authorize the Look & Cast endpoint.
+
+The native worker inherits the production lock and the tighter of the existing
+address-space limits or 5120 MiB; the wrapper does not raise a zero inherited
+limit. A separate bounded child must demonstrate that an oversized mapping is
+rejected without touching its pages. The native child is timed, its peak RSS
+is measured using wait4, and a timed-out process group is killed before release.
+The observation is not a proof of whole-machine RAM usage or an adversarial
+sandbox. The existing CPU-only build and no-external-inference rule remain.
+
+Evidence is local to ~/.lightek-studio/lii/current/:
+- probe-character.png and probe-character-reference.png (synthetic only)
+- probe-worker.log (synthetic worker diagnostics, never private references)
+- probe.json (existing evidence file; host facts, adapter/verifier hashes,
+  CPU limit, peak RSS, and two matching, distinct PNG receipts)
+
+Missing, invalid, stale, changed, or nonmatching artifacts no longer activate
+the SD 1.5 runtime based only on receipt strings. The provisioning probe refuses
+to claim success until both PNGs have been re-read and independently verified.
+A technical artifact is not visual sign-off or production authorization.
+
+Linux validation: 7 LII tests passed, 1 live model test skipped; 10 existing
+planner/receipt tests passed using the owner's schema snapshot (test-only).
+The real child RLIMIT_AS soft/hard limits were 5368709120 bytes and the
+oversized virtual mapping was rejected. A child retaining the production
+lock after its parent was killed was tested with a non-model subprocess.
+Actual SD 1.5 probe in this environment: BLOCKED_MISSING_WEIGHTS (exit 1).
+Intel Big Sur model execution, peak RSS, and production dispatch remain
+UNVERIFIED_ON_MAC. No generated character is claimed.

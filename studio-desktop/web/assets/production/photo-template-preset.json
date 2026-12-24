@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0.0",
+  "preset_id": "ls_wdd_character_01",
+  "template_rig_id": "stylized_chibi_v1",
+  "source_intake": {
+    "source_image_path": "assets/intake/unnamed.jpg",
+    "method": "oiio_swatch_sampler",
+    "swatches": [
+      {
+        "slot": "skin_tone",
+        "linear_rgb": [
+          0.46,
+          0.24,
+          0.15
+        ],
+        "texture_patch_path": null,
+        "confidence": 0.92
+      },
+      {
+        "slot": "hair_base",
+        "linear_rgb": [
+          0.62,
+          0.41,
+          0.2
+        ],
+        "texture_patch_path": "assets/patches/hair_exr.exr",
+        "confidence": 0.88
+      },
+      {
+        "slot": "dress_primary",
+        "linear_rgb": [
+          0.02,
+          0.02,
+          0.025
+        ],
+        "texture_patch_path": "assets/patches/sequin_base.exr",
+        "confidence": 0.95
+      },
+      {
+        "slot": "dress_accent",
+        "linear_rgb": [
+          0.78,
+          0.59,
+          0.28
+        ],
+        "texture_patch_path": "assets/patches/gold_leaf_mask.exr",
+        "confidence": 0.9
+      },
+      {
+        "slot": "metal_gold",
+        "linear_rgb": [
+          0.85,
+          0.64,
+          0.24
+        ],
+        "texture_patch_path": null,
+        "confidence": 0.94
+      }
+    ]
+  },
+  "color_management": {
+    "ocio_config": "ocio/studio-config-v2.1.0_aces-v1.3_ocio-v2.1.ocio",
+    "working_space": "ACEScg",
+    "swatch_space": "Linear Rec.709",
+    "display_view": [
+      "sRGB - Display",
+      "ACES 1.0 - SDR Video"
+    ]
+  },
+  "proportion_sliders": {
+    "head_scale": 1.72,
+    "eye_scale": 1.38,
+    "jaw_width": 0.54,
+    "torso_length": 0.84,
+    "leg_length": 0.68,
+    "hair_volume": 1.35,
+    "heel_height_cm": 11.0
+  },
+  "materialx_bindings": {
+    "document_path": "assets/mtlx/chibi_wardrobe.mtlx",
+    "look_name": "evening_dress_look",
+    "bindings": [
+      {
+        "target_geom_set": "head_skin_grp",
+        "shader_node": "SR_skin_sss",
+        "inputs": {
+          "base_color": {
+            "swatch_slot": "skin_tone",
+            "scale": 1.0
+          },
+          "subsurface_weight": 0.65
+        }
+      },
+      {
+        "target_geom_set": "dress_sequin_grp",
+        "shader_node": "SR_dress_metallic_leaf",
+        "inputs": {
+          "base_color": {
+            "swatch_slot": "dress_primary",
+            "scale": 1.0
+          },
+          "leaf_color": {
+            "swatch_slot": "dress_accent",
+            "scale": 1.0
+          },
+          "leaf_map": "assets/patches/gold_leaf_mask.exr"
+        }
+      },
+      {
+        "target_geom_set": "jewelry_hoops_grp",
+        "shader_node": "SR_gold_metal",
+        "inputs": {
+          "base_color": {
+            "swatch_slot": "metal_gold",
+            "scale": 1.0
+          },
+          "metalness": 1.0,
+          "roughness": 0.18
+        }
+      }
+    ]
+  },
+  "ozz_animation": {
+    "skeleton_path": "assets/ozz/chibi_rig.ozz",
+    "rest_pose_clip": "assets/ozz/neutral_a_pose.ozz",
+    "default_clips": {
+      "idle": "assets/ozz/idle_breathe.ozz",
+      "wave": "assets/ozz/wave_right.ozz"
+    },
+    "blend_weights": {
+      "smile_wide": 0.45,
+      "blink_l": 0.0,
+      "blink_r": 0.0
+    },
+    "bone_scale_overrides": {
+      "head_jnt": [
+        1.72,
+        1.72,
+        1.72
+      ],
+      "thigh_l_jnt": [
+        1.0,
+        0.68,
+        1.0
+      ],
+      "thigh_r_jnt": [
+        1.0,
+        0.68,
+        1.0
+      ]
+    },
+    "bullet_physics": {
+      "enabled": true,
+      "hair_solver_preset": "long_wave_curl_v1",
+      "skirt_solver_preset": "fitted_sequin_v1"
+    }
+  }
+}

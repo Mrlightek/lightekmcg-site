@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync,writeFileSync} from 'node:fs';
+const require=createRequire(import.meta.url),{createCanvas,Image,Path2D}=require('@napi-rs/canvas');
+Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Image,Path2D});
+const {compileTemplateVolume}=await import('../web/photo-template-volume.mjs');
+const {readProject}=await import('../web/project.mjs');
+const {validateRig,poseRigForObject}=await import('../web/stage3d-assets.mjs');
+const [intakeFile,output]=process.argv.slice(2);const intake=JSON.parse(readFileSync(intakeFile)),preset=JSON.parse(readFileSync(new URL('../web/assets/production/photo-template-preset.json',import.meta.url)));
+const project=await compileTemplateVolume(preset,intake),obj=project.stage3d.objects[0],rig=obj.rig;
+readProject(project);const triangles=validateRig(rig);assert.ok(triangles>1000);assert.equal(project.shots.length,4);
+assert.ok(rig.nodes.some(n=>n.name==='thigh_L'&&n.scale[1]!==1));
+const from=poseRigForObject(obj,0),to=poseRigForObject(obj,1.2);assert.ok(from.some((p,i)=>p.positions.some((v,j)=>Math.abs(v-to[i].positions[j])>1e-5)));
+writeFileSync(output,JSON.stringify(project));
+console.log(JSON.stringify({triangles,parts:rig.parts.length,joints:rig.nodes.length,angles:project.shots.map(s=>s.camera3d.azimuth),preset:project.reconstruction.photoTemplate}));

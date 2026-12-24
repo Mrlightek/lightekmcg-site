@@ -71,7 +71,10 @@ def physics(req):
 
 if __name__=="__main__":
     q=prepare(json.load(sys.stdin));op=q.get("operation")
-    if op in ("laiImage","laiMesh","laiCurves"):
+    if op=="photoTemplateIntake":
+        from film.photo_template.intake import request
+        result=request(q)
+    elif op in ("laiImage","laiMesh","laiCurves"):
         from film.lai_v1.preview import run
         result=run(q)
     elif op=="atelier":

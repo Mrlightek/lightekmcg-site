@@ -93,7 +93,11 @@ def preview_source(data):
 
 def prepare(data):
     op=data["operation"]
-    if op=="blend": blend_source(data)
+    if op=="photoTemplateIntake":
+        from film.photo_template.intake import validate_guide
+        validate_guide(data.get("guide"))
+        req(type(data.get("photo")) is str and data["photo"].startswith("data:image/png;base64,") and len(data["photo"])<=12000000,"Choose a normalized PNG.")
+    elif op=="blend": blend_source(data)
     elif op=="physics": physics_source(data)
     elif op=="contact": contact_source(data)
     elif op=="human":

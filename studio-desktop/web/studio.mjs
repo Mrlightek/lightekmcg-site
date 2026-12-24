@@ -13,6 +13,7 @@ import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile
 import {openTraceWorkshop} from './chibi-trace-workshop.mjs';
 import {openGlamWorkshop} from './glam-workshop.mjs';
 import {openPhotoChibiWorkshop} from './photo-chibi-workshop.mjs';
+import {openPhotoTemplateWorkshop} from './photo-template-workshop.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {buildVaultToHorizon} from './vault-horizon.mjs';
 import {mountHumanWorkshop} from './human-workshop.mjs';
@@ -3515,7 +3516,11 @@ async function startStudio() {
       openPhotoChibiWorkshop({install:async(result,name)=>{
         if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed during creation. Reopen the workshop.');
         await addChibi(result,name);
-      },openArtwork:()=>characterAction('character-chibi-trace')});return;
+      },openArtwork:()=>characterAction('character-chibi-trace'),openTemplate:()=>openPhotoTemplateWorkshop({
+        nativeIntake:(photo,guide)=>lomSend({action:'filmPhotoTemplateIntake',photo,guide}),
+        install:async(result,name)=>{if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the workshop.');await addChibi(result,name);},
+        installVolume:async(study)=>{const object={...study.stage3d.objects[0],id:id()};await loadStageTextures({objects:[object]});if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the workshop.');addObject3D(object);switchTab('3D');status('Editable photo-template 3D study. Render and review with a native film provider.');}
+      })});return;
     }
     if(key==='character-glam-new'||key==='character-glam-variant'){
       const current=project,revision=projectRevision,actor=key==='character-glam-variant'?selectedActor():null;

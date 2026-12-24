@@ -6,13 +6,13 @@ import {decodeLayer} from './chibi-layered.mjs';
 import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
 const marks={leftPupil:'Viewer-left pupil',rightPupil:'Viewer-right pupil',chin:'Bottom of chin',crown:'Top of hair'};
 const save=(obj,name)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-export function openPhotoChibiWorkshop({install,openArtwork}){
+export function openPhotoChibiWorkshop({install,openArtwork,openTemplate}){
  let guide=blankPhotoChibiGuide(),recipe=newGlamRecipe(),frame=null,photoArt=null,result=null,images=null,busy=false,closed=false,draft=false;
  const root=document.createElement('section');root.className='production-library-modal';root.setAttribute('role','dialog');root.setAttribute('aria-label','Chibi Creator');
  root.innerHTML=`<div style="width:min(1200px,100%);height:min(930px,95vh);overflow:auto;background:#151f2e;padding:18px;border-radius:12px">
  <div class="actions"><h2>Chibi Creator</h2><button data-close>Close</button></div>
  <p>Create layered illustrations from local photographs, or rig existing artwork. Review the portrait contours and inferred styling before installing.</p>
- <div class="actions"><button data-art>Reuse existing illustrated chibi</button></div>
+ <div class="actions"><button data-art>Reuse existing illustrated chibi</button><button data-template>Photo-to-template illustration</button></div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px">
  <div><label>Source photograph<input data-photo type="file" accept="image/jpeg,image/png,image/webp"></label>
  <div class="actions"><button data-detect>Suggest portrait contours (Mac Vision)</button><button data-review hidden>Accept reviewed outlines</button></div><label>Mark or outline<select data-region>${Object.entries(marks).map(([k,v])=>'<option value="m:'+k+'">'+v+'</option>').join('')}${photoChibiRegions.map(k=>'<option value="r:'+k+'">'+photoChibiRegionLabels[k]+'</option>').join('')}</select></label>
@@ -59,6 +59,8 @@ export function openPhotoChibiWorkshop({install,openArtwork}){
  function draw(){if(!result||!images)return;const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);drawChibi(g,result.rig,images,preview.width,preview.height,+q('[data-time]').value);}
  q('[data-build]').onclick=()=>run(async()=>{if(!frame)throw Error('Choose a photograph first.');const input=JSON.parse(JSON.stringify(validatePhotoChibiGuide(guide))),style=JSON.parse(JSON.stringify(recipe));invalidate();if(draft)throw Error('Review the estimated face and hair outlines, then select Accept reviewed outlines.');const illustrate=q('[data-renderer]').value==='illustration';status(illustrate?'Painting independent photo-measured layers locally…':'Compiling independent photo-derived and painted layers locally…');await new Promise(requestAnimationFrame);const built=await (illustrate?compilePhotoIllustration:compilePhotoChibi)(frame,input,style,{sampleWardrobe:q('[data-photo-colors]').checked}),decoded=new Map();for(const art of chibiArtSources(built.rig))if(!decoded.has(art))decoded.set(art,await decodeLayer(art));result=built;images=decoded;q('[data-time]').disabled=false;q('[data-time]').value=0;q('[data-install]').disabled=false;draw();status(built.receipt.parts+' editable parts · '+built.receipt.expressionVariants+' expression variants. Review the motion before installing.');});
  q('[data-time]').oninput=draw;q('[data-install]').onclick=()=>run(async()=>{if(!result)return;await install(result,q('[data-name]').value.trim()||'Photo chibi');root.remove();closed=true;});q('[data-close]').onclick=()=>{if(!busy){closed=true;root.remove();}};
+ q('[data-template]').onclick=()=>{if(!busy&&openTemplate){closed=true;root.remove();openTemplate();}};
+ q('[data-template]').hidden=!openTemplate;
  q('[data-art]').onclick=()=>{if(!busy){closed=true;root.remove();openArtwork();}};
  redraw();sync();
 }

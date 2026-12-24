@@ -153,6 +153,8 @@ def action(engine,request):
 def _action(engine,request):
     import lom
     name=request["action"]
+    if name=="filmPhotoTemplateIntake":
+        return run_native({"operation":"photoTemplateIntake","photo":request.get("photo"),"guide":request.get("guide")})
     if name=="filmInventory":
         if request.get("verify") is True:
             from film.verify_runtime import verify

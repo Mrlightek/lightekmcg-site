@@ -66,3 +66,78 @@ The legacy broker remains available for existing deployments, but the packaged
 agent never claims APT actions itself. No automated bootstrap or VM provisioning
 is enabled. Live enrollment, APT installation, rollback and first-boot acceptance
 remain unverified until exercised on an authorized lab node.
+
+## Preinstalled UTM lab (full stack candidate)
+
+Use the private repository's **Lightek Cloud OS preinstalled UTM lab** Actions
+workflow, on the `develop` ref. It builds on Ubuntu 24.04 amd64, checks the
+signed Ubuntu cloud image, compiles the locked Ruby and Rails dependencies,
+installs PostgreSQL 16, Redis 7, Docker Engine, nginx and the existing
+Gatekeeper agent, and preloads MinIO and the isolated Studio ingest image.
+Only a successful disposable QEMU boot, with a real scoped object-storage
+round-trip and cgroup check, permits a QCOW2 artifact upload. It is not a
+production release or proof of UTM/Big Sur compatibility. No private
+dependency payload is published from a public repository.
+
+Download the `lightek-cloud-os-lab-amd64` artifact from the successful run,
+unzip, and run `shasum -a 256 -c SHA256SUMS`. Check that
+`boot-receipt.json` identifies the same QCOW2 hash and source revision.
+The golden disk has no seeded administrator password, Gatekeeper enrollment,
+host key, production database, or model weights. First boot loads the already
+bundled Docker images without registry access, generates per-VM secrets, creates a
+private scoped storage bucket, prepares the local DB, and starts web and the
+dedicated idle ingest worker. The ordinary scheduled Sidekiq worker and
+Gatekeeper enrollment stay disabled. Native Mac creation remains unchanged.
+
+1. On the Mac, pull develop, create the unique NoCloud ISO as described above
+   with a dedicated SSH key, and make an unbooted copy of the verified QCOW2.
+2. In a Big Sur-compatible UTM version create a new x86_64 **Virtualize** VM
+   (not ARM/emulation), 2 vCPU, 3,072 MiB guest RAM, shared/NAT network,
+   existing QCOW2 as boot drive (40 GiB virtual, sparse), seed ISO as CD-ROM.
+   Use the Linux/BIOS boot path for the Ubuntu cloud disk. Do not expose ports.
+3. Boot and wait for cloud-init. Verify the SSH host key via the guest console.
+   Use `ssh -i ~/.ssh/lightek-cloud-lab lightek-admin@GUEST_IP` and run:
+
+   ```sh
+   cloud-init status --wait
+   sudo systemctl status lightek-cloud-firstboot --no-pager
+   sudo cat /var/lib/lightek/cloud-os/ready.json
+   sudo lightek-cloud-admin
+   ```
+
+   The last command is an explicit one-time lab administrator bootstrap using
+   existing User validation and login/MFA; no automatic super-admin or MFA bypass.
+4. On the Mac, retrieve the **public** lab certificate and open the SSH tunnel:
+
+   ```sh
+   scp -i ~/.ssh/lightek-cloud-lab lightek-admin@GUEST_IP:/etc/lightek/lab-tls.crt ./lab-tls.crt
+   ssh -i ~/.ssh/lightek-cloud-lab -N -L 8443:127.0.0.1:8443 lightek-admin@GUEST_IP
+   ```
+
+   Trust the verified lab certificate for localhost in the browser if needed;
+   do not disable TLS verification globally. Browse https://localhost:8443.
+   The application, storage, PostgreSQL and Redis ports remain loopback-only.
+
+If initialization fails, inspect `sudo journalctl -u lightek-cloud-firstboot -b`
+locally (do not share private credentials) and retry with
+`sudo systemctl restart lightek-cloud-firstboot`. Credentials are reused, not
+overwritten. Do not delete the lab database, secrets, or approved media to retry.
+Keep the golden disk unchanged; rollback by stopping the lab VM and starting
+a new copy of the last verified disk with a new seed. Back up lab state
+separately before replacing a VM.
+
+For manual Linux builds, the workflow is the exact command sequence:
+`prepare_cloud_os_payload.sh`, `build_full_cloud_os_image.sh`,
+`cloud_os_boot_test.sh`. Use a disposable, adequately sized trusted Linux
+host with private dependency access, not the 8 GiB Mac. Ubuntu and OCI package
+versions are captured in the signed upstream checksum and image IDs; this is not
+a bit-for-bit reproducible source build. MinIO's archived community release is
+for the private lab only; reassess its maintenance/security before public service.
+
+**Mac limits:** 3 GiB guest allocation is not the native 5,120 MiB heavy-provider
+ceiling and must never be used to justify a second heavy job. Mac VM heavy
+dispatch remains off, native LPI CPU-only/one heavy slot/5,120 MiB unchanged.
+Pause/shut down the VM before running a large native generation. No inference
+model downloads, external AI, production credentials, public playback or
+heavy stress testing are included. Dedicated VPS activation still requires
+Gatekeeper enrollment and actual storage/provider/queue acceptance.

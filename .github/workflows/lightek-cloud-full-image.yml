@@ -1,0 +1,95 @@
+name: Lightek Cloud OS preinstalled UTM lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/lightek-cloud-full-image.yml'
+      - 'script/lightek/*cloud_os*'
+      - 'script/lightek/cloud_lab_admin.rb'
+      - 'script/lightek/build_owned_ubuntu*'
+      - 'packages/lightek-linux/**'
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/lightek-cloud-full-image.yml'
+      - 'script/lightek/*cloud_os*'
+      - 'script/lightek/cloud_lab_admin.rb'
+      - 'packages/lightek-linux/**'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          bash -n script/lightek/prepare_cloud_os_payload.sh
+          bash -n script/lightek/build_full_cloud_os_image.sh
+          bash -n script/lightek/cloud_os_boot_test.sh
+          bash -n packages/lightek-linux/cloud-os/firstboot.sh
+          python3 packages/lightek-linux/cloud-os/test_provision.py
+  full-amd64:
+    if: github.ref == 'refs/heads/develop' && github.event_name != 'pull_request'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Linux build and QEMU tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils qemu-system-x86 libguestfs-tools ubuntu-cloudimage-keyring linux-image-generic dpkg-dev genisoimage build-essential libssl-dev libyaml-dev libreadline-dev libgmp-dev libffi-dev zlib1g-dev libpq-dev libxml2-dev libxslt1-dev pkg-config libvips-dev ffmpeg imagemagick redis-server
+          sudo chmod a+r /boot/vmlinuz-*
+          sudo systemctl start redis-server
+          df -h .
+      - name: Verify signed Ubuntu upstream image
+        run: |
+          set -euo pipefail
+          mkdir -p image-build
+          cd image-build
+          base=https://cloud-images.ubuntu.com/releases/noble/release
+          for item in SHA256SUMS SHA256SUMS.gpg ubuntu-24.04-server-cloudimg-amd64.img; do
+            curl --fail --location --proto '=https' --retry 3 --output "$item" "$base/$item"
+          done
+          gpgv --keyring /usr/share/keyrings/ubuntu-cloudimage-keyring.gpg SHA256SUMS.gpg SHA256SUMS
+          awk '$2=="ubuntu-24.04-server-cloudimg-amd64.img" || $2=="*ubuntu-24.04-server-cloudimg-amd64.img" {print $1 "  ubuntu-24.04-server-cloudimg-amd64.img"}' SHA256SUMS > verified.sha
+          test "$(wc -l < verified.sha)" -eq 1
+          sha256sum -c verified.sha
+      - name: Refuse private dependency payload in a public repository
+        if: github.event.repository.private != true
+        run: exit 1
+      - name: Read pinned private dependencies
+        id: lightek_private_repos
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          private-key: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+          owner: lightekmcg
+          repositories: dymond_bank,dymond_booking,dymond_catalog,dymond_compute,dymond_dash,dymond_dispatch,dymond_kb,dymond_site,dymond_studio,dymond_theme,lightek_kernel,lightek_ui,marlon
+          permission-contents: read
+      - name: Prepackage native Rails, Ruby, Gatekeeper and isolated images
+        env:
+          LIGHTEK_GITHUB_TOKEN: ${{ steps.lightek_private_repos.outputs.token }}
+        run: script/lightek/prepare_cloud_os_payload.sh image-build/payload
+      - name: Build standalone QCOW2
+        env:
+          LIBGUESTFS_BACKEND: direct
+        run: |
+          mkdir -p artifacts
+          script/lightek/build_full_cloud_os_image.sh image-build/ubuntu-24.04-server-cloudimg-amd64.img "$(cut -d' ' -f1 image-build/verified.sha)" image-build/payload artifacts/lightek-cloud-os-lab-amd64.qcow2
+      - name: Boot and verify real local services and storage
+        run: |
+          script/lightek/cloud_os_boot_test.sh artifacts/lightek-cloud-os-lab-amd64.qcow2 artifacts/boot-receipt.json
+          cp image-build/verified.sha artifacts/upstream.sha256
+          cp image-build/payload/cloud-images.env artifacts/image-ids.env
+          (cd artifacts; sha256sum ./*.qcow2 ./boot-receipt.json > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightek-cloud-os-lab-amd64
+          path: artifacts/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

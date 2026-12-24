@@ -1,0 +1,15 @@
+[Unit]
+Description=Initialize Lightek Cloud OS lab on this VM
+Requires=postgresql.service redis-server.service docker.service
+After=cloud-final.service network-online.target postgresql.service redis-server.service docker.service
+ConditionPathExists=!/var/lib/lightek/cloud-os/ready.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/share/lightek/cloud-os/firstboot.sh
+TimeoutStartSec=1800
+RemainAfterExit=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,21 @@
+#!/usr/bin/python3
+"""Local owner bootstrap; passwords never passed as process arguments."""
+import getpass
+import json
+import os
+import subprocess
+import sys
+
+if os.geteuid() != 0 or not sys.stdin.isatty():
+    sys.exit("Run interactively as sudo lightek-cloud-admin")
+if not os.path.isfile("/var/lib/lightek/cloud-os/ready.json"):
+    sys.exit("Finish Cloud OS first boot before creating an account")
+data = {key: input(label).strip() for key, label in (
+    ("email", "Email: "), ("first_name", "First name: "), ("last_name", "Last name: "))}
+password = getpass.getpass("New unique lab password: ")
+if len(password) < 16 or password != getpass.getpass("Repeat password: "):
+    sys.exit("Use a matching password of at least 16 characters")
+data["password"] = password
+subprocess.run(["systemd-run", "--wait", "--collect", "--pipe", "-p", "User=lightek",
+                "-p", "Group=lightek", "-p", "EnvironmentFile=/etc/lightek/site.env",
+                "/usr/bin/lightek-site", "lab-admin"], input=json.dumps(data), text=True, check=True)

@@ -101,7 +101,7 @@ class Local(unittest.TestCase):
         config = dict(json.loads(meta.read_text()), revision=lii_setup.REVISION)
         meta.write_text(json.dumps(config))
 
-        def fake(req, runtime, _measurement, _diagnostics):
+        def fake(req, runtime, _measurement, _diagnostics, _production_lease=None):
             # Synthetic fixture only; the test does not certify a real model.
             mode = "img2img" if req.get("reference") else "txt2img"
             source = runtime / "fixture.png"

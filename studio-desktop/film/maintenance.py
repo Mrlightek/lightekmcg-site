@@ -187,7 +187,6 @@ class Gatekeeper:
         """Bind current Mac evidence and measured admission before taking a lease."""
         from film import lii, lii_setup
         from film.lii_v1.lii.core import need
-        from nevaeh_lpi import admission, load_contracts, PROFILE
         need(platform.system() == "Darwin" and platform.machine() == "x86_64"
              and platform.mac_ver()[0].split(".")[0] == "11",
              "UNVERIFIED_ON_MAC", "This binding requires the verified Intel Big Sur target")
@@ -203,6 +202,19 @@ class Gatekeeper:
         need(request["size"] == receipts[0]["size"] and request["steps"] <= receipts[0]["steps"],
              "LII_RESOURCE", "Probe the requested size and at least these steps first: "
              + f"python3 -B -m film.lii_setup --probe-only --size {request['size']} --steps {request['steps']}")
+        peak = math.ceil(max(m["peakRSSBytes"] for m in evidence["execution"]) / 1024**2)
+        Gatekeeper.lii_cpu_admission(folder, peak)
+        return lii.digest(folder / "probe.json")
+
+    @staticmethod
+    def lii_cpu_admission(folder, peak):
+        """Use current target host observations, including for first synthetic probes."""
+        from film import lii, lii_setup
+        from film.lii_v1.lii.core import need
+        from nevaeh_lpi import admission, load_contracts, PROFILE
+        need(platform.system() == "Darwin" and platform.machine() == "x86_64"
+             and platform.mac_ver()[0].split(".")[0] == "11",
+             "UNVERIFIED_ON_MAC", "This binding requires the verified Intel Big Sur target")
         host = lii_setup.host_observation(folder)
         need(host.get("memoryBytes", 0) >= 8192 * 1024**2 and host.get("logicalThreads", 0) >= 2
              and host.get("cpuFeatures") and host.get("freeDiskBytes", 0) >= 64 * 1024**2,
@@ -219,13 +231,12 @@ class Gatekeeper:
             available = page * sum(pages) // 1024**2
         except (OSError, subprocess.SubprocessError, AttributeError, ValueError):
             raise ValueError("Mac available-memory observation unavailable") from None
-        peak = math.ceil(max(m["peakRSSBytes"] for m in evidence["execution"]) / 1024**2)
         profile = load_contracts()["profiles"][PROFILE]
         need(not admission(profile, device="cpu", local=True, peak_mib=peak,
                            available_mib=available, active_heavy=0),
-             "LII_RESOURCE", "Insufficient available RAM for the verified CPU preview")
+             "LII_RESOURCE", f"Local CPU admission needs {peak} MiB; {available} MiB currently reclaimable. Close other apps and retry verification.")
         lii.verify_cpu_limit()
-        return lii.digest(folder / "probe.json")
+
 
     def __init__(self, prefix, key, checks, registered, restore, desk=None):
         self.desk = desk

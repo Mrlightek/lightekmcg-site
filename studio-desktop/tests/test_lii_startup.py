@@ -1,0 +1,109 @@
+"""Startup lifecycle tests: real lock and receipt checks, synthetic provider only."""
+import base64
+from contextlib import ExitStack
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from film import lii, lii_setup, managed
+from film.maintenance import Gatekeeper
+from film.lii_v1.lii import core
+from film.lii_v1.lii.core import LIIError
+
+
+class StartupTests(unittest.TestCase):
+    def setUp(self):
+        self.stack = ExitStack()
+        self.addCleanup(self.stack.close)
+        root = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.root = root / "lii"
+        self.runtime = self.root / "current"
+        self.runtime.mkdir(parents=True)
+        (self.runtime / "sd-cli").write_bytes(b"fixture engine")
+        (self.runtime / "sd-cli").chmod(0o700)
+        (self.runtime / "model.safetensors").write_bytes(b"fixture weights")
+        self.config = dict(revision=lii_setup.REVISION,
+                           model=lii.digest(self.runtime / "model.safetensors"),
+                           engine=lii.digest(self.runtime / "sd-cli"))
+        (self.runtime / "install.json").write_text(json.dumps(self.config))
+        self.stack.enter_context(patch.object(lii,"DEFAULT_MODEL",self.config["model"]))
+        self.stack.enter_context(patch.object(managed,"ROOT",root/"film"))
+        self.stack.enter_context(patch.object(managed,"CURRENT",root/"film/current"))
+        self.stack.enter_context(patch("platform.system",return_value="Darwin"))
+        self.stack.enter_context(patch("platform.machine",return_value="x86_64"))
+        self.stack.enter_context(patch("platform.mac_ver",return_value=("11.7.10", (), "")))
+        self.stack.enter_context(patch("platform.platform",return_value="fixture Mac"))
+        self.stack.enter_context(patch.object(lii_setup,"host_observation",return_value={
+            "system":"Darwin","arch":"x86_64","osVersion":"11.7.10"}))
+        self.stack.enter_context(patch.object(lii,"verify_cpu_limit",return_value={
+            "softBytes":lii.CPU_CAP_BYTES,"hardBytes":lii.CPU_CAP_BYTES,"oversizedMappingRejected":True}))
+        self.admit = self.stack.enter_context(patch.object(Gatekeeper,"lii_cpu_admission"))
+        self.generate = self.stack.enter_context(patch.object(lii,"generate",side_effect=self.synthetic))
+        self.inference_leases = []
+
+    def synthetic(self, req, folder, *, _measurement, _diagnostics, _production_lease):
+        self.assertEqual(folder,self.runtime)
+        self.assertFalse(_production_lease.closed)
+        with self.assertRaisesRegex(ValueError,"production render"):
+            managed.acquire_production()
+        with self.assertRaisesRegex(ValueError,"Film runtime is busy"):
+            managed.acquire_runtime(exclusive=True)
+        self.inference_leases.append(_production_lease)
+        ref = req.get("reference")
+        raw = core.png_write(256,320,[(50,60,70,255) if ref else (10,20,30,255)]*(256*320))
+        _measurement.update(peakRSSBytes=300*1024**2,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES)
+        return dict(art=lii.PREFIX+base64.b64encode(raw).decode(),
+                    receipt=dict(self.config,size=req["size"],steps=req["steps"],mode="img2img" if ref else "txt2img",
+                                 sha256=core.sha(raw),referenceSHA256=core.sha(base64.b64decode(ref[len(lii.PREFIX):])) if ref else None))
+
+    def test_fresh_then_reuse_and_repair_tampered_png(self):
+        result = lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertEqual(result["status"],"ready")
+        self.assertFalse(result["reused"])
+        self.assertEqual(result["probeDigest"],lii.digest(self.runtime/"probe.json"))
+        self.assertEqual(result["peakRSSBytes"],300*1024**2)
+        self.assertEqual(self.generate.call_count,2)
+        self.assertIs(self.inference_leases[0],self.inference_leases[1])
+        self.assertEqual(self.admit.call_args_list[0].args,(self.runtime,5120))
+        self.assertTrue(self.inference_leases[0].closed)
+        result = lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertTrue(result["reused"])
+        self.assertEqual(self.generate.call_count,2)
+        (self.runtime/lii_setup.PROBE_FILES[1]).write_bytes(b"tampered")
+        result = lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertEqual(result["status"],"ready")
+        self.assertFalse(result["reused"])
+        self.assertEqual(self.generate.call_count,4)
+
+    def test_blocked_without_weights_or_intact_engine(self):
+        missing = lii_setup.startup_probe(self.root/"unknown",wait_seconds=0)
+        self.assertEqual(missing["code"],"BLOCKED_MISSING_WEIGHTS")
+        (self.runtime/"sd-cli").write_bytes(b"changed")
+        result = lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertEqual(result["code"],"BLOCKED_RUNTIME")
+        self.generate.assert_not_called()
+
+    def test_busy_hardware_and_failed_probe_never_unlock(self):
+        with managed.acquire_production():
+            self.assertEqual(lii_setup.startup_probe(self.root,wait_seconds=0)["code"],"LII_RESOURCE")
+        with managed.acquire_runtime(exclusive=True):
+            self.assertEqual(lii_setup.startup_probe(self.root,wait_seconds=0)["code"],"LII_RESOURCE")
+        self.admit.side_effect=LIIError("LII_RESOURCE","Not enough available RAM")
+        self.assertEqual(lii_setup.startup_probe(self.root,wait_seconds=0)["code"],"LII_RESOURCE")
+        self.generate.assert_not_called()
+        self.admit.side_effect=None
+        self.generate.side_effect=ValueError("Native inference failed")
+        result=lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertEqual(result["code"],"FAILED_LOCAL_PROVIDER_PROBE")
+        self.assertFalse((self.runtime/"probe.json").exists())
+
+    def test_unsupported_host_never_dispatches(self):
+        with patch("platform.system",return_value="Linux"):
+            self.assertEqual(lii_setup.startup_probe(self.root,wait_seconds=0)["code"],"UNVERIFIED_ON_MAC")
+        self.generate.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

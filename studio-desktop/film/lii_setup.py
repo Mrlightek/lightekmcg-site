@@ -72,7 +72,7 @@ def host_observation(runtime):
     return observation
 
 
-def probe(runtime, size="256x320", steps=4):
+def probe(runtime, size="256x320", steps=4, *, production=None):
     """Provisioning-only synthetic probe; never takes private user input."""
     if size not in lii.SIZES or type(steps) is not int or not 4 <= steps <= 40:
         raise ValueError("Invalid local probe dimensions or steps")
@@ -91,9 +91,9 @@ def probe(runtime, size="256x320", steps=4):
     )
     measured = [{}, {}]
     print("LII 1/2 · generating a synthetic character on CPU", flush=True)
-    first = lii.generate(request, runtime, _measurement=measured[0], _diagnostics=diagnostics)
+    first = lii.generate(request, runtime, _measurement=measured[0], _diagnostics=diagnostics, _production_lease=production)
     print("LII 2/2 · restyling the synthetic character reference on CPU", flush=True)
-    second = lii.generate(dict(request, reference=first["art"]), runtime, _measurement=measured[1], _diagnostics=diagnostics)
+    second = lii.generate(dict(request, reference=first["art"]), runtime, _measurement=measured[1], _diagnostics=diagnostics, _production_lease=production)
     receipts = [_probe_artifact(runtime / name, result, mode, size)
                 for name, result, mode in zip(PROBE_FILES, (first, second), ("txt2img", "img2img"))]
     if receipts[0]["sha256"] == receipts[1]["sha256"] or receipts[1].get("referenceSHA256") != receipts[0]["sha256"]:
@@ -164,6 +164,83 @@ def tested(runtime, config):
         return False
 
 
+def installed_runtime(root):
+    """Read only a pinned, executable SD 1.5 runtime. Never download."""
+    runtime = (root / "current").resolve()
+    if not all((runtime / name).is_file() for name in
+               ("install.json", "sd-cli", "model.safetensors")):
+        raise ValueError("BLOCKED_MISSING_WEIGHTS: local SD 1.5 runtime is missing")
+    config = json.loads((runtime / "install.json").read_text())
+    if (config.get("revision") != REVISION
+            or config["model"] != lii.DEFAULT_MODEL
+            or lii.digest(runtime / "model.safetensors") != config["model"]
+            or lii.digest(runtime / "sd-cli") != config["engine"]
+            or not os.access(runtime / "sd-cli", os.X_OK)):
+        raise ValueError("BLOCKED_RUNTIME: local engine or pinned weights changed")
+    return runtime, config
+
+
+def startup_probe(root, *, wait_seconds=60):
+    """Native startup only. Reuse verified evidence or run the fixed local probe.
+
+    No project, private input, download, or creative permission is accepted.
+    Keep the existing setup/runtime/production leases through final read-back.
+    """
+    from contextlib import ExitStack
+    from film import managed
+    from film.maintenance import Gatekeeper
+    from film.lii_v1.lii.core import LIIError
+
+    target = platform.system() == "Darwin" and platform.machine() == "x86_64" and platform.mac_ver()[0].split(".")[0] == "11"
+    if not target:
+        return dict(status="blocked", code="UNVERIFIED_ON_MAC", message="Intel Big Sur verification is required.")
+    if not root.is_dir():
+        return dict(status="blocked", code="BLOCKED_MISSING_WEIGHTS", message="Install the pinned local SD 1.5 weights in Studio's normal build.")
+    deadline = time.monotonic() + wait_seconds
+    while True:
+        with ExitStack() as stack:
+            try:
+                setup = stack.enter_context((root / "setup.lock").open("a"))
+                fcntl.flock(setup, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                stack.enter_context(managed.acquire_runtime())
+                production = stack.enter_context(managed.acquire_production())
+            except (BlockingIOError, ValueError):
+                if time.monotonic() >= deadline:
+                    return dict(status="blocked", code="LII_RESOURCE", message="Another local render or maintenance is active. Retry verification after it finishes.")
+            else:
+                try:
+                    runtime, config = installed_runtime(root)
+                    reused = tested(runtime, config)
+                    if not reused:
+                        # No trustworthy prior peak: admit at the declared ceiling.
+                        Gatekeeper.lii_cpu_admission(runtime, lii.CPU_CAP_BYTES // 1024**2)
+                        print("LII · startup probe, two bounded synthetic passes", flush=True)
+                        probe(runtime, production=production)
+                    if not tested(runtime, config):
+                        raise ValueError("BLOCKED_RUNTIME: local probe artifact read-back failed")
+                    record = json.loads((runtime / "probe.json").read_text())
+                    first = record["receipts"][0]
+                    digest = Gatekeeper.lii_preview_runtime(
+                        {"size": first["size"], "steps": first["steps"]}, runtime, config)
+                    return dict(status="ready", code="ARTIFACT_VERIFIED",
+                                message="Local CPU character probe verified; Generate requires your approval.",
+                                size=first["size"], maxSteps=first["steps"], probeDigest=digest,
+                                peakRSSBytes=max(m["peakRSSBytes"] for m in record["execution"]),
+                                reused=reused)
+                except LIIError as exc:
+                    print("LII startup blocked: " + str(exc), file=sys.stderr, flush=True)
+                    return dict(status="blocked", code=exc.code, message=str(exc))
+                except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+                    message = str(exc)
+                    code = next((c for c in ("BLOCKED_MISSING_WEIGHTS", "BLOCKED_RUNTIME")
+                                 if message.startswith(c + ":")), "FAILED_LOCAL_PROVIDER_PROBE")
+                    print("LII startup incomplete: " + message, file=sys.stderr, flush=True)
+                    return dict(status="blocked", code=code,
+                                message=message if code != "FAILED_LOCAL_PROVIDER_PROBE" else
+                                "Local probe failed. Review the synthetic worker log in Open Logs.")
+        time.sleep(min(2, max(0, deadline - time.monotonic())))
+
+
 def ensure(root, strict=False):
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     with (root / "setup.lock").open("a") as lock:
@@ -203,6 +280,7 @@ def ensure(root, strict=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--strict", action="store_true")
+    parser.add_argument("--startup-probe", action="store_true", help="native startup; local verification only")
     parser.add_argument("--probe-only", action="store_true",
                         help="verify existing local weights and render synthetic character; no downloads")
     parser.add_argument("--size", choices=lii.SIZES, default="256x320")
@@ -210,23 +288,19 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not args.probe_only and (args.size != "256x320" or args.steps != 4):
         parser.error("--size and --steps require --probe-only")
+    if args.startup_probe:
+        if args.probe_only or args.strict or args.size != "256x320" or args.steps != 4:
+            parser.error("--startup-probe accepts no other options")
+        result = startup_probe(lii.ROOT)
+        print("LII_STARTUP_RESULT " + json.dumps(result, separators=(",", ":")), flush=True)
+        sys.exit(0 if result["status"] == "ready" else 1)
     try:
         if args.probe_only:
             if not lii.ROOT.is_dir():
                 raise ValueError("BLOCKED_MISSING_WEIGHTS: local SD 1.5 runtime is missing")
             with (lii.ROOT / "setup.lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
-                runtime = (lii.ROOT / "current").resolve()
-                if not all((runtime / name).is_file() for name in
-                           ("install.json", "sd-cli", "model.safetensors")):
-                    raise ValueError("BLOCKED_MISSING_WEIGHTS: local SD 1.5 runtime is missing")
-                config = json.loads((runtime / "install.json").read_text())
-                if (config.get("revision") != REVISION
-                        or config["model"] != lii.DEFAULT_MODEL
-                        or lii.digest(runtime / "model.safetensors") != config["model"]
-                        or lii.digest(runtime / "sd-cli") != config["engine"]
-                        or not os.access(runtime / "sd-cli", os.X_OK)):
-                    raise ValueError("BLOCKED_RUNTIME: local engine or pinned weights changed")
+                runtime, _ = installed_runtime(lii.ROOT)
                 probe(runtime, args.size, args.steps)
         else:
             ensure(lii.ROOT, args.strict)

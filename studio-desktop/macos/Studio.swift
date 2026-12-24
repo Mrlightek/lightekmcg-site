@@ -120,6 +120,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         nevaehMenu.addItem(withTitle: "Open Logs", action: #selector(openStudioLogs(_:)), keyEquivalent: "").target = self
         nevaehMenu.addItem(.separator())
         nevaehMenu.addItem(withTitle: "Film Engine Maintenance…", action: #selector(openFilmMaintenance(_:)), keyEquivalent: "").target = self
+        nevaehMenu.addItem(withTitle: "Verify Local Character Generation", action: #selector(retryLIIProbe(_:)), keyEquivalent: "").target = self
 
         let windowMenu = menu("Window")
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
@@ -139,9 +140,94 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         stateItem.title = summary
         window?.subtitle = "Nevaeh · " + summary
         retryItem.isEnabled = nevaeh.allows(.restartEditor)
-        if workspaceReady, let payload = javaScriptJSON(nevaeh.snapshot) {
+        publishAppState()
+    }
+
+    private var liiTask: Process?
+    private var liiStartup: [String: Any] = [
+        "status": "waiting", "message": "Waiting for startup film checks before verifying local generation."
+    ]
+
+    private func publishAppState() {
+        var snapshot = nevaeh.snapshot
+        snapshot["liiStartup"] = liiStartup
+        if workspaceReady, let payload = javaScriptJSON(snapshot) {
             webView?.evaluateJavaScript("window.lightekAppState = Object.freeze(\(payload)); window.dispatchEvent(new Event('lightek-app-state'))")
         }
+    }
+
+    @objc private func retryLIIProbe(_ sender: Any?) {
+        guard filmTask == nil, liiTask == nil else { return }
+        startLIIProbe()
+    }
+
+    private func startLIIProbe() {
+        guard liiTask == nil, filmTask == nil else { return }
+        #if arch(x86_64)
+        guard let root = Bundle.main.resourceURL else { return }
+        var env = ["HOME": FileManager.default.homeDirectoryForCurrentUser.path,
+                   "PATH": "/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin", "TMPDIR": NSTemporaryDirectory(),
+                   "LANG": "en_US.UTF-8"]
+        let python = studioPython(&env, independent: true)
+        let task = Process()
+        let logFolder = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs")
+        try? FileManager.default.createDirectory(at: logFolder, withIntermediateDirectories: true)
+        let logURL = logFolder.appendingPathComponent("Lightek-Studio-lii-" + UUID().uuidString + ".log")
+        guard FileManager.default.createFile(atPath: logURL.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              let writer = try? FileHandle(forWritingTo: logURL) else {
+            liiStartup = ["status": "blocked", "code": "BLOCKED_RUNTIME", "message": "Unable to prepare local LII startup log."]
+            publishAppState()
+            return
+        }
+        let args = ["-B", "-u", "-m", "film.lii_setup", "--startup-probe"]
+        task.executableURL = URL(fileURLWithPath: python.hasPrefix("/") ? python : "/usr/bin/env")
+        task.arguments = python.hasPrefix("/") ? args : [python] + args
+        task.currentDirectoryURL = root
+        task.environment = env
+        task.standardOutput = writer
+        task.standardError = writer
+        liiStartup = ["status": "checking", "message": "Nevaeh is verifying local LII weights and character artifacts. CPU probes can take several minutes. Open Logs for " + logURL.lastPathComponent + "."]
+        liiTask = task
+        publishAppState()
+        do { try task.run() } catch {
+            writer.closeFile()
+            liiTask = nil
+            liiStartup = ["status": "blocked", "code": "BLOCKED_RUNTIME", "message": "Unable to start local LII verification."]
+            publishAppState()
+            return
+        }
+        // Only the fixed synthetic probe runs here; never log private inputs.
+        DispatchQueue.global(qos: .utility).async {
+            // The regular file remains readable even if Studio quits during a probe.
+            task.waitUntilExit()
+            writer.closeFile()
+            let output = (try? String(contentsOf: logURL, encoding: .utf8)) ?? ""
+            let marker = "LII_STARTUP_RESULT "
+            let resultLine = output.components(separatedBy: "\n").last(where: { $0.hasPrefix(marker) })
+            let result = resultLine.flatMap { line in
+                (try? JSONSerialization.jsonObject(with: Data(line.dropFirst(marker.count).utf8))) as? [String: Any]
+            }
+            try? output.write(to: logFolder.appendingPathComponent("Lightek-Studio-lii-startup.log"), atomically: true, encoding: .utf8)
+            DispatchQueue.main.async {
+                guard self.liiTask === task else { return }
+                self.liiTask = nil
+                if let result = result, task.terminationStatus == 0,
+                   result["status"] as? String == "ready", result["code"] as? String == "ARTIFACT_VERIFIED",
+                   let digest = result["probeDigest"] as? String, digest.count == 64,
+                   let peak = result["peakRSSBytes"] as? Int, peak > 0, peak <= 5120 * 1024 * 1024 {
+                    self.liiStartup = result
+                } else if let result = result, result["status"] as? String == "blocked" {
+                    self.liiStartup = result
+                } else {
+                    self.liiStartup = ["status": "blocked", "code": "BLOCKED_RUNTIME", "message": "LII verification did not return an artifact receipt. Open Logs for details."]
+                }
+                self.publishAppState()
+            }
+        }
+        #else
+        liiStartup = ["status": "blocked", "code": "UNVERIFIED_ON_MAC", "message": "The current LII binding requires Intel Big Sur."]
+        publishAppState()
+        #endif
     }
 
     @objc private func showAppState(_ sender: Any?) {
@@ -194,10 +280,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     private func startFilmServices() {
         #if arch(x86_64)
-        guard !CommandLine.arguments.contains("--skip-film-startup") else { return }
+        guard !CommandLine.arguments.contains("--skip-film-startup") else { startLIIProbe(); return }
         prepareFilmPanel()
-        guard filmPanel != nil else { transition(.filmFinished(success: false, complete: false)); return }
+        guard filmPanel != nil else { transition(.filmFinished(success: false, complete: false)); startLIIProbe(); return }
         runFilmTask(operation: "startup", selected: nil, title: "Startup checks")
+        #else
+        startLIIProbe()
         #endif
     }
 
@@ -359,11 +447,12 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     private func runFilmTask(operation: String, selected: String?, title: String, ticket: String? = nil, strategy: String = "", note: String = "") {
         let capability = NevaehLifecycle.Capability(rawValue: operation) ?? .repair
+        if liiTask != nil { filmStatus.stringValue = "Local character verification is active. Wait for it to finish."; return }
         guard filmTask == nil, nevaeh.allows(capability) else { return }
         guard let script = Bundle.main.url(forResource: "install_intel", withExtension: "py", subdirectory: "film") else {
             transition(.filmFinished(success: false, complete: false))
             filmStatus.stringValue = "Missing bundled film installer"
-            if operation != "startup" { openFilmMaintenance(nil) }
+            if operation != "startup" { openFilmMaintenance(nil) } else { startLIIProbe() }
             return
         }
         transition(.filmPhase(operation == "rollback" ? .rollingBack : .checking))
@@ -393,6 +482,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             try? fm.removeItem(at: logURL)
             transition(.filmFinished(success: false, complete: false))
             filmStatus.stringValue = "Unable to prepare the maintenance log"
+            if operation == "startup" { startLIIProbe() }
             return
         }
         try? fm.removeItem(at: logURL)
@@ -409,6 +499,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             if operation != "startup" { filmPanel?.makeKeyAndOrderFront(nil) }
             filmTask = nil
             filmBusy(false)
+            if operation == "startup" { startLIIProbe() }
             return
         }
         if ticket != nil {
@@ -454,6 +545,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                 self.filmBusy(false)
                 let success = task.terminationStatus == 0
                 self.transition(.filmFinished(success: success, complete: operation != "diagnose" || selected == nil))
+                if operation == "startup" { self.startLIIProbe() }
             }
         }
     }

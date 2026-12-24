@@ -213,3 +213,37 @@ Linux tests exercise permission, cancellation, lock, receipt and vault paths
 with synthetic fixtures; actual provider invocation here blocked on missing
 weights. Mac native dialog, provider outcome and hardware qualification remain
 unverified until run on the target.
+
+### Automatic LII verification at Studio startup
+
+The native Intel Studio launcher now starts the local LII verifier after its
+startup film maintenance completes (including when film checks fail or are
+explicitly skipped). The editor opens independently. It does not download
+weights, request private inputs, or grant creative dispatch authority.
+The existing native app-state event conveys only status, observed memory,
+probe digest and tested dimensions/steps; no new endpoint or database schema.
+
+On every launch, rehash the pinned executable and weights, verify both
+synthetic PNGs against the current host-bound receipts, and check current
+memory admission. For missing, stale or corrupt probe evidence, run the two
+fixed synthetic CPU passes behind the existing setup, film runtime and
+shared cross-process production locks. With no trustworthy measured peak,
+admit against the full 5120 MiB ceiling. Read both artifacts back before
+publishing ready. The preview size and step count must match that proof.
+
+Look & Cast disables Generate while waiting or blocked and enables it on
+receipt verification. The existing server-side Gatekeeper, explicit native
+human confirmation, admission and actual private preview receipt validation
+remain mandatory. No automatic generation using private reference photos.
+A previously verified larger size is preserved; the automatic fresh probe
+uses 256 x 320 and four steps.
+
+If resource contention or verification failed, reopen Studio or choose
+Help > Verify Local Character Generation to retry without Terminal.
+Help > Open Logs includes Lightek-Studio-lii-startup.log and the synthetic
+worker path printed there. Missing weights require normal licensed local
+installation; startup does not fetch weights or use external inference.
+
+Linux tests exercise fixture provider receipts and real cross-process lock
+behavior. Actual Intel Big Sur inference, native startup UI and app packaging
+must still be verified on the target Mac.

@@ -280,10 +280,16 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 from film.cinematic_pack import act
                 self.send_json(act(json.loads(self.body(16384))))
             elif path == ["", "api", "lii", "generate"]:
-                # PR #555 does not authorize live LII dispatch. This legacy route
-                # must not offer a bypass while Gatekeeper and Mac probes are unverified.
-                self.send_json({"error": "Local generation is gated pending Gatekeeper, bounded CPU execution and Mac verification.",
-                                "code": "GATEKEEPER_LII_BINDING_UNVERIFIED / BOUNDED_EXECUTOR_UNVERIFIED / UNVERIFIED_ON_MAC"}, 409)
+                from film.image_studio import manual_preview
+                from film.lii_v1.lii.core import LIIError
+                try:
+                    self.send_json(manual_preview(json.loads(self.body(3_200_000))))
+                except LIIError as error:
+                    self.send_json({"error": str(error), "code": error.code}, 409)
+                except (ValueError, OSError, subprocess.SubprocessError):
+                    # Do not leak provider stderr, local paths or private inputs.
+                    self.send_json({"error": "Local CPU preview failed or was not admitted. Check the installed model, available RAM and local probe.",
+                                    "code": "LII_RENDER_BLOCKED"}, 409)
             elif path == ["", "api", "portrait", "illustrate"]:
                 from film.illustration import illustrate
                 self.send_json(illustrate(json.loads(self.body(13_100_000))))

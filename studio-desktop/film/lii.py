@@ -212,7 +212,7 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
     lease = None
     try:
         # The existing image_studio recipe drain already owns the same lease.
-        if not recipe:
+        if not recipe and _production_lease is None:
             from film.managed import acquire_production
             lease = acquire_production()
         if provider == "dreamshaper8-fp16":

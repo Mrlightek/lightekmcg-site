@@ -25,5 +25,16 @@ await p.locator('.lc-stage').dispatchEvent('drop',{dataTransfer:data});
 await p.waitForFunction(()=>document.querySelector('[data-empty-viewport]').hidden);
 assert.match(await p.locator('[data-badge]').textContent(),/REFERENCE/);
 await p.getByText('+ New Character',{exact:true}).click();assert(await p.locator('[data-empty-viewport]').isVisible());
+await p.evaluate(()=>window.fixtureMode='success');
+await p.locator('[data-empty-viewport] [data-task=generatePreview]').click();
+await p.locator('[data-prompt]').fill('Synthetic success fixture');
+await p.locator('[data-generate]').click();
+await p.waitForFunction(()=>document.querySelector('[data-info]').textContent.includes('Verified PNG receipt'));
+const req=await p.evaluate(()=>window.lastRequest);
+assert.equal(req.mode,'manual');assert.equal(req.confirmed,true);assert.equal(req.consent,'local-review-once');
+assert.equal(req.steps,4);assert.equal(req.size,'256x320');
+assert(await p.locator('[data-result]').isVisible());
+assert.match(await p.locator('[data-info]').textContent(),/300 MiB peak RSS/);
+console.log('PASS synthetic verified receipt UI and explicit manual request metadata (not real inference)');
 console.log('PASS synthetic reference drag/drop and reset');
 console.log('PASS empty viewport, 3 inspector tabs, isolated build tools, HTML 504 canvas error, View Log, reset');await b.close();server.close()})().catch(e=>{console.error(e);server.close();process.exit(1)})

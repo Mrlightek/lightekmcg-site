@@ -1,8 +1,10 @@
+import {renderAcousticSpeech} from './lmmi-acoustic-generator.mjs';
 import {renderSpeech} from './lmmi-speech.mjs';
 import {renderVoice} from './lmmi-voice.mjs';
 import {readFileSync} from 'node:fs';
+import {pathToFileURL} from 'node:url';
 
-const {cue,cadence,unit}=JSON.parse(readFileSync(0,'utf8'));
+export function renderPortrait(cue,cadence,unit,{acousticModel,allowFixture=false}={}){
 const {text,accent,emotion,pace,f0Hz}=cue;
 const elder=accent==='trinidadElder';
 const profile={
@@ -19,12 +21,14 @@ function encode(samples){
   return data.toString('base64');
 }
 function generate(){
-  const {plan,pcm}=renderSpeech({text,region:'trinidad',language:'en-tt',
+  const speech={text,region:'trinidad',language:'en-tt',
     delivery:emotion==='quiet'?'calm':emotion, cadence:elder?'deliberate':'balanced',
-    rate:Math.max(.75,Math.min(1.3,pace/160))},profile);
+    rate:Math.max(.75,Math.min(1.3,pace/160))};
+  const {plan,pcm}=acousticModel===undefined?renderSpeech(speech,profile):renderAcousticSpeech(speech,profile,acousticModel,{allowFixture});
   const phones=plan.segments.map(s=>[s.phone==='REST'?'pau':s.phone.toLowerCase(),24*(s.startMs+s.ms)]);
+  if(!phones.length||phones.at(-1)[1]!==pcm.length)throw Error('Speech sample clock mismatch');
   return {text,accent,emotion,pace,f0Hz,phones,rate:24000,pcm:encode(pcm),
-    provider:'LMMI vocal tract · '+plan.speakingStyle.language, cadence:elder?cadence:plan.speakingStyle};
+    provider:(acousticModel===undefined?'LMMI vocal tract · ':'LMMI pooled acoustics (research only) · ')+plan.speakingStyle.language, cadence:elder?cadence:plan.speakingStyle};
 }
 // Intact workshop spans retain consonants and breath. Advance the phone
 // cursor on the very same sample clock as the register/contour resampler.
@@ -53,4 +57,10 @@ function perform(span){
 }
 const dry=unit?.text===text?perform(unit):generate();
 const {output,report}=renderVoice(dry,cue,{},24000);
-process.stdout.write(JSON.stringify({dry,mixed:{...dry,pcm:encode(output.subarray(0,dry.phones.at(-1)[1])),report}}));
+return {dry,mixed:{...dry,pcm:encode(output.subarray(0,dry.phones.at(-1)[1])),report}};
+}
+// Fixture admission is deliberately unavailable through the production CLI.
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  const {cue,cadence,unit,acousticModel}=JSON.parse(readFileSync(0,'utf8'));
+  process.stdout.write(JSON.stringify(renderPortrait(cue,cadence,unit,{acousticModel})));
+}

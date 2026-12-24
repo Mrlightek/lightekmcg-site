@@ -1,7 +1,8 @@
 import {buildPackReels,assembleEpisode} from './production.mjs';
 import {readPack} from './production-format.mjs';
 import {readProject,fps} from './project.mjs';
-import {newCaption} from './captions.mjs';
+import {newCaption,exportSRT,importSRT} from './captions.mjs';
+import {readSequence,sequenceFrames} from './sequence.mjs';
 
 const str=(value,name,max)=>{if(typeof value!=='string'||!value.trim()||value.length>max)throw new Error('Invalid '+name+'.');return value.trim();};
 const norm=s=>s.normalize('NFKC').replace(/\s+/gu,' ').trim().toLowerCase();
@@ -60,7 +61,50 @@ export function buildDocumentaryReels(pack,id){
     readProject(scene);
   }
   if(i!==pack.segments.length)throw new Error('Documentary shot count changed.');
+  verifyDocumentaryCut(pack,assembleEpisode(reels,pack.title));
   return reels;
+}
+// Validate the native editable cut against its source plan; do not treat it as
+// rendered dailies, likeness approval, or a release decision.
+export function verifyDocumentaryCut(pack,episode){
+  readSequence(episode);
+  if(episode.title!==pack.title||!episode.episode||episode.clips.length!==pack.segments.length||
+     sequenceFrames(episode.clips)!==pack.documentary.totalFrames)throw Error('Documentary cut does not match plan');
+  let cursor=0;
+  const captions=episode.clips.map((clip,i)=>{
+    const shot=pack.segments[i].documentary,scene=clip.scene,cue=scene.captions?.[0];
+    if(clip.inFrame!==0||clip.outFrame!==shot.frames||scene.captions?.length!==1||
+       cue?.start!==0||cue.length!==shot.frames||cue.text!==shot.text||
+       scene.documentary?.status!==shot.status||scene.documentary?.source!==(shot.source??null)||
+       scene.documentary?.illustrative!==true||scene.titles?.[0]?.text!==shot.status)
+      throw Error('Documentary source or caption mismatch at shot '+(i+1));
+    const item={...cue,id:'draft-'+i,start:cursor};
+    cursor+=shot.frames;
+    return item;
+  });
+  return exportSRT(captions,[[0,cursor]],fps);
+}
+export async function verifyDocumentaryDraft(pack,cutText,srtText){
+  // Caller supplies actual saved/read-back artifact text, not a success flag.
+  // Revalidate the source dossier rather than trusting a modified pack.
+  const fresh=documentaryPack({topic:pack.title,series:pack.documentary.series,duration:pack.documentary.totalFrames/fps,premise:pack.documentary.premise},{claims:pack.documentary.sources});
+  if(JSON.stringify(fresh.segments)!==JSON.stringify(pack.segments))throw Error('Documentary plan changed');
+  const cut=JSON.parse(cutText),expected=verifyDocumentaryCut(pack,cut);
+  if(expected!==srtText)throw Error('Documentary subtitle artifact mismatch');
+  // Round-trip through the existing subtitle importer in each native shot.
+  // Entire drafts may exceed the scene caption/time limit.
+  let start=0;
+  for(const clip of cut.clips){
+    const length=clip.outFrame-clip.inFrame,cue=clip.scene.captions[0];
+    const local=exportSRT([cue],[[0,length]],fps);
+    const [parsed]=importSRT(local,[[0,length]],()=> 'readback',fps);
+    if(parsed.start!==0||parsed.length!==length||parsed.text!==cue.text.trim().replace(/\n\s*\n/g,'\n'))
+      throw Error('Subtitle round-trip mismatch');
+    start+=length;
+  }
+  const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,'0')).join('');
+  return {status:'verified_editable_draft',frames:start,shots:cut.clips.length,cutSha256:await digest(cutText),
+    srtSha256:await digest(srtText),media:'unverified',directorApproval:'pending'};
 }
 export function documentaryEpisode(pack,id){return assembleEpisode(buildDocumentaryReels(pack,id),pack.title);}
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,canonical(value[k])])):value;

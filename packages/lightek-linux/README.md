@@ -44,3 +44,25 @@ ssh-keygen -t ed25519 -f ~/.ssh/lightek-cloud-lab
 script/lightek/build_owned_ubuntu_seed.sh lightek-lab-001 ~/.ssh/lightek-cloud-lab.pub lightek-lab-001.iso
 ```
 Import the branded QCOW2 in UTM as the boot disk of a new Intel x86_64 VM, attach the small NoCloud ISO as a second drive (not the OS installer), use shared networking and start. Cloud-init creates `lightek-admin` with SSH-key access and no password; use `ssh -i ~/.ssh/lightek-cloud-lab lightek-admin@GUEST_IP` after verifying the host key and IP. Allow initialization to finish with `cloud-init status --wait`. Each new VM must have its own unbooted copy of the golden disk and unique seed; never clone a booted or enrolled disk. The seed includes public key only, but keep it private to your lab. This workflow and seed require first-boot testing before release.
+
+## Opt-in Gatekeeper agent and separate APT worker
+
+The native package ports the archived Cloud OS alpha-2 reporting/maintenance
+agent without replacing the current Gatekeeper API. Build and inspect locally:
+
+```sh
+bash packages/lightek-linux/test-agent.sh
+bash packages/lightek-linux/build-agent-deb.sh '0.1.0~alpha2' ./lightek-gatekeeper-agent.deb
+```
+
+The package has no credentials, sudoers grant, local APT pin or enabled timers.
+On a separately approved Ubuntu lab, an administrator can enroll interactively
+using the existing HTTPS Gatekeeper device endpoint. The normal timer uses an
+unprivileged service account. A separate root-only worker may claim a single
+unexpired, owner-authorized APT action only when a root-owned exact package
+version pin is present. The worker timer is **not enabled by enrollment**.
+The installer rechecks the pin and expiry immediately before any dpkg mutation.
+The legacy broker remains available for existing deployments, but the packaged
+agent never claims APT actions itself. No automated bootstrap or VM provisioning
+is enabled. Live enrollment, APT installation, rollback and first-boot acceptance
+remain unverified until exercised on an authorized lab node.

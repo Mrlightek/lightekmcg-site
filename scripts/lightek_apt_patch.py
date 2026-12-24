@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -I
 """Dedicated Debian-APT installer. Install under a root-owned, fixed path."""
+from datetime import datetime, timezone
 import fcntl
 import json
 import os
@@ -28,19 +29,32 @@ def installed_version(package):
     return fields[1]
 
 
-def deployment(target):
+def authorized_target():
+    """Return the exact locally authorized target, or None; no remote policy writes."""
+    try:
+        parent = POLICY.parent.stat(follow_symlinks=False)
+        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
+            return None
+        metadata = POLICY.stat(follow_symlinks=False)
+        if (metadata.st_uid != 0 or metadata.st_mode & 0o022 or not stat.S_ISREG(metadata.st_mode)
+                or metadata.st_size > 256):
+            return None
+        target = POLICY.read_text(encoding="ascii").strip()
+        return target if TARGET.fullmatch(target) else None
+    except (OSError, ValueError):
+        return None
+
+
+def deployment(target, expires_at=None):
     """Apply a locally authorized exact package version and re-query dpkg."""
     match = TARGET.fullmatch(target)
     if not match or os.geteuid() != 0:
         return {"status": "unavailable"}
     package, requested = match.groups()
     try:
-        parent = POLICY.parent.stat(follow_symlinks=False)
-        if not stat.S_ISDIR(parent.st_mode) or parent.st_uid != 0 or parent.st_mode & 0o022:
+        if authorized_target() != target:
             return {"status": "unavailable"}
-        metadata = POLICY.stat(follow_symlinks=False)
-        if (metadata.st_uid != 0 or metadata.st_mode & 0o022 or not stat.S_ISREG(metadata.st_mode)
-                or metadata.st_size > 256 or POLICY.read_text(encoding="ascii").strip() != target):
+        if expires_at is not None and expires_at <= datetime.now(timezone.utc):
             return {"status": "unavailable"}
         before = installed_version(package)
         if before != requested:
@@ -60,6 +74,9 @@ def deployment(target):
                 if (run("/usr/bin/dpkg-deb", "-f", artifact, "Package").stdout.strip() != package
                         or run("/usr/bin/dpkg-deb", "-f", artifact, "Version").stdout.strip() != requested):
                     return {"status": "failed"}
+                if (authorized_target() != target or
+                        (expires_at is not None and expires_at <= datetime.now(timezone.utc))):
+                    return {"status": "unavailable"}
                 run("/usr/bin/dpkg", "--refuse-downgrade", "--force-confold", "--install", artifact, timeout=None)
         after = installed_version(package)
         if after != requested:
@@ -75,7 +92,7 @@ def deployment(target):
 if __name__ == "__main__":
     target = sys.stdin.readline(257).rstrip("\n")
     try:
-        with open("/run/lightek-apt-patch.lock", "a", encoding="ascii") as lock:
+        with os.fdopen(os.open("/run/lightek-apt-patch.lock", os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600), "a", encoding="ascii") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
             print(json.dumps(deployment(target)))
     except OSError:

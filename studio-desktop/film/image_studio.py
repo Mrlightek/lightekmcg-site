@@ -521,25 +521,34 @@ def run_one(db, p, job, fence):
 
 
 def drain(p):
-    with WORK, closing(open_project(p)) as db:
-        store.recover(db, time.time())
-        while True:
-            item = store.lease(db, p, "desktop", time.time(), ttl=2400)
-            if not item:
-                return
-            try:
-                run_one(db, p, *item)
-            except Exception as exc:
-                with store.tx(db):
-                    code = exc.code if isinstance(exc, LIIError) else "LII_RENDER"
-                    changed = db.execute(
-                        """UPDATE lii_job SET state=CASE WHEN state='cancel_requested' THEN 'cancelled' ELSE 'interrupted' END,
-                    error_class=?,lease_owner=NULL,lease_expires=NULL WHERE tenant=? AND id=? AND fence=? AND state IN ('running','cancel_requested')""",
-                        (code, p, *item),
-                    )
-                    if changed.rowcount:
-                        store.event(db, p, item[0], code)
-                    store.ticket(db, p, item[0], exc)
+    from film.managed import acquire_production
+
+    with WORK:
+        try:
+            production = acquire_production()
+        except ValueError:
+            # Queued jobs are not leased, interrupted or failed by lock contention.
+            # The existing gallery poll schedules another drain.
+            return
+        with production, closing(open_project(p)) as db:
+            store.recover(db, time.time())
+            while True:
+                item = store.lease(db, p, "desktop", time.time(), ttl=2400)
+                if not item:
+                    return
+                try:
+                    run_one(db, p, *item)
+                except Exception as exc:
+                    with store.tx(db):
+                        code = exc.code if isinstance(exc, LIIError) else "LII_RENDER"
+                        changed = db.execute(
+                            """UPDATE lii_job SET state=CASE WHEN state='cancel_requested' THEN 'cancelled' ELSE 'interrupted' END,
+                        error_class=?,lease_owner=NULL,lease_expires=NULL WHERE tenant=? AND id=? AND fence=? AND state IN ('running','cancel_requested')""",
+                            (code, p, *item),
+                        )
+                        if changed.rowcount:
+                            store.event(db, p, item[0], code)
+                        store.ticket(db, p, item[0], exc)
 
 
 def draft_preference(s, request=None):
@@ -934,3 +943,4 @@ def act(b):
                 message="Check the project, local installation and request fields",
             ),
         )
+

@@ -112,7 +112,7 @@ export async function proof(actor,canvas,pan=0){
  }
 }
 
-export function illustrationPanel(host,{studio,photo,name,direction,commit,label,flat}){
+export function illustrationPanel(host,{studio,photo,name,direction,commit,label,flat,workspace=false,preview=()=>{}}){
  host.innerHTML=`<summary>Shelly standard · Illustrated character</summary>
  <small>Use a transparent full-length painting, or add a reference above to commission one.</small>
  <div class="lc-bar"><label>Identity <select data-id><option value="photo">New character</option><option value="alternate">Shelly · alternate look</option></select></label>
@@ -130,7 +130,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  </div><div class="lc-bar"><button type="button" data-fit>Rebuild layers</button><button type="button" data-keep>Add illustrated actor</button></div></div>
  <small role="status"></small>`;
  const q=s=>host.querySelector(s),inputs=[...host.querySelectorAll('[data-cut]')],view=q('[data-proof] canvas');
- const status=t=>{q('small[role]').textContent=t;label(t);};
+ const status=(t,error=null)=>{q('small[role]').textContent=t;label(t,error);};
  const brief=()=>illustrationBrief(direction(),q('[data-id]').value);
  let source,actor,busy=false,guide=null,drag=null,previewToken=0;
  const wished=()=>q('[data-rig-type]').value==='wish';
@@ -147,7 +147,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  async function run(fn){
    if(busy)return;
    busy=true;host.querySelectorAll('button,select,input').forEach(b=>b.disabled=true);
-   try{await fn();}catch(e){status(e.message);}finally{busy=false;host.querySelectorAll('button,select,input').forEach(b=>b.disabled=false);}
+   try{await fn();}catch(e){status(e.message,e);}finally{busy=false;host.querySelectorAll('button,select,input').forEach(b=>b.disabled=b.hasAttribute("data-matte-disabled"));}
  }
  function drawGuides(){
    if(!source)return;
@@ -210,7 +210,8 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
      if(t<4)requestAnimationFrame(frame);else drawGuides();
    }requestAnimationFrame(frame);
  });
- mountLocalImages(q('[data-local-images]'),{studio,photo,direction,run,build,status});
+ const local=mountLocalImages(q('[data-local-images]'),{studio,photo,direction,run,build,status,preview});
+ if(workspace)host.dataset.workspace='true';
  q('[data-load]').onclick=()=>q('input[type=file]').click();
  q('input[type=file]').onchange=e=>run(async()=>{
    const f=e.target.files[0];e.target.value='';
@@ -234,4 +235,6 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    previewToken++;
    actor.name=name();await commit(actor);actor=null;source=null;view.width=1;q('[data-proof]').hidden=true;
  });
+ return {busy:()=>busy,reset:()=>{if(busy)return false;actor=null;source=null;guide=null;previewToken++;view.width=1;q('[data-proof]').hidden=true;local.reset();return true;}};
+
 }

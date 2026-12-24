@@ -94,6 +94,21 @@ def validate_plan(plan):
     return plan
 
 
+def authenticated_grant(db, project, token, now):
+    """Existing local LCI credential and audit gate, also used by preflight.
+
+    Returns identity and held permissions only, never execution authority.
+    Operation-specific checks remain in handle().
+    """
+    require(type(token)==str and 0 < len(token)<=128,
+            'Credential unavailable','PERMISSION_DENIED')
+    row=db.execute('SELECT actor,permissions,expires FROM lci_grants WHERE digest=? AND project=? AND revoked=0 AND expires>?',
+                   (digest(token.encode()),project,now)).fetchone()
+    require(row,'Credential unavailable','PERMISSION_DENIED')
+    verify(db,project)
+    return dict(actor=row[0],permissions=json.loads(row[1]),expires=row[2])
+
+
 def handle(engine,request):
     """One writer transaction closes grant, approval and revision races."""
     project=request.get('project')
@@ -108,12 +123,9 @@ def handle(engine,request):
         now=int(time.time())
         row=engine.project(db,project)
         try:
-            grant=db.execute('SELECT * FROM lci_grants WHERE digest=? AND project=? AND revoked=0 AND expires>?',
-                             (digest(token.encode()),project,now)).fetchone()
-            require(grant,'Credential unavailable','PERMISSION_DENIED')
+            grant=authenticated_grant(db,project,token,now)
             actor=grant['actor']
-            held=json.loads(grant['permissions'])
-            verify(db,project)
+            held=grant['permissions']
             if op=='audit':
                 permission(held,AUDIT)
                 result=verify(db,project)
@@ -187,3 +199,4 @@ if __name__=='__main__':
             verify(db,a.project)
             db.execute('DELETE FROM lci_halts WHERE project=?',(a.project,))
             event(db,a.project,a.actor,'resume','resumed',None,int(time.time()))
+

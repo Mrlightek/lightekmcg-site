@@ -604,3 +604,49 @@ body.film-editor:not(.creating) #tabs button.active {border-color:var(--accent)}
 @media (min-width:1000px) {
   .film-setup [data-workshop]>[data-assets]:not([hidden]) {grid-column:2;grid-row:2/span 6}
 }
+
+/* Create: single cast workspace, no preloaded benchmark or stacked workshops. */
+.film-setup [data-workshop].lc-building {
+  grid-template-columns: minmax(95px, 12fr) minmax(0, 65fr) minmax(230px, 23fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px; align-items: stretch; min-height: 480px;
+}
+.film-setup [data-workshop].lc-building > .lc-bar:first-child {grid-column:1/-1;grid-row:1}
+.film-setup [data-workshop].lc-building > [data-shelf] {grid-column:1;grid-row:2;flex-direction:column;align-items:stretch;overflow:auto;max-height:65vh;padding:4px 0}
+.film-setup [data-workshop].lc-building > [data-shelf] button {width:100%;justify-content:flex-start;min-width:0;text-align:left;overflow-wrap:anywhere}
+.film-setup [data-workshop].lc-building > .lc-stage {grid-column:2;grid-row:2;min-width:0;align-self:stretch;display:flex;align-items:center;justify-content:center;background:#111b26}
+.film-setup [data-workshop].lc-building .lc-stage canvas {height:clamp(360px,63vh,720px);cursor:default}
+.film-setup [data-workshop].lc-building > [data-pane="Create"] {grid-column:3;grid-row:2;min-width:0;max-height:65vh;overflow:auto;padding:0 5px 8px;display:grid;align-content:start;gap:10px}
+.lc-building > [data-message],.lc-building > [data-offers],.lc-building > .lc-bar:nth-child(3) {display:none!important}
+.lc-building [data-empty-viewport] {position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:12px;padding:18px;color:#d5e5f1}
+.lc-building [data-empty-viewport] strong {font-size:19px;font-weight:600}
+.lc-building [data-empty-viewport] small {color:#9eb0bf;max-width:250px}
+.lc-building .lc-drop {outline:2px solid #8ddaff}
+.lc-building .lc-stage [data-canvas-status] {position:absolute;top:10px;left:10px;right:10px;padding:10px;border:1px solid #37516a;border-radius:7px;background:#112437f2;color:#d7edff;z-index:3;overflow-wrap:anywhere;font-size:12px}
+.lc-building .lc-stage [data-canvas-status].lc-error {background:#422328f5;border-color:#a75c65;color:#ffe1e1}
+.lc-building [data-canvas-log] {white-space:pre-wrap;font-size:11px;max-height:140px;overflow:auto;margin:7px 0 0}
+.lc-building [data-view-log] {margin-top:6px}
+[data-workshop]:not(.lc-building) [data-canvas-status],[data-workshop]:not(.lc-building) [data-empty-viewport] {display:none!important}
+.lc-building .lc-inspector-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;position:sticky;top:0;z-index:5;background:#102238;padding:4px 0}
+.lc-building .lc-inspector-tabs button[aria-selected=true] {background:#86dcff;color:#082239;font-weight:650}
+.lc-building [data-subject],.lc-building [data-rig-tools] {display:grid;gap:9px}
+.lc-building [data-reference]:not([hidden]) {display:block;padding:8px}
+.lc-building [data-reference] [data-fit-image] {width:100%!important;max-width:100%}
+.lc-building [data-reference] img {max-width:100%;max-height:190px;object-fit:contain}
+.film-setup [data-workshop].lc-building [data-pane=Create] details {background:none;border:0;padding:0;border-radius:0}
+.lc-building [data-illustrate] > summary,.lc-building [data-local-images] > summary {display:none}
+.lc-building [data-inspect=Generate] [data-illustrate] > :not([data-local-images]) {display:none!important}
+.lc-building [data-inspect="Build / Rig"] [data-local-images],.lc-building [data-illustrate] > details:not([data-local-images]) {display:none!important}
+.lc-building [data-result] > div:first-child {display:none!important}
+.lc-building [data-rig-tools] > details > summary {display:none}
+.lc-building [hidden] {display:none!important}
+@media(max-width:900px) {
+  .film-setup [data-workshop].lc-building {grid-template-columns:minmax(90px,24fr) minmax(0,76fr);grid-template-rows:auto auto auto;min-height:0}
+  .film-setup [data-workshop].lc-building > [data-pane="Create"] {grid-column:1/-1;grid-row:3;max-height:48vh}
+  .film-setup [data-workshop].lc-building .lc-stage canvas {height:clamp(240px,46vh,420px)}
+}
+
+.lc-building .lc-stage :is([data-name],[data-badge]):empty {display:none}
+.lc-building [data-subject] > label {display:flex;flex-direction:column;align-items:stretch;gap:5px}
+.lc-building [data-subject] > label input {width:100%;box-sizing:border-box}
+.lc-building .lc-matte-warning {display:block;color:#d7c8a0;padding:7px 0}

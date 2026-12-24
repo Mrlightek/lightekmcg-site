@@ -1,0 +1,38 @@
+"""Loopback-only HTTP regression; gated generation must never run a provider."""
+import json
+import threading
+import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
+from unittest.mock import patch
+import studio
+from film import lii
+
+class Tests(unittest.TestCase):
+    def test_timeout_configuration(self):
+        for raw,expected in [("3600",3600),("99",1800),("99999",7200),("invalid",3600)]:
+            with patch.dict("os.environ",{"LIGHTEK_LII_TIMEOUT_SECONDS":raw}):
+                self.assertEqual(lii.generation_timeout(),expected)
+
+    def test_gated_post_and_missing_get_return_json(self):
+        with ThreadingHTTPServer(("127.0.0.1",0),studio.StudioHandler) as server:
+            t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
+            try:
+                port=server.server_port
+                c=HTTPConnection("127.0.0.1",port,timeout=5)
+                headers={"Host":f"127.0.0.1:{port}","Origin":f"http://127.0.0.1:{port}","X-Studio-Token":studio.TOKEN}
+                with patch("film.lii.generate",side_effect=AssertionError("live dispatch bypass")):
+                    c.request("POST","/api/lii/generate",body="{}",headers=headers)
+                    response=c.getresponse();self.assertEqual(response.status,409)
+                    self.assertEqual(response.getheader("Content-Type"),"application/json")
+                    self.assertIn("GATEKEEPER_LII_BINDING_UNVERIFIED",json.loads(response.read())["code"])
+                c.close()
+                c=HTTPConnection("127.0.0.1",port,timeout=5)
+                c.request("GET","/api/lii/generate",headers=headers)
+                response=c.getresponse();self.assertEqual(response.status,404)
+                self.assertEqual(response.getheader("Content-Type"),"application/json")
+                self.assertIn("error",json.loads(response.read()))
+                c.close()
+            finally:
+                server.shutdown();t.join()
+if __name__=="__main__":unittest.main()

@@ -41,13 +41,23 @@ function image(url){
 export function mountCasting({root,form,studio,project,send,run,val,status,cast,baseCast,additions,touch,sample,edit,choose}){
   const q=s=>root.querySelector(s),field=k=>q('[data-field="'+k+'"]'),all=()=>[...baseCast,...additions];
   const visual=copy(edit&&project.visualProfile||resetGrade());
-  const studies=new Map(),pics=new Map(),proposals=new Set();
+  const studies=new Map(),pics=new Map(),proposals=new Set(),sessionReferences=new WeakMap();
   let selected=all()[0],templates=[],loaded=false,screen='Original',motion='Idle',audio=null,frame=0,last=0;
-  const label=t=>{q('[data-message]').textContent=t;};
+  const label=(t,error=null)=>{
+    q('[data-message]').textContent=t;
+    const banner=q('[data-canvas-status]');if(!banner)return;
+    banner.hidden=!t;banner.classList.toggle('lc-error',!!error);
+    q('[data-canvas-message]').textContent=t;
+    q('[data-view-log]').hidden=!error;q('[data-canvas-log]').hidden=true;
+    q('[data-view-log]').setAttribute('aria-expanded','false');
+    q('[data-canvas-log]').textContent=error?(error.detail||'Local operation failed · '+(error.name||'Error')):'';
+  };
   root.innerHTML=`
     <div class="lc-bar">${modes.map(k=>btn(k,k)).join('')}${btn('assets','Asset Studio')}${btn('expand','Expand')}</div>
     <div class="lc-stage"><canvas width="832" height="460" aria-label="Casting monitor"></canvas>
-      <span data-badge></span><b data-name></b></div>
+      <span data-badge></span><b data-name></b>
+      <div data-empty-viewport hidden><strong>New character</strong><small>Drop a reference image here or generate a local preview.</small><div class="lc-bar"><button type="button" data-task="ref">Load Reference</button><button type="button" data-task="generatePreview">Generate</button></div></div>
+      <div data-canvas-status hidden role="status"><div data-canvas-message></div><button type="button" data-view-log hidden aria-expanded="false">View Log</button><pre data-canvas-log hidden></pre></div></div>
     <div class="lc-bar">${btn('Original','Original')}${btn('Study','3D study')}${btn('Compare','Compare')}${btn('Split','Wipe')}
       ${select('frame','View',['Full body','Portrait','Scene'])}
       <input hidden type="range" aria-label="Comparison position" data-field="wipe" value="50">
@@ -63,7 +73,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     <label><input type="radio" name="referenceMode" data-field="bust"> Photo portrait</label>
     <label><input type="radio" name="referenceMode" data-field="gray"> Neutral mesh · volumetric fit · estimated depth</label>
     <label data-inverse hidden><input type="checkbox" data-field="mitsuba" checked> Nevaeh · refine with Mitsuba</label></fieldset>
-    <small>The cast project keeps your reference. The separate neutral study uses geometry only.</small><small data-guide></small></div></aside>
+    <small>Reference stays in this workspace session; reload it if needed. Neutral studies use geometry only.</small><small data-guide></small></div></aside>
     <div data-pane="Direction">
       <div data-plate class="lc-bar" hidden></div><small data-direction></small><div class="lc-swatches"></div>
       <details><summary>Grade & lighting</summary><div class="lc-grid">
@@ -78,27 +88,33 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <div class="lc-bar"><img src="${portraitExample}" width="58" height="77" style="border-radius:8px" alt="Shelly">${btn('shelly','Cast Shelly')}<small>Lightek quality reference · 15 editable layers</small></div>
       <div data-templates class="lc-bar"></div>
     </div>
-    <div data-pane="Create">
+    <div data-pane="Create" data-inspect="Subject">
+      <div class="lc-inspector-tabs" role="tablist" aria-label="Character inspector">
+        <button type="button" role="tab" data-inspector="Subject" aria-selected="true">Subject</button>
+        <button type="button" role="tab" data-inspector="Generate" aria-selected="false">Generate</button>
+        <button type="button" role="tab" data-inspector="Build / Rig" aria-selected="false">Build / Rig</button>
+      </div><div data-subject>
       <label>Character name<input data-field="name" maxlength="48" placeholder="Name"></label>
       <label>Character description<textarea rows="2" maxlength="240" data-field="description" placeholder="Silver curls, green eyes, teal jacket…"></textarea></label>
-      <div class="lc-bar">${btn('ref','Add reference')}${btn('model','Import GLB / OBJ')}
+      <div class="lc-bar">${btn('ref','Load Reference')}${btn('model','Import GLB / OBJ')}
       <input type="file" hidden data-field="refFile" accept="image/png,image/jpeg,image/webp">
       <input type="file" hidden data-field="modelFile" accept=".glb,.obj"></div>
-      <details data-illustrate></details>
+      </div><details data-illustrate></details>
+      <div data-rig-tools hidden><label>Build tool<select data-build-tool><option value="illustrated">Illustrated layers</option><option value="human">Human proportions &amp; rig</option><option value="volume">Silhouette volume</option><option value="sketch">Freehand</option><option value="mechanical">Mechanical</option><option value="kit">Stylized kit</option></select></label>
       <details data-composer></details>
       <details data-volume><summary>3D from a silhouette</summary><small>Use the selected cutout or transparent reference to build a solid mesh.</small>
       <div class="lc-bar"><input aria-label="Model colour" type="color" data-field="volumeColor" value="#458184">${slider('volumeDepth','Depth',.1,1,.05)}${btn('volume','Build volume')}</div></details>
-      <details data-sketch></details><details><summary>Mechanical character</summary><div class="lc-grid">
+      <details data-sketch></details><details data-mechanical><summary>Mechanical character</summary><div class="lc-grid">
       ${select('shellShape','Shell',['rounded','angular'])}${select('attachment','Attachment',['receiver','utility'])}
       <label>Alloy<input type="color" data-field="alloy" value="#416c91"></label><label>Enamel<input type="color" data-field="enamel" value="#c98947"></label></div>
       ${btn('mechanical','Build mechanical character')}</details>
-      <details><summary>Prompt tips</summary><small>Fine-tune with face.iris=#68401e, part.jaw=round or body.height=1.72. In your vision, use a line like “Create human Imani: green eyes, silver curls”.</small></details>
+
       <details data-kai><summary>Stylized character kit</summary>
       <div class="lc-bar">${btn('new','From scratch')}${btn('kai','Kai template')}${btn('import','From artwork')}</div>
       <div class="lc-grid">
       ${select('hairStyle','Hair',['curls','short','waves'])}${select('outfit','Wardrobe',['jacket','shirt'])}
       ${['skin','hair','eyes','coat','pants'].map(k=>'<label>'+k+'<input type="color" data-field="'+k+'"></label>').join('')}</div>
-      <div class="lc-bar">${btn('suggest','Ask Nevaeh')}${btn('make','Create character')}${btn('update','Update design')}</div></details>
+      <div class="lc-bar">${btn('suggest','Ask Nevaeh')}${btn('make','Create character')}${btn('update','Update design')}</div></details></div>
     </div>
     <div data-pane="Audition">
       <div data-actions class="lc-bar"></div><div class="lc-grid">
@@ -145,20 +161,21 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     }catch(e){label(e.message);}
   });
   let trial=null;
-  let draftImage=null,referenceImage=null,example=true;
+  let draftImage=null,referenceImage=null,referencePreviewImage=null,generatedImage=null,example=false,designPreview=false;
   const exampleImage=new Image();
   exampleImage.onload=()=>{if(root.isConnected&&composing())paint();};
-  exampleImage.src=portraitExample;
+  // Load the benchmark only when explicitly requested in Identity review.
   q('[data-pane=Create]').addEventListener('input',e=>{
-    if(e.target.closest('[data-composer]')){example=false;paint();}
+    if(e.target.closest('[data-composer]')){designPreview=true;example=false;paint();}
   });
   q('[data-pane=Create]').addEventListener('click',e=>{
-    if(e.target.closest('[data-composer] button,.lc-prime button:not([data-task])')){example=false;paint();}
+    if(e.target.closest('[data-composer] button,.lc-prime button:not([data-task])')){designPreview=true;example=false;paint();}
   });
   function trialKey(){
     return JSON.stringify([human.graph(),field('name').value,field('description').value,performance(),field('garment').value,field('complexion').value]);
   }
-  const composing=()=>!q('[data-pane=Create]').hidden&&q('[data-composer]').open;
+  const creating=()=>!q('[data-pane=Create]').hidden;
+  const composing=()=>creating()&&q('[data-composer]').open;
   let marks=null,fit=null;
   const guide=['First pupil','Other pupil','Left cheek edge','Right cheek edge','Left jaw at mouth height','Right jaw at mouth height','Left nostril edge','Right nostril edge'];
   function drawFit(){
@@ -193,7 +210,9 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     field('mitsuba').checked=fit?.mitsuba!==false;
     q('[data-inverse]').hidden=!field('gray').checked;
     reliefUI();referenceImage=url||null;q('[data-reference]').hidden=!url;
-    const img=q('[data-reference] img');if(url)img.src=url;else img.removeAttribute('src');
+    const img=q('[data-reference] img');referencePreviewImage=null;
+    if(url){img.src=url;image(url).then(i=>{if(referenceImage===url){referencePreviewImage=i;paint();}}).catch(e=>label(e.message,e));}
+    else img.removeAttribute('src');paint();
   }
   function reliefUI(){
     const active=field('relief').checked;
@@ -212,16 +231,16 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       else if(field('bust').checked)fitted.mode='portrait-bust';
       else delete fitted.mode;
     }
-    Object.assign(identify(a),{reference:referenceImage,fit:fitted});
+    sessionReferences.set(a,{reference:referenceImage,fit:fitted});
   }
-  illustrationPanel(q('[data-illustrate]'),{studio,photo:()=>referenceImage,name:()=>field('name').value.trim(),
+  const illustration=illustrationPanel(q('[data-illustrate]'),{studio,workspace:true,preview:c=>{generatedImage=c;designPreview=false;paint();},photo:()=>referenceImage,name:()=>field('name').value.trim(),
     direction:()=>field('description').value,flat:()=>val('medium')==='2D',label,
     commit:async actor=>{
       await preload(actor);show('My cast');add(actor);input('frame','Full body');paint();
     }});
   const human=composer(q('[data-composer]'),{
     measurements:()=>fit?.values,
-    onPreview:c=>{draftImage=c;if(composing())paint();},notify:label,description:()=>field('description').value||val('vision'),
+    onPreview:c=>{draftImage=c;if(composing()&&designPreview)paint();},notify:label,description:()=>field('description').value||val('vision'),
     commit:(result,update)=>{
       const name=field('name').value.trim();if(!name)throw Error('Enter a character name.');
       const actor=buildActor(name,result);
@@ -239,8 +258,38 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   q('[data-composer] summary').textContent='Edit proportions & materials';
   q('.lc-prime').append(q('[data-composer] .lc-bar button'));
   q('.lc-prime').append(q('[data-composer] .lc-bar button'));
+  const createPane=q('[data-pane=Create]'),refPanel=q('[data-reference]'),refAnchor=document.createComment('reference panel');
+  refPanel.before(refAnchor);
+  const rigTools=q('[data-rig-tools]');
+  q('[data-illustrate]').before(rigTools);
+  const buildTools={human:[q('.lc-prime'),q('[data-composer]')],volume:[q('[data-volume]')],sketch:[q('[data-sketch]')],mechanical:[q('[data-mechanical]')],kit:[q('[data-kai]')]};
+  function buildTool(){const key=q('[data-build-tool]').value;
+    for(const [name,els] of Object.entries(buildTools))for(const el of els){el.hidden=name!==key;if(el.tagName==='DETAILS')el.open=name===key;}
+    q('[data-illustrate]').hidden=key!=='illustrated'||createPane.dataset.inspect!=='Build / Rig';
+  }
+  function inspector(tab){
+    createPane.dataset.inspect=tab;
+    for(const b of root.querySelectorAll('[data-inspector]'))b.setAttribute('aria-selected',String(b.dataset.inspector===tab));
+    q('[data-subject]').hidden=tab!=='Subject';rigTools.hidden=tab!=='Build / Rig';
+    q('[data-illustrate]').hidden=tab==='Subject';
+    q('[data-illustrate]').open=true;q('[data-local-images]').open=true;
+    if(tab==='Build / Rig')buildTool();
+    if(tab==='Generate')q('[data-illustrate]').hidden=false;
+    createPane.scrollTop=0;
+  }
+  q('[data-build-tool]').onchange=buildTool;
+  for(const b of root.querySelectorAll('[data-inspector]'))b.onclick=()=>inspector(b.dataset.inspector);
+  q('[data-view-log]').onclick=()=>{const log=q('[data-canvas-log]');log.hidden=!log.hidden;q('[data-view-log]').setAttribute('aria-expanded',String(!log.hidden));};
+  const stage=q('.lc-stage');
+  stage.ondragover=e=>{if(creating()){e.preventDefault();stage.classList.add('lc-drop');}};
+  stage.ondragleave=()=>stage.classList.remove('lc-drop');
+  stage.ondrop=e=>{if(!creating())return;e.preventDefault();stage.classList.remove('lc-drop');const f=e.dataTransfer.files[0];if(f)job('Reading reference…',()=>loadReference(f));};
+  function newCharacter(){
+    if(illustration.busy()){label('Wait for the current local operation to finish.');return;}
+    selected=null;trial=null;draftImage=null;generatedImage=null;designPreview=false;pin(null);loadSketch();input('name','');input('description','');human.suggest();illustration.reset();screen='Original';show('Create');inspector('Subject');shelf();label('');paint();
+  }
   canvas.onclick=e=>{
-    if(!composing()||!draftImage)return;
+    if(!composing()||!designPreview||!draftImage)return;
     if(example||trial){example=false;trial=null;paint();return;}
     const b=canvas.getBoundingClientRect(),size=Math.min(b.width,b.height);
     human.pick((e.clientX-b.left-b.width/2)/size+.5,(e.clientY-b.top-b.height/2)/size+.5);
@@ -271,7 +320,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     b.onclick=e=>{e.stopPropagation();task();};return b;
   }
   function job(text,fn){
-    return run(async()=>{label(text);try{await fn();}catch(e){label(e.message);throw e;}});
+    return run(async()=>{label(text);try{await fn();}catch(e){label(e.message,e);throw e;}});
   }
   function show(tab){
     q("[data-assets]").hidden=true;
@@ -279,7 +328,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     for(const x of root.querySelectorAll('[data-pane]'))x.hidden=x.dataset.pane!==tab;
     for(const b of root.querySelectorAll('.lc-bar [data-task]'))if(modes.includes(b.dataset.task))b.setAttribute('aria-pressed',String(tab===b.dataset.task));
     root.classList.toggle('lc-building',tab==='Create');
-    if(tab==='Create')label('');
+    if(tab==='Create'){label('');q('[data-subject]').append(refPanel);inspector('Subject');}
+    else {refAnchor.after(refPanel);q('[data-empty-viewport]').hidden=true;q('[data-canvas-status]').hidden=true;}
     if(tab==='My cast'){casting.open=true;actorsArea.scrollTop=0;}
     if(tab==='Create'&&selected?.castIdentity?.design){design(selected.castIdentity.design);input('name',selected.name);}
     if(tab==='Create'){
@@ -288,10 +338,11 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       if(graph){
         example=false;input('name',selected.name);input('description',selected.castIdentity?.description||'');human.load(graph);
       }
-      q('[data-composer]').open=!selected?.castIdentity?.design;
-      q('[data-kai]').open=!!selected?.castIdentity?.design;
-      q('[data-pane=Create]').scrollTop=0;human.paint();
+      q('[data-composer]').open=false;
+      q('[data-kai]').open=false;
+      q('[data-pane=Create]').scrollTop=0;
     }
+    shelf();
     if(tab==='Audition'||tab==='Direction')screen='Original';if(tab==='Direction')swatches();
     paint();
   }
@@ -333,7 +384,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     review(a);
     q('[data-assets]').hidden=true;
     stop();selected=a;screen='Original';
-    pin(a?.castIdentity?.reference,a?.castIdentity?.fit);
+    const ref=a&&(sessionReferences.get(a)||a.castIdentity);
+    pin(ref?.reference,ref?.fit);
     loadSketch(a?.castIdentity?.sketch?.shapes);
     input('orbit',0);
     input('role',a?.castIdentity?.role||'Supporting');
@@ -362,7 +414,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   function shelf(){
     const rail=q('[data-shelf]');rail.replaceChildren();
     for(const a of all()){
-      const b=button(a.name,()=>selectActor(a));
+      const b=button(a.name,()=>{if(creating()){if(illustration.busy())return;generatedImage=null;designPreview=false;trial=null;illustration.reset();}selectActor(a);if(creating()){input('name',a.name);input('description',a.castIdentity?.description||'');if(a.chibiRig?.meta?.characterComposition)human.load(a.chibiRig.meta.characterComposition);paint();}});
       b.setAttribute('aria-pressed',String(a===selected));
       if(a.art&&/^(assets\/|data:image\/)/.test(a.art)){const pic=new Image();pic.src=a.castStudy?.preview||a.art;pic.alt='';b.prepend(pic);
         if(a.layers&&!a.chibiRig&&!a.castStudy)preload(a).then(()=>{
@@ -372,7 +424,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       b.title=(a.castIdentity?.role||'Unassigned')+' · '+(a.chibiRig?'Rigged':a.voiceOnly?'Voice':'Artwork');
       rail.append(b);
     }
-    rail.append(button('＋ Cast',()=>show('My cast')));
+    rail.append(button(creating()?'+ New Character':'＋ Cast',()=>creating()?newCharacter():show('My cast')));
   }
   function refresh(){
     if(!all().includes(selected))selectActor(all().slice(-1)[0]);else shelf();
@@ -451,9 +503,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     }
     const perf=performance();
     const request={action:'castStudy',task:independent?'concept':'adapt',...params,line:perf.line,voice:perf.voice};
-    if(independent&&a.castIdentity?.reference){
-      request.referenceImage=a.castIdentity.reference;
-      request.referenceFit=a.castIdentity.fit;
+    const ref=sessionReferences.get(a)||a.castIdentity;
+    if(independent&&ref?.reference){
+      request.referenceImage=ref.reference;
+      request.referenceFit=ref.fit;
       if(!request.referenceFit)throw Error('No usable fit yet. Try a front view or adjust the points.');
     }
     const key=graph?JSON.stringify(request):null;
@@ -561,29 +614,26 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   function paint(t=0){
     if(panel.hidden||!root.isConnected)return;
-    const width=composing()?Math.max(460,Math.round(460*canvas.clientWidth/Math.max(canvas.clientHeight,1))):832;
+    const width=creating()?Math.max(460,Math.round(460*canvas.clientWidth/Math.max(canvas.clientHeight,1))):832;
     if(canvas.width!==width)canvas.width=width;
     const r=current(),w=canvas.width,h=canvas.height;
-    if(composing()&&trial&&trial.inputs===trialKey()){
+    if(creating()&&trial&&trial.inputs===trialKey()){
       const i=trial.result.image;
       background(ctx,w,h,visual.light);ctx.drawImage(i,(w-h*i.width/i.height)/2,0,h*i.width/i.height,h);
+      q('[data-empty-viewport]').hidden=true;
       q('[data-name]').textContent=field('name').value;
       q('[data-badge]').textContent=trial.result.document.reconstruction?'LMMI   /   DRAFT':'CYCLES   /   DRAFT';
       return;
     }
-    if(composing()&&example&&exampleImage.naturalWidth){
-      background(ctx,w,h,visual.light);
-      const size=h*exampleImage.width/exampleImage.height;
-      ctx.drawImage(exampleImage,(w-size)/2,0,size,h);
-      q('[data-name]').textContent='Shelly · Lightek quality reference';
-      q('[data-badge]').textContent='2.5D   /   STANDARD';
-      field('wipe').hidden=field('orbit').hidden=true;return;
-    }
-    if(composing()&&draftImage){
-      background(ctx,w,h,visual.light);ctx.drawImage(draftImage,(w-h)/2,0,h,h);
-      q('[data-name]').textContent=field('name').value||'New character';
-      q('[data-badge]').textContent='DESIGN   /   SELECT A FEATURE';
-      field('wipe').hidden=field('orbit').hidden=true;return;
+    if(creating()){
+      const i=generatedImage||(designPreview&&draftImage)||referencePreviewImage||(selected?pics.get(selected.art):null);
+      ctx.fillStyle='#111b26';ctx.fillRect(0,0,w,h);
+      q('[data-empty-viewport]').hidden=!!i;
+      q('[data-name]').textContent=i?(field('name').value||'Untitled character'):'';
+      q('[data-badge]').textContent=generatedImage?'LOCAL PREVIEW · REVIEW':i?(designPreview?'DESIGN PREVIEW':'REFERENCE / CAST'):'';
+      field('wipe').hidden=field('orbit').hidden=true;
+      if(i){const scale=Math.min(w/i.width,h/i.height)*.93;ctx.drawImage(i,(w-i.width*scale)/2,(h-i.height*scale)/2,i.width*scale,i.height*scale);}
+      return;
     }
     if(screen==='Benchmark'&&selected&&exampleImage.naturalWidth){
       background(ctx,w,h,visual.light);
@@ -730,8 +780,10 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     r.mesh=c;paint();
   }
   async function activate(cmd){
+    if(cmd==='Create'){newCharacter();return;}
+    if(cmd==='generatePreview'){inspector('Generate');q('[data-generate]').focus();return;}
     if(modes.includes(cmd)){show(cmd);return;}
-    if(cmd==='benchmark'){actorRequired();await exampleImage.decode();screen='Benchmark';paint();return;}
+    if(cmd==='benchmark'){actorRequired();if(!exampleImage.src)exampleImage.src=portraitExample;await exampleImage.decode();screen='Benchmark';paint();return;}
     if(cmd==='shelly'){
       const actor=await shelly(studio.id());await preload(actor);add(actor);input('frame','Full body');paint();return;
     }
@@ -745,7 +797,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       marks=marks?null:[];q('[data-guide]').textContent=marks?guide[0]:'';
       q('[data-composer]').open=true;return;
     }
-    if(cmd==='clearRef'){pin(null);return;}
+    if(cmd==='clearRef'){if(selected)sessionReferences.delete(selected);pin(null);paint();return;}
     if(cmd==='model'){field('modelFile').click();return;}
     if(cmd==='volume')return generateModel();
     if(cmd==='native'||cmd==='previewHuman'){
@@ -816,7 +868,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const task=b.dataset.task;
     if(['shelly','assets','previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
       job(task==='adapt'?'Fitting the mesh and rendering a Cycles study…':'Preparing '+task+'…',()=>activate(task));
-    }else activate(task).catch(e=>label(e.message));
+    }else activate(task).catch(e=>label(e.message,e));
   });
   root.addEventListener('input',e=>{
     const k=e.target.dataset.field;if(!k)return;
@@ -844,15 +896,15 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const art=referenceImage||selected?.art;
     if(!file&&!art)throw Error('Choose a transparent reference or a cast cutout first.');
     const r=await volumeStudy({studio,name,file,image:file?null:await image(art),color:field('volumeColor').value,depth:+field('volumeDepth').value});
-    const actor=createCharacter(studio.id(),name,file?r.preview:art);
+    const actor=createCharacter(studio.id(),name,file||referenceImage?r.preview:art);
     add(actor);studies.set(actor.id,r);screen='Study';show('Identity');
     label('3D viewport · orbit to inspect, then save the editable study.');
   }
   field('modelFile').onchange=()=>job('Opening model…',async()=>{
     const f=field('modelFile').files[0];field('modelFile').value='';if(f)await generateModel(f);
   });
-  field('refFile').onchange=()=>job('Reading reference…',async()=>{
-    const f=field('refFile').files[0];field('refFile').value='';if(!f)return;
+  async function loadReference(f){
+    if(!f)return;
     const url=await portraitFile(f);
     if(url.length>3000000)throw Error('Choose a smaller reference.');
     pin(url);label('Finding facial features…');
@@ -865,7 +917,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       q('[data-guide]').textContent='Preview to fit this portrait locally. Use Adjust points for a manual fit.';
     }
     label('Reference pinned · pick colours from the image.');
-  });
+  }
+  field('refFile').onchange=()=>job('Reading reference…',async()=>{const f=field('refFile').files[0];field('refFile').value='';await loadReference(f);});
   field('file').onchange=()=>job('Reading local artwork…',async()=>{
     const file=field('file').files[0];if(!file)return;
     if(file.size>12000000)throw Error('Choose a file under 12 MB.');
@@ -981,6 +1034,6 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     });
   }
   form.elements.namedItem('mode').addEventListener('change',()=>{if(!panel.hidden)enter().catch(e=>label(e.message));});
-  return {refresh,enter:()=>enter().catch(e=>label(e.message)),stop,sync,add,reference,show,save:()=>({visual:copy(visual),base:baseCast})};
+  return {refresh,enter:()=>enter().catch(e=>label(e.message,e)),stop,sync,add,reference,show:tab=>tab==='Create'?newCharacter():show(tab),save:()=>({visual:copy(visual),base:baseCast})};
 }
 function performanceNow(){return window.performance.now();}

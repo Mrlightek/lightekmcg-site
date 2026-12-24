@@ -1,0 +1,129 @@
+# Nevaeh/LPI Z→A planner and artifact ledger — incremental slice
+
+## Authority
+
+Ground truth: LS-Database-Schema-Gemini.zip, SHA-256
+`a1d57a56e350bfed90672c97815303425b7e6a0adc03a4584be140a3d33b8135`.
+Archive source baseline: 4927d9fc9a8094a49de24316779823c22ed076ff.
+Integration reviewed against develop (bb08036ce417b2c2d410c4255422d470026f6ff7).
+
+The current LPI registry already exposes 34 recipes. The new planner walks
+terminal stages backward, resolves exact upstream pins (latest along a branch),
+reports missing and ambiguous inputs and quality gates, preserves registry
+status, and exposes a blocked/advisory Z→A graph through the existing lpi.plan
+internal capability. A graph is not a build receipt. No new HTTP route exists.
+
+| Store | Owner / boundary |
+| --- | --- |
+| projects/commits/members/versions/assets | LOM canonical project history; not modified by this slice |
+| lii_vault / lii_blob | private bytes and retention index; read and hash only |
+| lii_record / lii_edge | immutable digest-only references and provenance |
+| lii_job / lii_output / lii_job_event | existing fenced queue and local output receipts |
+| lpi_journal | committed namespaced planner blockers and artifact read-back observations |
+| separate workflow store commits/proposals/settings/events | Nevaeh policies, not LOM; untouched |
+| LAI | rights registry loaded, no new rights or operations granted |
+
+No schema migration, no extra columns, no private prompt or media in journal.
+The journal's committed flag indicates the observation is persisted, not that
+a job succeeded. Unknown/ambiguous pins and every unverified provider stay
+blocked, including proposed operations. The new graph is advisory to existing
+manual Studio workflows; their separate legacy execution routes are not migrated.
+
+## Operation support
+
+- Existing `lpi.plan`: Z→A graph exposed, no dispatch. `record_plan` records
+  blockers when called by the existing plan persistence path.
+- `record_lii_blockers`: trusted local service-level function, uses the
+  existing LII Service dry-run and the LPI journal. Reviewed generation
+  contract only; other ops record blockers, never dispatch.
+- `audit_lii_artifact`: trusted local service-level function, reads back
+  committed LII output and corresponding immutable artwork revision,
+  verifies job/attempt/request identity, digests, bytes, PNG integrity,
+  dimensions, provenance and current reference consent. Historical output
+  verification does not establish planner authorization or human approval.
+- LAI publication, export, training, external or non-generation execution:
+  deliberately blocked/unbound; no external fallback.
+- No automatic retry or new success row. The actual historical LII state is
+  independent of the new artifact observation.
+
+## Hardware admission
+
+Always enforce lpi.hardware.mbp2013_bigsur: CPU, at most one heavy job,
+5120 MiB maximum admission. Unknown runtime measurements block. This is
+an admission check, NOT an OS-enforced RSS limit. The stricter existing
+1024 MiB/720p/8-sample specialist limits remain in force.
+Source provides a shared film production lock (film/managed.py) but the
+LII queue has its own worker lock and no reviewed global bounded execution
+adapter. The archive explicitly identifies the missing Gatekeeper contract.
+Consequently this slice never dispatches jobs, irrespective of request
+parameters. Future dispatch must bind trusted host identity, Gatekeeper
+decisions, pinned local weights, actual machine probe and measured peak,
+shared production lock, resource-limited worker, lease fence, typed
+output checks, and atomic verified receipt before marking accepted.
+No approval or provider status is synthesized.
+
+## Reproduce
+
+From studio-desktop, with the owner-supplied archive extracted outside the
+repo, run:
+
+```sh
+LS_SCHEMA_DDL=/absolute/path/to/02-lom-all.sql \
+  python3 -m unittest discover -s tests -p test_nevaeh_lpi.py -v
+```
+
+The test DDL initializes only an in-memory SQLite database. Never apply that
+snapshot to a live Studio DB. Tests use the source LII store and generated
+synthetic PNG fixture to test receipt read-back; no render/AI provider was
+executed. Local test platform: Linux; Intel Big Sur runtime, production
+model execution, hard resource enforcement and visual quality unverified.
+
+## Increment: existing authority and shared production lock
+
+The repository's actual Rails authorization implementation is
+`app/services/gatekeeper.rb` and `app/services/gatekeeper/authorization_service.rb`.
+Its registered-capability check and special persisted-subject policies are not
+an offline LII dispatch contract. The desktop site transport only exposes
+allowlisted calls to the existing authenticated site executor; none is an LII
+authorization-only operation. No endpoint, Rails fallback or permission
+mapping has been introduced.
+
+The planner calls the shared existing Studio LCI grant lookup, expiry,
+revocation and audit-chain verifier (extracted from `lci_service.handle`),
+checks the pinned project head/revision and halt state, validates actor and
+existing governance-read permission. This only authenticates the metadata
+inspection; even valid credentials leave `GATEKEEPER_LII_BINDING_UNVERIFIED`.
+No local grant is treated as creative execution permission. Credentials are
+outside the request digest and never recorded in the LPI ledger.
+
+The LII queue's `drain` now acquires the same `film.managed.acquire_production`
+file lock as film jobs before recovery/lease. Lock contention leaves queued
+jobs unchanged. The lock remains held through the job's terminal transaction
+and is released on exit/exception. Existing gallery polling attempts drainage
+again. This is limited to the queued LII worker; no other legacy routes or UI
+were migrated; a child surviving host process termination is not proven
+fenced. No claim of global OS memory enforcement is made.
+
+### Verification (Linux x86_64, cached Studio checkout + pinned touched sources)
+
+- New control-plane tests: 10 passed (including actual separate-process flock
+  contention, scoped grant, expiry, revocation, audit tampering and halt).
+- Existing `test/lii.py`: 5 passed, 1 skipped (live SD1.5).
+- `test/lpi-runtime.py`: 34 recipe plans, 95 Kaiso round trips and evaluations.
+- `test/lci-service.py`: 55 Kaiso preview/HTTP approval and review cycles,
+  concurrent approval consumption, revocation, halt and audit; 18 unavailable
+  capabilities rejected.
+- `test/lci-integration.py`: 22 strict examples, 22 unexpected-field checks,
+  12 negative cases.
+- `test/lpi-reference.py`: 328 cases, 0 failures.
+- `test/lpi-input-outcome.py`: incomplete sources rejected before allocation.
+- Full repository checkout/CI not run locally (connector source access).
+
+One real local CPU provider attempt: existing BiRefNet lite ONNX matte adapter,
+hash-pinned 224005088-byte weights, 128x160 synthetic input; inherited address
+space cap 5120 MiB and the shared production lock. Provider exited 1;
+adapter reported “Local foreground inference failed; verify the CPU ONNX
+runtime and available RAM”. No output artifact or success receipt exists.
+The adapter suppresses worker stderr; precise failure cause is unverified.
+Status: `FAILED_LOCAL_PROVIDER_PROBE`, `UNVERIFIED_ON_MAC`. No external fallback
+or additional live probe executed. The control-plane remains blocked.

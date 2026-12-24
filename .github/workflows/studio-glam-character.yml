@@ -4,6 +4,7 @@ on:
     branches: [develop]
     paths:
       - 'studio-desktop/web/glam-*.mjs'
+      - 'studio-desktop/web/wish-complexion.mjs'
       - 'studio-desktop/web/chibi-rig.mjs'
       - 'studio-desktop/web/mouth.mjs'
       - 'studio-desktop/web/studio.mjs'
@@ -44,6 +45,7 @@ jobs:
           node test/chibi-authoring-outcome.mjs
           node --expose-gc test/glam-character-outcome.mjs "$RUNNER_TEMP/glam"
           node test/glam-finish-outcome.mjs "$RUNNER_TEMP/glam"
+          node --expose-gc test/glam-volume-outcome.mjs "$RUNNER_TEMP/glam/recipe.json" "$RUNNER_TEMP/glam/volume"
           python test/glam-character-delivery.py --evidence "$RUNNER_TEMP/glam"
       - name: Exercise actual Studio workshop
         run: python test/glam-workshop.py --evidence "$RUNNER_TEMP/glam"
@@ -63,3 +65,5 @@ jobs:
             ${{ runner.temp }}/glam/finish-variant.png
             ${{ runner.temp }}/glam/workshop.png
             ${{ runner.temp }}/glam/worker.log
+            ${{ runner.temp }}/glam/volume/receipt.json
+            ${{ runner.temp }}/glam/volume/face-views.ltkstudio

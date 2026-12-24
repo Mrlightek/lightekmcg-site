@@ -3512,6 +3512,14 @@ async function startStudio() {
       openGlamWorkshop({initial:actor?.chibiRig?.meta?.glamRecipe??null,install:async(result,name)=>{
         if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed during painting. Reopen the workshop.');
         await addChibi(result,name);
+      },installVolume:async(result,name)=>{
+        const {glamourCompiledVolumeProject}=await import('./glam-volume.mjs');
+        const study=await glamourCompiledVolumeProject(result,id(),name);
+        const object=study.stage3d.objects[0];
+        await loadStageTextures({objects:[object]});
+        if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed during volume construction. Reopen the workshop.');
+        addObject3D(object);switchTab('3D');
+        status(name+' · editable 3D study; hidden surfaces inferred. Artistic approval pending.');
       }});return;
     }
     if(key==='character-chibi-trace'){

@@ -6,7 +6,7 @@ const title=k=>k.replace(/([A-Z])/g,' $1').replace(/^./,s=>s.toUpperCase());
 const rgbName=k=>({skin:'Complexion',hairLight:'Hair light',hairDark:'Hair root',lip:'Lip color',iris:'Iris',garment:'Garment',accent:'Metal / sequin'})[k];
 const labels={eyeLeft:'Viewer-left pupil',eyeRight:'Viewer-right pupil',cheekLeft:'Viewer-left cheek edge',cheekRight:'Viewer-right cheek edge',nose:'Nose tip',mouthLeft:'Viewer-left mouth corner',mouthRight:'Viewer-right mouth corner',chin:'Bottom of chin'};
 const save=(data,name)=>{const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-export function openGlamWorkshop({initial=null,install}){
+export function openGlamWorkshop({initial=null,install,installVolume}){
  let recipe=initial?validateGlamRecipe(JSON.parse(JSON.stringify(initial))):newGlamRecipe(),result,closed=false,busy=false,photos={face:null,wardrobe:null},marks={},samples={face:{},wardrobe:{}},images;
  const root=document.createElement('section');root.className='production-library-modal';root.setAttribute('role','dialog');root.setAttribute('aria-label','Original glamour character workshop');
  root.innerHTML=`<div style="width:min(1200px,100%);height:min(920px,95vh);overflow:auto;background:#151f2e;padding:18px;border-radius:12px">
@@ -25,11 +25,11 @@ export function openGlamWorkshop({initial=null,install}){
  <label>Art finish<select data-finish><option value="relief">Dimensional skin and glamour finish</option><option value="classic">Classic illustration</option></select></label><div data-finish-controls></div><div data-colors></div><div data-controls></div><button data-build class="accent">Paint editable character</button><p data-status role="status"></p></div>
  <div><label>Native character preview</label><canvas data-preview style="width:100%;height:auto;background:#263343;max-width:100%"></canvas>
  <label>Performance pose<input data-pose type="range" min="0" max="3" step=".05" value="0" disabled></label>
- <button data-install class="accent" disabled>Install as editable actor</button></div></div></div>`;
+ <button data-install class="accent" disabled>Install as editable actor</button><button data-volume class="accent" disabled>Build editable 3D study</button></div></div></div>`;
  document.body.append(root);const q=s=>root.querySelector(s),ref=q('[data-photo]'),preview=q('[data-preview]');ref.width=300;ref.height=300;preview.width=1024;preview.height=1536;
  const status=t=>q('[data-status]').textContent=t;
  const run=async op=>{if(busy||closed)return;busy=true;try{await op();}catch(e){status(e.message);}finally{busy=false;}};
- const invalidate=()=>{result=undefined;images=undefined;q('[data-install]').disabled=true;q('[data-pose]').disabled=true;preview.getContext('2d').clearRect(0,0,preview.width,preview.height);};
+ const invalidate=()=>{result=undefined;images=undefined;q('[data-install]').disabled=true;q('[data-volume]').disabled=true;q('[data-pose]').disabled=true;preview.getContext('2d').clearRect(0,0,preview.width,preview.height);};
  const updateFields=()=>{
   q('[data-finish]').value=recipe.finish?'relief':'classic';const finishControl=q('[data-finish-controls]');finishControl.replaceChildren();if(recipe.finish)for(const [k,[a,b]] of Object.entries(glamFinishControls)){const label=document.createElement('label'),input=document.createElement('input'),value=document.createElement('span');label.textContent=title(k)+' ';value.textContent=recipe.finish[k].toFixed(2);input.type='range';input.min=a;input.max=b;input.step=.01;input.value=recipe.finish[k];input.dataset.finishControl=k;input.oninput=()=>{recipe.finish[k]=+input.value;value.textContent=recipe.finish[k].toFixed(2);invalidate();};label.append(value,input);finishControl.append(label);}
   q('[data-hair]').value=recipe.hair;q('[data-wardrobe-style]').value=recipe.wardrobe;
@@ -64,10 +64,11 @@ export function openGlamWorkshop({initial=null,install}){
  q('[data-hair]').onchange=()=>{recipe.hair=q('[data-hair]').value;invalidate();};q('[data-wardrobe-style]').onchange=()=>{recipe.wardrobe=q('[data-wardrobe-style]').value;invalidate();};
  function draw(){if(!result||!images)return;const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);drawChibi(g,result.rig,images,preview.width,preview.height,+q('[data-pose]').value);}
  q('[data-build]').onclick=()=>run(async()=>{invalidate();status('Painting independent layers, joints and expression variants…');await new Promise(requestAnimationFrame);const compiled=await compileGlamCharacter(recipe);const decoded=new Map();for(const url of chibiArtSources(compiled.rig)){if(decoded.has(url))continue;const im=new Image();im.src=url;await im.decode();decoded.set(url,im);}
-  result=compiled;images=decoded;q('[data-pose]').value=0;q('[data-pose]').disabled=false;q('[data-install]').disabled=false;draw();status(compiled.receipt.parts+' painted components · '+compiled.receipt.expressionVariants+' expression variants. Review the pose slider before installing.');
+  result=compiled;images=decoded;q('[data-pose]').value=0;q('[data-pose]').disabled=false;q('[data-install]').disabled=false;q('[data-volume]').disabled=!installVolume;draw();status(compiled.receipt.parts+' painted components · '+compiled.receipt.expressionVariants+' expression variants. Review the pose slider before installing.');
  });
  q('[data-pose]').oninput=draw;
  q('[data-install]').onclick=()=>run(async()=>{if(!result)return;await install(result,q('[data-name]').value.trim()||'Glamour character');closed=true;root.remove();});
+ q('[data-volume]').onclick=()=>run(async()=>{if(!result||!installVolume)return;status('Building continuous 3D anatomy, hair and skeletal controls…');await new Promise(requestAnimationFrame);await installVolume(result,q('[data-name]').value.trim()||'Glamour character');closed=true;root.remove();});
  q('[data-close]').onclick=()=>{if(!busy){closed=true;root.remove();}};
  updateFields();redraw();
 }

@@ -79,11 +79,13 @@ function observed(raw,valid,coverage,w,h,x,y,inferred){
 }
 export async function connectedComplexion(actor,face,trunk,roles,joinV){
  const w=768,fh=768,bh=512,bodyRoles=trunk.roles;
- const excluded=Object.keys(actor.layers).filter(r=>/^(hair_|ear_|earring_|necklace|garment_|sleeve_|bracelet_|rings_)/.test(r));
+ // Independent original plates are already complete and unobscured.
+ const independent=actor.modelGuide?.underpaintMethod==='independent authored plates';
+ const excluded=independent?[]:Object.keys(actor.layers).filter(r=>/^(hair_|ear_|earring_|necklace|garment_|sleeve_|bracelet_|rings_)/.test(r));
  const ordered=roles.slice().sort((a,b)=>rank(a)-rank(b));
  const [skin,block,pigment,body,bodyBlock]=await Promise.all([
   layers(actor,['head'],face.box,w,fh),layers(actor,excluded,face.box,w,fh),layers(actor,ordered,face.box,w,fh),
-  layers(actor,bodyRoles,trunk.box,w,bh),layers(actor,[...excluded,'head'],trunk.box,w,bh)
+  layers(actor,bodyRoles,trunk.box,w,bh),layers(actor,independent?[]:[...excluded,'head'],trunk.box,w,bh)
  ]);
  const seed=estimate(skin,block,w,fh),head=field(skin,block,seed,w,fh),torso=field(body,bodyBlock,seed,w,bh);
  if(head.accepted<100)throw Error('No reliable head complexion remains after excluding non-skin layers.');

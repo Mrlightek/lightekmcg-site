@@ -1,0 +1,63 @@
+{
+  "kind": "lmmi-quarantined-transition-audit",
+  "version": 1,
+  "date": "2026-12-18",
+  "source_input_sha256": "fe27ebfde92f5afa84191fafa8659f18abb444e05ad3392c714fa6c2b8f2d3c3",
+  "proposal_sha256": "04ba61181084806438f17d37fdaa89137fed6e52d40c583d40d461f5f8948577",
+  "clips": [
+    {
+      "id": "cmu-train-1",
+      "sha256": "92a349b51880775a1a7aa3e451b56c21b6bb153db8b39b0afdecb8f14f563563",
+      "candidate_boundaries": 54
+    },
+    {
+      "id": "cmu-train-2",
+      "sha256": "700bcb5a21c4d93df8796c94285c39945a0bb90d53c679aa5aaf6d618c19914e",
+      "candidate_boundaries": 47
+    },
+    {
+      "id": "cmu-train-3",
+      "sha256": "ae55ab32ba05496b61ff5f9cff954ce9deaa96d73a610c543cd1329611efba99",
+      "candidate_boundaries": 19
+    },
+    {
+      "id": "cmu-train-4",
+      "sha256": "e4fe7b02aea8920645212f8ca020e350485f807f89436ad2fec44cb5882c6779",
+      "candidate_boundaries": 62
+    },
+    {
+      "id": "cmu-train-5",
+      "sha256": "aa5ad2b14b6ca8bfed3325799d5d118c0ec7d158479fb26e9df30db6e8d2f4bc",
+      "candidate_boundaries": 62
+    },
+    {
+      "id": "cmu-train-6",
+      "sha256": "bc119416ef88e89395c5482c35d7c3a8d640ea56269daf1d2f39e35e970f9f0d",
+      "candidate_boundaries": 61
+    },
+    {
+      "id": "cmu-train-7",
+      "sha256": "0b77d4c55fa187227e0a76e16e7dd062ea56f4f90cbf0b781873d1429d65a688",
+      "candidate_boundaries": 8
+    },
+    {
+      "id": "cmu-train-8",
+      "sha256": "ee920762d6e546dead419660934dc3d54a1317e68e36e31f6654087051262e1f",
+      "candidate_boundaries": 58
+    },
+    {
+      "id": "cmu-train-9",
+      "sha256": "9c994894e8947075e019d1b574396d767ecf656d73127f8dfb07c9e32feff4fe",
+      "candidate_boundaries": 52
+    }
+  ],
+  "candidate_contiguous_boundaries": 423,
+  "distinct_candidate_pairs": 228,
+  "acoustic_windows": 3807,
+  "median_endpoint_spectrum_change_db": 6.699702122991701,
+  "training_admitted": false,
+  "speaker_groups_verified": false,
+  "phoneme_boundaries_verified": false,
+  "model_created": false,
+  "notice_reference": "lmmi-001.2i-cmu-pilot.json"
+}

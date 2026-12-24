@@ -1,0 +1,124 @@
+{
+  "kind": "lmmi-quarantined-acoustic-audit",
+  "version": 1,
+  "source_notice_sha256": "8d15912cd2437edbb0759de75176f0542d9cdcd73f38833f1e98a09d2baa7ab2",
+  "source_notice": "---\nlicense: mit\ndataset_info:\n  features:\n  - name: audio\n    dtype: audio\n  - name: transcription\n    dtype: string\n  splits:\n  - name: train\n    num_bytes: 1432489409.896\n    num_examples: 4628\n  - name: test\n    num_bytes: 661873172.944\n    num_examples: 2062\n  download_size: 2064882412\n  dataset_size: 2094362582.84\nconfigs:\n- config_name: default\n  data_files:\n  - split: train\n    path: data/train-*\n  - split: test\n    path: data/test-*\n---\n\nCMU Haitian Creole Speech Recognition and Synthesis Databases V0.1\nWed Jan 20 13:10:38 EST 2010\n\nThis distribution contains multispeaker and single speaker databases\nfor building ASR/TTS systems in Haitian Creole. \n\n*Speaker Identifier Legend\n-------------------------\nWherever available, the filename (**XX_****) indicates the gender and \ndialect of the speaker, where XX is one of the following\n\nMN      Male - North of Haiti\nMW      Male - West of Haiti\nME      Male - East of Haiti\nMS      Male - South of Haiti\nMM      Male - Martinique\nMG      Male - Guadeloupe\nMR      Male - Reunion\nMF      Male - brought up in France\nFN      Female - North of Haiti\nFW      Female - West of Haiti\nFE      Female - East of Haiti\nFS      Female - South of Haiti\nFM      Female - Martinique\nFG      Female - Guadeloupe\nFR      Female - Reunion\nFF      Female - brought up in France\n\nFor questions write to Gopala Krishna Anumanchipalli (gopalakr@cs.cmu.edu)\n\n## License\n\nLanguage Technologies Institute  \nCarnegie Mellon University  \nCopyright (c) 2010  \nAll Rights Reserved.\n\nPermission is hereby granted, free of charge, to use and distribute this data and its documentation without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of this work, and to permit persons to whom this work is furnished to do so, subject to the following conditions:\n\n1. The data must retain the above copyright notice, this list of conditions and the following disclaimer.\n2. Any modifications must be clearly marked as such.\n3. The author names and institution are retained.\n4. Neither the authors nor the institution are used to endorse or promote products derived from this data without specific prior written permission.\n5. Any commercial, public or published work that uses this data must contain a clearly visible acknowledgment as to the provenance of the data.\n\nCARNEGIE MELLON UNIVERSITY AND THE CONTRIBUTORS TO THIS WORK DISCLAIM ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS, IN NO EVENT SHALL CARNEGIE MELLON UNIVERSITY NOR THE CONTRIBUTORS BE LIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.                                                      \n                                                                       \n\n",
+  "clips": [
+    {
+      "sha256": "c1783b70e94beb3543338726cf6aa4ab3bd8869602ae3be736bc41350175f076",
+      "sample_rate": 16000,
+      "duration_seconds": 9.8479375,
+      "frames": 983,
+      "active_frames": 727,
+      "periodic_frames": 435
+    },
+    {
+      "sha256": "92a349b51880775a1a7aa3e451b56c21b6bb153db8b39b0afdecb8f14f563563",
+      "sample_rate": 16000,
+      "duration_seconds": 8.7444375,
+      "frames": 872,
+      "active_frames": 569,
+      "periodic_frames": 363
+    },
+    {
+      "sha256": "700bcb5a21c4d93df8796c94285c39945a0bb90d53c679aa5aaf6d618c19914e",
+      "sample_rate": 16000,
+      "duration_seconds": 5.9440625,
+      "frames": 592,
+      "active_frames": 411,
+      "periodic_frames": 202
+    },
+    {
+      "sha256": "ae55ab32ba05496b61ff5f9cff954ce9deaa96d73a610c543cd1329611efba99",
+      "sample_rate": 16000,
+      "duration_seconds": 4.0486875,
+      "frames": 403,
+      "active_frames": 205,
+      "periodic_frames": 151
+    },
+    {
+      "sha256": "e4fe7b02aea8920645212f8ca020e350485f807f89436ad2fec44cb5882c6779",
+      "sample_rate": 16000,
+      "duration_seconds": 8.5034375,
+      "frames": 848,
+      "active_frames": 579,
+      "periodic_frames": 326
+    },
+    {
+      "sha256": "aa5ad2b14b6ca8bfed3325799d5d118c0ec7d158479fb26e9df30db6e8d2f4bc",
+      "sample_rate": 16000,
+      "duration_seconds": 7.2501875,
+      "frames": 723,
+      "active_frames": 491,
+      "periodic_frames": 272
+    },
+    {
+      "sha256": "bc119416ef88e89395c5482c35d7c3a8d640ea56269daf1d2f39e35e970f9f0d",
+      "sample_rate": 16000,
+      "duration_seconds": 7.4968125,
+      "frames": 748,
+      "active_frames": 525,
+      "periodic_frames": 300
+    },
+    {
+      "sha256": "0b77d4c55fa187227e0a76e16e7dd062ea56f4f90cbf0b781873d1429d65a688",
+      "sample_rate": 16000,
+      "duration_seconds": 2.3985625,
+      "frames": 238,
+      "active_frames": 95,
+      "periodic_frames": 64
+    },
+    {
+      "sha256": "ee920762d6e546dead419660934dc3d54a1317e68e36e31f6654087051262e1f",
+      "sample_rate": 16000,
+      "duration_seconds": 8.8469375,
+      "frames": 883,
+      "active_frames": 547,
+      "periodic_frames": 361
+    },
+    {
+      "sha256": "9c994894e8947075e019d1b574396d767ecf656d73127f8dfb07c9e32feff4fe",
+      "sample_rate": 16000,
+      "duration_seconds": 6.6111875,
+      "frames": 659,
+      "active_frames": 459,
+      "periodic_frames": 261
+    }
+  ],
+  "total_seconds": 69.69225,
+  "total_frames": 6949,
+  "admitted_for_training": false,
+  "speaker_groups_verified": false,
+  "phoneme_alignments_verified": false,
+  "model_created": false,
+  "dataset": "phatjmo/cmu_haitian",
+  "revision": "da8aec66f8ecb3dc78944503a1e57b8b4d87e6f5",
+  "split": "train",
+  "rows": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "transcript_sha256": [
+    "9fd71b82c079ddbb163e83c7daeffd8ff11c61ca75fca2b7b644c5cb5b7e07e3",
+    "b301bbdaa8ffaa28d7c9de0b75e74f40600911a1514999fcefc9ec2b56fa4c0e",
+    "5efc53c46f25a4d26401fef15016ca284843fd749454fa40cf7d988458a2df40",
+    "ef3b1dd1c46c7bd9150cd79c4798311cb312fee228529b187c4129125a33e292",
+    "98a8fc6d6c3dea8f29d5db267647ea533221c064939836d07b5851cba7d69549",
+    "752cb47ce12baecb18c1da1a62300be81c94b1da4c2ed3bfef57e68f960bf7ed",
+    "75e2dc807d4a8ab0a418a1543f6889e6601eda7952be2f2d7c95321f30a15800",
+    "a820ea3d937decf0d725ec0bae5295b0cc82b3b33899b3bb5fbbbd4918bb2d70",
+    "5f0f8a9b046b79890b1109c3edc8befac210b71dde932704e0979aa4cbf35a4a",
+    "90f122c6e11ef42bf9a06b50282eb6fc1b2fdf9a47ad2a39ff7e8a3d50a7c63a"
+  ],
+  "audit_date": "2026-12-18",
+  "status": "license_notice_retrieved_audio_decoded_quarantined",
+  "notes": "Mirror carries CMU notice; original per-speaker mapping and phoneme alignments unavailable. Aggregate audit only, no raw audio or trained model distributed."
+}

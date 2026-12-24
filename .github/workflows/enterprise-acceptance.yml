@@ -64,7 +64,7 @@ jobs:
           bundler-cache: false
       - name: Install public test dependencies
         run: gem install 'activerecord:8.0.5' 'actionpack:8.0.5' 'railties:8.0.5' 'actionmailer:8.0.5' bcrypt 'minitest:~>5.25' pg 'sqlite3:~>2.7' 'jwt:2.10.3' 'rubyzip:3.4.1' nokogiri --no-document
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install QR browser acceptance dependencies

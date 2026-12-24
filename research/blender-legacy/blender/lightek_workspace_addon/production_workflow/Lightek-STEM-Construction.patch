@@ -1,0 +1,913 @@
+diff --git a/lightek_blender_tools/__init__.py b/lightek_blender_tools/__init__.py
+index 2d71f2a63cba3d9a243dc76582b22c1895ec5c56..12db6cc64c936ea172b4fc6041adc3373a504f64 100644
+--- a/lightek_blender_tools/__init__.py
++++ b/lightek_blender_tools/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Studio",
+     "author": "LightekMCG",
+-    "version": (3, 4, 32),
++    "version": (3, 4, 33),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport > Sidebar > Lightek",
+     "description": "Set up dialogue shots, animate characters and render previews",
+@@ -590,6 +590,7 @@ CLASSES = (
+ 
+ 
+ from . import animated_short, cinematic_panel, illustrated_actor, studio_workspace, set_workflow, procedural_sign, reference_assets, production_sets, furniture_materials, lens_kits, modular_character, turnaround, animation_controls, endoskeleton, metal_surfaces, part_details, pbr_map_builder, character_wardrobe, character_assets, generated_hair, generated_outfits, wardrobe_motion, body_measurements, character_shell, grounded_walk
++from . import construction_panel
+ 
+ 
+ def register():
+@@ -650,9 +651,11 @@ def register():
+     body_measurements.register()
+     character_shell.register()
+     workflow_panel.register()
++    construction_panel.register()
+ 
+ 
+ def unregister():
++    construction_panel.unregister()
+     workflow_panel.unregister()
+     character_shell.unregister()
+     body_measurements.unregister()
+diff --git a/lightek_blender_tools/art_direction_panel.py b/lightek_blender_tools/art_direction_panel.py
+index 9c6c30727761ee38715d376e2757574a408638b3..b68c5ea05e6a00ba31d6cd30521ea4c0ee90b2e5 100644
+--- a/lightek_blender_tools/art_direction_panel.py
++++ b/lightek_blender_tools/art_direction_panel.py
+@@ -289,6 +289,7 @@ class LTK_PT_art_direction(bpy.types.Panel):
+             row.label(text=item["validation"][:100])
+             open_reference = row.operator("wm.path_open", text="Open Reference")
+             open_reference.filepath = str(workflow.root / item["reference"]["path"])
++            row.operator("lightek.reference_inspect").key = key
+             if item.get("review"):
+                 open_deliverable = row.operator("wm.path_open", text="Open Reviewed Deliverable")
+                 open_deliverable.filepath = str(workflow.root / item["review"]["deliverable"]["path"])
+diff --git a/lightek_blender_tools/character_spec.py b/lightek_blender_tools/character_spec.py
+index 508863c31e75fa995c866330e760708dc0610aa6..c001868616f43a2de9ceb5ef53950652d6859275 100644
+--- a/lightek_blender_tools/character_spec.py
++++ b/lightek_blender_tools/character_spec.py
+@@ -50,7 +50,7 @@ class CharacterSpec:
+         look=raw.get('look','wrapped')
+         if not isinstance(name,str) or not name.strip() or len(name)>96 or template not in AGE:
+             raise ValueError("Specify a character name and a supported anatomy template.")
+-        if look not in {'wrapped','seller'}:
++        if look not in {'wrapped','seller','neutral'}:
+             raise ValueError("Unknown period wardrobe treatment.")
+         dimensions=raw.get('dimensions',{})
+         if not isinstance(dimensions,dict):
+diff --git a/lightek_blender_tools/construction_panel.py b/lightek_blender_tools/construction_panel.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..9508c6bc8987043399edbca36613f9f65e098e63
+--- /dev/null
++++ b/lightek_blender_tools/construction_panel.py
+@@ -0,0 +1,342 @@
++"""Studio controls for portable surface stacks and reference measurements."""
++
++from hashlib import sha256
++import json
++
++import bpy
++import numpy as np
++from bpy.props import BoolProperty, EnumProperty, IntProperty, PointerProperty, StringProperty
++
++from .construction_spec import method_record, presets, textile_spec
++from . import pbr_map_builder as pbr, procedural_surface as surface, reference_engineering as reference
++
++RECIPE = "lightek_surface_recipe"
++BASE = "lightek_surface_previous_material"
++SLOT = "lightek_surface_slot"
++LINK = "lightek_surface_previous_link"
++GENERATED = "lightek_surface_built_material"
++
++
++def build_surface(obj, raw, slot=0):
++    if obj is None or obj.type!="MESH" or obj.mode!="OBJECT" or obj.library or obj.data.library:
++        raise ValueError("Select a local mesh in Object Mode.")
++    if not obj.data.uv_layers:
++        raise ValueError("Prepare a surface UV layout using the existing UV tools.")
++    if not 0<=slot<max(1,len(obj.material_slots)) or (SLOT in obj and obj[SLOT]!=slot):
++        raise ValueError("Choose a valid material slot or restore the previous brush stack first.")
++    if SLOT in obj and obj.material_slots[slot].material != obj.get(GENERATED):
++        raise ValueError("The surface slot changed outside the brush tool. Restore it explicitly first.")
++    spec,maps=surface.evaluate(raw)
++    relief=maps["height_m"]
++    span=max(float(np.abs(relief).max()),.000001)
++    encoded={"base_color":pbr.srgb(maps["base_linear"]),"roughness":maps["roughness"],
++             "height":.5+.5*relief/span,"normal":maps["normal"],"metallic":np.zeros_like(relief)}
++    packed=pbr.pack_maps(spec["name"],encoded)
++    material=pbr.map_material(spec["name"],packed)
++    material["lightek_height_scale_m"]=2*span
++    material["lightek_recipe"]=json.dumps(spec,sort_keys=True)
++    if not len(obj.material_slots):
++        if obj.data.users>1:
++            obj.data=obj.data.copy()
++        obj.data.materials.append(None)
++    selected=obj.material_slots[slot]
++    if SLOT not in obj:
++        obj[SLOT]=slot
++        obj[LINK]=selected.link
++        if selected.material:
++            obj[BASE]=selected.material
++    selected.link="OBJECT"
++    old=obj.get(GENERATED)
++    selected.material=material
++    obj[GENERATED]=material
++    obj[RECIPE]=json.dumps(spec,sort_keys=True)
++    if old and old.users==0:
++        bpy.data.materials.remove(old)
++    return spec,maps,packed
++
++
++def build_textile_sample(context, raw):
++    """Plain weave crossover geometry on a compact editable material specimen."""
++    from math import cos, pi, sin, tau
++    from . import documentary_human, set_builder
++
++    spec=textile_spec(raw)
++    count=spec["count"]
++    warp,weft,yarn=(spec[key] for key in ("warp_pitch_m","weft_pitch_m","yarn_diameter_m"))
++    scale=set_builder.meters_per_unit(context.scene)
++    mat=documentary_human.textile(spec["name"]+" • fiber",(.29,.105,.056))
++    p=mat.node_tree.nodes.get("Principled BSDF")
++    p.inputs["Sheen"].default_value=.5
++    verts,faces=[],[]
++    for axis in (0,1):
++        pitch,step=(warp,weft) if axis==0 else (weft,warp)
++        for row in range(count):
++            offset=len(verts)
++            for j in range(4*(count-1)+1):
++                length=j*step/4
++                cross=pitch*row
++                z=yarn*.59*cos(pi*j/4)*(-1 if (row+axis)%2 else 1)
++                for i in range(8):
++                    angle=tau*i/8
++                    radial=yarn*.5*cos(angle)
++                    point=(cross+radial,length,z+yarn*.5*sin(angle))
++                    if axis:
++                        point=(point[1],point[0],point[2])
++                    verts.append(tuple(a/scale for a in point))
++                    if j:
++                        previous=offset+(j-1)*8
++                        current=previous+8
++                        k=(i+1)%8
++                        face=(previous+i,previous+k,current+k,current+i)
++                        faces.append(face if axis else tuple(reversed(face)))
++    obj=documentary_human.mesh(spec["name"],verts,faces,mat,context.collection)
++    # Each yarn uses its own UV strip so the texture follows cloth deformation.
++    documentary_human.textile_uv(obj.data,8)
++    obj.shape_key_add(name="Basis",from_mix=False)
++    key=obj.shape_key_add(name="Bend swatch",from_mix=False)
++    length=(count-1)*weft/scale
++    for v in key.data:
++        t=v.co.y/length
++        v.co.z += length*.19*sin(pi*t)
++    obj["lightek_textile_spec"]=json.dumps(spec,sort_keys=True)
++    return obj
++
++
++class LTK_OT_textile_sample(bpy.types.Operator):
++    bl_idname="lightek.textile_sample"
++    bl_label="Build Editable Plain Weave"
++    bl_options={"REGISTER","UNDO"}
++
++    specification: StringProperty(name="Textile specification JSON")
++
++    def invoke(self,context,event):
++        if not self.specification:
++            self.specification='{"schema_version":1,"name":"Plain weave","warp_pitch_m":0.0015,"weft_pitch_m":0.0017,"yarn_diameter_m":0.00085,"count":20}'
++        return context.window_manager.invoke_props_dialog(self,width=540)
++
++    def execute(self,context):
++        try:
++            obj=build_textile_sample(context,json.loads(self.specification))
++            for selected in context.selected_objects:
++                selected.select_set(False)
++            obj.select_set(True)
++            context.view_layer.objects.active=obj
++        except (ValueError,TypeError,RuntimeError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_surface_recipe(bpy.types.Operator):
++    bl_idname="lightek.surface_recipe"
++    bl_label="Apply Surface Brush Stack"
++    bl_options={"REGISTER","UNDO"}
++
++    specification: StringProperty(name="JSON recipe")
++    slot: IntProperty(name="Material slot",min=0)
++
++    @classmethod
++    def poll(cls,context):
++        return context.active_object is not None and context.active_object.type=="MESH"
++
++    def execute(self,context):
++        try:
++            text=context.scene.lightek_surface_recipe_document
++            name=self.specification.strip() or (text.as_string() if text else context.scene.lightek_surface_recipe_text)
++            build_surface(context.active_object,json.loads(name),self.slot)
++        except (ValueError,TypeError,RuntimeError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_surface_restore(bpy.types.Operator):
++    bl_idname="lightek.surface_restore"
++    bl_label="Restore Original Surface"
++    bl_options={"REGISTER","UNDO"}
++
++    @classmethod
++    def poll(cls,context):
++        return context.active_object is not None and SLOT in context.active_object
++
++    def execute(self,context):
++        obj=context.active_object
++        slot=obj[SLOT]
++        if slot>=len(obj.material_slots):
++            self.report({"ERROR"},"The original material slot is missing.")
++            return {"CANCELLED"}
++        selected=obj.material_slots[slot]
++        link=obj[LINK]
++        if link=="OBJECT":
++            selected.material=obj.get(BASE)
++        selected.link=link
++        for key in (BASE,SLOT,LINK,GENERATED,RECIPE):
++            if key in obj:
++                del obj[key]
++        return {"FINISHED"}
++
++
++class LTK_OT_surface_edit(bpy.types.Operator):
++    bl_idname="lightek.surface_edit"
++    bl_label="Load Current Stack for Editing"
++
++    @classmethod
++    def poll(cls,context):
++        return context.active_object is not None and RECIPE in context.active_object
++
++    def execute(self,context):
++        doc=bpy.data.texts.new("Surface Stack • "+context.active_object.name)
++        doc.write(json.dumps(json.loads(context.active_object[RECIPE]),indent=2))
++        context.scene.lightek_surface_recipe_document=doc
++        return {"FINISHED"}
++
++
++class LTK_OT_surface_preset(bpy.types.Operator):
++    bl_idname="lightek.surface_preset"
++    bl_label="Start Surface Brush Recipe"
++    style: EnumProperty(name="Preset",items=tuple((name,name.title(),"") for name in
++                                          ("clay","textile","wood","metal","terrain")))
++
++    def invoke(self,context,event):
++        return context.window_manager.invoke_props_dialog(self,width=390)
++
++    def execute(self,context):
++        text=bpy.data.texts.new(self.style.title()+" • Editable Surface Stack")
++        text.write(json.dumps(presets(self.style),indent=2))
++        context.scene.lightek_surface_recipe_document=text
++        return {"FINISHED"}
++
++
++class LTK_PT_surface_recipe(bpy.types.Panel):
++    bl_idname="LTK_PT_surface_recipe"
++    bl_label="Procedural Surface Brushes"
++    bl_space_type="VIEW_3D"
++    bl_region_type="UI"
++    bl_category="Studio"
++    bl_parent_id="LTK_PT_pbr_builder"
++
++    def draw(self,context):
++        obj=context.active_object
++        self.layout.operator("lightek.surface_preset")
++        self.layout.prop(context.scene,"lightek_surface_recipe_document")
++        if not context.scene.lightek_surface_recipe_document:
++            self.layout.prop(context.scene,"lightek_surface_recipe_text")
++        self.layout.operator("lightek.surface_recipe").slot=max(0,obj.active_material_index) if obj and obj.type=="MESH" else 0
++        self.layout.operator("lightek.surface_edit")
++        self.layout.operator("lightek.surface_restore")
++        self.layout.operator("lightek.textile_sample")
++
++
++def inspect_reference(workflow,key,region=None,landmarks=None,edges=(),meters_per_pixel=None):
++    item=workflow.load()["art_direction"]["entries"][key]
++    accepted=item["reference"]
++    path=workflow.root/accepted["path"]
++    if workflow.fingerprint(path)!=accepted:
++        raise ValueError("The reference changed. Update the Art Direction entry first.")
++    loaded=bpy.data.images.load(str(path),check_existing=False)
++    try:
++        data=reference.pixels(loaded,region or (0,0,*loaded.size))
++        report,edge=reference.analyze(data,tuple(region[:2]) if region else (0,0),landmarks,edges,meters_per_pixel)
++        report.update(source_size_px=list(loaded.size),source_sha256=accepted["sha256"],requirement=key)
++        report["source_color_space"]=loaded.colorspace_settings.name
++        return report,data,edge
++    finally:
++        bpy.data.images.remove(loaded)
++
++
++class LTK_OT_reference_inspect(bpy.types.Operator):
++    bl_idname="lightek.reference_inspect"
++    bl_label="Inspect Source Pixels"
++
++    key: StringProperty()
++    region: StringProperty(name="Region x0,y0,x1,y1 (blank for full image)")
++    pixel: StringProperty(name="Zoom center x,y (blank for region center)")
++    show_grid: BoolProperty(name="Grid",default=True)
++    graph: StringProperty(name="Landmarks and calibration JSON (optional)")
++
++    def invoke(self,context,event):
++        return context.window_manager.invoke_props_dialog(self,width=460)
++
++    def execute(self,context):
++        from .workflow_panel import current, service
++        try:
++            workflow=current()
++            area=tuple(map(int,self.region.split(","))) if self.region.strip() else None
++            if area is not None and len(area)!=4:
++                raise ValueError("Enter four source coordinates.")
++            graph=json.loads(self.graph) if self.graph.strip() else {}
++            if not isinstance(graph,dict) or set(graph)-{"landmarks","edges","meters_per_pixel"}:
++                raise ValueError("Use a landmark graph with optional calibration.")
++            report,data,_=inspect_reference(workflow,self.key,area,**graph)
++            x0,y0,_,_=report["region_xyxy"]
++            h,w=data.shape[:2]
++            px,py=map(int,self.pixel.split(",")) if self.pixel.strip() else (x0+w//2,y0+h//2)
++            px,py=px-x0,py-y0
++            if not 0<=px<w or not 0<=py<h:
++                raise ValueError("Zoom center lies outside this region.")
++            report["pixel"]={"xy":[x0+px,y0+py],"rgb":data[py,px].tolist()}
++            output=workflow.root/("reference-measurement-"+sha256(self.key.encode()).hexdigest()[:12]+".json")
++            service.atomic_write(output,report)
++            if not bpy.app.background and context.area:
++                crop=data[max(0,py-8):py+9,max(0,px-8):px+9]
++                block=24
++                scaled=np.repeat(np.repeat(crop,block,0),block,1)
++                if self.show_grid:
++                    scaled[::block,:]=.05
++                    scaled[:,::block]=.05
++                rgba=np.ones((*scaled.shape[:2],4),dtype=np.float32)
++                rgba[...,:3]=scaled
++                image=bpy.data.images.new("Source pixels • nearest neighbor",scaled.shape[1],scaled.shape[0],float_buffer=True)
++                image.pixels.foreach_set(np.ascontiguousarray(rgba[::-1]).ravel())
++                image.update()
++                context.area.type="IMAGE_EDITOR"
++                context.area.spaces.active.image=image
++            self.report({"INFO"},f"Pixel ({x0+px}, {y0+py}); measurements saved to {output.name}")
++        except (OSError,RuntimeError,ValueError,KeyError,TypeError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++class LTK_OT_founder_method(bpy.types.Operator):
++    bl_idname="lightek.founder_method"
++    bl_label="Record Founder Method Evidence"
++    task: StringProperty(name="Production task")
++    specification: StringProperty(name="Method record JSON")
++
++    def invoke(self,context,event):
++        return context.window_manager.invoke_props_dialog(self,width=520)
++
++    def execute(self,context):
++        from .workflow_panel import current, update
++        try:
++            record=method_record(json.loads(self.specification))
++            workflow=current()
++            with workflow.transaction() as state:
++                task=state["tasks"][self.task]
++                prior=task.get("founder_method",{}).get("revision",0)
++                task["founder_method"]={**record,"revision":prior+1}
++                workflow.event(state,self.task,"founder_method_recorded",record=task["founder_method"])
++            update()
++        except (OSError,ValueError,KeyError,TypeError) as error:
++            self.report({"ERROR"},str(error))
++            return {"CANCELLED"}
++        return {"FINISHED"}
++
++
++CLASSES=(LTK_OT_surface_preset,LTK_OT_textile_sample,LTK_OT_surface_recipe,LTK_OT_surface_restore,LTK_OT_surface_edit,LTK_PT_surface_recipe,
++         LTK_OT_reference_inspect,LTK_OT_founder_method)
++
++
++def register():
++    for cls in CLASSES:
++        bpy.utils.register_class(cls)
++    bpy.types.Scene.lightek_surface_recipe_text=StringProperty(name="Surface stack JSON")
++    bpy.types.Scene.lightek_surface_recipe_document=PointerProperty(name="Editable brush recipe",type=bpy.types.Text)
++
++
++def unregister():
++    del bpy.types.Scene.lightek_surface_recipe_document
++    del bpy.types.Scene.lightek_surface_recipe_text
++    for cls in reversed(CLASSES):
++        bpy.utils.unregister_class(cls)
+diff --git a/lightek_blender_tools/construction_spec.py b/lightek_blender_tools/construction_spec.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba5ce13cd6d1ed67cfd4a57071e138aed2058ced
+--- /dev/null
++++ b/lightek_blender_tools/construction_spec.py
+@@ -0,0 +1,147 @@
++"""Versioned portable specifications for observed evidence and surface construction."""
++
++from math import isfinite
++
++STAGES = ("define", "deconstruct", "understand", "discover", "construct",
++          "differentiate", "execute", "validate", "correct", "preserve")
++KNOWLEDGE_TYPES = ("scientific_fact", "founder_preference", "verified_engineering",
++                   "artistic_decision", "hypothesis", "unverified_assumption")
++PATTERNS = ("dust", "grain", "divots", "cracks", "pigment", "weave", "wood", "metal", "terrain")
++CHANNELS = ("base_color", "roughness", "height")
++BLEND = ("add", "replace")
++
++
++def number(value, low, high, label):
++    if type(value) not in (int, float) or not isfinite(value) or not low <= value <= high:
++        raise ValueError(f"{label} must be between {low} and {high}.")
++    return float(value)
++
++
++def series(value, size, label, *, low=0, high=1):
++    if not isinstance(value, (list, tuple)) or len(value) != size:
++        raise ValueError(f"{label} needs {size} values.")
++    return [number(part, low, high, label) for part in value]
++
++
++def keys(raw, allowed):
++    if not isinstance(raw, dict) or set(raw) - set(allowed.split()):
++        raise ValueError("Specification contains unsupported fields.")
++
++
++def title(value, label):
++    if not isinstance(value, str) or not 1 <= len(value.strip()) <= 120:
++        raise ValueError(f"Enter a {label} with at most 120 characters.")
++    return value.strip()
++
++
++def brush_recipe(raw):
++    keys(raw, "schema_version name size_m resolution base_linear_rgb roughness layers")
++    if raw.get("schema_version") != 1:
++        raise ValueError("Use surface recipe schema version 1.")
++    width, height = series(raw.get("size_m"), 2, "surface dimensions in meters", low=.01, high=100)
++    resolution = raw.get("resolution", 512)
++    if type(resolution) is not int or resolution not in (64, 128, 256, 512, 1024):
++        raise ValueError("Choose a supported map resolution between 64 and 1024.")
++    layers = raw.get("layers")
++    if not isinstance(layers, list) or not 1 <= len(layers) <= 16:
++        raise ValueError("Provide between one and sixteen ordered layers.")
++    return {"schema_version": 1, "name": title(raw.get("name"), "surface name"),
++            "size_m": [width, height], "resolution": resolution,
++            "base_linear_rgb": series(raw.get("base_linear_rgb", [.34,.18,.09]), 3, "base linear color"),
++            "roughness": number(raw.get("roughness", .65), .02, 1, "base roughness"),
++            "layers": [brush_layer(layer) for layer in layers]}
++
++
++def brush_layer(raw):
++    keys(raw, "name pattern seed enabled scale_m depth_m strength direction spacing_m channels blend mask_uv stamps_uv radius_m falloff")
++    pattern = raw.get("pattern")
++    seed = raw.get("seed", 0)
++    enabled = raw.get("enabled", True)
++    if pattern not in PATTERNS or type(seed) is not int or not 0 <= seed <= 2**31-1 or type(enabled) is not bool:
++        raise ValueError("Choose a known brush, a nonnegative 31-bit seed and a visibility setting.")
++    channels = raw.get("channels", list(CHANNELS))
++    if (not isinstance(channels, list) or not channels or any(ch not in CHANNELS for ch in channels)
++            or len(set(channels)) != len(channels)):
++        raise ValueError("Choose base color, roughness and/or height, without repetitions.")
++    blend = raw.get("blend", "add")
++    if blend not in BLEND:
++        raise ValueError("Choose additive or replacement blending.")
++    mask = series(raw.get("mask_uv", [0,0,1,1]), 4, "UV region")
++    if mask[0] >= mask[2] or mask[1] >= mask[3]:
++        raise ValueError("The UV region must have positive area.")
++    stamps = raw.get("stamps_uv", [])
++    if not isinstance(stamps, list) or len(stamps) > 128:
++        raise ValueError("A layer supports up to 128 stamp centers.")
++    scale = number(raw.get("scale_m",.035),.0001,10,"brush scale in meters")
++    depth = number(raw.get("depth_m",.002),0,.2,"depth in meters")
++    return {"name": title(raw.get("name",pattern),"layer name"),"pattern":pattern,"seed":seed,"enabled":enabled,
++            "scale_m":scale,"spacing_m":number(raw.get("spacing_m",scale),.0001,10,"spacing in meters"),
++            "depth_m":depth,"strength":number(raw.get("strength",.5),0,1,"strength"),
++            "direction":number(raw.get("direction",0),-360,360,"direction in degrees"),"channels":channels,
++            "blend":blend,"mask_uv":mask,"stamps_uv":[series(p,2,"stamp coordinates") for p in stamps],
++            "radius_m":number(raw.get("radius_m",.1),.0001,100,"stamp radius in meters"),
++            "falloff":number(raw.get("falloff",1),.25,8,"stamp falloff")}
++
++
++def textile_spec(raw):
++    keys(raw, "schema_version name warp_pitch_m weft_pitch_m yarn_diameter_m count")
++    if raw.get("schema_version") != 1 or type(raw.get("count")) is not int or not 4 <= raw["count"] <= 80:
++        raise ValueError("Use textile schema 1 and a count from 4 to 80.")
++    a = number(raw.get("warp_pitch_m"),.0002,.03,"warp pitch")
++    b = number(raw.get("weft_pitch_m"),.0002,.03,"weft pitch")
++    return {"schema_version":1,"name":title(raw.get("name"),"textile name"),"warp_pitch_m":a,"weft_pitch_m":b,
++            "yarn_diameter_m":number(raw.get("yarn_diameter_m"),.00007,min(a,b)*.92,"yarn diameter"),
++            "count":raw["count"]}
++
++
++def method_record(raw):
++    """Accept evidence for the ten stages while preserving unverified states."""
++    keys(raw, "schema_version objective observations stages attempts")
++    if raw.get("schema_version") != 1:
++        raise ValueError("Use founder-method schema 1.")
++    stages = raw.get("stages")
++    if not isinstance(stages, dict) or set(stages) != set(STAGES):
++        raise ValueError("Record the ten founder-method stages.")
++    steps = {}
++    for stage in STAGES:
++        value = stages[stage]
++        keys(value, "status evidence")
++        if value.get("status") not in {"open","verified","blocked"}:
++            raise ValueError("Use open, verified or blocked.")
++        steps[stage] = {"status":value["status"],"evidence":title(value.get("evidence"),"evidence or reason")}
++    observations = raw.get("observations",[])
++    if not isinstance(observations,list) or len(observations)>32:
++        raise ValueError("Use at most 32 bounded knowledge records.")
++    knowledge = []
++    for item in observations:
++        keys(item, "type statement source supersedes")
++        if item.get("type") not in KNOWLEDGE_TYPES:
++            raise ValueError("Give each knowledge entry an evidence classification.")
++        knowledge.append({"type":item["type"],"statement":title(item.get("statement"),"statement"),
++                          "source":title(item.get("source"),"provenance"),
++                          "supersedes":None if item.get("supersedes") is None else title(item["supersedes"],"prior version")})
++    count = raw.get("attempts",1)
++    if type(count) is not int or not 1 <= count <= 4:
++        raise ValueError("Record up to four attempts, then request human review.")
++    return {"schema_version":1,"objective":title(raw.get("objective"),"objective"),
++            "stages":steps,"observations":knowledge,"attempts":count}
++
++
++def presets(name):
++    layers={
++        "clay": [("dust",.08,.0005),("grain",.014,.0014),("divots",.04,.004),
++                 ("cracks",.16,.006),("pigment",.29,0)],
++        "textile": [("weave",.0017,.0004),("pigment",.014,0)],
++        "wood": [("wood",.015,.002),("pigment",.16,0)],
++        "metal": [("metal",.004,.0007),("divots",.017,.0008)],
++        "terrain": [("terrain",.11,.018),("dust",.032,.002)],
++    }
++    bases={"clay":(.43,.24,.12),"textile":(.32,.10,.045),"wood":(.29,.145,.061),
++           "metal":(.27,.30,.32),"terrain":(.23,.16,.085)}
++    if name not in layers:
++        raise ValueError("Choose a construction brush preset.")
++    dimensions=[.12,.12] if name=="textile" else [1.,1.]
++    return brush_recipe({"schema_version":1,"name":name.title()+" surface",
++        "size_m":dimensions,"base_linear_rgb":bases[name],"resolution":512,
++        "layers":[{"pattern":kind,"scale_m":scale,"depth_m":depth,"seed":10+i}
++                  for i,(kind,scale,depth) in enumerate(layers[name])]})
+diff --git a/lightek_blender_tools/documentary_human.py b/lightek_blender_tools/documentary_human.py
+index 069a3d99a161135b6713703d88443a86fe6df0b8..fc585e9ed2aa308774e15641ae11f94306bf7cc0 100644
+--- a/lightek_blender_tools/documentary_human.py
++++ b/lightek_blender_tools/documentary_human.py
+@@ -253,7 +253,7 @@ def wrapped_strips(name, center, radii, bias, base, edge, collection, arm):
+         bone_parent(strip,arm,"head")
+ 
+ 
+-def build_character(scene, name, target, skin, cloth, accent, position, yaw, hero=False, dimensions=None):
++def build_character(scene, name, target, skin, cloth, accent, position, yaw, hero=False, dimensions=None, *, neutral=False):
+     original, uvs, groups, skeleton, weights=source_data()
+     vertices=[Vector(co) for co in original]
+     for line in (ASSETS / f'{target}.target').read_text().splitlines():
+@@ -352,8 +352,28 @@ def build_character(scene, name, target, skin, cloth, accent, position, yaw, her
+         shoulder = 1.32<v.z<reference_eye_z-.129 and .083<abs(v.x)<.225
+         return torso or hemline or shoulder
+ 
+-    body=weighted(name+' • anatomical skin',['body'],skin_mat,mask=lambda f:not cloth_face(f),epidermis=True)
++    body=weighted(name+' • anatomical skin',['body'],skin_mat,mask=lambda f:neutral or not cloth_face(f),epidermis=True)
+     face_shapes(body, eye_heads)
++    if neutral:
++        gray=simple(name+" • neutral study gray",(.25,.25,.25),.65)
++        body.data.materials[0]=gray
++        for side,center in zip("LR",eye_heads):
++            position_eye=center+Vector((0,-.0027,-.0035))
++            bpy.ops.mesh.primitive_uv_sphere_add(segments=32,ring_count=20,radius=.0128,location=position_eye)
++            eye=bpy.context.object
++            eye.name=name+" • gray eye "+side
++            for owner in list(eye.users_collection):
++                owner.objects.unlink(eye)
++            c.objects.link(eye)
++            eye.data.materials.append(gray)
++            for polygon in eye.data.polygons:
++                polygon.use_smooth=True
++            eye.data.transform(eye.matrix_basis)
++            eye.matrix_basis=Matrix.Identity(4)
++            bone_parent(eye,arm,"eye."+side)
++        arm.location=position
++        arm.rotation_euler.z=yaw
++        return arm,body,None
+ 
+     def rings(name, rows, material, fn, fitted=False):
+         n=72
+@@ -620,11 +640,50 @@ def key_folio_contact(scene, rig, folio, frames, *, side, thickness, pickup):
+         bpy.data.scenes.remove(scratch)
+ 
+ 
++def fit_folio_surface(samples, covers, normal, *, max_shift=.003, contact_target=.001):
++    """Fit a bounded normal translation against both evaluated finger patches.
++
++    Covers are world-space BVH trees for opposite outer surfaces. Distance
++    statistics describe sampled vertices, with negative values inside a cover.
++    """
++    if not 0 < contact_target <= max_shift <= .01:
++        raise ValueError("Choose a positive target and bounded shift in meters.")
++    if any(not part for part in samples):
++        return 0., None
++
++    def metric(shift):
++        translation = normal * shift
++        measures = []
++        for points, tree in zip(samples, covers):
++            signed = []
++            for point in points:
++                candidate = point - translation
++                pos, direction, _, distance = tree.find_nearest(candidate, .06)
++                if pos is not None:
++                    signed.append(distance if (candidate-pos).dot(direction)>=0 else -distance)
++            if not signed:
++                return None
++            measures.append((min(abs(value) for value in signed),
++                             max(0., -min(signed))))
++        return measures
++
++    def cost(shift):
++        result = metric(shift)
++        if result is None:
++            return float("inf")
++        return sum((gap/contact_target)**2 + 1.5*(depth/contact_target)**2
++                   for gap,depth in result) + .35*(shift/max_shift)**2
++
++    choices = tuple(max_shift*k/6 for k in range(-6,7))
++    shift = min(choices,key=cost)
++    return shift, metric(shift)
++
++
+ def build_from_spec(scene, raw):
+     from .character_spec import CharacterSpec
+     spec=CharacterSpec.read(raw)
+     arm,body,wardrobe=build_character(scene,spec.name,spec.template,spec.skin,spec.cloth,spec.trim,
+-                                     spec.position,spec.yaw,spec.look=='seller',spec.dimensions)
++                                     spec.position,spec.yaw,spec.look=='seller',spec.dimensions,neutral=spec.look=='neutral')
+     from dataclasses import asdict
+     arm['lightek_character_spec']=json.dumps(asdict(spec),sort_keys=True,ensure_ascii=False)
+     arm['lightek_character_status']='candidate'
+diff --git a/lightek_blender_tools/procedural_surface.py b/lightek_blender_tools/procedural_surface.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..1a451a923d651906851d44ed5b247c23c949eb9e
+--- /dev/null
++++ b/lightek_blender_tools/procedural_surface.py
+@@ -0,0 +1,115 @@
++"""Deterministic tiled evaluation shared by Studio interactive and headless brushes."""
++
++from math import cos, radians, sin, tau
++
++import numpy as np
++
++from .construction_spec import brush_recipe
++
++
++def lattice(x, y, seed):
++    """Stable, independent cell values without allocating a world-size grid."""
++    ix, iy = x.astype(np.uint32), y.astype(np.uint32)
++    h = (ix * np.uint32(374761393)) ^ (iy * np.uint32(668265263)) ^ np.uint32(seed)
++    h = (h ^ (h >> 13)) * np.uint32(1274126177)
++    return ((h ^ (h >> 16)) & np.uint32(65535)).astype(np.float32) / 65535
++
++
++def noise(x, y, spacing, seed):
++    x, y = x / spacing, y / spacing
++    i, j = np.floor(x), np.floor(y)
++    u, v = x-i, y-j
++    u, v = u*u*(3-2*u), v*v*(3-2*v)
++    near = (1-u)*lattice(i,j,seed)+u*lattice(i+1,j,seed)
++    far = (1-u)*lattice(i,j+1,seed)+u*lattice(i+1,j+1,seed)
++    return (1-v)*near+v*far
++
++
++def field(layer, x, y):
++    t = radians(layer["direction"])
++    a, b = x*cos(t)+y*sin(t), -x*sin(t)+y*cos(t)
++    k, seed = layer["scale_m"], layer["seed"]
++    coarse = noise(a,b,k,seed)
++    p = layer["pattern"]
++    if p == "pigment":
++        return (coarse-.5)*1.6
++    if p == "divots":
++        return -np.maximum(0, (.33-coarse)*3.03)**2
++    if p == "cracks":
++        spacing = layer["spacing_m"]
++        # Jittered cell boundaries stand in for uneven shrinkage in the plaster.
++        px,py=(a+(coarse-.5)*.55*k)/spacing,(b+(noise(a,b,k,seed+1)-.5)*.55*k)/spacing
++        cx,cy=np.floor(px),np.floor(py)
++        closest=np.full_like(coarse,100.)
++        second=np.full_like(coarse,100.)
++        for i in (-1,0,1):
++            for j in (-1,0,1):
++                xx,yy=cx+i,cy+j
++                center_x=xx+.12+.76*lattice(xx,yy,seed)
++                center_y=yy+.12+.76*lattice(xx,yy,seed+2)
++                distance=(px-center_x)**2+(py-center_y)**2
++                second=np.minimum(second,np.maximum(distance,closest))
++                closest=np.minimum(closest,distance)
++        rim=np.sqrt(second)-np.sqrt(closest)
++        return -np.maximum(0,.075-rim)/.075
++    if p == "weave":
++        pitch = layer["spacing_m"]
++        ax, by = a/pitch, b/k
++        warp = np.cos(tau*ax)
++        weft = np.cos(tau*by)
++        parity = np.mod(np.floor(ax+.5)+np.floor(by+.5),2)
++        return (1-parity)*warp+parity*weft
++    if p in {"wood","metal"}:
++        ratio = 14 if p=="wood" else 38
++        return 2.*noise(a/ratio,b,k,seed)-1
++    if p == "dust":
++        return coarse**4
++    if p == "terrain":
++        return (.7*coarse+.3*noise(a,b,k*.31,seed+1))*2-1
++    return coarse*2-1
++
++
++def evaluate(raw):
++    recipe=brush_recipe(raw)
++    n=recipe["resolution"]
++    width,height=recipe["size_m"]
++    columns=(np.arange(n,dtype=np.float32)+.5)/n
++    color=np.empty((n,n,3),np.float32)
++    rough=np.empty((n,n),np.float32)
++    relief=np.empty_like(rough)
++    base=np.asarray(recipe["base_linear_rgb"],np.float32)
++    for row in range(0,n,96):
++        upper=min(row+96,n)
++        v=(np.arange(row,upper,dtype=np.float32)[:,None]+.5)/n
++        x,y=columns*width,v*height
++        rgb=np.broadcast_to(base,(upper-row,n,3)).copy()
++        r=np.full((upper-row,n),recipe["roughness"],np.float32)
++        h=np.zeros_like(r)
++        for layer in recipe["layers"]:
++            if not layer["enabled"] or layer["strength"]==0:
++                continue
++            a,b,c,d=layer["mask_uv"]
++            influence=((columns>=a)&(columns<=c)&(v>=b)&(v<=d)).astype(np.float32)
++            if layer["stamps_uv"]:
++                stamps=np.zeros_like(influence)
++                for u0,v0 in layer["stamps_uv"]:
++                    distance=np.hypot(x-u0*width,y-v0*height)
++                    stamps=np.maximum(stamps,np.maximum(0,1-distance/layer["radius_m"])**layer["falloff"])
++                influence*=stamps
++            influence*=layer["strength"]
++            value=field(layer,x,y)
++            replace=layer["blend"]=="replace"
++            for ch in layer["channels"]:
++                if ch=="height":
++                    h += influence*(value*layer["depth_m"]-(h if replace else 0))
++                elif ch=="roughness":
++                    r += influence*(.18*value+(recipe["roughness"]-r if replace else 0))
++                elif ch=="base_color":
++                    rgb += influence[...,None]*(base*value[...,None]*.52+(base-rgb if replace else 0))
++        color[row:upper]=np.clip(rgb,0,1)
++        rough[row:upper]=np.clip(r,.02,1)
++        relief[row:upper]=h
++    dz_dy,dz_dx=np.gradient(relief,height/n,width/n)
++    normals=np.stack((-dz_dx,-dz_dy,np.ones_like(relief)),axis=-1)
++    normals/=np.linalg.norm(normals,axis=-1,keepdims=True)
++    return recipe, {"base_linear":color,"roughness":rough,"height_m":relief,"normal":.5+.5*normals}
+diff --git a/lightek_blender_tools/reference_engineering.py b/lightek_blender_tools/reference_engineering.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..20ff4978abb749332d737acc3cd1e783efa25591
+--- /dev/null
++++ b/lightek_blender_tools/reference_engineering.py
+@@ -0,0 +1,74 @@
++"""Image-space observations from the existing Art Direction source files."""
++
++from math import hypot
++
++import numpy as np
++
++from .construction_spec import number, series, title
++
++MAX_SOURCE_PIXELS = 8_400_000
++MAX_REGION_PIXELS = 2_100_000
++
++
++def pixels(image, region):
++    """Blender float RGBA, source resolution, top-left coordinates."""
++    w,h=tuple(image.size)
++    if not w or not h or w*h>MAX_SOURCE_PIXELS or not 3 <= image.channels <= 4:
++        raise ValueError("Use a readable RGB or RGBA source up to 8.4 million pixels.")
++    x0,y0,x1,y1=region
++    if not (0<=x0<x1<=w and 0<=y0<y1<=h and (x1-x0)*(y1-y0)<=MAX_REGION_PIXELS):
++        raise ValueError("Choose an in-bounds region of up to 2.1 million pixels.")
++    flat=np.empty(w*h*image.channels,dtype=np.float32)
++    image.pixels.foreach_get(flat)
++    return flat.reshape(h,w,image.channels)[h-y1:h-y0,x0:x1,:3][::-1].copy()
++
++
++def analyze(data, origin=(0,0), landmarks=None, edges=(), meters_per_pixel=None):
++    if data.ndim!=3 or data.shape[2]!=3 or not np.isfinite(data).all():
++        raise ValueError("Pixel measurements require finite RGB data.")
++    if meters_per_pixel is not None:
++        meters_per_pixel=number(meters_per_pixel,1e-8,100,"reference calibration")
++    h,w,_=data.shape
++    lx,ly=origin
++    rgb=np.clip(data,0,1)
++    intensity=rgb@np.asarray([.2126,.7152,.0722],dtype=np.float32)
++    gx=np.diff(intensity,axis=1,append=intensity[:,-1:])
++    gy=np.diff(intensity,axis=0,append=intensity[-1:,:])
++    gradient=np.hypot(gx,gy)
++    threshold=max(.025,float(np.percentile(gradient,90)))
++    edge_map=(gradient>=threshold).astype(np.float32)
++    quantized=np.minimum(7,np.floor(rgb[::4,::4]*8)).astype(np.int16)
++    indices=quantized[...,0]*64+quantized[...,1]*8+quantized[...,2]
++    bins=np.bincount(indices.ravel(),minlength=512)
++    top=np.flatnonzero(bins)
++    top=top[np.argsort(-bins[top],kind="stable")[:8]]
++    measurements=[]
++    points=landmarks or {}
++    if not isinstance(points,dict) or len(points)>128:
++        raise ValueError("Provide up to 128 named landmarks.")
++    points={title(k,"landmark name"):series(pair,2,"landmark pixel",low=0,high=100000) for k,pair in points.items()}
++    if any(not(lx<=x<lx+w and ly<=y<ly+h) for x,y in points.values()):
++        raise ValueError("Landmarks must be inside the inspected region.")
++    for u,v in edges:
++        if u not in points or v not in points:
++            raise ValueError("Graph edges must connect named landmarks.")
++        ax,ay=points[u]
++        bx,by=points[v]
++        distance=hypot(ax-bx,ay-by)
++        measurements.append({"from":u,"to":v,"distance_px":distance,
++                             "distance_m":None if meters_per_pixel is None else distance*meters_per_pixel})
++    report={"schema_version":1,"region_xyxy":[lx,ly,lx+w,ly+h],"units":"px",
++            "pixel_rgb_format":"Blender decoded source float RGB","landmarks_xy":points,
++            "edges":measurements,"meters_per_pixel":meters_per_pixel,
++            "center_rgb":rgb[h//2,w//2].tolist(),
++            "rgb_histograms":[np.histogram(rgb[:,:,i],32,(0,1))[0].tolist() for i in range(3)],
++            "dominant_rgb_bins":[{"rgb_center":[(int(k)//64+.5)/8,(int(k)//8%8+.5)/8,(int(k)%8+.5)/8],
++                                  "count_sampled_at_stride4":int(bins[k])} for k in top],
++            "intensity_mean":float(intensity.mean()),"intensity_std":float(intensity.std()),
++            "edge_density":float(edge_map.mean()),"edge_threshold":threshold,
++            "gradient_mean_xy":[float(np.abs(gx).mean()),float(np.abs(gy).mean())],
++            "bilateral_pixel_difference":float(np.abs(intensity-intensity[:,::-1]).mean()),
++            "limitations":["Bilateral pixel difference includes pose, lighting and framing.",
++                           "Two-dimensional image observations. No inferred depth, roughness or 3D anatomy.",
++                           "Histograms and intensity are in decoded source sample space."]}
++    return report,edge_map
+diff --git a/lightek_blender_tools/workflow_panel.py b/lightek_blender_tools/workflow_panel.py
+index 9ac6ae5b3deadc52e020bfc54441a17654541ff3..e7cfa3228acf119dbe3b1715d301cd0ab1d3271f 100644
+--- a/lightek_blender_tools/workflow_panel.py
++++ b/lightek_blender_tools/workflow_panel.py
+@@ -50,7 +50,7 @@ def bridge_status():
+                 "task", "department", "basis", "requirement", "validation", "tool", "status", "priority")}
+                 for key, item in state.get("art_direction", {}).get("entries", {}).items()},
+             "tasks": {key: {field: item[field] for field in ("effective_state", "waiting_for", "tool", "department")}
+-                      | {"reason": item.get("reason"), "assignment": item.get("assignment")}
++                      | {"reason": item.get("reason"), "assignment": item.get("assignment"), "founder_method": item.get("founder_method")}
+                       for key, item in state["tasks"].items()}}
+ 
+ 
+@@ -381,6 +381,7 @@ class LTK_PT_workflow(bpy.types.Panel):
+             if task.get("assignment"):
+                 box.label(text=task["assignment"]["name"])
+             box.operator("lightek.assign_department").task = key
++            box.operator("lightek.founder_method").task = key
+             if task["stage"] == "director_approval":
+                 for requirement in service.Workflow.outstanding_direction(state):
+                     box.label(text="Art direction pending · " + requirement, icon="LOCKED")
+diff --git a/lightek_nevaeh_bridge/__init__.py b/lightek_nevaeh_bridge/__init__.py
+index 13f3db8c136a2701e3097ebaec8960bf25b37a21..49257a47992140a69055a23c71001f3118842448 100644
+--- a/lightek_nevaeh_bridge/__init__.py
++++ b/lightek_nevaeh_bridge/__init__.py
+@@ -1,7 +1,7 @@
+ bl_info = {
+     "name": "Lightek Nevaeh Bridge",
+     "author": "LightekMCG",
+-    "version": (1, 2, 10),
++    "version": (1, 2, 11),
+     "blender": (3, 6, 0),
+     "location": "3D Viewport or Image Editor > Sidebar > Nevaeh",
+     "description": "Run Lightek Shot Tools requests from local Nevaeh",
+@@ -32,7 +32,13 @@ WORKFLOW_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.29.json").
+ CHARACTER_CATALOG = json.loads(Path(__file__).with_name("operators-3.4.30.json").read_text(encoding="utf-8"))
+ ART_DIRECTION_CATALOG = {**CHARACTER_CATALOG, "version": [3, 4, 31]}
+ CHARACTER_REFINEMENT_CATALOG = {**ART_DIRECTION_CATALOG, "version": [3, 4, 32]}
+-CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG)}
++CONSTRUCTION_CATALOG = {**CHARACTER_REFINEMENT_CATALOG, "version": [3, 4, 33],
++    "operators": {**CHARACTER_REFINEMENT_CATALOG["operators"],
++        "surface_recipe": {"label": "Apply Surface Brush Stack", "category": "production", "invoke": False, "modal": False},
++        "textile_sample": {"label": "Build Editable Plain Weave", "category": "production", "invoke": False, "modal": False},
++        "founder_method": {"label": "Record Founder Method Evidence", "category": "production", "invoke": False, "modal": False},
++        "reference_inspect": {"label": "Inspect Source Pixels", "category": "production", "invoke": False, "modal": False}}}
++CATALOGS = {tuple(catalog["version"]): catalog for catalog in (CATALOG, PREVIOUS_CATALOG, DOCUMENTARY_CATALOG, SERIES_CATALOG, VOICE_CATALOG, CINEMATIC_CATALOG, PERFORMANCE_CATALOG, WORKFLOW_CATALOG, CHARACTER_CATALOG, ART_DIRECTION_CATALOG, CHARACTER_REFINEMENT_CATALOG, CONSTRUCTION_CATALOG)}
+ OPERATORS = CATALOG["operators"]
+ TOKEN = re.compile("[0-9a-f]{32}", re.ASCII)
+ MAX_MESSAGE = 8192
+@@ -185,7 +191,7 @@ def operator_options(operator, values, operator_key=None):
+         allowed = {
+             "BOOLEAN": (bool,), "INT": (int,), "FLOAT": (int, float), "ENUM": (str,), "STRING": (str,)
+         }.get(prop.type, ())
+-        limit=4000 if operator_key=="build_weighted_character" and key=="specification" else 256
++        limit=4000 if operator_key in {"build_weighted_character","surface_recipe","founder_method"} and key=="specification" else (4000 if operator_key=="reference_inspect" and key=="graph" else 256)
+         if type(value) not in allowed or type(value) is str and (len(value) > limit or "\0" in value):
+             raise ValueError(f"Invalid value for Blender property {key}.")
+         if type(value) in (int, float) and not max(-1_000_000, prop.hard_min) <= value <= min(1_000_000, prop.hard_max):

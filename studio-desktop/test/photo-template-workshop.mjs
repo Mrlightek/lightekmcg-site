@@ -24,7 +24,7 @@ try{
  await q('[data-photo]').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:c.toBuffer('image/png')});
  await q('[data-guide]').setInputFiles({name:'guide.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(guide))});
  await q('[data-intake]').click();await page.waitForFunction(()=>document.querySelector('[data-status]').textContent.includes('OpenColorIO'));
- const eye=q('[aria-label="eye scale"]');assert.equal(await q('[aria-label="leg length"]').isDisabled(),true);
+ await q('[data-geometry]').check();await q('[data-palette]').check();const eye=q('[aria-label="eye scale"]');assert.equal(await q('[aria-label="leg length"]').isDisabled(),true);
  await eye.fill('1.75');await q('[data-render]').click();await q('[data-rig]').click();await page.waitForFunction(()=>document.querySelector('[data-status]').textContent.includes('editable parts'));
  await modal.getByText('Template metadata and versions',{exact:true}).click();await q('[data-library-name]').fill('Nia UI verified variant');await q('[data-save-template]').click();await page.waitForFunction(()=>document.querySelector('[data-status]').textContent.includes('Saved Nia UI verified variant'));
  await q('[data-search]').fill('UI verified');await q('[data-search-btn]').click();await q('[data-library] button').filter({hasText:'Nia UI verified variant'}).click();await page.waitForFunction(()=>document.querySelector('[data-selected]').textContent.includes('Nia UI verified variant'));assert.equal(await eye.inputValue(),'1.75');

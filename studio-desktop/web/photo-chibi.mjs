@@ -107,11 +107,14 @@ export async function compilePhotoChibi(frame,guide,recipe=newGlamRecipe()){
 // For approved illustrations: retain original neutral pixels and reconstruct
 // only the small concealed facial regions necessary for blinking and speech.
 // The larger cutouts retain visible-pixel seams rather than inventing detail.
-export async function addIllustratedExpressions(sourceArt,traced,profile){
+export async function addIllustratedExpressions(sourceArt,traced,profile,{preserveNeutral=false}={}){
  const im=await decodeLayer(sourceArt),w=im.naturalWidth,h=im.naturalHeight,rig=traced.rig;
  const featureNames=['eye_l','eye_r','mouth'],optional=['brow_l','brow_r','nose'];
  const find=n=>rig.parts.find(p=>p.name===n),spec=n=>profile.parts.find(p=>p.name===n);
  if(!find('head')||featureNames.some(n=>!find(n)||!spec(n)))return traced;
+ // The actual visible-owner plates are immutable at neutral. Underpainting
+ // may only be used while a local facial expression reveals hidden pixels.
+ const visible=preserveNeutral?new Map(rig.parts.map(p=>[p.name,{art:p.art,x:p.x,y:p.y,w:p.w,h:p.h}])):null;
  const names=[...featureNames,...optional.filter(n=>find(n)&&spec(n))],src=cn(w,h),sg=src.getContext('2d');sg.drawImage(im,0,0);
  const clean=underpaint(src,names.map(n=>spec(n).polygon)),head=find('head'),headMask=cn(w,h),hm=headMask.getContext('2d');hm.drawImage(await decodeLayer(head.art),head.x,head.y,head.w,head.h);
  for(const n of names){const p=find(n);hm.drawImage(await decodeLayer(p.art),p.x,p.y,p.w,p.h);}
@@ -152,5 +155,6 @@ export async function addIllustratedExpressions(sourceArt,traced,profile){
  const duration=3,tracks={};for(const b of rig.bones){const rotations={head:1.15,hair_front:.7,hair_curl:-1.1,hair_back:.65,forearm_l:-3.5,forearm_r:3,hand_l:1.5,hand_r:-1.5};if(rotations[b.name])tracks[b.name]={rotate:[[0,0],[1,rotations[b.name]],[2,-rotations[b.name]*.45],[3,0]]};}
  for(const n of ['eye_l','eye_r'])tracks[n]={scale:[[0,1,1],[.7,1,1],[.83,1,.08],[.98,1,1],[3,1,1]]};tracks.mouth={shape:[[0,0],[1,1],[1.45,3],[2,5],[2.45,0],[3,0]]};
  rig.animations={...rig.animations,performance:{duration,loop:false,tracks}};rig.clips=[{name:'performance',start:0,duration}];rig.meta.expressionUnderpainting='local facial fill from neighboring illustration pixels; other occlusions remain limited';
+ if(visible){for(const p of rig.parts){const original=visible.get(p.name);if(p.art!==original.art||p.x!==original.x||p.y!==original.y)p.expressionBase={art:p.art,x:p.x,y:p.y,w:p.w,h:p.h};Object.assign(p,original);}rig.meta.neutralVisiblePlates=true;}
  validateChibiRig(rig);const images=new Map();for(const url of chibiArtSources(rig))if(!images.has(url))images.set(url,await decodeLayer(url));const neutral=cn(w,h);drawChibi(neutral.getContext('2d'),rig,images,w,h,0,{rest:true});return{rig,art:neutral.toDataURL('image/png'),receipt:{...traced.receipt,expressionVariants:16,facialUnderpaint:true}};
 }

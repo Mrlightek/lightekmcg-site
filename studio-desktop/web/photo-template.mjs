@@ -104,13 +104,33 @@ export function templateDeformation(profile,sliders,faceMorphs={}){
  return {move:p=>{for(const f of warps)p=f.move(p);const [x,y]=p;return [c+(x-c)*xscale(y),interp(y,anchors,values)];},
  source:([x,y])=>{const yy=interp(y,values,anchors);let p=[c+(x-c)/xscale(yy),yy];for(let i=warps.length-1;i>=0;i--)p=warps[i].source(p);return p;},applied,unsupported};
 }
-export async function renderTemplateIllustration(templateArt,profile,preset,intake,faceMorphs={}){
- validateTemplateProfile(profile);faceMorphs=validateFaceMorphs(faceMorphs);const resolved=resolveTemplatePreset(preset,intake),s=resolved.preset.proportion_sliders,[dw,dh]=profile.design,im=await decodeLayer(templateArt),w=im.naturalWidth,h=im.naturalHeight;
+// Palette retargeting and geometry are two independent opt-in operations.
+export function validateTemplateAdaptation(value={}){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).some(k=>!['geometry','palette'].includes(k))||Object.values(value).some(v=>typeof v!=='boolean'))throw Error('Invalid template adaptation options.');
+ return {geometry:false,palette:false,...value};
+}
+export async function renderTemplateIllustration(templateArt,profile,preset,intake,faceMorphs={},adaptation={}){
+ validateTemplateProfile(profile);adaptation=validateTemplateAdaptation(adaptation);
+ const p=validateTemplatePreset(preset);
+ const effective=adaptation.geometry?p:{...p,proportion_sliders:{...profile.baseline}};
+ faceMorphs=adaptation.geometry?validateFaceMorphs(faceMorphs):validateFaceMorphs();
+ if(adaptation.palette&&!intake)throw Error('Sample a source photograph before adapting the palette.');
+ const resolved=adaptation.palette?resolveTemplatePreset(effective,intake):{preset:effective,materialx:null,ozz:null};
+ const s=resolved.preset.proportion_sliders,[dw,dh]=profile.design,im=await decodeLayer(templateArt),w=im.naturalWidth,h=im.naturalHeight;
  if(Math.abs(w/h-dw/dh)>.025)throw Error('Template art and profile aspect ratios do not match.');
- const src=canvas(w,h),g=src.getContext('2d');g.drawImage(im,0,0);const original=g.getImageData(0,0,w,h),image=g.createImageData(w,h),maps=profile.materials.map(m=>({...m,bounds:box(m.polygon),color:intake.swatches[m.slot].rec709}));
+ const src=canvas(w,h),g=src.getContext('2d');g.drawImage(im,0,0);const original=g.getImageData(0,0,w,h),image=g.createImageData(w,h),maps=adaptation.palette?profile.materials.map(m=>({...m,bounds:box(m.polygon),color:intake.swatches[m.slot].rec709})):[];
+ const matrix=adaptation.geometry?templateDeformation(profile,s,faceMorphs):{move:v=>v,source:v=>v,applied:[],unsupported:['heel_height_cm',...(templateCoverage(profile)==='portrait'?['torso_length','leg_length']:[])]};
+ const counts={},convert=p=>{const [x,y]=matrix.move(p);return [clamp(Math.round(x*w/dw),0,w-1),clamp(Math.round(y*h/dh),0,h-1)];};
+ const morphPolygon=p=>!adaptation.geometry?p.map(convert):p.flatMap((v,i)=>{const next=p[(i+1)%p.length],steps=Math.min(Math.floor(128/p.length),Math.max(1,Math.ceil(Math.hypot(next[0]-v[0],next[1]-v[1])/(dw*.025))));return Array.from({length:steps},(_,j)=>convert([lerp(v[0],next[0],j/steps),lerp(v[1],next[1],j/steps)]));});
+ const trace={...profile.trace,preserve_visible:true,root_pivot:convert(profile.trace.root_pivot),joint_overlap:Math.min(128,Math.round(profile.trace.joint_overlap*w/dw)),seam_overlap:Math.min(48,Math.round((profile.trace.seam_overlap??5)*w/dw)),parts:profile.trace.parts.map(p=>({...p,pivot:convert(p.pivot),polygon:morphPolygon(p.polygon)}))};
+ const receipt={schema:'photo-template-illustration/1',template:profile.id,materialPixels:counts,originalPhotoPixelsCopied:0,templateArtUsed:true,faceMorphs,adaptation,appliedMorphs:matrix.applied,unsupportedMorphs:matrix.unsupported,provider:'local deterministic Canvas template renderer',colorProvider:adaptation.palette?intake.colorProvider:'authored colors preserved',artistic:'requires human review'};
+ // For a completed transparent illustration there is no rendering work to
+ // do: keep its original PNG exactly, including antialiased hair and makeup.
+ let transparent=0;for(let i=3;i<original.data.length;i+=4)if(original.data[i]===0)transparent++;
+ const authoredAlpha=!profile.background&&transparent>0;
+ if(!adaptation.geometry&&!adaptation.palette&&authoredAlpha)return {art:templateArt,trace,resolved,receipt:{...receipt,sourceArtworkUnchanged:true,matteBackgroundPixels:0,antialiasedEdgePixels:0,removedTinyIslands:0,sampling:'none; original PNG retained'}};
  const pick=(x,y)=>{const i=(clamp(Math.round(y*h/dh),0,h-1)*w+clamp(Math.round(x*w/dw),0,w-1))*4;return [0,1,2].map(k=>decodeSRGB(original.data[i+k]/255));};
  const skinBase=maps.find(m=>m.slot==='skin_tone');for(const m of maps)m.base=pick(...(m.slot==='skin_tone'&&skinBase?skinBase.reference:m.reference));
- const matrix=templateDeformation(profile,s,faceMorphs),counts={};
  // Optional authored studio-backdrop chroma key. Flood only matching
  // pixels connected to the outline exterior or explicitly reviewed holes.
  // This cannot silently erase a disconnected matching garment area.
@@ -128,7 +148,7 @@ export async function renderTemplateIllustration(templateArt,profile,preset,inta
  // Rasterize the authored matte once with antialiased polygon boundaries.
  const mask=canvas(w,h),mg=mask.getContext('2d');mg.scale(w/dw,h/dh);mg.fillStyle='#fff';path(mg,profile.silhouette);mg.fill();mg.globalCompositeOperation='destination-out';for(const hole of profile.holes??[]){path(mg,hole);mg.fill();}
  const coverage=mg.getImageData(0,0,w,h).data,alpha=new Float32Array(w*h);
- for(let i=0;i<alpha.length;i++)alpha[i]=matte[i]?0:original.data[i*4+3]*coverage[i*4+3]/65025;
+ for(let i=0;i<alpha.length;i++)alpha[i]=matte[i]?0:original.data[i*4+3]*(authoredAlpha?255:coverage[i*4+3])/65025;
  let edgePixels=0,removedTinyIslands=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
   const [px,py]=matrix.source([(x+.5)*dw/w,(y+.5)*dh/h]),sx=px*w/dw-.5,sy=py*h/dh-.5,u=Math.floor(sx),v=Math.floor(sy),dx=sx-u,dy=sy-v;
@@ -164,15 +184,13 @@ export async function renderTemplateIllustration(templateArt,profile,preset,inta
   }
  }
  g.putImageData(image,0,0);
- const convert=p=>{const [x,y]=matrix.move(p);return [clamp(Math.round(x*w/dw),0,w-1),clamp(Math.round(y*h/dh),0,h-1)];};
- const morphPolygon=p=>p.flatMap((v,i)=>{const next=p[(i+1)%p.length],steps=Math.min(Math.floor(128/p.length),Math.max(1,Math.ceil(Math.hypot(next[0]-v[0],next[1]-v[1])/(dw*.025))));return Array.from({length:steps},(_,j)=>convert([lerp(v[0],next[0],j/steps),lerp(v[1],next[1],j/steps)]));});
- const trace={...profile.trace,root_pivot:convert(profile.trace.root_pivot),joint_overlap:Math.min(128,Math.round(profile.trace.joint_overlap*w/dw)),seam_overlap:Math.min(48,Math.round((profile.trace.seam_overlap??5)*w/dw)),parts:profile.trace.parts.map(p=>({...p,pivot:convert(p.pivot),polygon:morphPolygon(p.polygon)}))};
- return {art:src.toDataURL('image/png'),trace,resolved,receipt:{schema:'photo-template-illustration/1',template:profile.id,materialPixels:counts,originalPhotoPixelsCopied:0,templateArtUsed:true,matteBackgroundPixels:tail,antialiasedEdgePixels:edgePixels,removedTinyIslands,faceMorphs,sampling:'premultiplied linear bilinear',appliedMorphs:matrix.applied,unsupportedMorphs:matrix.unsupported,provider:'local deterministic Canvas template renderer',colorProvider:intake.colorProvider,artistic:'requires human review'}};
+ return {art:src.toDataURL('image/png'),trace,resolved,receipt:{...receipt,sourceArtworkUnchanged:false,matteBackgroundPixels:tail,antialiasedEdgePixels:edgePixels,removedTinyIslands,sampling:'premultiplied linear bilinear'}};
+
 }
 export async function rigTemplateIllustration(illustration){
  // Only the flattened composition and transformed semantic guide enter
  // the existing separation/rigging path. No pre-layered compiler shortcut.
- const result=await addIllustratedExpressions(illustration.art,await traceIllustration(illustration.art,illustration.trace),illustration.trace);
+ const result=await addIllustratedExpressions(illustration.art,await traceIllustration(illustration.art,illustration.trace),illustration.trace,{preserveNeutral:true});
  result.rig.meta={...result.rig.meta,templateIllustration:illustration.receipt,templatePreset:illustration.resolved.preset};
  return {...result,receipt:{...result.receipt,...illustration.receipt,parts:result.rig.parts.length,bones:result.rig.bones.length,expressionVariants:result.receipt.expressionVariants}};
 }

@@ -128,3 +128,31 @@ the managed native intake runtime. It was not executed successfully in
 the current environment because the Chromium executable was missing.
 The benchmark illustration reuse calibration is still not independent
 photo-to-chibi generation and the visual acceptance gate is not closed.
+
+### Reference-locked artwork reuse
+
+The unchanged approved illustration is now the default output, independent
+of whatever generic preset or photo happens to be loaded. The workshop
+has two separate opt-in controls: geometry edits and palette adaptation.
+A transparent authored PNG can be reused and rigged without photo intake,
+without resampling, recoloring or automatic face morphs. Opaque artwork
+still needs a reviewed matte before separation. Portable templates retain
+their explicit adaptation settings; old packages without settings open
+with both operations disabled rather than silently changing likeness.
+
+At neutral, each source pixel belongs to exactly one visible rig layer.
+Expression underpainting and body seam support are separate assets used
+only for the corresponding motion. A static composite is not substituted
+for the rig: the neutral image is drawn from the editable parts, and the
+same parts are reopened and animated. The alpha channel is included in
+the fidelity comparison; semitransparent hair/edge pixels must survive.
+
+    node test/photo-template-preservation.mjs /tmp/ltk-preserve
+    node test/photo-template-preservation.mjs /tmp/ltk-private artwork.png profile.json
+
+The test uses a deliberately incompatible proportion preset without
+enabling geometry edits: the source PNG must remain byte-identical.
+It checks the composited visible premultiplied RGBA pixels and near-opaque
+face pixels at native resolution, including after actor serialization.
+It also verifies distinct blink and speaking frames. This verifies
+neutral likeness preservation, not hidden anatomy or cinematic speech.

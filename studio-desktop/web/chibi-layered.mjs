@@ -47,7 +47,7 @@ function motion(parts){
 async function assemble(w,h,parts,meta){
  const r=validateChibiRig({format:'chibirig',version:1,mode:'authored',canvas:{w,h},
    bones:parts.map(({name,parent,pivot})=>({name,parent,pivot})),
-   parts:parts.map(({name,art,x,y,w,h,z})=>({name,bone:name,art,x,y,w,h,z,depth:(z+100)/200})),
+   parts:parts.map(({name,art,x,y,w,h,z,motionSupport})=>({name,bone:name,art,x,y,w,h,z,depth:(z+100)/200,...(motionSupport?{motionSupport}:{})})),
    animations:motion(parts),clips:[],meta});
  const images=new Map();for(const p of r.parts)images.set(p.art,await decodeLayer(p.art));
  const c=canvas(w,h);drawChibi(c.getContext('2d'),r,images,w,h,0,{rest:true});
@@ -85,22 +85,32 @@ export async function traceIllustration(art,cfg,palette={}){
  if(!r||!Array.isArray(r.parts)||!Number.isInteger(r.alpha_floor)||!finite(r.alpha_floor,0,32)||!finite(r.joint_overlap,0,128))throw Error('Invalid trace profile.');
  const seam=r.seam_overlap??Math.min(24,Math.round(r.joint_overlap*.7));
  if(!Number.isInteger(seam)||!finite(seam,0,48)||(r.support_adjacent!==undefined&&typeof r.support_adjacent!=='boolean'))throw Error('Invalid seam overlap.');
- const root={name:r.root,parent:null,z:r.root_z,pivot:r.root_pivot},parts=[...r.parts,root];
+ const root={name:r.root,parent:null,z:r.root_z,pivot:r.root_pivot},parts=[...r.parts,root],preserve=r.preserve_visible===true,floor=preserve?0:r.alpha_floor;
  checkGraph(parts,w,h);
  for(const p of r.parts)if(!Array.isArray(p.polygon)||p.polygon.length<3||p.polygon.length>128||!p.polygon.every(v=>pair(v,w,h))||p.parent===null)throw Error('Trace every part with a polygon and joint.');
  const c=canvas(w,h),g=c.getContext('2d');g.drawImage(im,0,0);
  const pixels=g.getImageData(0,0,w,h).data;
- if(!pixels.some((v,i)=>i%4===3&&v<=r.alpha_floor))throw Error('Remove the background before tracing.');
- const layers=new Map(parts.map(p=>[p.name,g.createImageData(w,h)]));
+ if(!pixels.some((v,i)=>i%4===3&&v<=floor))throw Error('Remove the background before tracing.');
+ const layers=new Map(parts.map(p=>[p.name,g.createImageData(w,h)])),supports=new Map();
+ const facial=n=>['eye_l','eye_r','brow_l','brow_r','nose','mouth'].includes(n);
  const boxes=r.parts.map(p=>[Math.min(...p.polygon.map(v=>v[0])),Math.min(...p.polygon.map(v=>v[1])),Math.max(...p.polygon.map(v=>v[0])),Math.max(...p.polygon.map(v=>v[1]))]);
  const owner=new Uint8Array(w*h),index=new Map(parts.map((p,i)=>[p.name,i+1]));
  const overlap2=r.joint_overlap**2,counts=Object.fromEntries(parts.map(p=>[p.name,0]));let sourcePixels=0,underlapPixels=0;
  const copy=(name,i)=>{const d=layers.get(name).data;for(let k=0;k<4;k++)d[i+k]=pixels[i+k];};
+ // For reference-preserving rigs, overlap is hidden at neutral, then
+ // follows its supporting bone only when rigid body joints actually move.
+ // Never duplicate eyes/lips/brows into these motion-only support plates.
+ const support=(name,sourceName,i)=>{
+  if(!preserve){copy(name,i);return true;}
+  if(pixels[i+3]<240||facial(name)||facial(sourceName))return false;
+  if(!supports.has(name))supports.set(name,g.createImageData(w,h));
+  const d=supports.get(name).data;for(let k=0;k<4;k++)d[i+k]=pixels[i+k];return true;
+ };
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-   const i=4*(y*w+x);if(pixels[i+3]<=r.alpha_floor)continue;
+   const i=4*(y*w+x);if(pixels[i+3]<=floor)continue;
    sourcePixels++;const p=r.parts.find((p,j)=>{const [x0,y0,x1,y1]=boxes[j];return x>=x0&&x<=x1&&y>=y0&&y<=y1&&inside(p.polygon,x,y);})??root;
    copy(p.name,i);counts[p.name]++;owner[y*w+x]=index.get(p.name);
-   if(p.parent!==null&&(x-p.pivot[0])**2+(y-p.pivot[1])**2<=overlap2){copy(p.parent,i);underlapPixels++;}
+   if(p.parent!==null&&(x-p.pivot[0])**2+(y-p.pivot[1])**2<=overlap2&&(!preserve||parts.find(v=>v.name===p.parent).z<p.z)&&support(p.parent,p.name,i))underlapPixels++;
  }
  if(!sourcePixels||Object.values(counts).some(n=>!n))throw Error('Every traced part and root must own visible pixels.');
  // At an internal seam, extend the visible foreground artwork underneath
@@ -128,7 +138,7 @@ export async function traceIllustration(art,cfg,palette={}){
    for(const i of seeds)visit(i,1);
    for(let j=0;j<n;j++){
     const i=queue[j],x=i%w,y=(i-x)/w,d=depth[i];
-    if(!layers.get(dest).data[i*4+3])seamSupportPixels++;copy(dest,i*4);
+    const newSupport=!(preserve?supports.get(dest)?.data[i*4+3]:layers.get(dest).data[i*4+3]);if(support(dest,parts[front-1].name,i*4)&&newSupport)seamSupportPixels++;
     if(d>=seam)continue;
     if(x)visit(i-1,d+1);if(x+1<w)visit(i+1,d+1);if(y)visit(i-w,d+1);if(y+1<h)visit(i+w,d+1);
    }
@@ -138,7 +148,8 @@ export async function traceIllustration(art,cfg,palette={}){
  for(const p of parts){
   const layer=layers.get(p.name),[x,y,bw,bh]=bounds(layer.data,w,h);
   const b=canvas(bw,bh);b.getContext('2d').putImageData(layer,-x,-y,x,y,bw,bh);
-  out.push({...p,x,y,w:bw,h:bh,art:b.toDataURL('image/png')});
+  const under=supports.get(p.name);let motionSupport; if(under){const [sx,sy,sw,sh]=bounds(under.data,w,h),s=canvas(sw,sh);s.getContext('2d').putImageData(under,-sx,-sy,sx,sy,sw,sh);motionSupport={art:s.toDataURL('image/png'),x:sx,y:sy,w:sw,h:sh};}
+  out.push({...p,x,y,w:bw,h:bh,art:b.toDataURL('image/png'),...(motionSupport?{motionSupport}:{})});
  }
  const swatches=Object.entries(palette);if(swatches.length>16||swatches.some(([k,v])=>!validName(k)||typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v)))throw Error('Invalid photo palette.');
  const result=await assemble(w,h,out,{layerWorkflow:'reviewed-polygon-cutout',concealedSurfaces:'not reconstructed; visible-pixel joint and seam overlap only',sideConvention:'viewer',traceProfile:JSON.parse(JSON.stringify({...r,seam_overlap:seam})),palette:Object.fromEntries(swatches)});

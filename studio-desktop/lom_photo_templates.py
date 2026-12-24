@@ -37,7 +37,7 @@ def number(value,a,b):
 
 def validate(package):
     lom.require(isinstance(package,dict) and package.get("schema")==SCHEMA,"Choose a native illustration template package.")
-    lom.require(set(package)=={"schema","name","category","keywords","wardrobe","description","art","thumbnail","profile","preset","faceMorphs","variantOf"}, "Unexpected template package fields.")
+    lom.require(set(package)-{"adaptation"}=={"schema","name","category","keywords","wardrobe","description","art","thumbnail","profile","preset","faceMorphs","variantOf"}, "Unexpected template package fields.")
     lom.require(string(package["name"],90) and package["category"] in ("full-body","portrait") and string(package["wardrobe"],120) and string(package["description"],600,True), "Complete template metadata.")
     words=package["keywords"]
     lom.require(isinstance(words,list) and len(words)<=20 and all(string(v,40) for v in words) and len(set(v.casefold() for v in words))==len(words),"Choose up to 20 distinct keywords.")
@@ -68,6 +68,7 @@ def validate(package):
     preset=package["preset"];lom.require(isinstance(preset,dict) and preset.get("schema_version")=="1.0.0" and preset.get("template_rig_id")=="stylized_chibi_v1" and preset.get("color_management",{}).get("working_space")=="ACEScg","Invalid native preset.")
     for values in (profile.get("baseline"),preset.get("proportion_sliders")):
         lom.require(isinstance(values,dict) and set(values)==set(bounds) and all(number(v,*bounds[k]) for k,v in values.items()),"Invalid proportion controls.")
+    adaptation=package.get("adaptation",{});lom.require(isinstance(adaptation,dict) and set(adaptation)<= {"geometry","palette"} and all(type(v) is bool for v in adaptation.values()), "Invalid adaptation settings.")
     face=package["faceMorphs"];lom.require(isinstance(face,dict) and set(face)=={"mouth_size","nose_size"} and all(number(v,.75,1.25) for v in face.values()),"Invalid face morphs.")
     rel=package["variantOf"];lom.require(rel is None or (isinstance(rel,dict) and set(rel)=={"id","commit"} and string(rel["id"],100) and string(rel["commit"],100)),"Invalid variant relationship.")
     # Limit metadata separately from the two embedded images.

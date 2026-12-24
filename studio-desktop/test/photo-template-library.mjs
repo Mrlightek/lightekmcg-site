@@ -25,12 +25,12 @@ for(const [i,t] of builtinPhotoTemplates.entries()){
  const warp=templateDeformation(p,sized.proportion_sliders,faceMorphs),eye=p.trace.parts.find(v=>v.name==='eye_l'),v=eye.polygon[0],m=warp.move(v),r=warp.source(m);
  assert.ok(Math.hypot(v[0]-r[0],v[1]-r[1])<.00001);assert.ok(Math.hypot(v[0]-m[0],v[1]-m[1])>.1);
  const invalid=structuredClone(p);invalid.trace.parts.at(-1).parent=invalid.trace.parts.at(-1).name;assert.throws(()=>validateTemplateProfile(invalid),/Cyclic/);
- const baseline=await renderTemplateIllustration(art,p,neutralPreset,intake);
- let converted=await renderTemplateIllustration(art,p,sized,intake,faceMorphs);
+ const baseline=await renderTemplateIllustration(art,p,neutralPreset,intake,{}, {geometry:true,palette:true});
+ let converted=await renderTemplateIllustration(art,p,sized,intake,faceMorphs,{geometry:true,palette:true});
  assert.notEqual(hash(png(baseline.art)),hash(png(converted.art)));assert.notDeepEqual(baseline.trace.parts[0].polygon,converted.trace.parts[0].polygon);assert.ok(converted.receipt.antialiasedEdgePixels>0);
- const pack=await templatePackage({art,profile:p,preset:sized,faceMorphs,metadata:{name:t.name,wardrobe:t.wardrobe,description:'Native authored local illustration',keywords:t.keywords.join(',')},variantOf:{id:t.id,commit:'builtin-v1'}});
+ const pack=await templatePackage({art,profile:p,preset:sized,faceMorphs,adaptation:{geometry:true,palette:true},metadata:{name:t.name,wardrobe:t.wardrobe,description:'Native authored local illustration',keywords:t.keywords.join(',')},variantOf:{id:t.id,commit:'builtin-v1'}});
  const reopened=await verifyTemplatePackage(JSON.parse(JSON.stringify(pack)));assert.equal(reopened.preset.source_intake,undefined);
- const rerender=await renderTemplateIllustration(reopened.art,reopened.profile,reopened.preset,intake,reopened.faceMorphs);assert.equal(hash(png(rerender.art)),hash(png(converted.art)));
+ const rerender=await renderTemplateIllustration(reopened.art,reopened.profile,reopened.preset,intake,reopened.faceMorphs,reopened.adaptation);assert.equal(hash(png(rerender.art)),hash(png(converted.art)));
  const result=await rigTemplateIllustration(rerender),rig=validateChibiRig(result.rig);assert.equal(result.receipt.expressionVariants,16);assert.equal(rig.parts.length,p.trace.parts.length+1);assert.equal(result.receipt.sourcePixels,result.receipt.assignedPixels);
  const images=new Map();for(const a of chibiArtSources(rig))if(!images.has(a))images.set(a,await readImage(a));
  const frame=t=>{const scale=Math.min(480/rig.canvas.w,480/rig.canvas.h),c=createCanvas(Math.round(rig.canvas.w*scale),Math.round(rig.canvas.h*scale));drawChibi(c.getContext('2d'),rig,images,c.width,c.height,t);return c;};

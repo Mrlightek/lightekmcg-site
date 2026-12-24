@@ -26,14 +26,14 @@ const chip=createCanvas(720,slots.length*78),cg=chip.getContext('2d');cg.fillSty
 slots.forEach((k,i)=>{const y=i*78;cg.fillStyle=intake.swatches[k].display;cg.fillRect(16,y+12,95,54);cg.fillStyle='#f7f8fa';cg.fillText(k.replaceAll('_',' ')+'   '+intake.swatches[k].display,135,y+42);});write('swatches.png',chip.toBuffer('image/png'));
 const preset=JSON.parse(readFileSync(new URL('../web/assets/production/photo-template-preset.json',import.meta.url)));
 const template=customProfile?JSON.parse(readFileSync(customProfile)):shellyTemplateProfile;const tmpl=await image(readFileSync(customArt??new URL('../web/assets/production/shelly.webp',import.meta.url))),c=createCanvas(tmpl.naturalWidth,tmpl.naturalHeight);c.getContext('2d').drawImage(tmpl,0,0);const art=c.toDataURL('image/png');
-const illustration=await renderTemplateIllustration(art,template,preset,intake);
+const illustration=await renderTemplateIllustration(art,template,preset,intake,{},customArt?{}:{geometry:true,palette:true});
 write('illustration.png',png(illustration.art));json('trace.json',illustration.trace);json('resolved-preset.json',illustration.resolved.preset);json('materialx-payload.json',illustration.resolved.materialx);json('ozz-config.json',illustration.resolved.ozz);
-assert.ok(illustration.receipt.materialPixels.skin_tone>1000&&illustration.receipt.materialPixels.dress_primary>1000&&illustration.receipt.materialPixels.hair_base>1000);
+if(customArt)assert.equal(illustration.art,art);else assert.ok(illustration.receipt.materialPixels.skin_tone>1000&&illustration.receipt.materialPixels.dress_primary>1000&&illustration.receipt.materialPixels.hair_base>1000);
 assert.equal(illustration.receipt.originalPhotoPixelsCopied,0);
 if(!photo){
  const alternate=structuredClone(intake);alternate.swatches.skin_tone.rec709=[.08,.03,.02];alternate.swatches.skin_tone.acescg=linear709ToACEScg(alternate.swatches.skin_tone.rec709);
- const second=await renderTemplateIllustration(art,template,preset,alternate);assert.notEqual(hash(png(second.art)),hash(png(illustration.art)));
- const sized=structuredClone(preset);sized.proportion_sliders.head_scale=1.95;const third=await renderTemplateIllustration(art,template,sized,intake);assert.notEqual(hash(png(third.art)),hash(png(illustration.art)));assert.notDeepEqual(third.trace.parts[0].pivot,illustration.trace.parts[0].pivot);
+ const second=await renderTemplateIllustration(art,template,preset,alternate,{},{geometry:true,palette:true});assert.notEqual(hash(png(second.art)),hash(png(illustration.art)));
+ const sized=structuredClone(preset);sized.proportion_sliders.head_scale=1.95;const third=await renderTemplateIllustration(art,template,sized,intake,{},{geometry:true,palette:true});assert.notEqual(hash(png(third.art)),hash(png(illustration.art)));assert.notDeepEqual(third.trace.parts[0].pivot,illustration.trace.parts[0].pivot);
 }
 const result=await rigTemplateIllustration(illustration),rig=validateChibiRig(result.rig);
 assert.equal(rig.parts.length,template.trace.parts.length+1);

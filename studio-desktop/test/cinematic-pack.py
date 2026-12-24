@@ -57,7 +57,7 @@ class PackTests(unittest.TestCase):
         self.assertTrue(all(len(f[3])==64 and f[0].endswith("fp16.safetensors") for f in pack.FILES))
 
 
-def live(out, reference=None):
+def live(out, reference=None, *, steps=8, redraw=32, seed=27804, prompt=None):
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     cfg,_,_=pack.runtime()
     if reference:
@@ -70,8 +70,9 @@ def live(out, reference=None):
         buf=io.BytesIO();canvas.save(buf,"PNG")
         ref=lii.PREFIX+base64.b64encode(buf.getvalue()).decode()
     else:ref=None
-    req=dict(provider=pack.ID,prompt="one elegant Black Caribbean adult chibi woman, warm brown skin, expressive brown eyes, sculpted honey blonde side parted S curls, black and gold leaf motif sequined dress, gold hoop earrings and sandals, full body upright arms visible, intricately detailed cinematic illustration, plain gray studio background",size="512x768",steps=16,seed=27804)
-    if ref:req.update(reference=ref,finish="wdd-full",redraw=35)
+    req=dict(provider=pack.ID,prompt=prompt or "one elegant Black Caribbean adult chibi woman, warm brown skin, expressive brown eyes, sculpted honey blonde side parted S curls, black and gold leaf motif sequined dress, gold hoop earrings and sandals, full body upright arms visible, intricately detailed cinematic illustration, plain gray studio background",size="512x768",steps=steps,seed=seed)
+    if ref:req.update(reference=ref,finish="wdd-full",redraw=redraw)
+    (out/"request.json").write_text(json.dumps({k:v for k,v in req.items() if k!="reference"}|{"referenceFileSHA256":hashlib.sha256(Path(reference).read_bytes()).hexdigest() if reference else None},indent=2))
     result=lii.generate(req)
     raw=base64.b64decode(result["art"].split(",",1)[1]);receipt=result["receipt"]
     assert hashlib.sha256(raw).hexdigest()==receipt["sha256"] and receipt["model"]==cfg["model"] and receipt["provider"]==pack.ID
@@ -84,6 +85,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--live",type=Path,help="Generate actual character into a directory")
     p.add_argument("--reference",type=Path)
+    p.add_argument("--steps",type=int,default=8);p.add_argument("--redraw",type=int,default=32);p.add_argument("--seed",type=int,default=27804);p.add_argument("--prompt")
     a=p.parse_args()
-    if a.live:live(a.live,a.reference)
+    if a.live:live(a.live,a.reference,steps=a.steps,redraw=a.redraw,seed=a.seed,prompt=a.prompt)
     else:unittest.main(argv=[sys.argv[0]])

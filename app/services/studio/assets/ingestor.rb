@@ -26,6 +26,9 @@ module Studio
             extension = phone_image? ? ".heic" : File.extname(@asset.file.filename.to_s)
             input = @source_path || File.join(root, "source#{extension}")
             FileUtils.cp(source.path, input) unless @source_path
+            if @cloud_admitted
+              @cloud_evidence = { "source" => file_evidence(input, @asset.file.blob), "artifacts" => {} }
+            end
             if %w[blend glb].include?(@asset.kind)
               convert_model(input, root)
               @asset.proxy.attach(io: File.open(File.join(root, "asset.glb")), filename: "asset.glb", content_type: "model/gltf-binary") if File.file?(File.join(root, "asset.glb"))
@@ -44,16 +47,25 @@ module Studio
               @asset.metadata = @asset.metadata.merge("duration" => data.dig("format", "duration").to_f,
                 "width" => stream["width"], "height" => stream["height"], "has_audio" => streams.any? { |s|s["codec_type"]=="audio" })
               if image_proxy
-                attach_generated(@asset.proxy, image_proxy, "photo.jpg", "image/jpeg")
+                attach_generated(@asset.proxy, image_proxy, "photo.jpg", "image/jpeg", "proxy")
               else
                 @asset.proxy.attach(@asset.file.blob)
+                @cloud_evidence["artifacts"]["proxy"] = @cloud_evidence["source"].dup if @cloud_admitted
+              end
+              if @cloud_admitted && @asset.kind == "audio"
+                sample = File.join(root, "audio_sample.pcm")
+                run!([ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
+                  "-i", input, "-map", "0:a:0", "-t", "1", "-ac", "1", "-ar", "8000", "-f", "s16le", sample], timeout: 30, root: root)
+                raise "Audio decode produced no samples" unless File.size(sample).positive? && File.size(sample).even?
+                @cloud_evidence["decoded_audio_sample"] = { "bytes" => File.size(sample), "sha256" => Digest::SHA256.file(sample).hexdigest }
               end
               if @asset.kind != "audio"
                 preview=File.join(root, "preview.png")
                 run!([ ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-y", "-protocol_whitelist", "file,pipe", "-i", input, "-frames:v", "1", "-vf", "scale=480:-2", preview ], root: root)
-                attach_generated(@asset.thumbnail, preview, "preview.png", "image/png")
+                attach_generated(@asset.thumbnail, preview, "preview.png", "image/png", "thumbnail")
               end
             end
+            @asset.metadata = @asset.metadata.merge("cloud_ingest_evidence" => @cloud_evidence) if @cloud_admitted
             @asset.save!
           end
         end
@@ -64,8 +76,15 @@ module Studio
         raise
       end
       private
-      def attach_generated(attachment, path, filename, content_type)
+      def file_evidence(path, blob)
+        { "blob_id" => blob.id, "bytes" => File.size(path), "sha256" => Digest::SHA256.file(path).hexdigest }
+      end
+
+      def attach_generated(attachment, path, filename, content_type, kind)
         if Studio::Compute::CloudIngest.route?(@asset)
+          raise "Empty derivative" unless File.size(path).positive?
+          run!([ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
+            "-i", path, "-frames:v", "1", "-f", "null", "-"], timeout: 30, root: File.dirname(path))
           expected = Digest::SHA256.file(path).hexdigest
           blob = File.open(path, "rb") do |io|
             ActiveStorage::Blob.create_and_upload!(io: io, filename: filename,
@@ -75,6 +94,7 @@ module Studio
           blob.download { |chunk| digest.update(chunk) }
           raise "Derivative integrity check failed" unless digest.hexdigest == expected
           attachment.attach(blob)
+          @cloud_evidence["artifacts"][kind] = file_evidence(path, blob)
           @asset.metadata = @asset.metadata.merge("cloud_derivative_sha256" =>
             @asset.metadata.fetch("cloud_derivative_sha256", {}).merge(filename => expected))
         else
@@ -141,6 +161,7 @@ module Studio
           if cloud
             index = command.index("--memory")
             command.insert(index + 2, "--memory-swap", command[index + 1])
+            command[command.index("--cpus") + 1] = "1"
           end
         end
         Studio::MediaProcess.run!(command, timeout: timeout)

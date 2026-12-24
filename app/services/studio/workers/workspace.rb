@@ -557,7 +557,7 @@ module Studio
         catalogs.merge(next_before: (records.last.id if more), assets: records.map { |asset|
           { id: asset.id, name: asset.name, kind: asset.kind, status: asset.status, error: asset.error_message, metadata: asset_list_metadata(asset, design: design),
             url: asset.file.attached? ? "/api/lightek/pwa/assets/#{asset.id}/original" : nil, bundle_url: asset.bundle.attached? ? "/api/lightek/pwa/assets/#{asset.id}/bundle" : nil, native_url: asset.native.attached? ? "/api/lightek/pwa/assets/#{asset.id}/native" : nil, proxy_url: asset.proxy.attached? ? "/api/lightek/pwa/assets/#{asset.id}/proxy" : nil,
-            thumbnail_url: asset.thumbnail.attached? ? "/api/lightek/pwa/assets/#{asset.id}/thumbnail" : nil } })
+            thumbnail_url: asset.thumbnail.attached? ? "/api/lightek/pwa/assets/#{asset.id}/thumbnail" : nil }.merge(cloud_queue_projection(asset)) })
       end
 
       def assets_archive
@@ -623,10 +623,22 @@ module Studio
         elsif %w[performance visual].include?(@payload["surface"])
           Studio::Performance::Cast.inventory(asset)
         else
-          asset.metadata
+          asset.metadata.except(Studio::Compute::CloudIngest::Lifecycle::KEY, "cloud_ingest_evidence")
         end
       end
       private :asset_list_metadata
+
+      def cloud_queue_projection(asset)
+        return {} unless Studio::Compute::CloudIngest.private?(asset)
+        queue = Studio::Compute::CloudIngest::Lifecycle.snapshot(asset)
+        # Do not expose actor identities, lease/dispatch IDs or private inputs.
+        # Receipt contains IDs and digests only, never URLs or source bytes.
+        { queue: queue, capabilities: {
+          view: true, edit: false, render: false, publish: false, share: false,
+          retry: Studio::Compute::CloudIngest.retry_permitted?(asset, @access.user)
+        } }
+      end
+      private :cloud_queue_projection
 
       def blender_template_use
         Studio::NativeBlender::NativeTemplate.call(access: @access, payload: @payload)
@@ -813,6 +825,11 @@ module Studio
       def asset_retry
         asset=StudioAsset.for_actor(@access).find(@payload.fetch("asset_id"))
         return Studio::VoiceGenerator.retry(access: @access, asset: asset) if asset.metadata["voice_generator"]
+        if Studio::Compute::CloudIngest.private?(asset)
+          raise ActiveRecord::RecordNotFound unless asset.site_id.to_s == @access.site_id.to_s
+          Studio::Compute::CloudIngest.enqueue!(asset, actor: @access.user, retry_failed: true)
+          return { asset_id: asset.id, status: asset.reload.status, queue: Studio::Compute::CloudIngest::Lifecycle.snapshot(asset) }
+        end
 
         asset.with_lock do
           raise ArgumentError, "Only failed imports can be retried" unless asset.status=="failed"
@@ -872,6 +889,7 @@ module Studio
       def asset_publish
         scene=@access.scene!(@payload.fetch("scene_id"))
         asset=StudioAsset.for_actor(@access).where(status: "ready", kind: %w[image audio video]).find(@payload.fetch("asset_id"))
+        raise ArgumentError, "Private Cloud Studio assets cannot be published yet" if Studio::Compute::CloudIngest.private?(asset)
         raise ArgumentError, "Export the full clip before sharing this draft" if asset.metadata["private_social_source"]
         source=asset.proxy.attached? ? asset.proxy.blob : asset.file.blob
         platform=@payload.fetch("platform", "lightek_social")
@@ -916,8 +934,10 @@ module Studio
             asset.save!
           end
         end
-        Studio::Compute::CloudIngest.enqueue!(asset) unless asset.status=="ready"
-        { asset_id: asset.id, status: asset.status }
+        Studio::Compute::CloudIngest.enqueue!(asset, actor: @access.user) unless asset.status=="ready"
+        result = { asset_id: asset.id, status: asset.reload.status }
+        result[:queue] = Studio::Compute::CloudIngest::Lifecycle.snapshot(asset) if Studio::Compute::CloudIngest.private?(asset)
+        result
       end
 
       def director_execute

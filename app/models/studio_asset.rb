@@ -63,7 +63,11 @@ class StudioAsset < ApplicationRecord
   def self.for_actor(access)
     library = shared_studio_library.where("COALESCE(metadata ->> 'network_ad_exchange', '') <> 'reserved'")
       .where("COALESCE(metadata ->> 'broadcast_program_exchange', '') <> 'reserved'")
-    return library if access.user.role == "super_admin"
+    if access.user.role == "super_admin"
+      # Private Cloud Studio assets remain bound to the selected tenant even
+      # for platform administrators. Preserve existing legacy library behavior.
+      return library.where("studio_assets.site_id = ? OR NOT EXISTS (SELECT 1 FROM active_storage_attachments aa JOIN active_storage_blobs b ON b.id = aa.blob_id WHERE aa.record_type = 'StudioAsset' AND aa.record_id = studio_assets.id AND aa.name = 'file' AND b.service_name = 'studio_minio')", access.site_id)
+    end
     if access.site_id && %w[admin editor].include?(LightekPwa::Policy.new(user: access.user, site: DymondSite::Site.find(access.site_id)).role)
       return library.where(site_id: access.site_id)
     end

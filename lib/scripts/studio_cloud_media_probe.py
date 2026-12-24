@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import uuid
@@ -13,6 +14,8 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--docker-image")
     args = parser.parse_args()
+    if args.docker_image and not re.fullmatch(r"sha256:[a-f0-9]{64}", args.docker_image):
+        parser.error("Use an inspected local image ID, not a tag")
     root = args.directory.resolve()
     root.mkdir(parents=True, exist_ok=True)
     sample = root / "probe.mp4"
@@ -34,6 +37,10 @@ def main():
                 subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=5)
         return subprocess.check_output(command, timeout=25, text=True)
 
+    bounds = json.loads(run(["--receipt"])) if args.docker_image else None
+    if bounds is not None and not (0 < bounds["memory_bytes"] <= 2147483648 and bounds["swap_bytes"] == 0
+            and 0 < bounds["cpu_quota"] <= bounds["cpu_period"] and 0 < bounds["pids"] <= 128):
+        raise RuntimeError("WORKER_BOUNDS_UNVERIFIED")
     run(["ffmpeg", "-v", "error", "-y", "-filter_threads", "1", "-f", "lavfi",
          "-i", "testsrc2=size=128x160:rate=24", "-frames:v", "12", "-an",
          "-c:v", "mpeg4", "-threads", "1", path])
@@ -43,7 +50,7 @@ def main():
     if (stream["width"], stream["height"], int(stream["nb_read_frames"])) != (128, 160, 12):
         raise RuntimeError("Unexpected decoded frame count or canvas")
     run(["ffmpeg", "-v", "error", "-xerror", "-threads", "1", "-i", path, "-f", "null", "-"])
-    receipt = {"provider": "ffmpeg", "container_image": args.docker_image,
+    receipt = {"provider": "ffmpeg", "container_image": args.docker_image, "bounds": bounds,
                "width": 128, "height": 160, "frames": 12, "bytes": sample.stat().st_size,
                "sha256": hashlib.sha256(sample.read_bytes()).hexdigest()}
     (root / "receipt.json").write_text(json.dumps(receipt, sort_keys=True) + "\n")

@@ -235,7 +235,7 @@ class Gatekeeper:
         need(not admission(profile, device="cpu", local=True, peak_mib=peak,
                            available_mib=available, active_heavy=0),
              "LII_RESOURCE", f"Local CPU admission needs {peak} MiB; {available} MiB currently reclaimable. Close other apps and retry verification.")
-        lii.verify_cpu_limit()
+        lii.verify_cpu_limit(folder)
 
 
     def __init__(self, prefix, key, checks, registered, restore, desk=None):

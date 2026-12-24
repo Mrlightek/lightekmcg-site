@@ -23,7 +23,19 @@ if ! command -v cmake >/dev/null && [[ "$(uname)" == Darwin ]]; then
 fi
 for cmd in cmake curl tar python3; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 1; }; done
 candidate=$(mktemp -d "$root/runtime.XXXXXXXX")
-trap 'if [[ "$(readlink "$root/current" || true)" != "$candidate" ]]; then rm -rf "$candidate"; fi' EXIT
+cleanup(){
+  if [[ "$(readlink "$root/current" || true)" != "$candidate" ]]; then
+    # The candidate is never activated on failure. Retain its synthetic-only
+    # diagnostic so the printed log does not disappear with temporary files.
+    if [[ -f "$candidate/probe-worker.log" ]]; then
+      log=$(mktemp "$root/failed-probe.XXXXXXXX.log")
+      cp "$candidate/probe-worker.log" "$log"
+      echo "LII failed synthetic probe log retained: $log" >&2
+    fi
+    rm -rf "$candidate"
+  fi
+}
+trap cleanup EXIT
 if [[ $1 == --download-sd15 ]]; then
   cache="$root/sd15.safetensors"
   if [[ ! -f "$cache" ]] || ! python3 -c 'from film.lii import digest,Path,DEFAULT_MODEL; import sys;sys.exit(digest(Path(sys.argv[1]))!=DEFAULT_MODEL)' "$cache"; then
@@ -61,6 +73,22 @@ PYTHON
 }
 fetch_source stable-diffusion.cpp "$revision" 4a57ef8cf6a2b6b445cd4562656ecf0986b8988bc4305225406ef3eb760ea18b "$candidate/src"
 fetch_source ggml a40bdf1511f543cf722e34be2378e80351c90835 a2dd7a59a488168662acd72bfdf9538e391ec72d037813797d4aa3421a199a33 "$candidate/src/ggml"
+# The checksum-pinned CLI target contains this exact main signature. Fail
+# closed on upstream drift rather than building an unguarded executable.
+python3 - "$candidate/src/examples/cli" <<'GUARD'
+from pathlib import Path
+import shutil, sys
+folder = Path(sys.argv[1])
+source = folder / "main.cpp"
+text = source.read_text()
+entry = "int main(int argc, const char* argv[]) {"
+if text.count(entry) != 1:
+    raise SystemExit("BLOCKED_RUNTIME: unexpected pinned sd-cli entry point")
+shutil.copyfile("film/lii_cpu_guard.h", folder / "lightek_cpu_guard.h")
+source.write_text('#include "lightek_cpu_guard.h"\n' + text.replace(
+    entry, entry + "\n    const int guard = ltk_cpu_guard(argc, argv);"
+    "\n    if (guard >= 0) return guard;", 1))
+GUARD
 cmake -S "$candidate/src" -B "$candidate/build" -DCMAKE_BUILD_TYPE=Release -DSD_BUILD_PCH=OFF -DSD_METAL=OFF -DGGML_METAL=OFF -DSD_OPENSSL=OFF -DSD_WEBM=OFF -DSD_WEBP=OFF -DSD_SERVER_BUILD_FRONTEND=OFF -DSD_BUILD_SHARED_LIBS=OFF -DBUILD_SHARED_LIBS=OFF
 cmake --build "$candidate/build" --target sd-cli --parallel 1
 cp "$candidate/build/bin/sd-cli" "$candidate/"
@@ -70,7 +98,8 @@ from film.lii import Path,digest,ROOT
 from film.lii_setup import probe
 import sys,json,os
 p=Path(sys.argv[1])
-config=dict(engine=digest(p/'sd-cli'),model=sys.argv[2],revision=sys.argv[3])
+from film.lii import native_guard_fingerprint
+config=dict(engine=digest(p/'sd-cli'),model=sys.argv[2],revision=sys.argv[3],cpuGuard=native_guard_fingerprint())
 (p/'install.json').write_text(json.dumps(config))
 probe(p)
 link=ROOT/(p.name+'.link')

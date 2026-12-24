@@ -273,3 +273,61 @@ exercise larger setting selection, proof reuse, tamper detection and
 failure preservation. Native Mac build and actual larger model execution
 remain unverified; a 512x768 result cannot be claimed until the target
 produces matching real receipts under the unchanged ceiling.
+
+### Diagnostic-driven same-canvas CPU recovery
+
+The reported Intel Big Sur build stopped before the SD 1.5 worker ran:
+the inherited 5120 MiB address-space proof failed. Its previous message
+did not distinguish reported soft/hard limits, map enforcement, or child
+failure. The verifier now records those observations on the actual bounded
+exec path (oversized shared and private anonymous mappings, no pages
+touched). If inherited enforcement fails, a separate diagnostic child
+may reapply the same cap to distinguish the failure, but that result
+**never** qualifies the inherited native worker. Report BLOCKED_CPU_LIMIT;
+do not run inference, raise the cap, offset virtual memory, or substitute
+RSS polling for the hard limit. Native Big Sur enforcement remains unverified.
+
+If the hard-limit proof and live admission pass but a synthetic SD 1.5
+worker explicitly reports allocation failure, repeat both synthetic passes
+once with one CPU thread and the existing CLI VAE tiling option. Keep the
+model, canvas, diffusion steps and seed identical. Never retry a failed cap,
+unknown crash, timeout or bad receipt. Keep the shared production lock
+through the pair and terminal read-back. Preserve prior active successful
+proof on failed selected settings. The measurement records the actual
+CPU profile in the existing local probe evidence; manual Generate uses
+only that verified profile, with the same existing Gatekeeper checks,
+bounds and user approval. No private input in diagnostic logs, no new
+HTTP routes, LOM tables or contract changes, no external fallback.
+Tiling can change pixel-level appearance; visual quality remains subject
+to human review. Linux fixture/proof tests do not certify Mac inference.
+
+
+### Native Mac hard-cap proof
+
+The pinned SD 1.5 CLI target now contains a guard at its real main entry
+point. The existing bounded Python exec wrapper remains in force; inside
+the same native binary, the guard reapplies the tighter inherited limit
+(up to 5368709120 bytes), checks both limits, and requires ENOMEM for
+oversized shared and private anonymous mappings before model loading.
+The fixed proof-only argument emits only numeric/boolean admission facts;
+every real native invocation repeats the check. No mapping pages are
+touched. If the kernel does not enforce the hard limit or the binary
+cannot start, no inference is allowed. This is not a claim that Big Sur
+supports enforcement or that a large generation has succeeded.
+
+The normal Mac source build stages the guard in film/ and rebuilds an
+existing unguarded SD 1.5 engine with its already verified weights.
+The local install metadata binds the guard revision and engine hash;
+old proof receipts are invalidated. Failed candidates are not activated,
+and their synthetic worker logs are retained. The active proof requires
+actual native entry evidence on Darwin. After the build, selecting
+512x768 with the desired steps triggers the existing per-setting probe.
+Only two verified real provider PNG receipts and the unchanged admission
+checks can enable Generate. The prior one-retry low-memory policy still
+applies only after successful cap proof and explicit allocation failure.
+No change to hardware profile, LOM contracts, endpoints or private data.
+
+Linux guard tests compile a tiny native entry fixture and execute actual
+oversized anonymous mapping checks. These exercise the guard, including
+tight inherited bounds and a simulated non-enforcing kernel; they do not
+execute SD 1.5 or verify Intel Big Sur. Target remains UNVERIFIED_ON_MAC.

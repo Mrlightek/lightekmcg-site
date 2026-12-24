@@ -199,9 +199,13 @@ def manual_preview(request):
                 if ref:
                     req["reference"] = url(read(ref))
                 measured = {}
+                # Use exactly the CPU profile that produced both verified
+                # synthetic receipts. Never let a caller choose or retry it.
+                profile = json.loads((folder / "probe.json").read_text())["execution"][0]["cpuProfile"]
+                need(profile in lii.CPU_PROFILES, "LII_NO_EVIDENCE", "Verified CPU profile missing")
                 # Production lock is inherited by the bounded native worker.
                 result = lii.generate(req, root=folder, _production_lease=production,
-                                      _measurement=measured)
+                                      _measurement=measured, _cpu_profile=profile)
                 receipt = result["receipt"]
                 need(result["art"].startswith(lii.PREFIX),
                      "LII_INTEGRITY", "Provider did not return a PNG")
@@ -217,6 +221,7 @@ def manual_preview(request):
                      and receipt["referenceSHA256"] == ref
                      and receipt["finish"] == request.get("finish", "plain")
                      and receipt["redraw"] == (request.get("redraw", 46 if request.get("finish") == "shelly" else 55) if ref else None)
+                     and measured.get("cpuProfile") == profile
                      and 0 < measured.get("peakRSSBytes", 0) <= lii.CPU_CAP_BYTES
                      and measured.get("addressSpaceCeilingBytes") == lii.CPU_CAP_BYTES,
                      "LII_INTEGRITY", "Local provider receipt or measured execution did not match")

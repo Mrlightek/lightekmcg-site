@@ -8,6 +8,7 @@ import os
 import platform
 import shutil
 import subprocess
+import nevaeh_lpi
 
 ROOT = Path(__file__).resolve().parent / "schemas/lpi"
 VERSION = "lpi/1.0.0"
@@ -213,6 +214,9 @@ def record_plan(db, run, p):
         return
     for item in p["workItems"].values():
         snapshot(db, item)
+    if p.get("zToA"):
+        nevaeh_lpi.journal(db, run, "blocked", dict(recipe=p["recipe"],
+                revision=p["revision"], graph=p["zToA"]))
     db.execute(
         "INSERT INTO lpi_journal(run,kind,committed,payload) VALUES(?,?,1,?)",
         (
@@ -300,11 +304,19 @@ def plan(ctx, recipe="auto"):
     hw = hardware(ctx["engine"].path.parent)
     stages = order(graph(r))
     needs = {c for s in r["stages"] for c in stage_providers(CAP[s["capability"]],r,doc)}
+    za_graph = nevaeh_lpi.backward_graph(r, CAP, QA)
+    # lpi.plan is an inspection capability; gate status is not a dispatch grant.
+    # The existing intelligence context has an optional local LCI credential.
+    # It is never enclosed in the graph or journal.
+    za_graph["authorization"] = nevaeh_lpi.gatekeeper_blockers(
+        ctx["db"],ctx["row"]["id"],"desktop-"+str(os.getuid()) if hasattr(os,"getuid") else "",
+        ctx.get("grant"),ctx["row"]["head"],ctx["row"]["revision"])
     return dict(
         requestedDeliveries=r["deliveryProfiles"],
         inputs=r["requiredInputs"],
         graph=dependencies(r),
         sourcePlan=source_plan(doc, r),
+        zToA=za_graph,
         workItems=schedule(ctx, r, hw),
         readiness=readiness(ctx["db"], r,doc),
         recipe=recipe,
@@ -1489,3 +1501,4 @@ def templates(key=None):
     doc["artistrySource"] = (root / item["character"]).read_bytes().decode()
     doc["portraitBrief"]["artistry"] = identity(doc["artistrySource"])
     return dict(document=doc)
+

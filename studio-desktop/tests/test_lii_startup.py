@@ -52,7 +52,8 @@ class StartupTests(unittest.TestCase):
             managed.acquire_runtime(exclusive=True)
         self.inference_leases.append(_production_lease)
         ref = req.get("reference")
-        raw = core.png_write(256,320,[(50,60,70,255) if ref else (10,20,30,255)]*(256*320))
+        w,h=lii.SIZES[req["size"]]
+        raw = core.png_write(w,h,[(50,60,70,255) if ref else (10,20,30,255)]*(w*h))
         _measurement.update(peakRSSBytes=300*1024**2,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES)
         return dict(art=lii.PREFIX+base64.b64encode(raw).decode(),
                     receipt=dict(self.config,size=req["size"],steps=req["steps"],mode="img2img" if ref else "txt2img",
@@ -74,8 +75,40 @@ class StartupTests(unittest.TestCase):
         (self.runtime/lii_setup.PROBE_FILES[1]).write_bytes(b"tampered")
         result = lii_setup.startup_probe(self.root,wait_seconds=0)
         self.assertEqual(result["status"],"ready")
+        self.assertTrue(result["reused"])  # recover from separately verified cache
+        self.assertEqual(self.generate.call_count,2)
+        (self.runtime/"probe-cache"/"256x320-4"/lii_setup.PROBE_FILES[1]).write_bytes(b"tampered")
+        (self.runtime/lii_setup.PROBE_FILES[1]).write_bytes(b"tampered")
+        result = lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertEqual(result["status"],"ready")
         self.assertFalse(result["reused"])
         self.assertEqual(self.generate.call_count,4)
+
+    def test_larger_selected_settings_and_switch_back(self):
+        first=lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.assertEqual(first["status"],"ready")
+        result=lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=24)
+        self.assertEqual((result["status"],result["size"],result["maxSteps"]),("ready","512x768",24))
+        self.assertEqual(self.generate.call_count,4)
+        self.assertEqual(result["probeDigest"],lii.digest(self.runtime/"probe.json"))
+        self.assertTrue(lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=12)["reused"])
+        result=lii_setup.startup_probe(self.root,wait_seconds=0,size="256x320",steps=4)
+        self.assertEqual(result["probeDigest"],first["probeDigest"])
+        self.assertTrue(result["reused"])
+        self.assertEqual(self.generate.call_count,4)
+        self.assertTrue(lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=24)["reused"])
+        self.assertEqual(self.generate.call_count,4)
+
+    def test_failed_larger_probe_preserves_active_small_proof(self):
+        first=lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.generate.side_effect=ValueError("Native inference failed")
+        result=lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=40)
+        self.assertEqual(result["code"],"FAILED_LOCAL_PROVIDER_PROBE")
+        self.assertEqual(lii.digest(self.runtime/"probe.json"),first["probeDigest"])
+        self.assertTrue(lii_setup.tested(self.runtime,self.config))
+        self.assertTrue(lii_setup.startup_probe(self.root,wait_seconds=0,size="256x320",steps=4)["reused"])
+        for size,steps in [("4096x4096",4),("256x320",41),("512x768",True)]:
+            self.assertEqual(lii_setup.startup_probe(self.root,wait_seconds=0,size=size,steps=steps)["status"],"blocked")
 
     def test_blocked_without_weights_or_intact_engine(self):
         missing = lii_setup.startup_probe(self.root/"unknown",wait_seconds=0)

@@ -72,16 +72,17 @@ def host_observation(runtime):
     return observation
 
 
-def probe(runtime, size="256x320", steps=4, *, production=None):
+def probe(runtime, size="256x320", steps=4, *, production=None, evidence_dir=None):
     """Provisioning-only synthetic probe; never takes private user input."""
     if size not in lii.SIZES or type(steps) is not int or not 4 <= steps <= 40:
         raise ValueError("Invalid local probe dimensions or steps")
+    evidence_dir = evidence_dir or runtime
     # Invalidate earlier evidence before attempting a new run.
-    (runtime / "probe.json").unlink(missing_ok=True)
+    (evidence_dir / "probe.json").unlink(missing_ok=True)
     for name in (*PROBE_FILES, "probe-worker.log"):
-        (runtime / name).unlink(missing_ok=True)
+        (evidence_dir / name).unlink(missing_ok=True)
     # Log only the fixed synthetic probe; never enable this for user photos.
-    diagnostics = runtime / "probe-worker.log"
+    diagnostics = evidence_dir / "probe-worker.log"
     print(f"LII · synthetic worker log: {diagnostics}", flush=True)
     limit = lii.verify_cpu_limit()
     host = host_observation(runtime)
@@ -94,7 +95,7 @@ def probe(runtime, size="256x320", steps=4, *, production=None):
     first = lii.generate(request, runtime, _measurement=measured[0], _diagnostics=diagnostics, _production_lease=production)
     print("LII 2/2 · restyling the synthetic character reference on CPU", flush=True)
     second = lii.generate(dict(request, reference=first["art"]), runtime, _measurement=measured[1], _diagnostics=diagnostics, _production_lease=production)
-    receipts = [_probe_artifact(runtime / name, result, mode, size)
+    receipts = [_probe_artifact(evidence_dir / name, result, mode, size)
                 for name, result, mode in zip(PROBE_FILES, (first, second), ("txt2img", "img2img"))]
     if receipts[0]["sha256"] == receipts[1]["sha256"] or receipts[1].get("referenceSHA256") != receipts[0]["sha256"]:
         raise ValueError("LII probe output or reference identity mismatch")
@@ -108,14 +109,14 @@ def probe(runtime, size="256x320", steps=4, *, production=None):
         execution=measured,
         verifiedAt=int(time.time()),
     )
-    _atomic_bytes(runtime / "probe.json", json.dumps(evidence, indent=2).encode())
+    _atomic_bytes(evidence_dir / "probe.json", json.dumps(evidence, indent=2).encode())
     config = json.loads((runtime / "install.json").read_text())
-    if not tested(runtime, config):
-        (runtime / "probe.json").unlink(missing_ok=True)
+    if not tested(evidence_dir, config):
+        (evidence_dir / "probe.json").unlink(missing_ok=True)
         raise ValueError("Local character probe failed final read-back")
     print("LII · verified synthetic character artifact receipts:", flush=True)
     for name, receipt, measurement in zip(PROBE_FILES, receipts, measured):
-        print(f"  {runtime / name} SHA256={receipt['sha256']} "
+        print(f"  {evidence_dir / name} SHA256={receipt['sha256']} "
               f"peakRSS={measurement['peakRSSBytes'] / 1024**2:.2f} MiB", flush=True)
 
 
@@ -180,7 +181,67 @@ def installed_runtime(root):
     return runtime, config
 
 
-def startup_probe(root, *, wait_seconds=60):
+def proof_settings(folder):
+    receipt = json.loads((folder / "probe.json").read_text())["receipts"][0]
+    return receipt["size"], receipt["steps"]
+
+
+def copy_proof(source, target, config):
+    """Activate only already verified synthetic evidence under the setup lock."""
+    if not tested(source, config):
+        raise ValueError("BLOCKED_RUNTIME: cached probe artifact read-back failed")
+    target.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if target.is_symlink():
+        raise ValueError("BLOCKED_RUNTIME: invalid probe cache path")
+    (target / "probe.json").unlink(missing_ok=True)
+    for name in PROBE_FILES:
+        _atomic_bytes(target / name, (source / name).read_bytes())
+    _atomic_bytes(target / "probe.json", (source / "probe.json").read_bytes())
+    if not tested(target, config):
+        (target / "probe.json").unlink(missing_ok=True)
+        raise ValueError("BLOCKED_RUNTIME: activated probe artifact read-back failed")
+
+
+def select_probe(runtime, config, production, size=None, steps=None):
+    """One active legacy proof, with verified per-setting cache for safe switching."""
+    from film.maintenance import Gatekeeper
+    current_ok = tested(runtime, config)
+    if size is None:
+        size, steps = proof_settings(runtime) if current_ok else ("256x320", 4)
+    if size not in lii.SIZES or type(steps) is not int or not 4 <= steps <= 40:
+        raise ValueError("BLOCKED_RUNTIME: invalid canvas or steps")
+    if current_ok:
+        current_size, current_steps = proof_settings(runtime)
+        if current_size == size and current_steps >= steps:
+            return True
+    cache = runtime / "probe-cache"
+    if cache.is_symlink():
+        raise ValueError("BLOCKED_RUNTIME: invalid probe cache path")
+    cache.mkdir(mode=0o700, exist_ok=True)
+    # Preserve the currently verified proof before switching. A failed larger
+    # probe never invalidates the previous active preview.
+    if current_ok:
+        previous = cache / f"{current_size}-{current_steps}"
+        if not tested(previous, config):
+            copy_proof(runtime, previous, config)
+    for count in range(steps, 41):
+        candidate = cache / f"{size}-{count}"
+        if not candidate.is_symlink() and tested(candidate, config) and proof_settings(candidate) == (size, count):
+            copy_proof(candidate, runtime, config)
+            return True
+    # Never dispatch unmeasured settings under a smaller observed peak.
+    Gatekeeper.lii_cpu_admission(runtime, lii.CPU_CAP_BYTES // 1024**2)
+    destination = cache / f"{size}-{steps}"
+    if destination.is_symlink():
+        raise ValueError("BLOCKED_RUNTIME: invalid probe cache path")
+    destination.mkdir(mode=0o700, exist_ok=True)
+    print(f"LII · verifying {size}, {steps} steps in two bounded synthetic passes", flush=True)
+    probe(runtime, size, steps, production=production, evidence_dir=destination)
+    copy_proof(destination, runtime, config)
+    return False
+
+
+def startup_probe(root, *, wait_seconds=60, size=None, steps=None):
     """Native startup only. Reuse verified evidence or run the fixed local probe.
 
     No project, private input, download, or creative permission is accepted.
@@ -191,6 +252,8 @@ def startup_probe(root, *, wait_seconds=60):
     from film.maintenance import Gatekeeper
     from film.lii_v1.lii.core import LIIError
 
+    if ((size is None) != (steps is None)) or (size is not None and (size not in lii.SIZES or type(steps) is not int or not 4 <= steps <= 40)):
+        return dict(status="blocked", code="BLOCKED_RUNTIME", message="Invalid canvas or step count.")
     target = platform.system() == "Darwin" and platform.machine() == "x86_64" and platform.mac_ver()[0].split(".")[0] == "11"
     if not target:
         return dict(status="blocked", code="UNVERIFIED_ON_MAC", message="Intel Big Sur verification is required.")
@@ -210,12 +273,7 @@ def startup_probe(root, *, wait_seconds=60):
             else:
                 try:
                     runtime, config = installed_runtime(root)
-                    reused = tested(runtime, config)
-                    if not reused:
-                        # No trustworthy prior peak: admit at the declared ceiling.
-                        Gatekeeper.lii_cpu_admission(runtime, lii.CPU_CAP_BYTES // 1024**2)
-                        print("LII · startup probe, two bounded synthetic passes", flush=True)
-                        probe(runtime, production=production)
+                    reused = select_probe(runtime, config, production, size, steps)
                     if not tested(runtime, config):
                         raise ValueError("BLOCKED_RUNTIME: local probe artifact read-back failed")
                     record = json.loads((runtime / "probe.json").read_text())
@@ -283,15 +341,15 @@ if __name__ == "__main__":
     parser.add_argument("--startup-probe", action="store_true", help="native startup; local verification only")
     parser.add_argument("--probe-only", action="store_true",
                         help="verify existing local weights and render synthetic character; no downloads")
-    parser.add_argument("--size", choices=lii.SIZES, default="256x320")
-    parser.add_argument("--steps", type=int, choices=range(4, 41), default=4)
+    parser.add_argument("--size", choices=lii.SIZES)
+    parser.add_argument("--steps", type=int, choices=range(4, 41))
     args = parser.parse_args()
-    if not args.probe_only and (args.size != "256x320" or args.steps != 4):
-        parser.error("--size and --steps require --probe-only")
+    if not (args.probe_only or args.startup_probe) and (args.size is not None or args.steps is not None):
+        parser.error("--size and --steps require a local probe")
     if args.startup_probe:
-        if args.probe_only or args.strict or args.size != "256x320" or args.steps != 4:
-            parser.error("--startup-probe accepts no other options")
-        result = startup_probe(lii.ROOT)
+        if args.probe_only or args.strict or ((args.size is None) != (args.steps is None)):
+            parser.error("--startup-probe accepts an optional paired size and steps")
+        result = startup_probe(lii.ROOT, size=args.size, steps=args.steps)
         print("LII_STARTUP_RESULT " + json.dumps(result, separators=(",", ":")), flush=True)
         sys.exit(0 if result["status"] == "ready" else 1)
     try:
@@ -301,7 +359,7 @@ if __name__ == "__main__":
             with (lii.ROOT / "setup.lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 runtime, _ = installed_runtime(lii.ROOT)
-                probe(runtime, args.size, args.steps)
+                probe(runtime, args.size or "256x320", args.steps or 4)
         else:
             ensure(lii.ROOT, args.strict)
     except (

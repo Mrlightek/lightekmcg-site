@@ -39,6 +39,7 @@ import lom
 import production_shelf
 import threading
 import lom_resource_library
+import lom_illustrated_parts
 import lom_music_label
 from portrait_trace import fit_portrait
 from dialogue import utterance, performance_render
@@ -291,8 +292,15 @@ class StudioHandler(SimpleHTTPRequestHandler):
             elif path == ["", "api", "music-label"]:
                 self.send_json(lom_music_label.act(json.loads(self.body(35_000_000))))
             elif path == ["", "api", "library", "illustrated-parts"]:
-                import lom_illustrated_parts
-                self.send_json(lom_illustrated_parts.act(json.loads(self.body(38_000_000))))
+                request=json.loads(self.body(38_000_000))
+                if isinstance(request,dict) and request.get("action")=="list":
+                    result=lom_illustrated_parts.act(request)
+                    if not any(b["family"]==lom_illustrated_parts.BUNDLED_FAMILY for b in result["baselines"]):
+                        lom_illustrated_parts.install_bundled_baseline()
+                        result=lom_illustrated_parts.act(request)
+                    self.send_json(result)
+                else:
+                    self.send_json(lom_illustrated_parts.act(request))
             elif path == ["", "api", "library"]:
                 self.send_json(lom_resource_library.act(json.loads(self.body(2_100_000))))
             elif path == ["", "api", "nevaeh"]:
@@ -853,6 +861,14 @@ def main():
             except (ValueError, OSError, sqlite3.Error):
                 # A local optimizer store issue must not prevent editing.
                 pass
+            # Install the approved source-derived parts before opening the editor.
+            # Repeated launches reuse the same manifest and never reset variants.
+            try:
+                lom_illustrated_parts.install_bundled_baseline()
+            except (ValueError, OSError, sqlite3.Error) as exc:
+                # Other workspaces remain available; Character Creator retries and
+                # surfaces a real integrity/install error rather than a generic face.
+                print(f"Bundled character baseline: {exc}",file=sys.stderr,flush=True)
             url = f"http://127.0.0.1:{server.server_port}/"
             print(url, flush=True)
             if not options.no_browser:

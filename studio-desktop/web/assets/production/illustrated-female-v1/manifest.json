@@ -1,0 +1,53 @@
+{
+  "schema": "lightek.bundled-illustration/1",
+  "family": "female-benchmark-v1",
+  "bytes": 4040956,
+  "sha256": "d615189490d5eaa7806f2cbdc79c084eabbf96e4ab659cf9b103eb8900f87e16",
+  "chunks": [
+    {
+      "file": "pack-00.part",
+      "bytes": 450000,
+      "sha256": "1287ff9eee5b05b942f096606aadb87712691392bb4a7d3e1dc9827eaa30795c"
+    },
+    {
+      "file": "pack-01.part",
+      "bytes": 450000,
+      "sha256": "3200c6d2642fe17ba4b78272a9b73f8a15bc52275f4f24ae4e03cfda0e67055e"
+    },
+    {
+      "file": "pack-02.part",
+      "bytes": 450000,
+      "sha256": "0ea313b4da24bae0e117bc3986f8c21a01df3454a8a369908033dc0c0ecb8910"
+    },
+    {
+      "file": "pack-03.part",
+      "bytes": 450000,
+      "sha256": "17ce8afc07dd3351b621d42921cae929f333fa6be41c16d432fd98f885bae416"
+    },
+    {
+      "file": "pack-04.part",
+      "bytes": 450000,
+      "sha256": "812a48add7c9690417d6af614c79408f63a82893390ae99db7087be8e2da17b9"
+    },
+    {
+      "file": "pack-05.part",
+      "bytes": 450000,
+      "sha256": "9160db1fed9f25fb47055250420e2bdb82af702d0d1f8f6469cc60e512b25c92"
+    },
+    {
+      "file": "pack-06.part",
+      "bytes": 450000,
+      "sha256": "10cee39828dccf786006cb69098840a72fbb2a0c926ddebe00416e6b98b4dcfa"
+    },
+    {
+      "file": "pack-07.part",
+      "bytes": 450000,
+      "sha256": "3dbb79cc1c0055a7871acd733a39c7c30fc368730cff423294e0c3597d4abca1"
+    },
+    {
+      "file": "pack-08.part",
+      "bytes": 440956,
+      "sha256": "867f609b100463837f1e2b6ccd84d5e32e2f56fe835ba9c2c502ac565ae90cbb"
+    }
+  ]
+}

@@ -59,5 +59,18 @@
   },
   "intelMacOS11": {
     "status": "not tested"
+  },
+  "bundledBaseline": {
+    "stagedApprovedArtwork": true,
+    "tamperRejected": true,
+    "missingRejected": true,
+    "startupWithoutUpload": true,
+    "indexedComponents": 33,
+    "restartPreservesVariants": true,
+    "idempotent": true,
+    "approvedNeutralPixelDigest": true,
+    "wardrobeVariantKeepsFace": true,
+    "actualMotion": true,
+    "originalPhotographsBundled": false
   }
 }

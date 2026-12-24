@@ -44,6 +44,9 @@ ltk_app="$ltk_scratch/Lightek Studio.app"
 mkdir -p "$ltk_app/Contents/MacOS" "$ltk_app/Contents/Resources"
 python3 engine_packages.py stage "$ltk_app/Contents/Resources/" ${ltk_engine_cache[@]+"${ltk_engine_cache[@]}"}
 python3 engine_packages.py stage-host-assets "$ltk_app/Contents/Resources/"
+# Validate exactly the approved bundled parts after host staging. No upload
+# or network dependency is required on the user's first launch.
+python3 -c 'import sys; from lom_illustrated_parts import bundled_pack; bundled_pack(sys.argv[1])' "$ltk_app/Contents/Resources/web/assets/production/illustrated-female-v1"
 python3 scripts/verify-production-audio.py "$ltk_app/Contents/Resources/web/assets"
 cp studio.py character_tools.py character_worker.py venture_incubator.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/schemas"
@@ -59,7 +62,7 @@ cp production_shelf.py lom_stage_song.py "$ltk_app/Contents/Resources/"
 if [[ -d local-productions ]]; then
   cp -R local-productions "$ltk_app/Contents/Resources/local-productions"
 fi
-cp studio_asset_library.py chibirig_bridge.py music_label_library.py lom.py lom_members.py lom_procedure.py lom_granny.py lom_resource_library.py lom_character_library.py lom_music_label.py "$ltk_app/Contents/Resources/"
+cp lom_illustrated_parts.py studio_asset_library.py chibirig_bridge.py music_label_library.py lom.py lom_members.py lom_procedure.py lom_granny.py lom_resource_library.py lom_character_library.py lom_music_label.py "$ltk_app/Contents/Resources/"
 cp lom_delivery.py lom_intelligence.py lom_site_brain.py "$ltk_app/Contents/Resources/"
 cp film_scene.py film_jobs.py film_binding.py "$ltk_app/Contents/Resources/"
 cp -R film "$ltk_app/Contents/Resources/film"

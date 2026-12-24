@@ -1,9 +1,8 @@
-"""Run the real Studio creator in Chromium with a reviewed local parts pack."""
+"""Run the real Studio creator in Chromium with the bundled baseline and no file upload."""
 import os,sys,tempfile,subprocess,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[1]
-pack=Path(sys.argv[1]).resolve()
 with tempfile.TemporaryDirectory() as temp:
     root=Path(temp);env={**os.environ,"LIGHTEK_OBJECT_DB":str(root/"lom.db"),"CHIBI_LIBRARY":str(root/"library"),
     "LIGHTEK_RENDER_QUEUE":str(root/"queue"),"LIGHTEK_CHUNK_DIR":str(root/"chunks")}
@@ -21,7 +20,6 @@ with tempfile.TemporaryDirectory() as temp:
                 page.get_by_role("button",name="Create blank project").click()
                 page.locator('#character-creator-open').click()
                 modal=page.get_by_role("dialog",name="Character Creator")
-                modal.locator("[data-import]").set_input_files(pack)
                 expect(modal.locator("[data-install]")).to_be_enabled()
                 expect(modal.locator("[data-status]")).to_contain_text("33 source-derived parts")
                 expect(modal.get_by_role("button",name="Head & face",exact=True)).to_be_visible()
@@ -39,4 +37,4 @@ with tempfile.TemporaryDirectory() as temp:
                 browser.close()
         finally:
             worker.terminate();worker.wait(timeout=20)
-print(json.dumps({"actualBrowser":True,"baselineImported":True,"variantSaved":True,"actorInstalled":True}))
+print(json.dumps({"actualBrowser":True,"bundledBaselineLoadedWithoutUpload":True,"variantSaved":True,"actorInstalled":True}))

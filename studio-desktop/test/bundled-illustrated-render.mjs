@@ -1,0 +1,24 @@
+// Acceptance against the previously reviewed neutral artwork, not a redraw.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {createHash} from 'node:crypto';
+const require=createRequire(import.meta.url),{createCanvas,Image,Path2D}=require('@napi-rs/canvas');
+globalThis.document={createElement:()=>createCanvas(1,1)};globalThis.Image=Image;globalThis.Path2D=Path2D;
+const {renderIllustratedPack,silverColorway}=await import('../web/illustrated-character-parts.mjs');
+const {drawChibi}=await import('../web/chibi-rig.mjs');
+const pack=JSON.parse(readFileSync(process.argv[2],'utf8'));
+const neutral=await renderIllustratedPack(pack);
+const pixels=async art=>{const im=new Image();im.src=art;await im.decode();const c=createCanvas(im.naturalWidth,im.naturalHeight),g=c.getContext('2d');g.drawImage(im,0,0);return g.getImageData(0,0,c.width,c.height).data;};
+const base=await pixels(neutral.art);
+assert.equal(createHash('sha256').update(base).digest('hex'),'25b83a7feae8446b8e9651cce4a3a1102de08c406631d061ec1082d8c47c61d1');
+assert.equal(neutral.rig.parts.length,33);
+assert.equal(neutral.rig.bones.length,27);
+const bodice=pack.parts.find(p=>p.slot==='dress_bodice');
+const altered=await renderIllustratedPack(pack,{dress_bodice:await silverColorway(bodice)});
+const changed=await pixels(altered.art);
+assert.notDeepEqual(base,changed);
+assert.deepEqual(base.subarray(0,440*1024*4),changed.subarray(0,440*1024*4));
+const c=createCanvas(1024,1536),g=c.getContext('2d');drawChibi(g,neutral.rig,neutral.images,1024,1536,1.1);
+assert.notEqual(c.toDataURL('image/png'),neutral.art);
+console.log(JSON.stringify({approvedNeutralPixelDigest:true,components:33,joints:27,wardrobeVariantKeepsFace:true,actualMotion:true}));

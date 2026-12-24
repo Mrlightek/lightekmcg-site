@@ -107,6 +107,47 @@ def resource(ident,kind,name,data):
 def item_id(fingerprint,slot):
     return str(uuid.uuid5(uuid.NAMESPACE_URL,"lightek:illustrated:"+fingerprint+":"+slot))
 
+# Pinned, reviewed derived artwork. Only reusable illustration plates are
+# shipped; the original photographs, source paths and private projects are not.
+BUNDLED_FAMILY = "female-benchmark-v1"
+BUNDLED_SHA256 = "d615189490d5eaa7806f2cbdc79c084eabbf96e4ab659cf9b103eb8900f87e16"
+BUNDLED_BYTES = 4040956
+BUNDLED_DIRECTORY = Path(__file__).resolve().parent / "web/assets/production/illustrated-female-v1"
+
+def bundled_pack(directory=None):
+    """Read and verify the exact approved baseline from the installed app."""
+    directory=Path(directory or BUNDLED_DIRECTORY)
+    manifest=json.loads((directory/"manifest.json").read_bytes())
+    require(manifest.get("schema")=="lightek.bundled-illustration/1"
+            and manifest.get("family")==BUNDLED_FAMILY
+            and manifest.get("sha256")==BUNDLED_SHA256
+            and manifest.get("bytes")==BUNDLED_BYTES,
+            "The bundled illustration manifest does not match the approved baseline.")
+    chunks=manifest.get("chunks")
+    require(isinstance(chunks,list) and len(chunks)==9,"Bundled artwork is incomplete.")
+    data=bytearray()
+    for i,entry in enumerate(chunks):
+        filename=f"pack-{i:02d}.part"
+        require(isinstance(entry,dict) and entry.get("file")==filename
+                and entry.get("bytes")==min(450_000,BUNDLED_BYTES-len(data)),
+                "Invalid bundled artwork chunk.")
+        path=directory/filename
+        require(path.stat().st_size==entry["bytes"],"Bundled artwork chunk is incomplete.")
+        raw=path.read_bytes()
+        require(hashlib.sha256(raw).hexdigest()==entry.get("sha256"),
+                "Bundled artwork chunk failed integrity verification.")
+        data.extend(raw)
+    require(len(data)==BUNDLED_BYTES and hashlib.sha256(data).hexdigest()==BUNDLED_SHA256,
+            "Bundled artwork does not match the approved illustration.")
+    pack=validate_pack(json.loads(data))
+    require(pack["family"]==BUNDLED_FAMILY and len(pack["parts"])==33,
+            "Bundled artwork does not satisfy the approved component contract.")
+    return pack
+
+def install_bundled_baseline(library=None,path=None):
+    """Idempotently populate the ordinary LOM catalog, preserving local variants."""
+    return act({"action":"import","pack":bundled_pack()},library,path)
+
 def act(request,library=None,path=None):
     require(isinstance(request,dict),"Expected illustration parts operation.")
     engine=lom.Engine(path);library=Path(library or legacy.asset_root());action=request.get("action")

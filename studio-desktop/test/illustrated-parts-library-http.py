@@ -27,7 +27,7 @@ route="library/illustrated-parts"
 with tempfile.TemporaryDirectory() as d:
     root=Path(d)
     with bridge(root) as call:
-        assert call(route,{"action":"list"})=={"baselines":[]}
+        assert call(route,{"action":"list"})["baselines"][0]["family"]==pack["family"]
         try:call(route,{"action":"import"},False)
         except urllib.error.HTTPError as e:assert e.code==403
         else:raise AssertionError("Unauthenticated write")
@@ -35,9 +35,9 @@ with tempfile.TemporaryDirectory() as d:
         try:call(route,{"action":"import","pack":bad})
         except urllib.error.HTTPError as e:assert e.code==400
         else:raise AssertionError("Duplicate slot accepted")
-        assert call(route,{"action":"list"})=={"baselines":[]}
+        assert call(route,{"action":"list"})["baselines"][0]["family"]==pack["family"]
         imported=call(route,{"action":"import","pack":pack});ident=imported["baseline"]["id"]
-        assert not imported["alreadyInstalled"]
+        assert imported["alreadyInstalled"]  # installed automatically on service startup
         assert call(route,{"action":"import","pack":pack})["alreadyInstalled"]
         assert call(route,{"action":"get","id":ident})["pack"]==pack
         invalid={**variant,"family":"other-family"}

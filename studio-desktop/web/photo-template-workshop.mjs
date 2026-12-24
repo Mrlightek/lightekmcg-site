@@ -1,9 +1,10 @@
 import {portraitFile} from './characters.mjs';
 import {decodeLayer} from './chibi-layered.mjs';
-import {templateSlots,prepareTemplatePhoto,renderTemplateIllustration,rigTemplateIllustration,validateTemplatePreset} from './photo-template.mjs';
-import {shellyTemplateProfile} from './photo-template-profile.mjs';
+import {templateSlots,prepareTemplatePhoto,renderTemplateIllustration,rigTemplateIllustration,validateTemplatePreset,validateTemplateProfile,templateCoverage,templateSliderBounds,faceMorphBounds} from './photo-template.mjs';
+import {builtinPhotoTemplates} from './photo-template-profile.mjs';
+import {searchBuiltins,builtinTemplateArt,templatePackage,verifyTemplatePackage} from './photo-template-library.mjs';
 import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
-export function openPhotoTemplateWorkshop({install,installVolume,nativeIntake}){
+export function openPhotoTemplateWorkshop({install,installVolume,nativeIntake,library}){
  const root=document.createElement('section');root.className='production-library-modal';root.setAttribute('role','dialog');root.setAttribute('aria-label','Photo-to-template illustration');
  root.innerHTML=`<div style="width:min(1180px,100%);max-height:95vh;overflow:auto;background:#151f2e;padding:18px;border-radius:12px">
  <div class="actions"><h2>Photo-to-template illustration</h2><button data-close>Close</button></div>
@@ -14,25 +15,58 @@ export function openPhotoTemplateWorkshop({install,installVolume,nativeIntake}){
  <canvas data-source style="width:100%;height:auto;background:#263343;cursor:crosshair"></canvas>
  <div class="actions"><button data-undo>Undo point</button><button data-clear>Clear selected marks</button></div>
  <label>Reviewed intake guide<input data-guide type="file" accept=".json,application/json"></label><button data-save-guide>Save intake guide</button><p data-progress></p></div>
- <div><label>Template<select data-template><option value="shelly">Shelly — illustrated fashion outfit</option><option value="custom">Custom illustration with authored profile</option></select></label>
+ <div><h3>Template library</h3><label>Search templates<input data-search maxlength="200" placeholder="Hair, wardrobe, style…"></label>
+ <label>Coverage<select data-category><option value="">All templates</option><option value="full-body">Full body</option><option value="portrait">Portrait only</option></select></label><button data-search-btn>Search</button><button data-prev disabled>Previous</button><button data-next disabled>Next</button>
+ <div data-library style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;max-height:260px;overflow:auto"></div>
+ <p data-selected></p><button data-custom>Use custom artwork</button>
+ <label>Open portable template<input data-package type="file" accept=".ltktemplate,.json,application/json"></label>
  <label>Custom illustration<input data-art type="file" accept="image/png,image/webp,image/jpeg"></label>
  <label>Custom profile<input data-profile type="file" accept=".json,application/json"></label>
  <label>Character preset<input data-preset type="file" accept=".json,application/json"></label>
+ <details open><summary>Editable proportions and features</summary><div data-morphs></div><button data-reset>Reset to template baseline</button></details>
+ <details><summary>Template metadata and versions</summary><label>Name<input data-library-name maxlength="90"></label><label>Wardrobe<input data-wardrobe maxlength="120"></label><label>Keywords (comma separated)<input data-keywords maxlength="600"></label><label>Description<textarea data-description maxlength="600"></textarea></label><button data-save-template disabled>Save new template</button><button data-save-revision disabled>Update selected revision</button><button data-export-template disabled>Export portable template</button><p data-relationship></p></details>
  <label><input type="checkbox" data-fallback> Use local mathematical color fallback (does not run OpenImageIO or OCIO)</label>
  <button data-intake class="accent">Isolate and sample photo</button><canvas data-normalized style="width:100%;max-height:200px;object-fit:contain"></canvas><div data-chips></div>
  <button data-render disabled>Render complete illustration</button>
  <button data-rig disabled>Separate layers and rig</button>
- <button data-volume disabled>Create native 3D evening-dress study</button><p>3D study uses a separate LS mesh rig; actual film renderer must be verified in the 3D workspace.</p><p role="status" data-status></p></div>
+ <button data-volume disabled>Create separate native 3D evening-dress study</button><p>3D study uses a separate LS mesh rig; actual film renderer must be verified in the 3D workspace.</p><p role="status" data-status></p></div>
  <div><label>Finished illustration / performance</label><canvas data-preview style="width:100%;height:auto;background:#263343"></canvas>
  <label>Motion<input data-time type="range" min="0" max="3" step=".05" value="0" disabled></label>
  <label>Name<input data-name value="Photo template character" maxlength="55"></label><button data-install class="accent" disabled>Install editable actor</button></div></div></div>`;
  document.body.append(root);const q=s=>root.querySelector(s),src=q('[data-source]'),preview=q('[data-preview]'),norm=q('[data-normalized]');
- let photo,frame,guide={silhouette:[],samples:{}},preset,customArt,customProfile,intake,illustration,result,images,busy=false,closed=false;
+ let photo,frame,guide={silhouette:[],samples:{}},preset,customArt,customProfile,intake,illustration,result,images,busy=false,closed=false,selection=builtinPhotoTemplates[0],selectedPackage=null,activeSource=null,offset=0,moreResults=false,faceMorphs={mouth_size:1,nose_size:1};
  const show=t=>q('[data-status]').textContent=t;
  const run=async f=>{if(busy||closed)return;busy=true;const active=[...root.querySelectorAll('button,input,select')].filter(el=>!el.disabled);active.forEach(el=>el.disabled=true);try{await f();}catch(e){show(e.message);}finally{busy=false;active.forEach(el=>el.disabled=false);state();}};
- const state=()=>{q('[data-render]').disabled=!intake;q('[data-rig]').disabled=!illustration;q('[data-volume]').disabled=!intake||!installVolume;q('[data-install]').disabled=!result;q('[data-time]').disabled=!result;q('[data-progress]').textContent=guide.silhouette.length+' outline points · '+templateSlots.map(k=>k.replaceAll('_',' ')+': '+(guide.samples[k]?.length??0)).join(' · ');};
- function invalidate(fromPhoto=true){if(fromPhoto){intake=null;q('[data-chips]').replaceChildren();norm.width=1;}illustration=result=images=null;preview.width=1;state();}
+ const state=()=>{q('[data-prev]').disabled=offset===0;q('[data-next]').disabled=!moreResults;q('[data-render]').disabled=!intake;q('[data-rig]').disabled=!illustration;q('[data-volume]').disabled=!intake||!installVolume||templateCoverage(profileNow())==='portrait';q('[data-install]').disabled=!result;q('[data-time]').disabled=!result;q('[data-save-template]').disabled=!result||!library;q('[data-save-revision]').disabled=!result||!library||!selection?.commit||selection.commit==='builtin-v1';q('[data-export-template]').disabled=!result;q('[data-progress]').textContent=guide.silhouette.length+' outline points · '+templateSlots.map(k=>k.replaceAll('_',' ')+': '+(guide.samples[k]?.length??0)).join(' · ');};
+ function invalidate(fromPhoto=true){activeSource=null;if(fromPhoto){intake=null;q('[data-chips]').replaceChildren();norm.width=1;}illustration=result=images=null;preview.width=1;state();}
  const getPreset=async()=>preset??validateTemplatePreset(await fetch('./assets/production/photo-template-preset.json').then(r=>{if(!r.ok)throw Error('Built-in preset not available.');return r.json();}));
+ const profileNow=()=>selection?.profile??selectedPackage?.profile??customProfile;
+ function metadata(t){q('[data-library-name]').value=t?.name??'';q('[data-wardrobe]').value=t?.wardrobe??'';q('[data-keywords]').value=(t?.keywords??[]).join(', ');q('[data-description]').value=t?.description??'';q('[data-selected]').textContent=t?.name??'Custom authored illustration';q('[data-relationship]').textContent=t?.variantOf?'Variant of '+t.variantOf.id+' @ '+t.variantOf.commit.slice(0,12):t?.id?'Selected template: '+t.id:'New authored template';}
+ async function controls(reset=false){
+  const p=profileNow();let active=await getPreset();if(reset&&p)active={...active,proportion_sliders:{...p.baseline}};
+  preset=validateTemplatePreset(active);if(reset)faceMorphs={mouth_size:1,nose_size:1};
+  const el=q('[data-morphs]');el.replaceChildren();
+  for(const [name,[min,max]] of Object.entries({...templateSliderBounds,...faceMorphBounds})){
+   const isFace=name in faceMorphBounds,disabled=name==='heel_height_cm'||p&&templateCoverage(p)==='portrait'&&['torso_length','leg_length'].includes(name)||name==='nose_size'&&p&&!p.trace.parts.some(v=>v.name==='nose');
+   const label=document.createElement('label'),read=document.createElement('span'),input=document.createElement('input');label.textContent=name.replaceAll('_',' ')+' ';read.textContent=disabled?'Not available for this template':String(isFace?faceMorphs[name]:preset.proportion_sliders[name]);input.type='range';input.min=min;input.max=max;input.step=.01;input.value=isFace?faceMorphs[name]:preset.proportion_sliders[name];input.disabled=!!disabled;input.setAttribute('aria-label',name.replaceAll('_',' '));input.oninput=()=>{if(isFace)faceMorphs={...faceMorphs,[name]:+input.value};else preset={...preset,proportion_sliders:{...preset.proportion_sliders,[name]:+input.value}};read.textContent=input.value;invalidate(false);};label.append(read,input);el.append(label);
+  }
+ }
+ async function choose(t){selection=t;selectedPackage=null;customArt=customProfile=null;faceMorphs={mouth_size:1,nose_size:1};if(t?.commit&&t.commit!=='builtin-v1'){const v=await library({operation:'get',id:t.id});selection=v.item;selectedPackage=await verifyTemplatePackage(v.package);preset=selectedPackage.preset;faceMorphs=selectedPackage.faceMorphs;}else preset=undefined;metadata(selection);invalidate(false);await controls(!selectedPackage);}
+ async function browse(){
+  const query=q('[data-search]').value,category=q('[data-category]').value,items=offset===0?searchBuiltins(query,category).map(t=>({...t,commit:'builtin-v1'})):[];let more=false;if(library){const r=await library({operation:'list',query,category,offset});items.push(...r.items);more=r.more;}moreResults=more;
+  const host=q('[data-library]');host.replaceChildren();for(const t of items){const b=document.createElement('button'),img=document.createElement('img'),text=document.createElement('span');b.type='button';img.src=t.thumbnail??t.url;img.alt='';img.style.cssText='width:100%;height:100px;object-fit:contain;display:block;background:#253347;border-radius:6px';text.textContent=t.name+' · '+(t.category==='portrait'?'Portrait':'Full body');b.append(img,text);b.onclick=()=>run(()=>choose(t));host.append(b);}
+  if(!items.length)host.textContent='No matching templates.';
+ }
+ const metaNow=()=>({name:q('[data-library-name]').value,wardrobe:q('[data-wardrobe]').value,keywords:q('[data-keywords]').value,description:q('[data-description]').value});
+ async function packageCurrent(variantOf){if(!activeSource||!result)throw Error('Render and separate the template before saving.');return templatePackage({...activeSource,preset,faceMorphs,metadata:metaNow(),variantOf});}
+ const download=(value,name)=>{const u=URL.createObjectURL(new Blob([JSON.stringify(value)],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
+ const search=()=>run(async()=>{offset=0;await browse();});q('[data-search-btn]').onclick=search;q('[data-category]').onchange=search;q('[data-search]').onkeydown=e=>{if(e.key==='Enter')search();};q('[data-next]').onclick=()=>run(async()=>{offset+=30;await browse();});q('[data-prev]').onclick=()=>run(async()=>{offset=Math.max(0,offset-30);await browse();});
+ q('[data-custom]').onclick=()=>run(()=>choose(null));q('[data-reset]').onclick=()=>run(async()=>{await controls(true);invalidate(false);});
+ q('[data-package]').onchange=()=>run(async()=>{const f=q('[data-package]').files[0];if(!f||f.size>16_500_000)throw Error('Choose a template package under 16.5 MB.');const p=await verifyTemplatePackage(JSON.parse(await f.text()));selection=null;customArt=p.art;customProfile=p.profile;selectedPackage=p;preset=p.preset;faceMorphs=p.faceMorphs;metadata(p);invalidate(false);await controls();});
+ const relation=()=>selection?.id?{id:selection.id,commit:selection.commit??'builtin-v1'}:selectedPackage?.variantOf??null;
+ q('[data-save-template]').onclick=()=>run(async()=>{const p=await packageCurrent(relation()),r=await library({operation:'save',package:p});await browse();show('Saved '+r.item.name+' to the local LOM library.');});
+ q('[data-save-revision]').onclick=()=>run(async()=>{const p=await packageCurrent(selection.variantOf),r=await library({operation:'save',id:selection.id,expectedCommit:selection.commit,package:p});selection=r.item;selectedPackage=p;await browse();metadata(selection);show('Saved revision '+r.item.revision+'.');});
+ q('[data-export-template]').onclick=()=>run(async()=>{download(await packageCurrent(selection?.variantOf??relation()),'photo-template.ltktemplate');show('Exported editable template source and metadata.');});
  const showImage=async(c,art)=>{const im=await decodeLayer(art);c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);};
  function redraw(){if(!frame)return;src.width=frame.width;src.height=frame.height;const g=src.getContext('2d');g.putImageData(frame,0,0);g.strokeStyle='#66e4ff';g.lineWidth=3;g.beginPath();guide.silhouette.forEach(([x,y],i)=>i?g.lineTo(x*src.width,y*src.height):g.moveTo(x*src.width,y*src.height));if(guide.silhouette.length>2)g.closePath();g.stroke();for(const [slot,pts] of Object.entries(guide.samples))for(const [x,y] of pts){g.beginPath();g.fillStyle=slot===q('[data-mark]').value?'#ffe49b':'#5fe4ff';g.arc(x*src.width,y*src.height,6,0,Math.PI*2);g.fill();}state();}
  const readJSON=async f=>{if(!f||f.size>250000)throw Error('Choose a JSON profile under 250 KB.');return JSON.parse(await f.text());};
@@ -43,15 +77,15 @@ export function openPhotoTemplateWorkshop({install,installVolume,nativeIntake}){
  q('[data-undo]').onclick=()=>{if(!busy){marks().pop();invalidate();redraw();}};q('[data-clear]').onclick=()=>{if(!busy){marks().length=0;invalidate();redraw();}};
  q('[data-guide]').onchange=()=>run(async()=>{const v=await readJSON(q('[data-guide]').files[0]);if(!Array.isArray(v.silhouette)||!v.samples)throw Error('Invalid intake guide.');guide=v;invalidate();redraw();});
  q('[data-save-guide]').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(guide,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='photo-template-guide.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};
- q('[data-template]').onchange=()=>invalidate(false);q('[data-fallback]').onchange=()=>invalidate();
- q('[data-art]').onchange=()=>run(async()=>{customArt=await portraitFile(q('[data-art]').files[0]);invalidate(false);});
- q('[data-profile]').onchange=()=>run(async()=>{customProfile=await readJSON(q('[data-profile]').files[0]);invalidate(false);});
- q('[data-preset]').onchange=()=>run(async()=>{preset=validateTemplatePreset(await readJSON(q('[data-preset]').files[0]));invalidate(false);});
+ q('[data-fallback]').onchange=()=>invalidate();
+ q('[data-art]').onchange=()=>run(async()=>{if(selection)await choose(null);selectedPackage=null;customArt=await portraitFile(q('[data-art]').files[0]);invalidate(false);});
+ q('[data-profile]').onchange=()=>run(async()=>{if(selection)await choose(null);selectedPackage=null;customProfile=validateTemplateProfile(await readJSON(q('[data-profile]').files[0]));invalidate(false);await controls(true);});
+ q('[data-preset]').onchange=()=>run(async()=>{preset=validateTemplatePreset(await readJSON(q('[data-preset]').files[0]));invalidate(false);await controls();});
  q('[data-intake]').onclick=()=>run(async()=>{if(!frame)throw Error('Choose a source portrait.');invalidate();show('Isolating and converting the source portrait locally…');if(q('[data-fallback]').checked)intake=prepareTemplatePhoto(frame,guide);else{if(!nativeIntake)throw Error('Native film runtime unavailable. Install it or explicitly select mathematical fallback.');intake=await nativeIntake(photo,guide);}await showImage(norm,intake.normalized);q('[data-chips]').replaceChildren();for(const [name,v] of Object.entries(intake.swatches)){const el=document.createElement('p'),chip=document.createElement('span');chip.style.cssText='display:inline-block;width:24px;height:18px;margin-right:8px;vertical-align:middle';chip.style.background=v.display;el.append(chip,document.createTextNode(name.replaceAll('_',' ')+' '+v.display));q('[data-chips]').append(el);}show(intake.colorProvider);});
- q('[data-render]').onclick=()=>run(async()=>{invalidate(false);show('Rendering a complete illustration before separation…');let art,profile;if(q('[data-template]').value==='custom'){art=customArt;profile=customProfile;if(!art||!profile)throw Error('Choose a custom illustration and matching profile.');}else{const im=new Image();im.src='./assets/production/shelly.webp';await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);art=c.toDataURL('image/png');profile=shellyTemplateProfile;}illustration=await renderTemplateIllustration(art,profile,await getPreset(),intake);await showImage(preview,illustration.art);show('Complete illustration rendered. Review likeness and wardrobe before separating.');});
+ q('[data-render]').onclick=()=>run(async()=>{invalidate(false);show('Rendering a complete illustration before separation…');const profile=profileNow(),art=selectedPackage?.art??(selection?.url?await builtinTemplateArt(selection):customArt);if(!art||!profile)throw Error('Choose a template or custom artwork and matching profile.');illustration=await renderTemplateIllustration(art,profile,await getPreset(),intake,faceMorphs);activeSource={art,profile};await showImage(preview,illustration.art);show('Complete illustration rendered. Review likeness and wardrobe before separating.');});
  q('[data-rig]').onclick=()=>run(async()=>{show('Separating the flattened illustration and building expressions…');result=await rigTemplateIllustration(illustration);images=new Map();for(const a of chibiArtSources(result.rig))if(!images.has(a))images.set(a,await decodeLayer(a));q('[data-time]').value=0;await showImage(preview,result.art);show(result.rig.parts.length+' editable parts. Concealed surfaces are inferred or not reconstructed.');});
  q('[data-time]').oninput=()=>{if(!result||!images)return;const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);drawChibi(g,result.rig,images,preview.width,preview.height,+q('[data-time]').value);};
  q('[data-install]').onclick=()=>run(async()=>{await install(result,q('[data-name]').value.trim()||'Photo template character');closed=true;root.remove();});
  q('[data-volume]').onclick=()=>run(async()=>{show('Building the native editable evening-dress mesh…');const {compileTemplateVolume}=await import('./photo-template-volume.mjs');const project=await compileTemplateVolume(await getPreset(),intake,'template-volume',q('[data-name]').value.trim()||'Photo template volume');await installVolume(project);closed=true;root.remove();});
- q('[data-close]').onclick=()=>{if(!busy){closed=true;root.remove();}};state();
+ q('[data-close]').onclick=()=>{if(!busy){closed=true;root.remove();}};metadata(selection);state();run(async()=>{await controls(true);await browse();});
 }

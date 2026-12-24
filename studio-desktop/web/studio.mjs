@@ -3518,6 +3518,7 @@ async function startStudio() {
         await addChibi(result,name);
       },openArtwork:()=>characterAction('character-chibi-trace'),openTemplate:()=>openPhotoTemplateWorkshop({
         nativeIntake:(photo,guide)=>lomSend({action:'filmPhotoTemplateIntake',photo,guide}),
+        library:request=>lomSend({action:'photoTemplateLibrary',...request}),
         install:async(result,name)=>{if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the workshop.');await addChibi(result,name);},
         installVolume:async(study)=>{const object={...study.stage3d.objects[0],id:id()};await loadStageTextures({objects:[object]});if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the workshop.');addObject3D(object);switchTab('3D');status('Editable photo-template 3D study. Render and review with a native film provider.');}
       })});return;

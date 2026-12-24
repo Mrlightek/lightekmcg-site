@@ -60,8 +60,9 @@ illustration itself is a supplied-art reuse calibration, not evidence
 of independently achieving the same image quality.
 
 The 2D renderer transforms head/jaw, torso/legs and hair width through
-bounded continuous mappings; eye scaling and high heel geometry are
-not implemented there. The native 3D rig applies compatible bounded
+bounded continuous mappings; local eye, jaw, mouth and nose controls now
+warp the artwork and matching trace contours together. High heel geometry
+remains unsupported. The native 3D rig applies compatible bounded
 morphs and real torso/thigh joint scales; heel height remains unsupported.
 The resolved Ozz JSON documents the desired skeleton and clips; it is
 not an Ozz execution receipt. Missing OpenSubdiv executable and Ozz
@@ -82,3 +83,48 @@ than the benchmark gown; the native 3D dress model does not match the
 benchmark's visual quality. Therefore the artistic WDD gate remains
 open. No original user photo, target illustration, private contours,
 or private renders are added to Git.
+
+
+### Template library and visual cleanup (WDD iteration)
+
+The Photo-to-template workshop now browses three source-shipped illustration
+templates: Shelly (full-body fashion), Nia (knit portrait), and Carter (knit
+portrait). Category, keyword, wardrobe, thumbnail, editable metadata and
+pinned variant relationships are native LOM resources. A portrait template
+cannot advertise full-body leg controls. The library can store custom
+complete artwork with its own authored profile; saving a new variant does
+not invent missing garments. A portable `.ltktemplate` contains embedded
+template art, guide, default morph controls, metadata and parent revision.
+It does not contain the original photograph or intake samples. Saved
+templates remain local in the versioned LOM database, with content-addressed
+media deduplication and stale-write protection.
+
+The renderer now resamples premultiplied linear color through an
+antialiased authored matte; feature warps are invertible and the rig's
+polygon boundaries follow the same deformation. Material regions were
+visually reviewed and corrected around the hairline and knit necklines.
+Mouth opening uses actual lip bounds and a shaded inferred cavity rather
+than an oversized flat oval. These are still authored 2D cutouts with
+limited underpainting; hidden surfaces, automatic identity transfer,
+interchangeable garment geometry and cinematic speech remain open.
+
+Run the following against installed local dependencies:
+
+    node test/photo-template-library.mjs /tmp/ltk-library
+    python test/photo-template-library.py /tmp/ltk-library
+    python test/photo-template-library-http.py /tmp/ltk-library/nia.ltktemplate
+    node test/photo-template-workshop.mjs
+
+Pass an existing native intake JSON as the second argument to the first
+command to use its sampled color palette. The library test renders three
+templates, performs local feature forward/inverse checks and verifies
+pixel-identical rerender after portable package roundtrip, then separates
+and animates the actual art. The Python test exercises actual LOM
+transactions including a pinned variant and metadata revisions. The HTTP
+test verifies authentication and survival across two desktop service
+process lifetimes. The optional browser test requires Playwright and a
+working Chromium installation (set CHROMIUM_EXECUTABLE when needed), plus
+the managed native intake runtime. It was not executed successfully in
+the current environment because the Chromium executable was missing.
+The benchmark illustration reuse calibration is still not independent
+photo-to-chibi generation and the visual acceptance gate is not closed.

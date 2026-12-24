@@ -1056,6 +1056,9 @@ class Engine:
             if action=="artistrySource":return {"source":service.source(request.get("template","granny"))}
             if action in ("artistryFace","artistryCamera","artistryBody","artistryPerformance"):return service.compile(request.get("source"),view=action)
             return service.compile(request.get("source"),request.get("preview",False) is True,request.get("crop") if action=="artistryPortrait" else None)
+        if action=="photoTemplateLibrary":
+            import lom_photo_templates
+            return lom_photo_templates.action(self,request)
         if action in ("filmPhotoTemplateIntake","filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs
             return film_jobs.action(self,request)

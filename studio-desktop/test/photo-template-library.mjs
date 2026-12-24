@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+const {createCanvas,Image,Path2D}=createRequire(import.meta.url)('@napi-rs/canvas');
+Object.assign(globalThis,{document:{createElement:()=>createCanvas(1,1)},Image,Path2D});
+const {builtinPhotoTemplates}=await import('../web/photo-template-profile.mjs');
+const {templateDeformation,renderTemplateIllustration,rigTemplateIllustration,validateTemplateProfile,linear709ToACEScg,decodeSRGB}=await import('../web/photo-template.mjs');
+const {searchBuiltins,templatePackage,verifyTemplatePackage}=await import('../web/photo-template-library.mjs');
+const {drawChibi,chibiArtSources,validateChibiRig}=await import('../web/chibi-rig.mjs');
+const [out,privateIntake]=process.argv.slice(2);assert.ok(out);mkdirSync(out,{recursive:true});
+const hash=b=>createHash('sha256').update(b).digest('hex'),png=a=>Buffer.from(a.split(',')[1],'base64'),write=(n,b)=>writeFileSync(join(out,n),b),json=(n,v)=>write(n,JSON.stringify(v,null,2));
+const readImage=async src=>{const im=new Image();im.src=src;await im.decode();return im;};
+const preset=JSON.parse(readFileSync(new URL('../web/assets/production/photo-template-preset.json',import.meta.url)));
+const slots=['skin_tone','hair_base','dress_primary','dress_accent','metal_gold','lip_tone'],colors=['#b66d4a','#a7753e','#27242a','#bb965c','#c7a258','#a65457'];
+let intake={colorProvider:'test fixture linear Rec.709',swatches:Object.fromEntries(slots.map((slot,i)=>{const display=colors[i],rec709=[1,3,5].map(k=>decodeSRGB(parseInt(display.slice(k,k+2),16)/255));return [slot,{rec709,acescg:linear709ToACEScg(rec709),display}];}))};
+if(privateIntake){intake=JSON.parse(readFileSync(privateIntake));assert.match(intake.colorProvider,/OpenImageIO.*OpenColorIO/);}
+assert.equal(searchBuiltins('knit','portrait').length,2);assert.equal(searchBuiltins('trousers','full-body').length,1);assert.equal(searchBuiltins('trousers','portrait').length,0);
+const sheet=createCanvas(1500,1050),g=sheet.getContext('2d');g.fillStyle='#182333';g.fillRect(0,0,sheet.width,sheet.height);
+const receipts=[];
+for(const [i,t] of builtinPhotoTemplates.entries()){
+ const p=validateTemplateProfile(t.profile),original=await readImage(readFileSync(new URL('../web/'+t.url.slice(2),import.meta.url))),src=createCanvas(original.naturalWidth,original.naturalHeight);src.getContext('2d').drawImage(original,0,0);const art=src.toDataURL('image/png');
+ const neutralPreset={...preset,proportion_sliders:{...p.baseline}},sized={...neutralPreset,proportion_sliders:{...p.baseline,eye_scale:1.75,jaw_width:.68}},faceMorphs={mouth_size:1.19,nose_size:.85};
+ const warp=templateDeformation(p,sized.proportion_sliders,faceMorphs),eye=p.trace.parts.find(v=>v.name==='eye_l'),v=eye.polygon[0],m=warp.move(v),r=warp.source(m);
+ assert.ok(Math.hypot(v[0]-r[0],v[1]-r[1])<.00001);assert.ok(Math.hypot(v[0]-m[0],v[1]-m[1])>.1);
+ const invalid=structuredClone(p);invalid.trace.parts.at(-1).parent=invalid.trace.parts.at(-1).name;assert.throws(()=>validateTemplateProfile(invalid),/Cyclic/);
+ const baseline=await renderTemplateIllustration(art,p,neutralPreset,intake);
+ let converted=await renderTemplateIllustration(art,p,sized,intake,faceMorphs);
+ assert.notEqual(hash(png(baseline.art)),hash(png(converted.art)));assert.notDeepEqual(baseline.trace.parts[0].polygon,converted.trace.parts[0].polygon);assert.ok(converted.receipt.antialiasedEdgePixels>0);
+ const pack=await templatePackage({art,profile:p,preset:sized,faceMorphs,metadata:{name:t.name,wardrobe:t.wardrobe,description:'Native authored local illustration',keywords:t.keywords.join(',')},variantOf:{id:t.id,commit:'builtin-v1'}});
+ const reopened=await verifyTemplatePackage(JSON.parse(JSON.stringify(pack)));assert.equal(reopened.preset.source_intake,undefined);
+ const rerender=await renderTemplateIllustration(reopened.art,reopened.profile,reopened.preset,intake,reopened.faceMorphs);assert.equal(hash(png(rerender.art)),hash(png(converted.art)));
+ const result=await rigTemplateIllustration(rerender),rig=validateChibiRig(result.rig);assert.equal(result.receipt.expressionVariants,16);assert.equal(rig.parts.length,p.trace.parts.length+1);assert.equal(result.receipt.sourcePixels,result.receipt.assignedPixels);
+ const images=new Map();for(const a of chibiArtSources(rig))if(!images.has(a))images.set(a,await readImage(a));
+ const frame=t=>{const scale=Math.min(480/rig.canvas.w,480/rig.canvas.h),c=createCanvas(Math.round(rig.canvas.w*scale),Math.round(rig.canvas.h*scale));drawChibi(c.getContext('2d'),rig,images,c.width,c.height,t);return c;};
+ const f0=frame(0),f1=frame(.83),f2=frame(1.45);assert.notEqual(hash(f0.toBuffer("image/png")),hash(f1.toBuffer("image/png")));assert.notEqual(hash(f0.toBuffer("image/png")),hash(f2.toBuffer("image/png")));
+ if(t.category==='portrait')assert.ok(result.receipt.unsupportedMorphs.includes('leg_length'));else assert.ok(!result.receipt.unsupportedMorphs.includes('leg_length'));
+ write(t.id+'-illustration.png',png(converted.art));write(t.id+'-motion.png',f2.toBuffer('image/png'));json(t.id+'.ltktemplate',pack);
+ const a=await readImage(converted.art),x=i*500;g.fillStyle='#fff';g.font='21px sans-serif';g.fillText(t.name,x+18,37);g.font='16px sans-serif';g.fillStyle='#b4d2df';g.fillText(t.category+' • '+rig.parts.length+' parts • 16 expressions',x+18,64);
+ const scale=Math.min(460/a.naturalWidth,450/a.naturalHeight);g.drawImage(a,x+(500-a.naturalWidth*scale)/2,80,a.naturalWidth*scale,a.naturalHeight*scale);g.drawImage(f2,x+(500-f2.width)/2,535,f2.width,f2.height);
+ receipts.push({id:t.id,coverage:t.category,...result.receipt,portableRoundtrip:true,localMorphRoundtripError:Math.hypot(v[0]-r[0],v[1]-r[1]),distinctFrames:3});console.log(t.id,rig.parts.length,'parts');
+}
+write('contact-sheet.png',sheet.toBuffer('image/png'));json('receipt.json',receipts);

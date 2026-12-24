@@ -5,7 +5,7 @@ import {traceIllustration,decodeLayer} from './chibi-layered.mjs';
 import {addIllustratedExpressions} from './photo-chibi.mjs';
 export const templateSlots=['skin_tone','hair_base','dress_primary','dress_accent','metal_gold','lip_tone'];
 export const templateSliderBounds={head_scale:[.5,2.5],eye_scale:[.5,2],jaw_width:[0,1],torso_length:[.5,1.5],leg_length:[.4,1.5],hair_volume:[0,2],heel_height_cm:[0,20]};
-const defaultSliders={head_scale:1.65,eye_scale:1.35,jaw_width:.5,torso_length:.85,leg_length:.72,hair_volume:1.25,heel_height_cm:10};
+export const defaultSliders={head_scale:1.65,eye_scale:1.35,jaw_width:.5,torso_length:.85,leg_length:.72,hair_volume:1.25,heel_height_cm:10};
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const canvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
 const inside=(p,x,y)=>{let hit=false;for(let i=0,j=p.length-1;i<p.length;j=i++){if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])hit=!hit;}return hit;};
@@ -53,31 +53,64 @@ export function resolveTemplatePreset(preset,intake){
  // as installed providers. Slider overrides are consistent by construction.
  const s=p.proportion_sliders;return {preset:{...p,color_management:{...p.color_management,swatch_space:'ACEScg',ocio_config:intake.ocioConfig??p.color_management.ocio_config},source_intake:{method:intake.colorProvider?.startsWith('OpenImageIO')?'oiio_swatch_sampler':'manual',swatches}},materialx:{working_space:'ACEScg',document:p.materialx_bindings.document_path,look:p.materialx_bindings.look_name,bindings,status:'resolved payload; external MaterialX document not verified'},ozz:{skeleton:p.ozz_animation.skeleton_path,rest_clip:p.ozz_animation.rest_pose_clip,clips:p.ozz_animation.default_clips,morph_weights:p.ozz_animation.blend_weights,bone_scales:{...p.ozz_animation.bone_scale_overrides,head_jnt:[s.head_scale,s.head_scale,s.head_scale],thigh_l_jnt:[1,s.leg_length,1],thigh_r_jnt:[1,s.leg_length,1]},bullet:p.ozz_animation.bullet_physics,status:'resolved configuration only; clips and skeleton not verified'}};
 }
-function validateProfile(p){
- const [w,h]=p?.design??[];if(p?.schema!=='lightek.photo-template/1'||typeof p.id!=='string'||!Number.isFinite(w)||!Number.isFinite(h)||w<64||h<64||w>1700||h>1700||!Array.isArray(p.materials)||p.materials.length>64||!Array.isArray(p.trace?.parts)||p.trace.parts.length<1||p.trace.parts.length>31)throw Error('Choose an authored template profile.');
- polygon(p.silhouette,w,h);for(const hole of p.holes??[])polygon(hole,w,h);
- if(p.background){const b=p.background;if(!['redMin','redOverGreen','blueOverGreen','greenMax'].every(k=>Number.isFinite(b[k])&&b[k]>=0)||!Array.isArray(b.seeds)||b.seeds.length>40||!b.seeds.every(v=>pair(v,w,h)))throw Error('Invalid authored backdrop matte.');}
- for(const a of p.materials){polygon(a.polygon,w,h);if(!templateSlots.includes(a.slot)||!pair(a.reference,w,h)||!Number.isFinite(a.strength)||a.strength<0||a.strength>1)throw Error('Invalid template material slot.');}
- for(const v of Object.keys(templateSliderBounds))if(!Number.isFinite(p.baseline?.[v]))throw Error('Template baseline is incomplete.');
- polygon(p.trace.parts[0]?.polygon,w,h);return p;
+export function templateCoverage(p){
+ const parts=new Set(p?.trace?.parts?.map(v=>v.name)??[]);
+ return p?.coverage==='portrait'||!['leg_l','leg_r','shin_l','shin_r'].every(n=>parts.has(n))?'portrait':'full-body';
 }
-function deform(profile,sliders){
- const [w,h]=profile.design,b=profile.baseline,c=w/2;const ratio=k=>sliders[k]/Math.max(.1,b[k]);
- // Piecewise vertical morph preserving a single, continuous image surface.
- const anchors=[0,.34*h,.55*h,h],factors=[clamp(ratio('head_scale'),.86,1.16),clamp(ratio('torso_length'),.84,1.16),clamp(ratio('leg_length'),.82,1.17)];
+export function validateTemplateProfile(p){
+ const [w,h]=p?.design??[];if(p?.schema!=='lightek.photo-template/1'||typeof p.id!=='string'||!p.id||p.id.length>100||!Number.isInteger(w)||!Number.isInteger(h)||w<64||h<64||w>1700||h>1700||!Array.isArray(p.materials)||p.materials.length>64||!Array.isArray(p.trace?.parts)||p.trace.parts.length<1||p.trace.parts.length>31)throw Error('Choose an authored template profile.');
+ polygon(p.silhouette,w,h);if(!Array.isArray(p.holes??[])||(p.holes??[]).length>24)throw Error('Invalid holes.');for(const hole of p.holes??[])polygon(hole,w,h);
+ if(p.background){const b=p.background;if(!['redMin','redOverGreen','blueOverGreen','greenMax'].every(k=>Number.isFinite(b[k])&&b[k]>=0)||!Array.isArray(b.seeds)||b.seeds.length>40||!b.seeds.every(v=>pair(v,w,h)))throw Error('Invalid authored backdrop matte.');}
+ for(const a of p.materials){polygon(a.polygon,w,h);if(!templateSlots.includes(a.slot)||!pair(a.reference,w,h)||!Number.isFinite(a.strength)||a.strength<0||a.strength>1||![undefined,'bright'].includes(a.select))throw Error('Invalid template material slot.');}
+ for(const [v,[lo,hi]] of Object.entries(templateSliderBounds))if(!Number.isFinite(p.baseline?.[v])||p.baseline[v]<lo||p.baseline[v]>hi)throw Error('Template baseline is incomplete or out of range.');
+ if(![undefined,'portrait','full-body'].includes(p.coverage)||p.coverage==='full-body'&&templateCoverage(p)!=='full-body')throw Error('Template coverage is incompatible with its joints.');
+ const r=p.trace,validName=n=>typeof n==='string'&&/^[A-Za-z0-9_-]{1,48}$/.test(n)&&!['constructor','prototype','__proto__'].includes(n);
+ const parts=[...r.parts,{name:r.root,parent:null,pivot:r.root_pivot,z:r.root_z}],names=new Map(parts.map(x=>[x.name,x]));
+ if(names.size!==parts.length||!Number.isInteger(r.alpha_floor)||r.alpha_floor<0||r.alpha_floor>32||!Number.isFinite(r.joint_overlap)||r.joint_overlap<0||r.joint_overlap>128||!Number.isInteger(r.seam_overlap??5)||(r.seam_overlap??5)<0||(r.seam_overlap??5)>48||![undefined,true,false].includes(r.support_adjacent))throw Error('Invalid trace settings.');
+ for(const part of parts){if(!validName(part.name)||!pair(part.pivot,w,h)||!Number.isFinite(part.z)||Math.abs(part.z)>100||(part.name!==r.root&&!names.has(part.parent)))throw Error('Invalid trace joint: '+part.name);if(part.name!==r.root){polygon(part.polygon,w,h);if(part.polygon.length>128)throw Error('Trace polygon exceeds 128 points.');}
+  let n=part;const seen=new Set();while(n){if(seen.has(n.name))throw Error('Cyclic trace hierarchy.');seen.add(n.name);n=names.get(n.parent);}
+ }
+ for(const k of ['head','eye_l','eye_r','mouth'])if(!names.has(k))throw Error('Illustrated expressions require '+k+'.');
+ return p;
+}
+export const faceMorphBounds={mouth_size:[.75,1.25],nose_size:[.75,1.25]};
+export function validateFaceMorphs(morphs={}){
+ const values={mouth_size:1,nose_size:1,...morphs};for(const [k,v] of Object.entries(values)){const b=faceMorphBounds[k];if(!b||!Number.isFinite(v)||v<b[0]||v>b[1])throw Error('Invalid face morph: '+k);}return values;
+}
+// Compact-support, invertible elliptical warp. Both the actual artwork and
+// the trace landmarks use this mapping. Outside the feature there is no jump.
+function featureWarp(cx,cy,rx,ry,gain){
+ const map=(x,y,inverse)=>{const u=(x-cx)/rx,v=(y-cy)/ry;if(Math.abs(u)>=1||Math.abs(v)>=1)return [x,y];const r=Math.hypot(u,v);if(r>=1||r<1e-8)return [x,y];
+  let t=r;if(inverse){for(let i=0;i<6;i++){const m=1-t;t=clamp(t-(t*(1+gain*m*m)-r)/(1+gain*m*(1-3*t)));}}else t=r*(1+gain*(1-r)**2);
+  const k=t/r;return [cx+(x-cx)*k,cy+(y-cy)*k];};
+ return {move:([x,y])=>map(x,y,false),source:([x,y])=>map(x,y,true)};
+}
+export function templateDeformation(profile,sliders,faceMorphs={}){
+ const [w,h]=profile.design,b=profile.baseline,c=w/2,m=validateFaceMorphs(faceMorphs);const ratio=k=>sliders[k]/Math.max(.1,b[k]);
+ const isPortrait=templateCoverage(profile)==='portrait';
+ const anchors=[0,.34*h,.55*h,h],factors=[clamp(ratio('head_scale'),.86,1.16),isPortrait?1:clamp(ratio('torso_length'),.84,1.16),isPortrait?1:clamp(ratio('leg_length'),.82,1.17)];
  const values=[0];for(let i=0;i<3;i++)values.push(values[i]+(anchors[i+1]-anchors[i])*factors[i]);const fit=h/values[3];for(let i=0;i<4;i++)values[i]*=fit;
  const interp=(n,a,v)=>{let i=0;while(i<2&&n>a[i+1])i++;return lerp(v[i],v[i+1],(n-a[i])/(a[i+1]-a[i]));};
- const xscale=y=>{const head=clamp(ratio('head_scale')*(1+(sliders.jaw_width-b.jaw_width)*.22)*(1+(sliders.hair_volume-b.hair_volume)*.09),.86,1.14);return lerp(head,1,clamp((y/h-.28)/.15));};
- const move=([x,y])=>[c+(x-c)*xscale(y),interp(y,anchors,values)];
- return {move,source:([x,y])=>{const yy=interp(y,values,anchors);return [c+(x-c)/xscale(yy),yy];},applied:['head_scale','jaw_width','torso_length','leg_length','hair_volume'],unsupported:['eye_scale','heel_height_cm']};
+ const xscale=y=>{const head=clamp(ratio('head_scale')*(1+(sliders.hair_volume-b.hair_volume)*.09),.86,1.14);return lerp(head,1,clamp((y/h-.28)/.15));};
+ const warps=[],parts=profile.trace.parts, applied=['head_scale','hair_volume'],unsupported=['heel_height_cm'];
+ if(isPortrait)unsupported.push('torso_length','leg_length');else applied.push('torso_length','leg_length');
+ const feature=(name,gain,factor=2.1)=>{const p=parts.find(v=>v.name===name);if(!p)return false;
+  const [x,y,X,Y]=box(p.polygon);if(Math.abs(gain)>1e-7)warps.push(featureWarp((x+X)/2,(y+Y)/2,Math.max(3,(X-x)*factor/2),Math.max(3,(Y-y)*factor/2),clamp(gain,-.48,.48)));return true;};
+ feature('eye_l',(ratio('eye_scale')-1)*1.35);feature('eye_r',(ratio('eye_scale')-1)*1.35);applied.push('eye_scale');
+ const head=parts.find(p=>p.name==='head'),[hx,hy,HX,HY]=box(head.polygon);const jawGain=1.2*(sliders.jaw_width-b.jaw_width);
+ if(Math.abs(jawGain)>1e-7)warps.push(featureWarp((hx+HX)/2,lerp(hy,HY,.78),(HX-hx)*.7,(HY-hy)*.43,clamp(jawGain,-.48,.48)));applied.push('jaw_width');
+ if(feature('mouth',(m.mouth_size-1)*1.6))applied.push('mouth_size');
+ if(feature('nose',(m.nose_size-1)*1.6))applied.push('nose_size');else unsupported.push('nose_size');
+ return {move:p=>{for(const f of warps)p=f.move(p);const [x,y]=p;return [c+(x-c)*xscale(y),interp(y,anchors,values)];},
+ source:([x,y])=>{const yy=interp(y,values,anchors);let p=[c+(x-c)/xscale(yy),yy];for(let i=warps.length-1;i>=0;i--)p=warps[i].source(p);return p;},applied,unsupported};
 }
-export async function renderTemplateIllustration(templateArt,profile,preset,intake){
- validateProfile(profile);const resolved=resolveTemplatePreset(preset,intake),s=resolved.preset.proportion_sliders,[dw,dh]=profile.design,im=await decodeLayer(templateArt),w=im.naturalWidth,h=im.naturalHeight;
+export async function renderTemplateIllustration(templateArt,profile,preset,intake,faceMorphs={}){
+ validateTemplateProfile(profile);faceMorphs=validateFaceMorphs(faceMorphs);const resolved=resolveTemplatePreset(preset,intake),s=resolved.preset.proportion_sliders,[dw,dh]=profile.design,im=await decodeLayer(templateArt),w=im.naturalWidth,h=im.naturalHeight;
  if(Math.abs(w/h-dw/dh)>.025)throw Error('Template art and profile aspect ratios do not match.');
  const src=canvas(w,h),g=src.getContext('2d');g.drawImage(im,0,0);const original=g.getImageData(0,0,w,h),image=g.createImageData(w,h),maps=profile.materials.map(m=>({...m,bounds:box(m.polygon),color:intake.swatches[m.slot].rec709}));
  const pick=(x,y)=>{const i=(clamp(Math.round(y*h/dh),0,h-1)*w+clamp(Math.round(x*w/dw),0,w-1))*4;return [0,1,2].map(k=>decodeSRGB(original.data[i+k]/255));};
- for(const m of maps)m.base=pick(...m.reference);
- const matrix=deform(profile,s),sb=box(profile.silhouette),counts={};
+ const skinBase=maps.find(m=>m.slot==='skin_tone');for(const m of maps)m.base=pick(...(m.slot==='skin_tone'&&skinBase?skinBase.reference:m.reference));
+ const matrix=templateDeformation(profile,s,faceMorphs),counts={};
  // Optional authored studio-backdrop chroma key. Flood only matching
  // pixels connected to the outline exterior or explicitly reviewed holes.
  // This cannot silently erase a disconnected matching garment area.
@@ -92,22 +125,31 @@ export async function renderTemplateIllustration(templateArt,profile,preset,inta
  // Each source-coordinate row is transformed as a whole. Art remains one
  // composition, preserving the template's lighting and detailed textures.
  const linear=Array.from({length:256},(_,i)=>decodeSRGB(i/255)),enc=x=>Math.round(clamp(encodeSRGB(x))*255);
+ // Rasterize the authored matte once with antialiased polygon boundaries.
+ const mask=canvas(w,h),mg=mask.getContext('2d');mg.scale(w/dw,h/dh);mg.fillStyle='#fff';path(mg,profile.silhouette);mg.fill();mg.globalCompositeOperation='destination-out';for(const hole of profile.holes??[]){path(mg,hole);mg.fill();}
+ const coverage=mg.getImageData(0,0,w,h).data,alpha=new Float32Array(w*h);
+ for(let i=0;i<alpha.length;i++)alpha[i]=matte[i]?0:original.data[i*4+3]*coverage[i*4+3]/65025;
+ let edgePixels=0,removedTinyIslands=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const [px,py]=matrix.source([(x+.5)*dw/w,(y+.5)*dh/h]);
-  if(px<sb[0]||px>sb[2]||py<sb[1]||py>sb[3]||!inside(profile.silhouette,px,py)||(profile.holes??[]).some(p=>inside(p,px,py)))continue;
-  const sx=clamp(Math.floor(px*w/dw),0,w-1),sy=clamp(Math.floor(py*h/dh),0,h-1),i=(sy*w+sx)*4,o=(y*w+x)*4;if(original.data[i+3]<=8||matte[sy*w+sx])continue;
-  const old=[linear[original.data[i]],linear[original.data[i+1]],linear[original.data[i+2]]],l=L(old);
+  const [px,py]=matrix.source([(x+.5)*dw/w,(y+.5)*dh/h]),sx=px*w/dw-.5,sy=py*h/dh-.5,u=Math.floor(sx),v=Math.floor(sy),dx=sx-u,dy=sy-v;
+  if(sx< -1||sy< -1||sx>w||sy>h)continue;
+  // Premultiplied scene-linear bilinear interpolation: transparent pixels
+  // cannot bleed backdrop RGB into the subject when morphing hair or skin.
+  const old=[0,0,0];let a=0;
+  for(let j=0;j<2;j++)for(let k=0;k<2;k++){const X=u+k,Y=v+j;if(X<0||Y<0||X>=w||Y>=h)continue;const t=Y*w+X,q=alpha[t]*(k?dx:1-dx)*(j?dy:1-dy);a+=q;for(let ch=0;ch<3;ch++)old[ch]+=q*linear[original.data[t*4+ch]];}
+  if(a<=1/255)continue;for(let k=0;k<3;k++)old[k]/=a;
+  const l=L(old),o=(y*w+x)*4;if(a>.04&&a<.96)edgePixels++;
   const material=maps.find(m=>px>=m.bounds[0]&&px<=m.bounds[2]&&py>=m.bounds[1]&&py<=m.bounds[3]&&inside(m.polygon,px,py)&&(!m.select||m.select==='bright'&&l>.145));
   if(material){
     // Preserve perceived template detail/shadows, not original color cast.
     // A bounded luminance ratio is evaluated in scene-linear Rec.709.
-    const gain=clamp(l/Math.max(.025,L(material.base)),.10,3.5),target=material.color.map(v=>v*gain),a=material.strength;
+    const gain=clamp(l/Math.max(.025,L(material.base)),.10,3.5),rawTarget=material.color.map(v=>v*gain),limit=material.slot==='dress_primary'?1:clamp(L(rawTarget)/Math.max(.004,l),.45,1.65)/(L(rawTarget)/Math.max(.004,l)||1),target=rawTarget.map(v=>v*limit),a=material.strength;
     // Dark makeup and specular glints stay coherent with the template.
-    const feather=clamp(edgeDistance(material.polygon,px,py)/4);const blend=a*feather*(l<.035&&material.slot!=='dress_primary'?.15:l>.7?.65:1);
+    const feather=clamp(edgeDistance(material.polygon,px,py)/Math.max(4,dw*.009));const blend=a*feather*(l<.035&&material.slot!=='dress_primary'?.15:l>.7?.65:1);
     for(let k=0;k<3;k++)image.data[o+k]=enc(lerp(old[k],target[k],blend));
     counts[material.slot]=(counts[material.slot]??0)+1;
-  }else for(let k=0;k<3;k++)image.data[o+k]=original.data[i+k];
-  image.data[o+3]=original.data[i+3];
+  }else for(let k=0;k<3;k++)image.data[o+k]=enc(old[k]);
+  image.data[o+3]=Math.round(clamp(a)*255);
  }
  if(profile.background){
   // Remove tiny isolated chroma-key remnants without erasing independently
@@ -118,13 +160,14 @@ export async function renderTemplateIllustration(templateArt,profile,preset,inta
    let a=0,b=1;q[0]=i;seen[i]=1;
    const add=j=>{if(j>=0&&j<w*h&&!seen[j]&&image.data[j*4+3]>8){seen[j]=1;q[b++]=j;}};
    while(a<b){const j=q[a++],x=j%w;if(x>0)add(j-1);if(x<w-1)add(j+1);add(j-w);add(j+w);}
-   if(b<36)for(let k=0;k<b;k++)image.data[q[k]*4+3]=0;
+   if(b<36){removedTinyIslands++;for(let k=0;k<b;k++)image.data.fill(0,q[k]*4,q[k]*4+4);}
   }
  }
  g.putImageData(image,0,0);
  const convert=p=>{const [x,y]=matrix.move(p);return [clamp(Math.round(x*w/dw),0,w-1),clamp(Math.round(y*h/dh),0,h-1)];};
- const trace={...profile.trace,root_pivot:convert(profile.trace.root_pivot),joint_overlap:Math.min(128,Math.round(profile.trace.joint_overlap*w/dw)),seam_overlap:Math.min(48,Math.round((profile.trace.seam_overlap??5)*w/dw)),parts:profile.trace.parts.map(p=>({...p,pivot:convert(p.pivot),polygon:p.polygon.map(convert)}))};
- return {art:src.toDataURL('image/png'),trace,resolved,receipt:{schema:'photo-template-illustration/1',template:profile.id,materialPixels:counts,originalPhotoPixelsCopied:0,templateArtUsed:true,matteBackgroundPixels:tail,appliedMorphs:matrix.applied,unsupportedMorphs:matrix.unsupported,provider:'local deterministic Canvas template renderer',colorProvider:intake.colorProvider,artistic:'requires human review'}};
+ const morphPolygon=p=>p.flatMap((v,i)=>{const next=p[(i+1)%p.length],steps=Math.min(Math.floor(128/p.length),Math.max(1,Math.ceil(Math.hypot(next[0]-v[0],next[1]-v[1])/(dw*.025))));return Array.from({length:steps},(_,j)=>convert([lerp(v[0],next[0],j/steps),lerp(v[1],next[1],j/steps)]));});
+ const trace={...profile.trace,root_pivot:convert(profile.trace.root_pivot),joint_overlap:Math.min(128,Math.round(profile.trace.joint_overlap*w/dw)),seam_overlap:Math.min(48,Math.round((profile.trace.seam_overlap??5)*w/dw)),parts:profile.trace.parts.map(p=>({...p,pivot:convert(p.pivot),polygon:morphPolygon(p.polygon)}))};
+ return {art:src.toDataURL('image/png'),trace,resolved,receipt:{schema:'photo-template-illustration/1',template:profile.id,materialPixels:counts,originalPhotoPixelsCopied:0,templateArtUsed:true,matteBackgroundPixels:tail,antialiasedEdgePixels:edgePixels,removedTinyIslands,faceMorphs,sampling:'premultiplied linear bilinear',appliedMorphs:matrix.applied,unsupportedMorphs:matrix.unsupported,provider:'local deterministic Canvas template renderer',colorProvider:intake.colorProvider,artistic:'requires human review'}};
 }
 export async function rigTemplateIllustration(illustration){
  // Only the flattened composition and transformed semantic guide enter

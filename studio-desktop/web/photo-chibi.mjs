@@ -134,7 +134,19 @@ export async function addIllustratedExpressions(sourceArt,traced,profile){
    p.variants={closed:crop(q),half:variant(1,.55),left:variant(1,1,-2),right:variant(1,1,2),down:variant(1,1,0,2)};
   }else{
    p.variants={smile:variant(1.06,1),frown:variant(.97,.82,0,3),pressed:variant(.9,.55)};
-   for(const n of ['open','rounded','teeth'])p.variants[n]=variant(n==='rounded'?.74:1,n==='open'?1.3:1.08,0,0,g=>{g.fillStyle='#30141b';g.beginPath();g.ellipse(x,y,p.w*(n==='rounded'?.24:.36),p.h*(n==='open'?.26:.17),0,0,Math.PI*2);g.fill();if(n==='teeth'||n==='open'){g.fillStyle='#f2ddc9';g.beginPath();g.ellipse(x,y-p.h*.06,p.w*.29,p.h*.075,0,0,Math.PI*2);g.fill();}});
+   // Use the actual traced lip dimensions, not the seam-expanded
+   // layer bounds. Keep the source lips; shade the inferred opening.
+   const [L,T,R,B]=box(spec('mouth').polygon),mw=R-L,mh=B-T;
+   for(const n of ['open','rounded','teeth'])p.variants[n]=variant(n==='rounded'?.82:1,n==='open'?1.18:1.04,0,0,g=>{
+    const rx=mw*(n==='rounded'?.20:.29),ry=mh*(n==='open'?.24:n==='rounded'?.20:.13),cy=y+mh*.035;
+    g.save();g.beginPath();g.moveTo(x-rx,cy);g.bezierCurveTo(x-rx*.65,cy-ry,x+rx*.64,cy-ry,x+rx,cy);g.bezierCurveTo(x+rx*.7,cy+ry,x-rx*.64,cy+ry,x-rx,cy);g.closePath();g.clip();
+    const cavity=g.createLinearGradient(x,cy-ry,x,cy+ry);cavity.addColorStop(0,'#24151a');cavity.addColorStop(.62,'#401c25');cavity.addColorStop(1,'#753843');g.fillStyle=cavity;g.fillRect(x-rx,cy-ry,rx*2,ry*2);
+    if(n!=='rounded'){
+     const teeth=g.createLinearGradient(x,cy-ry,x,cy);teeth.addColorStop(0,'#bda99c');teeth.addColorStop(.65,'#e6d7c6');teeth.addColorStop(1,'#c0a99a');
+     g.fillStyle=teeth;g.beginPath();g.moveTo(x-rx*.78,cy-ry);g.quadraticCurveTo(x,cy-ry*.92,x+rx*.78,cy-ry);g.quadraticCurveTo(x+rx*.72,cy-ry*.13,x,cy-ry*.08);g.quadraticCurveTo(x-rx*.69,cy-ry*.13,x-rx*.78,cy-ry);g.fill();
+    }
+    g.restore();
+   });
   }
  }
  const duration=3,tracks={};for(const b of rig.bones){const rotations={head:1.15,hair_front:.7,hair_curl:-1.1,hair_back:.65,forearm_l:-3.5,forearm_r:3,hand_l:1.5,hand_r:-1.5};if(rotations[b.name])tracks[b.name]={rotate:[[0,0],[1,rotations[b.name]],[2,-rotations[b.name]*.45],[3,0]]};}

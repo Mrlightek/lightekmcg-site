@@ -27,6 +27,18 @@ async function shellyColour(ctx,w,h){
  ctx.putImageData(frame,0,0);
 }
 
+// Native status is a presentation hint only; the server still verifies the
+// local evidence, current resource admission, permission and human approval.
+// Standalone browser clients retain their existing server-side gate.
+export function liiStartupAvailability(state, native, size, steps){
+ if(!native&&!state)return {allowed:true,message:'Local verification is checked by the server.'};
+ if(state?.status!=='ready'||state.code!=='ARTIFACT_VERIFIED'||!(/^[0-9a-f]{64}$/).test(state.probeDigest||'')||!Number.isFinite(state.peakRSSBytes)||state.peakRSSBytes<=0||state.peakRSSBytes>5120*1048576)
+   return {allowed:false,message:state?.message||'Waiting for Nevaeh to verify local character generation.'};
+ if(size!==state.size||!Number.isInteger(steps)||steps<4||steps>state.maxSteps)
+   return {allowed:false,message:'Verified CPU preview: '+state.size+' · up to '+state.maxSteps+' steps. Choose these settings to Generate.'};
+ return {allowed:true,message:'Local probe verified · '+Math.round(state.peakRSSBytes/1048576)+' MiB peak RSS. Gatekeeper confirms each preview.'};
+}
+
 // Keep source pixels in memory. Never invoke the paid editor from this panel.
 export function mountLocalImages(host,{studio,photo,direction,run,build,status,defaultProvider="sd15",preview=()=>{}}){
  host.innerHTML=`<summary>Generate locally · LII</summary>
@@ -63,6 +75,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  <small data-face-status>Private local conditioning only; visual identity is not automatically verified.</small>
  </div></div>
  <label data-auto-row hidden><input type="checkbox" disabled data-matte-disabled data-auto> Nevaeh contour correction · bounded worker unverified</label>
+ <small data-local-readiness role="status" aria-live="polite"></small>
  <button type="button" data-generate>Generate preview</button>
  <div hidden data-result><div style="display:flex;align-items:center;gap:6px"><img hidden alt="Original reference" style="width:48%"><canvas style="max-width:100%;max-height:420px;background:#263343"></canvas></div>
  <p data-info></p>
@@ -75,7 +88,27 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  <div class="lc-bar"><a download="Lightek-preview.png">Save PNG</a>
  <button type="button" data-separate>Use as illustrated actor</button></div></div>`;
  const q=s=>host.querySelector(s),view=q('[data-result] canvas'),ctx=view.getContext('2d');
+ const startupState=()=>window.lightekAppState?.liiStartup;
+ const isNative=()=>Boolean(window.webkit?.messageHandlers?.saveFile);
+ const availability=(size,steps)=>liiStartupAvailability(startupState(),isNative(),size,steps);
+ let initialProof;
+ function refreshReadiness(){
+   const proof=startupState();
+   if(proof?.status==='ready'&&proof.probeDigest!==initialProof){
+     initialProof=proof.probeDigest;
+     if(q('[data-finish]').value==='plain'){q('[data-size]').value=proof.size;q('[data-steps]').value='4';}
+   }
+   const gate=availability(q('[data-size]').value,Number(q('[data-steps]').value));
+   q('[data-local-readiness]').textContent=gate.message;
+   q('[data-generate]').disabled=!gate.allowed;
+   q('[data-refine]').disabled=!availability('512x512',16).allowed;
+ }
+ window.addEventListener('lightek-app-state',refreshReadiness);
+ q('[data-size]').addEventListener('change',refreshReadiness);
+ q('[data-steps]').addEventListener('input',refreshReadiness);
  const approvedPreview=async req=>{
+   const gate=availability(req.size,req.steps);
+   if(!gate.allowed)throw Error(gate.message);
    const result=await studio.localImage({...req,mode:'manual',confirmed:true,consent:'local-review-once'});
    if(result?.verification?.status!=='artifact_verified'||!result.art||!result.receipt?.sha256)throw Error('No verified local artifact receipt was returned.');
    return result;
@@ -169,6 +202,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-redraw-row]').hidden=!portrait&&!full;q('[data-framing-row]').hidden=!full;
    if(portrait){q('[data-source]').checked=true;q('[data-size]').value='512x512';q('[data-steps]').value='12';}
    if(full){q('[data-source]').checked=true;q('[data-size]').value='512x768';q('[data-steps]').value=q('[data-provider]').value==='dreamshaper8-fp16'?'8':'24';q('[data-redraw]').value='64';q('output').textContent='64%';}
+   refreshReadiness();
  };
  q('[data-framing]').onchange=()=>{dirtyFace();if(q('[data-framing]').value==='cropped'){q('[data-redraw]').value='58';q('output').textContent='58%';}};
  q('[data-redraw]').oninput=()=>{q('output').textContent=q('[data-redraw]').value+'%';};
@@ -290,6 +324,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-result]').hidden=false;
    status('Local preview ready. Save it or review the cutout.');
  });
+ refreshReadiness();
  return {reset:()=>{q('[data-clear]').click();q('[data-prompt]').value='';q('[data-privacy]').textContent='Private photos stay out of project history and the paid editor.';}};
 
 }

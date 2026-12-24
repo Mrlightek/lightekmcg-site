@@ -72,7 +72,7 @@ function drawRibbon(c,pts,pal,seed,volume=1,finish=null){
  }
 }
 
-export async function compileGlamCharacter(recipe){
+export async function compileGlamCharacter(recipe,{sculptedMaterials=false}={}){
  const r=validateGlamRecipe(clone(recipe)),P=r.palette,C=r.controls,F=r.finish,parts=[],bones=[],coverage={};
  const skin=mix(P.skin,'#cf8555',.19),skinHi=mix(skin,'#ffd2a2',F ? .59 : .49),skinMid=mix(skin,'#e0a06c',.25),skinDark=mix(skin,'#672f25',.60),skinShadow=mix(skin,'#2e1f25',.71);
  const gold=mix(P.accent,'#edb85d',.25),goldLight=mix(gold,'#fff0b8',.72),goldDark=mix(gold,'#5e351a',.60),outfit=mix(P.garment,'#171421',.38),clothHi=mix(outfit,'#a296a9',.23);
@@ -94,7 +94,11 @@ export async function compileGlamCharacter(recipe){
    let i=1;while(i<anchors.length-1&&y>anchors[i][0])i++;
    const [ay,ax,aw]=anchors[i-1],[by,bx,bw]=anchors[i],t=clamp((y-ay)/(by-ay),0,1);
    const cx=ax+(bx-ax)*t,wide=aw+(bw-aw)*t;
-   g.fillStyle=linear(g,cx+(flip?wide:-wide),y,cx+(flip?-wide:wide),y,[[0,skinDark],[.13,skinMid],[.32,skinHi],[.49,skinMid],[.69,skin],[.88,skinDark],[1,skinShadow]]);
+   if(sculptedMaterials){
+    const side=(flip?-1:1),height=.52+.13*Math.sin(y*.010)+.08*Math.sin(y*.025),stops=[];
+    for(let j=0;j<=12;j++){const u=j/12*2-1,nz=Math.sqrt(Math.max(0,1-u*u)),key=Math.max(0,-.44*u+.89*nz),broad=Math.max(0,.63*u+.77*nz),spec=Math.pow(Math.max(0,-.25*u+.96*nz),19),shade=clamp(.19+.60*key+.12*broad,0,1),pig=mix(skinShadow,skin,shade),col=mix(pig,skinHi,clamp(spec*.35+height*.14+Math.exp(-((u+.92)*(u+.92))/.025)*.13,0,1));stops.push([j/12,col]);}
+    g.fillStyle=linear(g,cx-wide*side,y,cx+wide*side,y,stops);
+   }else g.fillStyle=linear(g,cx+(flip?wide:-wide),y,cx+(flip?-wide:wide),y,[[0,skinDark],[.13,skinMid],[.32,skinHi],[.49,skinMid],[.69,skin],[.88,skinDark],[1,skinShadow]]);
    g.fillRect(-W,y,2*W,1.15);
   }g.restore();
  }
@@ -179,6 +183,17 @@ export async function compileGlamCharacter(recipe){
     for(const [width,alpha] of [[19,.025],[9,.035],[3,.09]])path(g,high,null,rgba('#e1c4aa',alpha),width);
    }
   }else for(let j=0;j<8;j++){const yy=y+28+j*(Y-y)/8;path(g,`M${x-10} ${yy+51} Q${x+(X-x)*.48} ${yy-30} ${X+10} ${yy-8}`,null,rgba('#100c15',.19),5+j%3*2);path(g,`M${x-10} ${yy+43} Q${x+(X-x)*.48} ${yy-36} ${X+10} ${yy-15}`,null,rgba(clothHi,.20),2);}
+  if(sculptedMaterials){
+   // Broad textile curvature and draped, specular crease ridges all share the
+   // panel's alpha mask. Sequin positions stay deterministic and editable.
+   const drape=linear(g,x,y,X,y,[[0,rgba('#050304',.55)],[.16,rgba('#46313a',.02)],[.31,rgba('#f0caa0',.13)],[.51,rgba('#050304',.18)],[.70,rgba('#77574e',.05)],[.86,rgba('#f5d4b4',.12)],[1,rgba('#050304',.50)]]);
+   g.fillStyle=drape;g.fillRect(x,y,X-x,Y-y);
+   const n=(X-x)>300?7:4;
+   for(let j=0;j<n;j++){const f=j/Math.max(1,n-1),yy=y+24+f*(Y-y-46),bend=28+rng()*44,tilt=24+rng()*32,curve=`M${x-10} ${yy+tilt} C${x+(X-x)*.25} ${yy+bend} ${x+(X-x)*.71} ${yy-bend*.6} ${X+15} ${yy-tilt}`;
+    for(const [width,a] of [[28,.05],[19,.075],[11,.12],[5,.15]])path(g,curve,null,rgba('#030204',a),width);
+    const ridge=`M${x-10} ${yy+tilt-7} C${x+(X-x)*.25} ${yy+bend-10} ${x+(X-x)*.71} ${yy-bend*.6-7} ${X+15} ${yy-tilt-7}`;for(const [width,a] of [[13,.025],[6,.06],[2,.10]])path(g,ridge,null,rgba('#e9cdb8',a),width);
+   }
+  }
   g.restore();path(g,d,null,rgba(clothHi,.62),1.8);
  }
  add('dress_skirt','torso',[520,750],4,g=>bodyMap(g,g=>textile(g,F?'M426 715 Q519 742 615 708 C632 752 678 769 694 850 Q704 946 658 1106 Q560 1118 516 1105 Q429 1119 356 1102 C319 1011 317 943 335 865 C345 791 402 764 426 715 Z':'M418 715 Q519 742 625 708 Q652 751 684 829 Q708 934 659 1106 Q563 1118 516 1105 Q429 1119 354 1102 Q318 975 344 869 Q360 774 418 715 Z',[315,705,711,1120],r.seed+20)),null,'garment');

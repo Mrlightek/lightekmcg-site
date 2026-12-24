@@ -55,3 +55,37 @@ surfaces are not reconstructed. Use the motion preview to check expressions.
 The gate reopens a serialized Studio project and runs the production stage
 at four times in 1920x1080 resolution, in addition to comparing independent
 neutral, blink and speech-pose renders.
+
+## Native painted photo illustration (WDD)
+Painted illustration is now the default photo workflow. The local compiler
+measures the reviewed feature outlines, eye spacing, proportions, robust
+color samples and a low-frequency complexion field from the photograph.
+It paints new independently editable facial plates, expression variants,
+three strand-painted hair sections and a shaded articulated body. The
+reference illustration is never a compiler input; there are no copied
+photographic pixels in the resulting artwork. Wardrobe colors can be
+estimated or directly overridden. Body, wardrobe pattern, hair and
+concealed surfaces are inferred rather than measured reconstructions.
+
+The optional Mac Vision bridge proposes face contours; hair outlines and
+other approximations MUST be reviewed and accepted before compilation.
+Manual outlines and reviewed guide import work without Vision. This is
+a guided local illustration engine, not unguided photograph recognition
+or a photorealistic generative model.
+
+Run:
+    
+    node --expose-gc test/photo-illustration-outcome.mjs /tmp/chibi-painted
+    node --expose-gc test/photo-illustration-outcome.mjs /tmp/chibi-painted-private photo.jpg guide.json
+
+The public fixture and a private original-photo run verify 32 independent
+parts, 32 bones, 16 expression variants, changed pixels for blinking and
+performance, editable hair controls, saved actor/project round trips and
+four distinct 1920x1080 frames from the actual Studio stage renderer.
+The test receipt separates technical success from artistic approval.
+Neither a passing technical receipt nor a source-derived illustration
+establishes benchmark-level artistic likeness. The tested original-photo
+render remains below the supplied detailed reference; artistic gate is
+open. Big Sur native UI/Vision execution is not established by this
+Node canvas test. Private source photos, reviewed guides and renders are
+not published to the repository.

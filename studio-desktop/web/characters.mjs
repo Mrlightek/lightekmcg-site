@@ -63,6 +63,13 @@ function requestPortrait(art,operation,options={}) {
   });
 }
 
+// Return only on-device Vision landmark measurements for guided illustration.
+export async function detectPortraitLandmarks(art) {
+ const result=await requestPortrait(art,'autotrace');
+ if(result?.multipleFaces||!Array.isArray(result?.eyes)||result.eyes.length!==2||!Array.isArray(result?.contour)||!Array.isArray(result?.lids))throw Error('Vision needs one unobstructed front-facing face. Use the reviewed guide controls if detection fails.');
+ return result;
+}
+
 export async function fitPortrait(art) {
   const result=await requestPortrait(art,'fit');
   if(!Array.isArray(result?.mouth)||result.mouth.length!==2||

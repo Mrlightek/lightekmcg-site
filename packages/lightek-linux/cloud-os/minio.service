@@ -1,0 +1,14 @@
+[Unit]
+Description=Lightek private object storage (local lab)
+Requires=docker.service
+After=docker.service
+ConditionPathExists=/etc/lightek/minio.env
+
+[Service]
+EnvironmentFile=/etc/lightek/cloud-images.env
+ExecStartPre=-/usr/bin/docker rm -f lightek-minio
+ExecStart=/usr/bin/docker run --name lightek-minio --pull never --memory 512m --memory-swap 512m --cpus 0.5 --pids-limit 128 --user 65532:65532 --cap-drop ALL --security-opt no-new-privileges --env-file /etc/lightek/minio.env -p 127.0.0.1:9000:9000 -v /var/lib/lightek/minio:/data ${MINIO_IMAGE} server /data
+ExecStop=/usr/bin/docker stop lightek-minio
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

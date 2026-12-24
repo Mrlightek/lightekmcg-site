@@ -2,6 +2,7 @@
 set -eu
 [ "$(id -un)" = lightek ] || { echo "Run as the lightek service account." >&2; exit 1; }
 cd /opt/lightek/site
+[ ! -x /opt/lightek/ruby/bin/ruby ] || export PATH=/opt/lightek/ruby/bin:$PATH
 export RAILS_ENV=production BUNDLE_PATH=/opt/lightek/site/vendor/bundle BUNDLE_FROZEN=true BUNDLE_WITHOUT=development:test RAILS_LOG_TO_STDOUT=true
 ruby -e 'abort "Ruby 3.3+ required" if Gem::Version.new(RUBY_VERSION) < Gem::Version.new("3.3")'
 case "${1:-}" in
@@ -16,6 +17,8 @@ studio-ingest)
   esac
   exec bundle exec sidekiq -C config/sidekiq_studio_ingest.yml ;;
 migrate) exec bundle exec rails db:migrate ;;
+prepare) exec bundle exec rails db:prepare ;;
+lab-admin) exec bundle exec rails runner script/lightek/cloud_lab_admin.rb ;;
 check) exec bundle check ;;
-*) echo "Usage: lightek-site {web|worker|studio-ingest|migrate|check}" >&2; exit 2 ;;
+*) echo "Usage: lightek-site {web|worker|studio-ingest|migrate|prepare|lab-admin|check}" >&2; exit 2 ;;
 esac

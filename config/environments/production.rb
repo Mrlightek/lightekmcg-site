@@ -107,7 +107,7 @@ config.action_mailbox.ingress = :postfix
   # Keep explicit HTTPS client relay and custom SMTP installations supported.
   case ENV.fetch("MAIL_DELIVERY_METHOD", "lightek_smtp")
   when "test"
-    raise ArgumentError, "The test mail adapter is only available on a staging target" unless ENV["LIGHTEK_RELEASE_ASSURANCE_TARGET"] == "1"
+    raise ArgumentError, "The test mail adapter is only available on a staging target or local Cloud OS lab" unless ENV["LIGHTEK_RELEASE_ASSURANCE_TARGET"] == "1" || ENV["LIGHTEK_CLOUD_OS_LOCAL_LAB"] == "1"
 
     config.action_mailer.delivery_method = :test
     config.action_mailer.perform_deliveries = false

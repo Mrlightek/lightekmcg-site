@@ -55,7 +55,7 @@ cp schemas/lbi_schema_v1.0.0.json schemas/lci_schema_v1.0.0.json schemas/granny-
 # stage-host-assets includes the versioned LPI schema directory.
 mkdir -p "$ltk_app/Contents/Resources/examples"
 cp examples/lpi-templates.json examples/Granny-Artistry.ltkcharacter examples/Granny-Veranda.ltkstudio "$ltk_app/Contents/Resources/examples/"
-cp lom_lpi.py "$ltk_app/Contents/Resources/"
+cp lom_lpi.py nevaeh_lpi.py "$ltk_app/Contents/Resources/"
 cp lci_service.py lci_engines.py lom_lci.py lci_policy.py lom_lbi.py lom_multimedia.py lom_realism.py lom_styles.py "$ltk_app/Contents/Resources/"
 cp schemas/granny-cadence.kaiso "$ltk_app/Contents/Resources/schemas/"
 cp production_shelf.py lom_stage_song.py "$ltk_app/Contents/Resources/"
@@ -66,6 +66,17 @@ cp lom_illustrated_parts.py studio_asset_library.py chibirig_bridge.py music_lab
 cp lom_delivery.py lom_intelligence.py lom_site_brain.py "$ltk_app/Contents/Resources/"
 cp film_scene.py film_jobs.py film_binding.py "$ltk_app/Contents/Resources/"
 cp -R film "$ltk_app/Contents/Resources/film"
+# Validate the planner from the staged bundle, not the source checkout.
+# This reads contracts only; it does not dispatch or verify any provider.
+python3 -I -B -c 'import sys
+from pathlib import Path
+resources = Path(sys.argv[1]).resolve()
+sys.path.insert(0, str(resources))
+import nevaeh_lpi
+if Path(nevaeh_lpi.__file__).resolve().parent != resources:
+    raise RuntimeError("Planner was not imported from the app bundle")
+nevaeh_lpi.load_contracts()
+print("Staged Nevaeh LPI planner and contracts loaded")' "$ltk_app/Contents/Resources/"
 cp -R artistry "$ltk_app/Contents/Resources/artistry"
 mkdir -p "$ltk_app/Contents/Resources/assets"
 cp -R assets/film "$ltk_app/Contents/Resources/assets/film"

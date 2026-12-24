@@ -15,7 +15,9 @@ def contact(project, out, *, provider="mitsuba", width=320, height=480, spp=6):
     if not 64<=width<=1024 or not 64<=height<=1536 or not 1<=spp<=64:raise ValueError("Invalid contact preview resolution or samples.")
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     doc=json.loads(Path(project).read_text())
-    if doc.get("reconstruction",{}).get("photoTemplate",{}).get("schema")!="photo-template-volume/1":raise ValueError("Choose a compiled photo-template volume project.")
+    meta=doc.get("reconstruction",{})
+    wardrobe=meta.get("wardrobe",{}).get("schema")=="lightek.wardrobe-template/1"
+    if not wardrobe and meta.get("photoTemplate",{}).get("schema")!="photo-template-volume/1":raise ValueError("Choose a compiled photo-template or wardrobe volume project.")
     # A neutral contact set must not depend on the Gatekeeper scene's
     # unrelated floor, score, or sky files. Generate a constant studio HDRI.
     env=out/"neutral-studio.hdr"
@@ -30,14 +32,14 @@ def contact(project, out, *, provider="mitsuba", width=320, height=480, spp=6):
                       {"id":"rim","name":"Warm rim","position":[3.3,3.2,-2.5],"target":[0,1,0],"color":[1,.78,.55],"power":8,"size":1.8}],
         "filmCamera":{"id":"camera","start":[0,1,-3.8],"end":[0,1,-3.8],"target":[0,1,0],"fstop":8},
         "filmEnvironment":{"id":"sky","asset":"studio-sky","strength":.75,"rotation":0},"filmGrade":{"id":"grade","exposure":0}}
-    for sh in doc["shots"]:sh["camera3d"]["distance"]=2.1
+    for sh in doc["shots"]:sh["camera3d"]["distance"]=3.55 if wardrobe else 2.1
     validate_binding(doc)
     (out/"contact-project.ltkstudio").write_text(json.dumps(doc,separators=(",",":")))
     views=[]
     for i,shot in enumerate(doc["shots"]):
         d=bind_stage(doc,shot["id"]);d["filmScene"]["renderer"]=provider
         sh=next(s for s in d["shots"] if s["id"]==shot["id"])
-        sh["camera3d"]["distance"]=2.1
+        sh["camera3d"]["distance"]=3.55 if wardrobe else 2.1
         # Rotate the lighting rig with the camera. Emitters remain outside
         # the camera frustum and each angle has comparable studio lighting.
         a=math.radians(sh["camera3d"]["azimuth"])

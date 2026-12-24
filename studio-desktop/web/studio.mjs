@@ -1,3 +1,4 @@
+import {openWardrobeWorkshop} from './wardrobe-workshop.mjs';
 import {openIllustratedPartsWorkshop} from './illustrated-parts-workshop.mjs';
 import {openModularCharacterWorkshop} from './modular-character-workshop.mjs';
 import {editHairLock} from './hair-dynamics.mjs';
@@ -3481,10 +3482,19 @@ async function startStudio() {
   }
 
   async function characterAction(key) {
+    if(key==='character-wardrobe-studio'){
+      const current=project,revision=projectRevision,selected=selectedObject3D();
+      const check=()=>{if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen Wardrobe Studio.');};
+      openWardrobeWorkshop({selected,library:async body=>(await api('library',JSON.stringify(body))).json(),
+        install:async object=>{check();const next={...object,id:id()};await loadStageTextures({objects:[next]});check();addObject3D(next);switchTab('3D');},
+        applySelected:async object=>{check();const stage=project.stage3d;project.stage3d=validateStage3D({...stage,objects:stage.objects.map(o=>o.id===object.id?object:o)},project.duration);stop();mark();redraw();switchTab('3D');}});
+      return;
+    }
+
     if(key==='character-modular-new'||key==='character-illustrated-variant'){
       const current=project,revision=projectRevision,actor=key==='character-illustrated-variant'?selectedActor():null;
       openIllustratedPartsWorkshop({request:async body=>(await api('library/illustrated-parts',JSON.stringify(body))).json(),
-        initialActor:actor,
+        initialActor:actor,openWardrobe:()=>characterAction('character-wardrobe-studio'),
         install:async(result,name)=>{
           if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the character creator.');
           await addChibi(result,name);
@@ -3792,7 +3802,7 @@ async function startStudio() {
         button('Add cylinder','data-action="3d-cylinder"')+button('Add 3D sign','data-action="3d-sign"'):'')+
       (caps.nativeUSDZ?button('Import USDZ asset','data-action="3d-usdz"'):'')+
       button('Import OBJ mesh','data-action="3d-import"')+
-      button('Import rigged GLB','data-action="3d-character"')+
+      button('Import rigged GLB','data-action="3d-character"')+button('Wardrobe Studio','data-action="3d-wardrobe"')+
       button('Import photo relief','data-action="3d-relief"')+
       button('New modeling mesh','data-action="mesh-new"')+button('New parametric Head','data-action="head-new"')+button('New parametric Nose','data-action="nose-new"')+button('Create rig mesh','data-action="rigedit-create"')+'</div>';
     const ui=stageUI(heading), {picker}=ui;
@@ -4226,6 +4236,7 @@ async function startStudio() {
     await download(file,cleanName()+'-Six-Angle-Dailies.png');
   }
   function stage3DAction(key) {
+    if(key==='3d-wardrobe')return characterAction('character-wardrobe-studio');
     if(key.startsWith('3d-eye-blink-')){
       const parent=eyeParent();
       if(!parent)throw new Error('Attach the camera before adding a blink.');

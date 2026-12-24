@@ -1,0 +1,79 @@
+{
+  "geometry": {
+    "fullActorPreserved": true,
+    "schema": "ls.wardrobe-wdd/1",
+    "parts": 6,
+    "bodyParts": 15,
+    "triangles": 28744,
+    "deterministicMaps": true,
+    "nonWardrobeGeometryAndMaterialsUnchanged": true,
+    "actualRigMotion": true,
+    "secondBodyShape": true,
+    "incompatibleFamilyRejected": true,
+    "presetSource": "built-in reviewed scaffolding, no source photo",
+    "liveClothPhysics": false
+  },
+  "render": {
+    "provider": "LS stage renderer via local software EGL",
+    "views": [
+      {
+        "study": "LS-Wardrobe-Fitting",
+        "angle": 0,
+        "sha256": "897572893745aba20afa888b6515caf5606d568bd355353704ba0b89f2e39638"
+      },
+      {
+        "study": "LS-Wardrobe-Fitting",
+        "angle": 45,
+        "sha256": "5a2b2a92a7c92c11ced582dfe79543004b18183ea426a3b9a4015f43c3a21552"
+      },
+      {
+        "study": "LS-Wardrobe-Fitting",
+        "angle": 90,
+        "sha256": "1047d4ab6f1b3c1bcc0d048dc3a8c8ff8ec35c05db0eaa34363a5e1efcbdbbab"
+      },
+      {
+        "study": "LS-Wardrobe-Fitting",
+        "angle": 180,
+        "sha256": "6a83bba548831abecb0da775ab6477ffa96841879ee8b63d92aec0cc72b0e6f9"
+      },
+      {
+        "study": "LS-Wardrobe-Variant",
+        "angle": 0,
+        "sha256": "979d504f11831daac880fc38efd7f873970d9432aeea290f7e4959dd514939ab"
+      },
+      {
+        "study": "LS-Wardrobe-Variant",
+        "angle": 45,
+        "sha256": "8c95ea7574d46768b3b6db6c9959603476caa6287f520c824f63b26846996b0d"
+      },
+      {
+        "study": "LS-Wardrobe-Variant",
+        "angle": 90,
+        "sha256": "ffc5b6436604045a1cc27811158b7b0cefd0d5fc4b630e2dfc586d8936d75476"
+      },
+      {
+        "study": "LS-Wardrobe-Variant",
+        "angle": 180,
+        "sha256": "cb41fdda1ef8d6cfaeea47169b9c12cecca199e6c56809466a1d3494127f5e06"
+      }
+    ],
+    "actualUVdraft": true,
+    "rearInferred": true,
+    "standaloneCyclesExecuted": false,
+    "OIIO_OCIO_MaterialX_EXRExecuted": false,
+    "artisticApproval": "pending founder review"
+  },
+  "catalog": {
+    "actualAuthenticatedHTTP": true,
+    "wardrobesPersisted": 2,
+    "exactProjectReopened": true,
+    "restartVerified": true
+  },
+  "checks": {
+    "macOSBigSur": "not tested",
+    "UI": "not tested in desktop/browser",
+    "clothingGeometry": "native inferred template; face omitted from fitting form",
+    "originalPhotos": "none bundled",
+    "optionalEXR": "provider missing"
+  }
+}

@@ -3,9 +3,9 @@ import {drawChibi} from './chibi-rig.mjs';
 const labels={body:'Body',face:'Head & face',hair:'Hair',clothes:'Clothes',shoes:'Shoes',jewelry:'Jewelry',context:'Seams'};
 const clone=x=>JSON.parse(JSON.stringify(x));
 function save(doc,name){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(doc)],{type:'application/json'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-export function openIllustratedPartsWorkshop({request,install,initialActor=null,bundledPack=null}){
+export function openIllustratedPartsWorkshop({request,install,initialActor=null,bundledPack=null,openWardrobe=null}){
  const d=document.createElement('dialog');d.className='modular-character illustrated-parts';d.setAttribute('aria-labelledby','illustrated-parts-title');
- d.innerHTML=`<header><div><h2 id="illustrated-parts-title">Character Creator</h2><small>Build from approved illustrated parts</small></div><button data-close>Close</button></header>
+ d.innerHTML=`<header><div><h2 id="illustrated-parts-title">Character Creator</h2><small>Build from approved illustrated parts</small></div><div class="actions"><button data-wardrobe>3D Wardrobe Studio</button><button data-close>Close</button></div></header>
  <div class="illustrated-baseline-bar"><label>Illustration baseline <select data-baseline aria-label="Illustration baseline"><option value="">Choose or import a baseline</option></select></label><label class="modular-upload">Import baseline / layered actor<input data-import type="file" accept=".ltkparts,.ltkactor,.json"></label><button data-from-actor hidden>Use selected layered actor</button></div>
  <div class="modular-character-main"><nav aria-label="Component categories"></nav><section class="modular-preview"><canvas width="512" height="768" aria-label="Actual assembled character preview"></canvas><label>Motion preview <input data-pose type="range" min="0" max="2" step=".05" value="0" disabled></label><p role="status" data-status>Choose the approved female baseline to start.</p></section>
  <section class="modular-controls"><h3 data-category>Head & face</h3><div class="illustrated-parts-grid" data-parts></div><div data-edit></div><details><summary>Photo reference (optional)</summary><label class="modular-upload">Choose photo locally<input data-photo type="file" accept="image/*"></label><img data-photo-preview hidden alt="Local visual reference"><small>Manual reference only. Source pixels are not warped or uploaded.</small></details></section></div>
@@ -59,6 +59,6 @@ export function openIllustratedPartsWorkshop({request,install,initialActor=null,
  q('[data-install]').onclick=()=>run(async()=>{if(!result)return;await install(result,q('[data-name]').value.trim()||base.name);close(true);});
  q('[data-photo]').onchange=e=>{const f=e.target.files[0];if(!f)return;if(refURL)URL.revokeObjectURL(refURL);refURL=URL.createObjectURL(f);q('[data-photo-preview]').src=refURL;q('[data-photo-preview]').hidden=false;};
  function close(force=false){if(busy&&!force)return;closed=true;if(refURL)URL.revokeObjectURL(refURL);d.close?.();d.remove();}
- q('[data-close]').onclick=()=>close();d.oncancel=e=>{e.preventDefault();close();};
+ q('[data-wardrobe]').hidden=!openWardrobe;q('[data-wardrobe]').onclick=()=>{if(!busy&&openWardrobe){close();openWardrobe();}};q('[data-close]').onclick=()=>close();d.oncancel=e=>{e.preventDefault();close();};
  fields();run(async()=>{const baselines=await list(),preferred=baselines.find(b=>b.family==='female-benchmark-v1');if(preferred)await use(preferred.id);else if(bundledPack){const bundled=await bundledPack();if(bundled)await importPack(bundled);else if(baselines.length)await use(baselines[0].id);}else if(baselines.length)await use(baselines[0].id);});
 }

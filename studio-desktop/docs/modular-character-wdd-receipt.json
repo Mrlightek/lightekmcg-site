@@ -1,0 +1,190 @@
+{
+  "component_render": {
+    "schema": "ls.modular-character/1",
+    "renderProvider": "Canvas2D / native LS painter",
+    "profiles": [
+      {
+        "profile": "feminine-petite",
+        "outfit": "evening",
+        "shoes": "heels",
+        "parts": 33,
+        "bones": 33,
+        "imageSHA256": "e660cedbd6f27941e293d9e79aecf91408cd1959e4a0dcdc8bd97994ded695be"
+      },
+      {
+        "profile": "feminine-classic",
+        "outfit": "cocktail",
+        "shoes": "boots",
+        "parts": 31,
+        "bones": 31,
+        "imageSHA256": "1b7069fc9ea31abcdc7b7b99a2968052e74735714dd00d8884efbf8ff3504787"
+      },
+      {
+        "profile": "feminine-full",
+        "outfit": "casual",
+        "shoes": "sneakers",
+        "parts": 37,
+        "bones": 37,
+        "imageSHA256": "f4c5f055f53cb2354a4fbd91f9949ef76b2d3e08ad6f682ead3fa660af627677"
+      },
+      {
+        "profile": "masculine-slim",
+        "outfit": "casual",
+        "shoes": "sneakers",
+        "parts": 31,
+        "bones": 31,
+        "imageSHA256": "0173d970cde26a973b71e4b813ead922ee114417dad943ba6d4bd22680b5653d"
+      },
+      {
+        "profile": "masculine-athletic",
+        "outfit": "formal",
+        "shoes": "loafers",
+        "parts": 33,
+        "bones": 33,
+        "imageSHA256": "d416733e73ec4e9a67338152a7e43632a8e1dc0c85be567b43e118df2d4ff48e"
+      },
+      {
+        "profile": "masculine-broad",
+        "outfit": "street",
+        "shoes": "boots",
+        "parts": 33,
+        "bones": 33,
+        "imageSHA256": "94ae109aa2aa29fb6151c44195bf36807dfc2d767abcf8b78fd0217ce6b7d4fb"
+      }
+    ],
+    "stableLayers": [
+      "torso",
+      "hair_back",
+      "arm_r",
+      "forearm_r",
+      "hand_r",
+      "arm_l",
+      "forearm_l",
+      "hand_l",
+      "leg_r",
+      "shin_r",
+      "foot_r",
+      "leg_l",
+      "shin_l",
+      "foot_l",
+      "head",
+      "eye_l",
+      "brow_l",
+      "eye_r",
+      "brow_r",
+      "nose",
+      "mouth",
+      "hair_front",
+      "hair_curl"
+    ],
+    "componentRoundTrips": 5,
+    "wardrobeFittedAcrossBodyWidths": true,
+    "shoeParentVerified": true,
+    "animatedFrames": 6,
+    "actorAndProjectValidated": true,
+    "limitations": "Authored 2D/2.5D stylized plates; not photographic likeness or 3D reconstruction."
+  },
+  "local_service": {
+    "authenticatedHTTP": true,
+    "fiveComponentsSavedAndReloaded": true,
+    "studioRestart": true,
+    "renderedProjectRoundtrip": true
+  },
+  "motion": {
+    "provider": "LS scene compositor plus FFmpeg",
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "uniqueStageFrames": 69,
+    "rate": "24/1",
+    "silent": true
+  },
+  "legacy": {
+    "schema": "glam-art/1",
+    "finish": "analytic-relief",
+    "parts": 32,
+    "bones": 32,
+    "referenceMode": "photo-measured",
+    "sourcePixelsCopied": 0,
+    "expressionVariants": 16,
+    "concealedSurfaces": "inferred authored plates; not verified 3D anatomy",
+    "technical": "pass",
+    "artistic": "not accepted; native illustrated study, not cinematic benchmark",
+    "jointAlpha": {
+      "head": [
+        255,
+        255
+      ],
+      "arm_l": [
+        255,
+        255
+      ],
+      "arm_r": [
+        255,
+        255
+      ],
+      "forearm_l": [
+        255,
+        255
+      ],
+      "forearm_r": [
+        255,
+        255
+      ],
+      "hand_l": [
+        255,
+        255
+      ],
+      "hand_r": [
+        255,
+        255
+      ],
+      "leg_l": [
+        255,
+        255
+      ],
+      "leg_r": [
+        255,
+        255
+      ],
+      "shin_l": [
+        255,
+        255
+      ],
+      "shin_r": [
+        255,
+        255
+      ],
+      "foot_l": [
+        255,
+        255
+      ],
+      "foot_r": [
+        255,
+        255
+      ]
+    },
+    "underpaintSamples": 12,
+    "deterministicRebuild": true,
+    "variantRebuild": true,
+    "manualHairKey": true,
+    "stageFrames": 72,
+    "uniqueStageFrames": 69,
+    "uniqueDetailFrames": 69,
+    "resolution": [
+      1920,
+      1080
+    ],
+    "rate": 24,
+    "photoSHA256": null,
+    "wardrobeSHA256": null
+  },
+  "browser": {
+    "status": "not-run",
+    "reason": "Playwright Chromium executable not installed"
+  },
+  "macOS": {
+    "status": "not-run",
+    "reason": "Linux host; AppKit and WKWebView not available"
+  }
+}

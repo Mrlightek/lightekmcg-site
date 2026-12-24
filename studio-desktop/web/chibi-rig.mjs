@@ -9,9 +9,12 @@ const png=v=>typeof v==='string'&&v.length<16_000_000&&/^data:image\/png;base64,
 const identity=[1,0,0,1,0,0];
 const neutral=()=>({rotate:0,translate:[0,0],scale:[1,1],shape:0,gaze:0,morph:0});
 export function validateChibiRig(r){
+  // Fully modular wardrobe needs more independently articulated panels.
+  // Keep the existing aggregate raster budget and limit legacy imports to 32.
+  const layerLimit=r?.mode==='authored'&&r.meta?.glamRecipe?.components?48:32;
   if(!r||r.format!=='chibirig'||r.version!==1||!['image','authored'].includes(r.mode)||
     !Number.isInteger(r.canvas?.w)||!finite(r.canvas.w,64,1700)||!Number.isInteger(r.canvas?.h)||!finite(r.canvas.h,64,1700)||
-    !Array.isArray(r.bones)||!r.bones.length||r.bones.length>32||!Array.isArray(r.parts)||!r.parts.length||r.parts.length>32)
+    !Array.isArray(r.bones)||!r.bones.length||r.bones.length>layerLimit||!Array.isArray(r.parts)||!r.parts.length||r.parts.length>layerLimit)
     throw Error('Invalid ChibiRig canvas or components.');
   const by=new Map(r.bones.map(b=>[b.name,b]));
   if(by.size!==r.bones.length||r.bones.filter(b=>b.parent===null).length!==1)throw Error('The character rig needs exactly one root.');

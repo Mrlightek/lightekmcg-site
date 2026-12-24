@@ -27,7 +27,7 @@ def main():
                 page.get_by_label('Project name',exact=True).fill('Glamour acceptance')
                 page.get_by_role('button',name='Create blank project').click()
                 page.locator('#creative-workspace').wait_for(state='hidden')
-                page.get_by_role('button',name='Paint original glamour character').click()
+                page.evaluate("window.lightekNativeCommand('legacy-glamour-workshop')")
                 modal=page.get_by_role('dialog',name='Original glamour character workshop')
                 modal.locator('[data-face]').set_input_files(out/'public-reference.png')
                 canvas=modal.locator('[data-photo]')

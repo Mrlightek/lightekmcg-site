@@ -1,0 +1,40 @@
+/* Focused native creator: a single preview, five component categories, and
+   only controls relevant to the current category. */
+.focus-hidden{display:none!important}
+.modular-character{box-sizing:border-box;width:min(1120px,calc(100vw - 36px));max-width:100%;max-height:calc(100vh - 36px);padding:0;border:1px solid #394554;border-radius:15px;background:#171c24;color:#edf1f7;overflow:auto;box-shadow:0 24px 90px #000a}
+.modular-character::backdrop{background:#06090fbb;backdrop-filter:blur(4px)}
+.modular-character header,.modular-character footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#1c2430}
+.modular-character header{border-bottom:1px solid #36404e}.modular-character footer{border-top:1px solid #36404e;flex-wrap:wrap}
+.modular-character h2{font-size:22px;margin:0 0 5px}.modular-character small{display:block;color:#b4bfcc;font-size:12px;line-height:1.45}
+.modular-character-main{display:grid;grid-template-columns:120px minmax(250px,1fr) 310px;min-height:480px}
+.modular-character nav{display:flex;flex-direction:column;gap:7px;padding:14px 9px;border-right:1px solid #36404e;background:#161b23}
+.modular-character nav button{text-align:left;padding:12px 9px}
+.modular-character button{background:#252f3d;color:#edf1f7;border:1px solid #465568;border-radius:7px;padding:9px 12px;cursor:pointer}
+.modular-character button:hover{background:#33445a}
+.modular-character button[aria-pressed=true]{background:#163b63;border-color:#67a9ff;color:#f4f9ff}
+.modular-character button.accent{background:#2364ac;border-color:#70b4ff;color:white}
+.modular-character button:disabled{opacity:.42;cursor:default}
+.modular-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 42%,#404b5c 0,#252c38 47%,#181f29 85%);padding:12px;min-width:0}
+.modular-preview canvas{display:block;width:auto;height:min(56vh,570px);max-width:100%;object-fit:contain}
+.modular-preview label{display:flex;align-items:center;gap:10px;font-size:12px;margin-top:8px;width:min(100%,340px)}
+.modular-preview input{flex:1;min-width:0}.modular-preview p{font-size:12px;color:#c0cbd8;text-align:center;min-height:25px;margin:10px 0 0}
+.modular-controls{display:flex;flex-direction:column;gap:12px;padding:16px;max-height:65vh;overflow:auto;border-left:1px solid #36404e}
+.modular-controls h3{font-size:19px;margin:0}.modular-controls [data-fields]{display:grid;gap:12px}
+.modular-controls label,.modular-character footer label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;color:#d7e0ea}
+.modular-controls input[type=range]{max-width:54%;accent-color:#70b4ff}
+.modular-controls input[type=color]{width:48px;height:28px;border:1px solid #526174;border-radius:5px;padding:2px;background:#1d2530}
+.modular-choices{display:grid;grid-template-columns:1fr 1fr;gap:6px}.modular-choices span{grid-column:1/-1;font-size:12px;color:#b4bfcc}
+.modular-choices button{font-size:12px;min-height:44px;text-align:left}
+.modular-presets{border-top:1px solid #394554;padding-top:12px;display:grid;gap:7px}
+.modular-presets [data-library]{display:grid;gap:6px}
+.modular-character .modular-upload{display:inline-flex;align-items:center;justify-content:center;padding:9px;border:1px solid #465568;border-radius:7px;background:#252f3d;position:relative;cursor:pointer}
+.modular-upload input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.modular-upload:focus-within{outline:2px solid #70b4ff}
+.modular-controls details{border-top:1px solid #394554;padding-top:12px}
+.modular-controls summary{cursor:pointer;font-size:13px;margin-bottom:8px}
+.modular-controls [data-reference]{max-width:100%;max-height:200px;object-fit:contain;margin-top:8px}
+.modular-character [data-name]{width:160px;min-width:0;color:white;background:#131922;border:1px solid #465568;border-radius:6px;padding:7px}
+@media(max-width:760px){.modular-character-main{grid-template-columns:1fr}.modular-character nav{flex-direction:row;flex-wrap:wrap;border:0}.modular-character nav button{flex:1;white-space:nowrap}.modular-preview canvas{height:36vh}.modular-controls{max-height:none;border:0}.modular-character footer{justify-content:flex-start}}
+.modular-library-item{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;overflow-wrap:anywhere}
+.modular-library-item img{object-fit:contain;flex:none;background:#151b24;border-radius:4px}
+.modular-character.modular-fallback{position:fixed;inset:18px;margin:auto;z-index:4000;box-shadow:0 0 0 100vmax #06090fbb,0 24px 90px #000a}

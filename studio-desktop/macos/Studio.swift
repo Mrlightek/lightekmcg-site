@@ -62,8 +62,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         application.addItem(withTitle: "Intelligence Preferences…",
                             action: #selector(showIntelligencePreferences(_:)), keyEquivalent: "").target = self
         addCommand("Local Dependency Setup…", "setup", to: application)
-        addCommand("Blender & Add-on Setup…", "blender-setup", to: application)
-        addCommand("Save Metal Performance Readings…", "metal-performance", to: application)
         application.addItem(.separator())
         application.addItem(withTitle: "Quit Lightek Studio",
                             action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
@@ -72,13 +70,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         addCommand("Creative Workspace", "creator", to: file)
         addCommand("New Project", "new", to: file, key: "n")
         addCommand("New Scene", "new-scene", to: file, key: "n", modifiers: [.command, .shift])
-        addCommand("Open Signed Example", "sample", to: file)
         addCommand("Open Project…", "open", to: file, key: "o")
-        addCommand("Create Opening Ident", "ident-create", to: file)
-        addCommand("Open Approved Lightek Ident", "ident-approved", to: file)
         addCommand("Save Project…", "save", to: file, key: "s")
-        file.addItem(.separator())
-        addCommand("Import Legacy Blender Metadata…", "import", to: file)
 
         let edit = menu("Edit")
         addCommand("Undo", "undo", to: edit, key: "z")
@@ -89,100 +82,33 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             edit.addItem(withTitle: label, action: NSSelectorFromString(action), keyEquivalent: key)
         }
 
-        let plan = menu("Plan")
-        addCommand("Lightek University…", "university", to: plan)
-        addCommand("Storyboard & Scene Manifest", "storyboard", to: plan)
-        addCommand("Storyboard Chunk Queue", "chunk-queue", to: plan)
-        addCommand("Nevaeh Director…", "nevaeh", to: plan)
-        addCommand("LMMI Production…", "nevaeh", to: plan)
-        addCommand("New Scene", "new-scene", to: plan)
-        addCommand("Open Project…", "open", to: plan)
-        plan.addItem(.separator())
-        addCommand("New Fountain Screenplay", "plan-new", to: plan)
-        addCommand("Import Fountain…", "plan-import", to: plan)
-        addCommand("Save Fountain…", "plan-export", to: plan)
-        plan.addItem(.separator())
-        addCommand("Open Script at Selected Scene", "plan-focus", to: plan)
-        addCommand("Refresh Scene Outline", "plan-refresh", to: plan)
-        addCommand("Block Selected Scene…", "plan-block", to: plan)
-        addCommand("Open Production Notes", "plan-notes", to: plan)
-        addCommand("Show Bible and Production Catalog…", "production-catalog", to: plan)
+        let plan = menu("Story")
+        addCommand("Storyboard", "storyboard", to: plan)
+        addCommand("New Screenplay", "plan-new", to: plan)
+        addCommand("Import Screenplay…", "plan-import", to: plan)
+        addCommand("Save Screenplay…", "plan-export", to: plan)
 
-        let cast = menu("Cast")
-        addCommand("Series & Character Bible", "series-bible", to: cast)
-        addCommand("Create Portrait Character…", "character-new", to: cast)
+        let cast = menu("Characters")
+        addCommand("Character Creator…", "character-modular-new", to: cast)
         addCommand("Import Character…", "character-import", to: cast)
-        addCommand("Prepare Current Portrait…", "character-prepare", to: cast)
-        addCommand("Fit Portrait with Vision…", "character-fit", to: cast)
         addCommand("Character Rig", "rig", to: cast)
-        addCommand("Open Artwork Canvas", "artwork", to: cast)
-        addCommand("Build Illustrated Character…", "artwork-illustrated", to: cast)
-        addCommand("Build 2D / 2.5D Character…", "artwork-root", to: cast)
-        addCommand("Mark Portrait…", "character-mark", to: cast)
-        addBlenderTools(["Create Mesh Character", "Build Portrait Rig", "Apply Character Shader Style"], to: cast)
+        addCommand("Voice Studio", "voice", to: cast)
 
         let stage = menu("Stage")
         addCommand("Set and Props", "set", to: stage)
-        addCommand("Open 3D Stage", "stage3d", to: stage)
-        addCommand("New Modeling Mesh", "mesh-new", to: stage)
-        addCommand("New Parametric Head", "head-new", to: stage)
-        addCommand("Edit Mesh Topology", "mesh-edit", to: stage)
-        addCommand("Configure 3D Gobo…", "3d-gobo", to: stage)
-        addCommand("Import USDZ Asset…", "3d-usdz", to: stage)
-        addCommand("Import OBJ Mesh…", "3d-import", to: stage)
-        addCommand("Import Rigged GLB…", "3d-character", to: stage)
-        addCommand("Export Six-Angle Dailies…", "3d-dailies", to: stage)
-        addCommand("Add 3D Sign", "3d-sign", to: stage)
-        addCommand("Import Blender Dimensions…", "set-import", to: stage)
-        addCommand("New Measured Set…", "set-build", to: stage)
-        addCommand("Open Measured Set…", "set-open", to: stage)
-        addCommand("Save Measured Set…", "set-save", to: stage)
-        addCommand("World Conditions…", "weather", to: stage)
         addCommand("Camera and Lens", "camera", to: stage)
-        addCommand("Rack Focus…", "rack-focus", to: stage)
-        addCommand("Actor-Follow Lighting…", "lighting", to: stage)
-        addCommand("Set Practical Light…", "practical", to: stage)
-        addCommand("Create Shot Camera at Playhead", "add-cut", to: stage)
-        addCommand("Apply Lens to Shot…", "apply-lens", to: stage)
-        addCommand("Toggle Framing Guides", "guides", to: stage)
-        addBlenderTools(["New Production Set", "Build Date Night House", "Create Room Shot",
-                         "Build Dream Home Example", "Build Reference Asset", "Update Shared Asset",
-                         "Build Set or Prop", "Build Sign from Recipe", "Apply Sign Recipe",
-                         "Make Asset from Selection", "Create Set Assembly", "Place Asset in Set",
-                         "Open Set Assembly", "Stage Set in Scene", "Save Set Collection", "Build Set Scene",
-                         "Place Anchor at Mark"], to: stage)
+        addCommand("Lighting", "lighting", to: stage)
+        addCommand("Open 3D Stage", "stage3d", to: stage)
+        addCommand("Import Rigged GLB…", "3d-character", to: stage)
+        addCommand("Create Shot Camera", "add-cut", to: stage)
 
-        let animate = menu("Animate")
-        addCommand("Voice Studio", "voice", to: animate)
-        animate.addItem(withTitle: "Learn voices from speech…", action: #selector(openVoiceCorpus(_:)), keyEquivalent: "").target = self
-        addCommand("Voice Effects & Pitch Stepper", "voice-rack", to: animate)
-        addCommand("Add Dialogue Clip at Playhead", "add-line", to: animate)
-        addCommand("Generate Dialogue WAV", "generate", to: animate)
-        addCommand("Align Selected Take", "align", to: animate)
-        addCommand("Key Move to Mark at Playhead", "key-pose", to: animate)
-        addBlenderTools(["Key Selected Bones", "Track Gaze Bone", "Apply Template",
-                         "Add Dialogue Audio at Playhead", "Import Cutout Lip Sync JSON"], to: animate)
-
-        let music = menu("Music")
-        addCommand("Music Workspace", "music", to: music, key: "m", modifiers: [.command, .shift])
-        addCommand("Loop Beat", "loop", to: music)
-        addCommand("Bounce Score WAV…", "score-wav", to: music)
-        addCommand("Bounce Full Mix WAV…", "mix-wav", to: music)
-
-        let finish = menu("Finish")
+        let finish = menu("Edit & Export")
+        addCommand("Sequence", "sequence", to: finish)
+        addCommand("Music Workspace", "music", to: finish, key: "m", modifiers: [.command, .shift])
         addCommand("Captions and Subtitles", "captions", to: finish)
-        addCommand("Render Queue and Editorial…", "render-queue", to: finish)
-        addCommand("Queue Current Shot", "queue-shot", to: finish)
-        addCommand("Cut to Camera at Playhead", "add-cut", to: finish)
-        addCommand("New Sequence", "sequence-new", to: finish)
-        addCommand("Open Sequence Workspace", "sequence", to: finish)
-        addCommand("Add Current Scene to Sequence", "sequence-add", to: finish)
-        addCommand("Import Scenes into Sequence…", "sequence-import", to: finish)
-        addCommand("Add Lower Third at Playhead", "add-title", to: finish)
         addCommand("Render Preview MP4…", "export", to: finish, key: "e")
-        addBlenderTools(["Apply Frame Rate"], to: finish)
 
-        let nevaehMenu = menu("Nevaeh")
+        let nevaehMenu = menu("Help")
         nevaehMenu.autoenablesItems = false
         stateItem.isEnabled = false
         nevaehMenu.addItem(stateItem)
@@ -194,9 +120,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         nevaehMenu.addItem(withTitle: "Open Logs", action: #selector(openStudioLogs(_:)), keyEquivalent: "").target = self
         nevaehMenu.addItem(.separator())
         nevaehMenu.addItem(withTitle: "Film Engine Maintenance…", action: #selector(openFilmMaintenance(_:)), keyEquivalent: "").target = self
-
-        let cloudMenu = menu("Cloud")
-        addCommand("Cloud Workspaces…", "cloud-workspaces", to: cloudMenu)
 
         let windowMenu = menu("Window")
         windowMenu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")

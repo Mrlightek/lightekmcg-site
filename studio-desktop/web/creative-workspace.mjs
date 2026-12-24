@@ -70,7 +70,7 @@ export function mountCreativeWorkspace(root,studio){
       case 'DNA': return storyDNAMarkup(proposal?.scene??project,eventSelection);
       case 'People': {
         const people=project.actors.filter(actor=>!actor.voiceOnly);
-        return '<div class="creative-actions">'+button('Bring in original character artwork','artwork')+
+        return '<div class="creative-actions">'+button('Create character','modular-character')+button('Import portrait','artwork')+
           button('Open character tools','tools','Rig')+'</div>'+
           (people.length?'<ul class="creative-people">'+people.map(actor=>'<li><img alt="" src="'+escape(actor.art)+'"><div><strong>'+
           escape(actor.name)+'</strong>'+button('Place on stage','place-person',actor.id)+'<form data-decision="position"><input type="hidden" name="actor" value="'+escape(actor.id)+

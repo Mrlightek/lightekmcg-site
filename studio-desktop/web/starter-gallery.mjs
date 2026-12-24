@@ -22,7 +22,7 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
       '<button type="submit" class="accent">'+(blank?'Create blank project':'Create editable production')+'</button></form></div>';
   }
   if(!objective)return '<section class="starter-entry" aria-label="Creative workflows"><div class="starter-workflows">'+
-    workflows.map(([key,title,description,path])=>'<button type="button" data-creative="starter-browse" value="'+key+
+    workflows.filter(([key])=>['animation','character','environment','effects','audio'].includes(key)).map(([key,title,description,path])=>'<button type="button" data-creative="starter-browse" value="'+key+
       '"'+(lastObjective===key?' data-last-workflow':'')+' aria-label="'+escape(title)+'"><span class="workflow-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+
       '"/></svg></span><span><strong>'+escape(title)+'</strong><small>'+escape(description)+'</small></span></button>').join('')+
     '</div><div class="creative-actions">'+button('Back to Projects','project-home')+button('Start from scratch','starter-blank')+'</div></section>';
@@ -40,7 +40,7 @@ export function starterGallery({objective,packs,preview,creating,blank,lastObjec
       (pack.contents?escape(pack.contents):'Opening · Story · Closing<br>Editable cast, set, cameras and score')+'</p>'+
       '<div class="creative-actions">'+button('Preview '+pack.title,'starter-preview',pack.key)+
       button('Use '+pack.title,'starter-use',pack.key)+'</div></div></li>').join('')+'</ul>':
-      (objective==='character'?'<p>Start with Kai’s editable character template or create a new human character with original artwork, a layer hierarchy, poses and reusable animation.</p>'+button('Create a character','starter-blank'):
+      (objective==='character'?'<p>Create a character using reusable body, face, hair, clothing and shoe components, then pose it on the stage.</p>'+button('Create a character','starter-blank'):
       '<p>There’s no validated pack for this workflow yet. Choose another workflow or start with a blank project.</p>'))+
     vault+(objective==='animation'||objective==='character'&&!packs.length?'':button('Start from scratch','starter-blank'))+'</section>';
 }

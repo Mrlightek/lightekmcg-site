@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="creative-workspace.css"><link rel="stylesheet" href="production-workbench.css"><link rel="stylesheet" href="human-workshop.css"><link rel="stylesheet" href="artistry-workshop.css"><link rel="stylesheet" href="production-library.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css">
+<title>Lightek Studio</title><link rel="icon" href="assets/gatekeeper-icon.png" type="image/png"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="studio-shell.css"><link rel="stylesheet" href="creative-workspace.css"><link rel="stylesheet" href="production-workbench.css"><link rel="stylesheet" href="human-workshop.css"><link rel="stylesheet" href="artistry-workshop.css"><link rel="stylesheet" href="production-library.css"><link rel="stylesheet" href="university.css"><link rel="stylesheet" href="university-incubator.css"><link rel="stylesheet" href="modular-character.css">
 </head>
 <body>
 <svg class="icon-library" width="0" height="0" aria-hidden="true">
@@ -13,19 +13,20 @@
 </svg>
 <header class="top">
   <a class="brand" href="/" aria-label="Lightek Studio"><img src="assets/gatekeeper-icon.png" alt="" width="34" height="34" style="object-fit:contain;flex-shrink:0"><span>Lightek <b>Studio</b></span></a>
-  <button id="creative-home" type="button" aria-controls="creative-workspace">Studio tools</button>
-  <button id="lii-open" type="button">Images</button>
+  <button id="creative-home" type="button" aria-controls="creative-workspace">Projects</button>
+  <button id="lii-open" type="button" class="focus-hidden">Images</button>
+  <button id="character-creator-open" type="button">Character Creator</button>
   <button id="asset-map-open" type="button">Assets</button>
-  <button id="creator-toggle" type="button" aria-controls="creator-workspace" aria-expanded="true">Create</button>
+  <button id="creator-toggle" type="button" class="focus-hidden" aria-controls="creator-workspace" aria-expanded="true">Create</button>
   <button id="story-production-home" type="button" data-tab="Plan" hidden>Production plan</button>
   <button id="production-toggle" type="button" aria-controls="production-bin" aria-expanded="true">Production</button>
   <span class="divider"></span><div class="project-label"><b id="title"></b><small id="subtitle"></small></div>
   <div class="top-actions">
     <span id="connection" class="connection">Local workspace</span>
-    <button type="button" data-action="university" aria-controls="university-workspace">University</button>
-    <button type="button" data-action="business-workspace">Business</button>
-    <button type="button" data-action="cloud-workspaces">Cloud</button>
-    <button id="music-workspace" aria-pressed="false">Music workspace</button>
+    <button type="button" class="focus-hidden" data-action="university" aria-controls="university-workspace">University</button>
+    <button type="button" class="focus-hidden" data-action="business-workspace">Business</button>
+    <button type="button" class="focus-hidden" data-action="cloud-workspaces">Cloud</button>
+    <button id="music-workspace" class="focus-hidden" aria-pressed="false">Music workspace</button>
     <button id="open">Open</button><button id="save">Save project</button><button id="export" class="accent">Export MP4</button>
   </div>
 </header>
@@ -39,7 +40,7 @@
     <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
     <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span id="set-label">Waiting-room chair</span></button></div>
     <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
-    <div class="bin-foot"><button id="import">Import .blend</button></div>
+    <div class="bin-foot"><button id="import" class="focus-hidden">Import .blend</button></div>
   </aside>
   <section class="stage">
     <div id="creative-screen-head"><h2 id="creative-stage-title">Stage</h2><span id="creative-preview-state">Current scene</span></div>
@@ -144,9 +145,9 @@
   <aside class="inspector">
     <nav id="studio-modes" aria-label="Studio modes">
       <button type="button" data-mode="stage" aria-pressed="true" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-stage-icon" xlink:href="#mode-stage-icon"/></svg>Stage</button>
-      <button type="button" data-mode="cast" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-cast-icon" xlink:href="#mode-cast-icon"/></svg>Cast &amp; Rig</button>
-      <button type="button" data-mode="director" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-director-icon" xlink:href="#mode-director-icon"/></svg>Director &amp; Plan</button>
-      <button type="button" data-mode="editorial" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-editorial-icon" xlink:href="#mode-editorial-icon"/></svg>Editorial &amp; Delivery</button>
+      <button type="button" data-mode="cast" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-cast-icon" xlink:href="#mode-cast-icon"/></svg>Characters</button>
+      <button type="button" data-mode="director" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-director-icon" xlink:href="#mode-director-icon"/></svg>Story</button>
+      <button type="button" data-mode="editorial" aria-pressed="false" aria-controls="tabs"><svg aria-hidden="true"><use href="#mode-editorial-icon" xlink:href="#mode-editorial-icon"/></svg>Edit &amp; Export</button>
     </nav>
     <nav id="tabs" aria-label="Mode tools"><button data-tab="Plan">Plan</button><button data-tab="Storyboard">Storyboard</button><button data-tab="Camera">Camera</button><button data-tab="Set">Set</button><button data-tab="3D">3D</button><button data-tab="Light">Light</button>
       <button data-tab="Rig">Rig</button><button data-tab="Bible">Series Bible</button><button data-tab="Artwork">Artwork</button><button data-tab="Voice">Voice</button><button data-tab="Music">Music</button><button data-tab="Voice FX">Voice FX</button>

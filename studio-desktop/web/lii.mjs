@@ -35,7 +35,7 @@ export function liiStartupAvailability(state, native, size, steps){
  if(state?.status!=='ready'||state.code!=='ARTIFACT_VERIFIED'||!(/^[0-9a-f]{64}$/).test(state.probeDigest||'')||!Number.isFinite(state.peakRSSBytes)||state.peakRSSBytes<=0||state.peakRSSBytes>5120*1048576)
    return {allowed:false,message:state?.message||'Waiting for Nevaeh to verify local character generation.'};
  if(size!==state.size||!Number.isInteger(steps)||steps<4||steps>state.maxSteps)
-   return {allowed:false,message:'Verified CPU preview: '+state.size+' · up to '+state.maxSteps+' steps. Choose these settings to Generate.'};
+   return {allowed:false,message:'This canvas and step count need local verification before Generate.'};
  return {allowed:true,message:'Local probe verified · '+Math.round(state.peakRSSBytes/1048576)+' MiB peak RSS. Gatekeeper confirms each preview.'};
 }
 
@@ -91,12 +91,27 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  const startupState=()=>window.lightekAppState?.liiStartup;
  const isNative=()=>Boolean(window.webkit?.messageHandlers?.saveFile);
  const availability=(size,steps)=>liiStartupAvailability(startupState(),isNative(),size,steps);
- let initialProof;
+ let initialProof,selectionChanged=false,selectionTimer;
+ const selectedSettings=()=>({size:q('[data-size]').value,steps:Number(q('[data-steps]').value)});
+ function requestSelection(){
+   selectionChanged=true;
+   clearTimeout(selectionTimer);
+   refreshReadiness();
+   const {size,steps}=selectedSettings();
+   if(!['256x320','384x512','512x512','512x768'].includes(size)||!Number.isInteger(steps)||steps<4||steps>40)return;
+   const bridge=window.webkit?.messageHandlers?.liiProbeSettings;
+   if(!bridge)return;
+   if(!availability(size,steps).allowed)q('[data-local-readiness]').textContent='Waiting to verify '+size+' · '+steps+' steps on the local CPU…';
+   selectionTimer=setTimeout(()=>{
+     if(!host.isConnected)return;
+     bridge.postMessage({size,steps:String(steps)});
+   },800);
+ }
  function refreshReadiness(){
    const proof=startupState();
    if(proof?.status==='ready'&&proof.probeDigest!==initialProof){
      initialProof=proof.probeDigest;
-     if(q('[data-finish]').value==='plain'){q('[data-size]').value=proof.size;q('[data-steps]').value='4';}
+     if(!selectionChanged&&q('[data-finish]').value==='plain'){q('[data-size]').value=proof.size;q('[data-steps]').value='4';}
    }
    const gate=availability(q('[data-size]').value,Number(q('[data-steps]').value));
    q('[data-local-readiness]').textContent=gate.message;
@@ -104,8 +119,8 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-refine]').disabled=!availability('512x512',16).allowed;
  }
  window.addEventListener('lightek-app-state',refreshReadiness);
- q('[data-size]').addEventListener('change',refreshReadiness);
- q('[data-steps]').addEventListener('input',refreshReadiness);
+ q('[data-size]').addEventListener('change',requestSelection);
+ q('[data-steps]').addEventListener('input',requestSelection);
  const approvedPreview=async req=>{
    const gate=availability(req.size,req.steps);
    if(!gate.allowed)throw Error(gate.message);
@@ -202,7 +217,8 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-redraw-row]').hidden=!portrait&&!full;q('[data-framing-row]').hidden=!full;
    if(portrait){q('[data-source]').checked=true;q('[data-size]').value='512x512';q('[data-steps]').value='12';}
    if(full){q('[data-source]').checked=true;q('[data-size]').value='512x768';q('[data-steps]').value=q('[data-provider]').value==='dreamshaper8-fp16'?'8':'24';q('[data-redraw]').value='64';q('output').textContent='64%';}
-   refreshReadiness();
+   q('[data-size]').disabled=full;
+   requestSelection();
  };
  q('[data-framing]').onchange=()=>{dirtyFace();if(q('[data-framing]').value==='cropped'){q('[data-redraw]').value='58';q('output').textContent='58%';}};
  q('[data-redraw]').oninput=()=>{q('output').textContent=q('[data-redraw]').value+'%';};

@@ -247,3 +247,29 @@ installation; startup does not fetch weights or use external inference.
 Linux tests exercise fixture provider receipts and real cross-process lock
 behavior. Actual Intel Big Sur inference, native startup UI and app packaging
 must still be verified on the target Mac.
+
+### Selection-driven local probe verification
+
+Look & Cast now requests a synthetic verification for a selected existing
+canvas (256x320, 384x512, 512x512, or 512x768) and 4–40 steps. The native
+loopback main-frame bridge accepts only the two settings; never private
+content, a command, provider name or dispatch authorization. Step input
+is debounced; native maintenance keeps a single active probe and the
+latest pending selection. The selected values stay in the inspector.
+
+A requested proof is re-read from the existing active receipt or a bounded,
+per-setting synthetic cache under the installed runtime. Otherwise the
+same two CPU probes run under the setup/runtime/production locks. An
+unmeasured configuration requires admission at the full 5120 MiB cap.
+The existing proof format, pinning, host binding, verification and expiry
+are unchanged. Only successful read-back evidence is activated at the
+existing probe.json and PNG paths, preserving the preceding valid proof
+on a failed larger inference. No silent substitution of smaller settings
+or external fallback. Gatekeeper rechecks the active proof and admission
+for each actual private preview.
+
+Linux tests use synthetic fixture PNGs and mocked host/provider facts to
+exercise larger setting selection, proof reuse, tamper detection and
+failure preservation. Native Mac build and actual larger model execution
+remain unverified; a 512x768 result cannot be claimed until the target
+produces matching real receipts under the unchanged ceiling.

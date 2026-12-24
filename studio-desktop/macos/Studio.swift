@@ -144,6 +144,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     }
 
     private var liiTask: Process?
+    private var pendingLIISelection: (size: String, steps: Int)?
+    private var activeLIISelection: (size: String, steps: Int)?
+    private var lastLIISelection: (size: String, steps: Int)?
     private var liiStartup: [String: Any] = [
         "status": "waiting", "message": "Waiting for startup film checks before verifying local generation."
     ]
@@ -158,11 +161,33 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     @objc private func retryLIIProbe(_ sender: Any?) {
         guard filmTask == nil, liiTask == nil else { return }
+        pendingLIISelection = lastLIISelection
+        startLIIProbe()
+    }
+
+    // The existing native bridge accepts only synthetic probe settings, not
+    // a command, prompt, reference, provider, path or dispatch authorization.
+    private func liiProbeMessage(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+              let server = origin, url.host == server.host, url.port == server.port,
+              url.scheme == server.scheme, workspaceReady,
+              let body = message.body as? [String: String], body.count == 2,
+              let size = body["size"], ["256x320", "384x512", "512x512", "512x768"].contains(size),
+              let rawSteps = body["steps"], let steps = Int(rawSteps), (4...40).contains(steps) else { return }
+        lastLIISelection = (size, steps)
+        if let active = activeLIISelection, active.size == size, active.steps == steps {
+            pendingLIISelection = nil
+            return
+        }
+        // Keep only the latest selection while a single probe/maintenance is active.
+        pendingLIISelection = (size, steps)
         startLIIProbe()
     }
 
     private func startLIIProbe() {
         guard liiTask == nil, filmTask == nil else { return }
+        let selection = pendingLIISelection
+        pendingLIISelection = nil
         #if arch(x86_64)
         guard let root = Bundle.main.resourceURL else { return }
         var env = ["HOME": FileManager.default.homeDirectoryForCurrentUser.path,
@@ -179,7 +204,8 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             publishAppState()
             return
         }
-        let args = ["-B", "-u", "-m", "film.lii_setup", "--startup-probe"]
+        var args = ["-B", "-u", "-m", "film.lii_setup", "--startup-probe"]
+        if let selected = selection { args += ["--size", selected.size, "--steps", String(selected.steps)] }
         task.executableURL = URL(fileURLWithPath: python.hasPrefix("/") ? python : "/usr/bin/env")
         task.arguments = python.hasPrefix("/") ? args : [python] + args
         task.currentDirectoryURL = root
@@ -187,11 +213,18 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         task.standardOutput = writer
         task.standardError = writer
         liiStartup = ["status": "checking", "message": "Nevaeh is verifying local LII weights and character artifacts. CPU probes can take several minutes. Open Logs for " + logURL.lastPathComponent + "."]
+        activeLIISelection = selection
+        if let selected = selection {
+            liiStartup["requestedSize"] = selected.size
+            liiStartup["requestedSteps"] = selected.steps
+            liiStartup["message"] = "Nevaeh is verifying " + selected.size + " · " + String(selected.steps) + " steps locally. Open Logs for " + logURL.lastPathComponent + "."
+        }
         liiTask = task
         publishAppState()
         do { try task.run() } catch {
             writer.closeFile()
             liiTask = nil
+            activeLIISelection = nil
             liiStartup = ["status": "blocked", "code": "BLOCKED_RUNTIME", "message": "Unable to start local LII verification."]
             publishAppState()
             return
@@ -211,7 +244,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
             DispatchQueue.main.async {
                 guard self.liiTask === task else { return }
                 self.liiTask = nil
+                self.activeLIISelection = nil
                 if let result = result, task.terminationStatus == 0,
+                   selection == nil || (result["size"] as? String == selection?.size && (result["maxSteps"] as? Int ?? 0) >= (selection?.steps ?? 41)),
                    result["status"] as? String == "ready", result["code"] as? String == "ARTIFACT_VERIFIED",
                    let digest = result["probeDigest"] as? String, digest.count == 64,
                    let peak = result["peakRSSBytes"] as? Int, peak > 0, peak <= 5120 * 1024 * 1024 {
@@ -221,7 +256,11 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                 } else {
                     self.liiStartup = ["status": "blocked", "code": "BLOCKED_RUNTIME", "message": "LII verification did not return an artifact receipt. Open Logs for details."]
                 }
-                self.publishAppState()
+                if self.pendingLIISelection != nil {
+                    self.startLIIProbe()
+                } else {
+                    self.publishAppState()
+                }
             }
         }
         #else
@@ -545,7 +584,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
                 self.filmBusy(false)
                 let success = task.terminationStatus == 0
                 self.transition(.filmFinished(success: success, complete: operation != "diagnose" || selected == nil))
-                if operation == "startup" { self.startLIIProbe() }
+                if operation == "startup" || self.pendingLIISelection != nil { self.startLIIProbe() }
             }
         }
     }
@@ -706,6 +745,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
     func applicationDidFinishLaunching(_ notification: Notification) {
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
+        configuration.userContentController.add(self, name: "liiProbeSettings")
         configuration.userContentController.add(self, name: "blenderSetupPicker")
         configuration.userContentController.add(self, name: "portraitFit")
         configuration.userContentController.add(self, name: "voiceRack")
@@ -1177,6 +1217,7 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
 
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
+        if message.name == "liiProbeSettings" { liiProbeMessage(message); return }
         if message.name == "blenderSetupPicker" { blenderSetupPicker(message); return }
         if message.name == "lightekCloud" { cloudMessage(message); return }
         if message.name == "metalStage" { metalMessage(message); return }

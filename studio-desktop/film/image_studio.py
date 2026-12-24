@@ -1,6 +1,8 @@
 """Project-scoped Studio adapter for the LII 1.0 operation contracts."""
 
 import base64
+import fcntl
+from io import BytesIO
 import json
 import os
 import platform
@@ -136,6 +138,110 @@ def runtime():
         "Project queue requires the pinned SD 1.5 build",
     )
     return folder, config
+
+
+def manual_preview(request):
+    """One human-approved local preview, with no implicit saved project.
+
+    Only the existing Studio loopback handler calls this adapter. Private
+    inputs and output are stored in the existing LII vault tables in memory
+    for this request; no raw input or provisional project is committed to LOM.
+    """
+    from film.maintenance import Gatekeeper
+    from film.managed import acquire_production
+    from nevaeh_lpi import vault_digest
+
+    binding = Gatekeeper.lii_preview_request(request)
+    need(lii.ROOT.is_dir(), "BLOCKED_MISSING_WEIGHTS", "Install the local SD 1.5 runtime")
+    # Same installer lock as lii_setup.ensure; do not change a pinned runtime
+    # during approval/dispatch. Acquire production only after human consent.
+    with (lii.ROOT / "setup.lock").open("a") as setup:
+        try:
+            fcntl.flock(setup, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise LIIError("LII_RESOURCE", "Local model verification or installation is active") from None
+        folder, config = runtime()
+        evidence = Gatekeeper.lii_preview_runtime(request, folder, config)
+        Gatekeeper.confirm_lii_preview(request)
+        with acquire_production() as production:
+            need(Gatekeeper.lii_preview_request(request) == binding,
+                 "LII_PERMISSION", "Preview permission or approved inputs changed")
+            need(Gatekeeper.lii_preview_runtime(request, folder, config) == evidence,
+                 "LII_NO_EVIDENCE", "Local model evidence changed; approve again")
+            with closing(store.open_db(upstream=False)) as db:
+                # Reuse the exact supplied schema, not a new table or project.
+                db.execute("PRAGMA temp_store=MEMORY")
+                db.execute("PRAGMA secure_delete=ON")
+                store.migrate(db)
+                tenant = "preview-" + uuid4().hex
+                consent = "local-review-once"
+                timestamp = now()
+                with store.tx(db):
+                    db.execute("INSERT INTO lii_consent VALUES(?,?,?,?,NULL,NULL)",
+                               (tenant, consent, json.dumps(["storage"]), timestamp))
+                    prompt = store.put_blob(db, tenant, request["prompt"].encode(),
+                                            private=True, consent=consent)
+                    ref = None
+                    if "reference" in request:
+                        raw = base64.b64decode(request["reference"][len(lii.PREFIX):], validate=True)
+                        # Validate in memory; only the native worker gets an
+                        # ephemeral private scratch file for its CLI input.
+                        _verify_preview_png(raw, request["size"])
+                        ref = store.put_blob(db, tenant, raw, private=True, consent=consent)
+                def read(h):
+                    store.consent_ok(db, tenant, consent, "storage", now())
+                    vault_digest(db, tenant, h)
+                    return db.execute("SELECT content FROM lii_vault WHERE tenant=? AND digest=?",
+                                      (tenant, h)).fetchone()[0]
+                req = {k: v for k, v in request.items()
+                       if k not in ("mode", "confirmed", "consent", "prompt", "reference")}
+                req["prompt"] = read(prompt).decode()
+                if ref:
+                    req["reference"] = url(read(ref))
+                measured = {}
+                # Production lock is inherited by the bounded native worker.
+                result = lii.generate(req, root=folder, _production_lease=production,
+                                      _measurement=measured)
+                receipt = result["receipt"]
+                need(result["art"].startswith(lii.PREFIX),
+                     "LII_INTEGRITY", "Provider did not return a PNG")
+                raw = base64.b64decode(result["art"][len(lii.PREFIX):], validate=True)
+                _verify_preview_png(raw, request["size"])
+                with store.tx(db):
+                    output = store.put_blob(db, tenant, raw, private=True, consent=consent)
+                need(receipt["schema"] == "lii.preview/1" and receipt["sha256"] == output
+                     and receipt["engine"] == config["engine"] and receipt["model"] == config["model"]
+                     and receipt["size"] == request["size"] and receipt["steps"] == request["steps"]
+                     and receipt["seed"] == request["seed"]
+                     and receipt["mode"] == ("img2img" if ref else "txt2img")
+                     and receipt["referenceSHA256"] == ref
+                     and receipt["finish"] == request.get("finish", "plain")
+                     and receipt["redraw"] == (request.get("redraw", 46 if request.get("finish") == "shelly" else 55) if ref else None)
+                     and 0 < measured.get("peakRSSBytes", 0) <= lii.CPU_CAP_BYTES
+                     and measured.get("addressSpaceCeilingBytes") == lii.CPU_CAP_BYTES,
+                     "LII_INTEGRITY", "Local provider receipt or measured execution did not match")
+                art = url(read(output))
+                # Recheck permission and intact evidence before returning the
+                # actual verified bytes. No publication/likeness approval.
+                need(Gatekeeper.lii_preview_request(request) == binding
+                     and lii.digest(folder / "probe.json") == evidence,
+                     "LII_PERMISSION", "Approval or local evidence changed")
+                store.revoke_and_erase(db, tenant, consent, now())
+                need(not db.execute("SELECT 1 FROM lii_vault WHERE tenant=?", (tenant,)).fetchone(),
+                     "LII_PRIVATE", "Temporary preview vault could not be erased")
+                return dict(art=art, receipt=receipt,
+                            verification=dict(status="artifact_verified", visualApproval="unverified",
+                                              peakRSSBytes=measured["peakRSSBytes"],
+                                              probeDigest=evidence))
+
+
+def _verify_preview_png(data, size):
+    need(0 < len(data) <= 4_000_000, "LII_INPUT", "PNG exceeds local preview budget")
+    class MemoryPNG:
+        name = "private-preview"
+        def open(self, mode):
+            return BytesIO(data)
+    verify_png(MemoryPNG(), lii.SIZES[size])
 
 
 def register(db, p, repair=False):
@@ -458,6 +564,7 @@ class Studio(Service):
 def run_one(db, p, job, fence, production=None):
     s = Studio(db, p)
     spec, op = s.job_spec(job)
+    _queued_generation_guard(op)
 
     def guard():
         s.now = now()
@@ -520,6 +627,11 @@ def run_one(db, p, job, fence, production=None):
     store.complete(db, p, job, fence, [data], time.time(), guard=guard, stamp=now())
 
 
+def _queued_generation_guard(operation):
+    need(operation != "generate", "GATEKEEPER_LII_BINDING_UNVERIFIED",
+         "Saved-project generation needs a separate approved authorization binding")
+
+
 def drain(p):
     from film.managed import acquire_production
 
@@ -533,7 +645,7 @@ def drain(p):
         with production, closing(open_project(p)) as db:
             store.recover(db, time.time())
             while True:
-                item = store.lease(db, p, "desktop", time.time(), ttl=2400)
+                item = store.lease(db, p, "desktop", time.time(), ttl=2400, guard=_queued_generation_guard)
                 if not item:
                     return
                 try:
@@ -856,6 +968,8 @@ def dispatch(b):
         )
         mode = b.get("mode", "manual")
         dry = b.get("dryRun", False)
+        if name in ("generate.create", "generate.vary", "generate.replay", "generate.resume") and dry is not True:
+            _queued_generation_guard("generate")
         if name in ("model.install", "model.verify", "model.repair", "register"):
             need(
                 mode == "manual"

@@ -4,7 +4,20 @@
 import {mountCasting} from './look-cast.mjs';
 import {requestStudio} from './local-api.mjs';
 const root=document.querySelector('[data-workshop]'),form=document.querySelector('form');
-const studio={id:()=>crypto.randomUUID(),localImage:req=>requestStudio('lii/generate',JSON.stringify(req),{token:'fixture',liiTimeoutSeconds:3600},async()=>new Response('<html>gateway timeout</html>',{status:504,headers:{'Content-Type':'text/html'}})).then(r=>r.json()),traceCast:async()=>({}),loadStarterArt:async()=>{},thumbnail:()=>{}};
+window.fixtureMode='timeout';
+const studio={id:()=>crypto.randomUUID(),localImage:req=>{
+ window.lastRequest=req;
+ return requestStudio('lii/generate',JSON.stringify(req),{token:'fixture',liiTimeoutSeconds:3600},async()=>{
+   if(window.fixtureMode!=='success')return new Response('<html>gateway timeout</html>',{status:504,headers:{'Content-Type':'text/html'}});
+   const c=document.createElement('canvas');c.width=256;c.height=320;
+   const g=c.getContext('2d');g.fillStyle='#21384a';g.fillRect(0,0,256,320);
+   g.fillStyle='#79adc5';g.fillRect(70,70,116,180);
+   const art=c.toDataURL('image/png');
+   const bytes=Uint8Array.from(atob(art.split(',')[1]),x=>x.charCodeAt(0));
+   const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+   return new Response(JSON.stringify({art,receipt:{mode:'txt2img',size:req.size,seed:req.seed,steps:req.steps,model:'a'.repeat(64),sha256},verification:{status:'artifact_verified',peakRSSBytes:314572800}}),{headers:{'Content-Type':'application/json'}});
+ }).then(r=>r.json());
+},traceCast:async()=>({}),loadStarterArt:async()=>{},thumbnail:()=>{}};
 const w=mountCasting({root,form,studio,project:{},send:async()=>({templates:[]}),run:async f=>{try{await f()}catch{}},val:k=>({medium:'2D',style:'Multiplane',mode:'Manual',vision:'',script:''}[k]),status:()=>{},cast:()=>{},baseCast:[],additions:[],touch:()=>{},sample:null,edit:false,choose:()=>{}});
 window.workshop=w;w.show('Create');window.ready=true;
 </script>

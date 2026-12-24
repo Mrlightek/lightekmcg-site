@@ -109,13 +109,19 @@ def submit(db, tenant, project, actor, idem, operation, spec, job_id):
                (tenant, job_id, project, actor, idem, d, operation, core.canonical(spec).decode()))
     event(db, tenant, job_id); return job_id
 
-def lease(db, tenant, worker, now, ttl=60):
+def lease(db, tenant, worker, now, ttl=60, guard=None):
     with tx(db):
         w = db.execute('SELECT authorized FROM lii_worker WHERE tenant=? AND id=?', (tenant, worker)).fetchone()
         need(w and w[0], 'LII_WORKER', 'worker not authorized')
         if db.execute("SELECT 1 FROM lii_job WHERE tenant=? AND state IN('leased','running','checkpointed','cancel_requested')", (tenant,)).fetchone(): return None
-        row = db.execute("SELECT id FROM lii_job WHERE tenant=? AND state='queued' ORDER BY rowid LIMIT 1", (tenant,)).fetchone()
+        row = db.execute("SELECT id,operation FROM lii_job WHERE tenant=? AND state='queued' ORDER BY rowid LIMIT 1", (tenant,)).fetchone()
         if not row: return None
+        if guard:
+            try: guard(row[1])
+            except LIIError as exc:
+                db.execute("UPDATE lii_job SET state='interrupted',error_class=? WHERE tenant=? AND id=? AND state='queued'", (exc.code, tenant, row[0]))
+                event(db, tenant, row[0], exc.code)
+                return None  # denied before lease or incrementing the attempt
         db.execute("UPDATE lii_job SET state='running',attempt=attempt+1,fence=fence+1,lease_owner=?,lease_expires=? WHERE tenant=? AND id=?", (worker, now + ttl, tenant, row[0]))
         event(db, tenant, row[0])
         return row[0], db.execute('SELECT fence FROM lii_job WHERE tenant=? AND id=?', (tenant, row[0])).fetchone()[0]

@@ -30,19 +30,19 @@ async function shellyColour(ctx,w,h){
 // Keep source pixels in memory. Never invoke the paid editor from this panel.
 export function mountLocalImages(host,{studio,photo,direction,run,build,status,defaultProvider="sd15",preview=()=>{}}){
  host.innerHTML=`<summary>Generate locally · LII</summary>
- <small>Local CPU generation · requires verified model weights.</small><small class="lc-matte-warning">Smart cutout is bypassed pending bounded CPU and Mac verification. Manual cutout remains available after generation.</small>
+ <small>Local CPU previews · Gatekeeper confirms each generation on this Mac.</small><small class="lc-matte-warning">Smart cutout is bypassed pending bounded CPU and Mac verification. Manual cutout remains available after generation.</small>
  <div class="lc-bar"><button type="button" data-private>Choose private photo</button>
  <input type="file" hidden data-file accept="image/jpeg,image/png,image/webp">
  <button type="button" hidden data-clear>Clear private photo</button></div>
  <small data-privacy>Private photos stay out of project history and the paid editor. Only save a result after reviewing it.</small>
- <label>Image model<select data-provider><option value="sd15">Standard · SD 1.5</option><option value="dreamshaper8-fp16">Cinematic · DreamShaper 8</option></select></label>
+ <label>Image model<select data-provider><option value="sd15">Standard · SD 1.5</option><option value="dreamshaper8-fp16" disabled>Cinematic · DreamShaper 8 (Mac binding pending)</option></select></label>
  <div data-pack-row hidden><small data-pack-state role="status">Check local pack</small><div class="lc-bar"><a href="https://huggingface.co/Lykon/dreamshaper-8" target="_blank" rel="noreferrer">Model terms</a><button type="button" data-pack-install>Review terms &amp; install cinematic pack</button><button type="button" data-pack-refresh>Check installation</button></div><small>2.13 GB of pinned weights; no image leaves LS. Start with a small preview. Full-body CPU rendering can take many minutes; higher step counts may exceed the time limit. Setup must pass CPU probes.</small></div>
  <label>Image direction<textarea rows="3" maxlength="1200" data-prompt placeholder="Describe an image or use the character description"></textarea></label>
  <div class="lc-grid">
  <label>Finish<select data-finish><option value="plain">As described</option><option value="wdd-full">WDD · cinematic full-body character</option><option value="shelly">Shelly · illustrated portrait</option></select></label>
- <label>Canvas<select data-size><option>384x512</option><option>256x320</option><option>512x512</option><option>512x768</option></select></label>
+ <label>Canvas<select data-size><option>256x320</option><option>384x512</option><option>512x512</option><option>512x768</option></select></label>
  <label>Seed<input data-seed inputmode="numeric" maxlength="10" value="42"></label>
- <label>Steps<input data-steps inputmode="numeric" maxlength="2" value="8"></label>
+ <label>Steps<input data-steps inputmode="numeric" maxlength="2" value="4"></label>
  <label><input data-source type="checkbox"> Use selected reference locally</label></div>
  <label data-redraw-row hidden>Redraw <output>46%</output><input type="range" data-redraw min="25" max="75" value="46"><small>Lower values stay closer to the photo. Higher values allow more changes.</small></label>
  <small data-note hidden>Nevaeh uses the selected photo for composition and Shelly for colour and art direction. Likeness needs review.</small>
@@ -62,7 +62,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  <label><input type="checkbox" data-face-reviewed> I reviewed the face and composition</label>
  <small data-face-status>Private local conditioning only; visual identity is not automatically verified.</small>
  </div></div>
- <label data-auto-row hidden><input type="checkbox" checked data-auto> Nevaeh · restore facial contours and age detail locally</label>
+ <label data-auto-row hidden><input type="checkbox" disabled data-matte-disabled data-auto> Nevaeh contour correction · bounded worker unverified</label>
  <button type="button" data-generate>Generate preview</button>
  <div hidden data-result><div style="display:flex;align-items:center;gap:6px"><img hidden alt="Original reference" style="width:48%"><canvas style="max-width:100%;max-height:420px;background:#263343"></canvas></div>
  <p data-info></p>
@@ -75,6 +75,11 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  <div class="lc-bar"><a download="Lightek-preview.png">Save PNG</a>
  <button type="button" data-separate>Use as illustrated actor</button></div></div>`;
  const q=s=>host.querySelector(s),view=q('[data-result] canvas'),ctx=view.getContext('2d');
+ const approvedPreview=async req=>{
+   const result=await studio.localImage({...req,mode:'manual',confirmed:true,consent:'local-review-once'});
+   if(result?.verification?.status!=='artifact_verified'||!result.art||!result.receipt?.sha256)throw Error('No verified local artifact receipt was returned.');
+   return result;
+ };
  let original,privatePhoto,draft,polished,facePhoto,wardrobeArt,reviewedInput;
  let packReady=false,packPoll;
  async function refreshPack(){const r=await studio.cinematicPack({action:'status'});packReady=r.ready===true;const state=r.state??{};q('[data-pack-state]').textContent=packReady?'Local cinematic pack verified. Review generated art.':(state.message||'Not installed');q('[data-pack-install]').disabled=['starting','prerequisite','downloading','probing'].includes(state.phase);return r;}
@@ -213,7 +218,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  q('[data-refine]').onclick=()=>run(async()=>{
    if(!draft)throw Error('Generate a full-body draft first.');
    status('Refining one 512px region on the local CPU…');
-   const result=await refineWishTile({...studio,localImage:req=>studio.localImage({...req,provider:q('[data-provider]').value})},polished||draft,q('[data-detail-region]').value,q('[data-prompt]').value.trim()||direction(),Number(q('[data-seed]').value));
+   const result=await refineWishTile({...studio,localImage:req=>approvedPreview({...req,provider:q('[data-provider]').value})},polished||draft,q('[data-detail-region]').value,q('[data-prompt]').value.trim()||direction(),Number(q('[data-seed]').value));
    polished=result.art;await display(polished);status('Detail pass complete · inspect anatomy, identity and matte again.');
  });
  q('[data-revert]').onclick=()=>run(async()=>{if(draft){polished=null;await display(draft);status('Original draft restored.');}});
@@ -252,15 +257,15 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
      req.reference=c.toDataURL();
      }
    }
-   status('Generating locally on CPU…');
+   status('Waiting for Gatekeeper approval / local CPU preview…');
    const start=performance.now();
    const elapsed=()=>Math.floor((performance.now()-start)/1000);
    const timer=setInterval(()=>{
      const s=elapsed();
-     status('Generating locally on CPU · '+Math.floor(s/60)+'m '+s%60+'s');
+     status('Gatekeeper / local CPU preview · '+Math.floor(s/60)+'m '+s%60+'s');
    },1000);
    let result;
-   try{result=await studio.localImage(req);}finally{clearInterval(timer);}
+   try{result=await approvedPreview(req);}finally{clearInterval(timer);}
    const {receipt}=result;
    let art=result.art,review='';
    if(auto){
@@ -280,7 +285,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    view.style.maxWidth=url?'48%':'100%';
    original=ctx.getImageData(0,0,img.width,img.height);
    q('[data-tolerance]').value=0;matte();
-   q('[data-info]').textContent=[receipt.mode,receipt.size,'Seed '+receipt.seed,receipt.steps+' steps',elapsed()+'s',(receipt.provider||'SD 1.5')+' · Model '+receipt.model.slice(0,10)].join(' · ')+review;
+   q('[data-info]').textContent=[receipt.mode,receipt.size,'Seed '+receipt.seed,receipt.steps+' steps',elapsed()+'s',(receipt.provider||'SD 1.5')+' · Model '+receipt.model.slice(0,10),Math.round(result.verification.peakRSSBytes/1048576)+' MiB peak RSS','Verified PNG receipt'].join(' · ')+review;
    if(full){draft=art;q('[data-detail]').hidden=false;q('[data-info]').textContent+=' · Awaiting visual likeness and framing review';}
    q('[data-result]').hidden=false;
    status('Local preview ready. Save it or review the cutout.');

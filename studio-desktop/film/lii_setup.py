@@ -20,7 +20,6 @@ HERE = Path(__file__).resolve().parent
 REVISION = "addada676a2a1f23b49c69ad416185b72b74084d"
 
 
-PROBE_SIZE = (256, 320)
 PROBE_FILES = ("probe-character.png", "probe-character-reference.png")
 
 
@@ -35,16 +34,16 @@ def _atomic_bytes(path, data):
         Path(f.name).unlink(missing_ok=True)
 
 
-def _probe_artifact(path, result, mode):
+def _probe_artifact(path, result, mode, size):
     raw = base64.b64decode(result["art"][len(lii.PREFIX):], validate=True)
     receipt = result["receipt"]
     if (not result["art"].startswith(lii.PREFIX)
             or receipt["mode"] != mode
-            or receipt["size"] != "256x320"
+            or receipt["size"] != size
             or hashlib.sha256(raw).hexdigest() != receipt["sha256"]):
         raise ValueError("Local character probe receipt does not match its PNG")
     _atomic_bytes(path, raw)
-    if lii.clean_png(path, PROBE_SIZE) != raw or lii.digest(path) != receipt["sha256"]:
+    if lii.clean_png(path, lii.SIZES[size]) != raw or lii.digest(path) != receipt["sha256"]:
         raise ValueError("Local character probe artifact read-back failed")
     return receipt
 
@@ -73,8 +72,10 @@ def host_observation(runtime):
     return observation
 
 
-def probe(runtime):
+def probe(runtime, size="256x320", steps=4):
     """Provisioning-only synthetic probe; never takes private user input."""
+    if size not in lii.SIZES or type(steps) is not int or not 4 <= steps <= 40:
+        raise ValueError("Invalid local probe dimensions or steps")
     # Invalidate earlier evidence before attempting a new run.
     (runtime / "probe.json").unlink(missing_ok=True)
     for name in (*PROBE_FILES, "probe-worker.log"):
@@ -86,14 +87,14 @@ def probe(runtime):
     host = host_observation(runtime)
     request = dict(
         prompt="original stylized Caribbean woman character, teal blouse, gold earrings, expressive eyes, illustrated character portrait",
-        size="256x320", steps=4, seed=42
+        size=size, steps=steps, seed=42
     )
     measured = [{}, {}]
     print("LII 1/2 · generating a synthetic character on CPU", flush=True)
     first = lii.generate(request, runtime, _measurement=measured[0], _diagnostics=diagnostics)
     print("LII 2/2 · restyling the synthetic character reference on CPU", flush=True)
     second = lii.generate(dict(request, reference=first["art"]), runtime, _measurement=measured[1], _diagnostics=diagnostics)
-    receipts = [_probe_artifact(runtime / name, result, mode)
+    receipts = [_probe_artifact(runtime / name, result, mode, size)
                 for name, result, mode in zip(PROBE_FILES, (first, second), ("txt2img", "img2img"))]
     if receipts[0]["sha256"] == receipts[1]["sha256"] or receipts[1].get("referenceSHA256") != receipts[0]["sha256"]:
         raise ValueError("LII probe output or reference identity mismatch")
@@ -138,6 +139,10 @@ def tested(runtime, config):
             and len(execution) == 2
             and all(0 < m["peakRSSBytes"] <= lii.CPU_CAP_BYTES
                     and m["addressSpaceCeilingBytes"] == lii.CPU_CAP_BYTES for m in execution)
+            and first["size"] in lii.SIZES
+            and first["size"] == second["size"]
+            and type(first["steps"]) is int and 4 <= first["steps"] <= 40
+            and first["steps"] == second["steps"]
             and first["mode"] == "txt2img"
             and second["mode"] == "img2img"
             and first["sha256"] != second["sha256"]
@@ -149,9 +154,8 @@ def tested(runtime, config):
             if not (
                 receipt["engine"] == config["engine"]
                 and receipt["model"] == config["model"]
-                and receipt["size"] == "256x320"
                 and not path.is_symlink()
-                and lii.clean_png(path, PROBE_SIZE) == path.read_bytes()
+                and lii.clean_png(path, lii.SIZES[receipt["size"]]) == path.read_bytes()
                 and lii.digest(path) == receipt["sha256"]
             ):
                 return False
@@ -201,7 +205,11 @@ if __name__ == "__main__":
     parser.add_argument("--strict", action="store_true")
     parser.add_argument("--probe-only", action="store_true",
                         help="verify existing local weights and render synthetic character; no downloads")
+    parser.add_argument("--size", choices=lii.SIZES, default="256x320")
+    parser.add_argument("--steps", type=int, choices=range(4, 41), default=4)
     args = parser.parse_args()
+    if not args.probe_only and (args.size != "256x320" or args.steps != 4):
+        parser.error("--size and --steps require --probe-only")
     try:
         if args.probe_only:
             if not lii.ROOT.is_dir():
@@ -219,7 +227,7 @@ if __name__ == "__main__":
                         or lii.digest(runtime / "sd-cli") != config["engine"]
                         or not os.access(runtime / "sd-cli", os.X_OK)):
                     raise ValueError("BLOCKED_RUNTIME: local engine or pinned weights changed")
-                probe(runtime)
+                probe(runtime, args.size, args.steps)
         else:
             ensure(lii.ROOT, args.strict)
     except (

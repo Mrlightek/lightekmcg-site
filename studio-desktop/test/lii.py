@@ -112,7 +112,7 @@ class Local(unittest.TestCase):
             ref = req.get("reference")
             return dict(
                 art=lii.PREFIX + base64.b64encode(raw).decode(),
-                receipt=dict(config, mode=mode, size="256x320",
+                receipt=dict(config, mode=mode, size=req["size"], steps=req["steps"],
                              sha256=hashlib.sha256(raw).hexdigest(),
                              referenceSHA256=hashlib.sha256(base64.b64decode(ref[len(lii.PREFIX):])).hexdigest() if ref else None)
             )

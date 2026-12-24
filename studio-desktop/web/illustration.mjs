@@ -211,7 +211,11 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    }requestAnimationFrame(frame);
  });
  const local=mountLocalImages(q('[data-local-images]'),{studio,photo,direction,run,build,status,preview});
- if(workspace)host.dataset.workspace='true';
+ if(workspace){
+   host.dataset.workspace='true';
+   // Local Look & Cast does not offer a paid/external fallback.
+   q('[data-send]').closest('details').hidden=true;
+ }
  q('[data-load]').onclick=()=>q('input[type=file]').click();
  q('input[type=file]').onchange=e=>run(async()=>{
    const f=e.target.files[0];e.target.value='';
@@ -221,6 +225,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  });
  q('[data-fit]').onclick=()=>run(()=>build());
  q('[data-send]').onclick=()=>run(async()=>{
+   if(workspace)throw Error('Look & Cast uses local generation only.');
    if(!photo())throw Error('Add a reference first.');
    refresh();
    if(!confirm('Send the selected reference, Shelly style artwork and this brief to OpenAI for one paid illustration?'))return;

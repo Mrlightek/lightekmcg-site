@@ -163,8 +163,9 @@ def gatekeeper_blockers(db, project, actor, credential, expected_head, expected_
     """Invoke Studio's actual offline LCI authorization checks, not a new ACL.
 
     Rails Gatekeeper::AuthorizationService requires a registered capability and
-    appropriate persisted subject. No source-backed offline LII execution binding
-    exists, so a valid LCI identity still cannot authorize creative dispatch.
+    appropriate persisted subject. The console-approved draft preview does not
+    authorize saved-project or autonomous dispatch; a valid LCI identity still
+    cannot authorize queued creative execution.
     Credentials are never put in plan/journal/request digests.
     """
     import time
@@ -190,9 +191,10 @@ def preflight_lii(service, request, contracts, resource=None, *,
                   credential=None, expected_head=None, expected_revision=None):
     """Use the established Studio Service dry run (rollback); never queue here.
 
-    There is no Gatekeeper authorization contract or bounded executor in the
-    supplied archive. Until a reviewed host adapter exists, always block
-    dispatch. This intentionally cannot be overridden by caller booleans.
+    The supplied archive has no Gatekeeper execution contract. The narrowly
+    approved manual preview adapter is not a project queue grant. Keep this
+    planning path blocked until a separate project-scoped binding is reviewed.
+    Caller booleans cannot override authorization.
     """
     op = contracts["lii"].get(request.get("operation"))
     if not op:

@@ -1,4 +1,4 @@
-"""Loopback-only HTTP regression; gated generation must never run a provider."""
+"""Loopback-only HTTP regression: approved manual adapter, no real model."""
 import json
 import threading
 import unittest
@@ -14,7 +14,7 @@ class Tests(unittest.TestCase):
             with patch.dict("os.environ",{"LIGHTEK_LII_TIMEOUT_SECONDS":raw}):
                 self.assertEqual(lii.generation_timeout(),expected)
 
-    def test_gated_post_and_missing_get_return_json(self):
+    def test_denied_post_and_missing_get_return_json(self):
         with ThreadingHTTPServer(("127.0.0.1",0),studio.StudioHandler) as server:
             t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
             try:
@@ -25,7 +25,23 @@ class Tests(unittest.TestCase):
                     c.request("POST","/api/lii/generate",body="{}",headers=headers)
                     response=c.getresponse();self.assertEqual(response.status,409)
                     self.assertEqual(response.getheader("Content-Type"),"application/json")
-                    self.assertIn("GATEKEEPER_LII_BINDING_UNVERIFIED",json.loads(response.read())["code"])
+                    self.assertEqual("LII_PERMISSION",json.loads(response.read())["code"])
+                c.close()
+                c=HTTPConnection("127.0.0.1",port,timeout=5)
+                with patch("film.image_studio.manual_preview") as adapter:
+                    c.request("POST","/api/lii/generate",body="{}",headers=dict(headers,**{"X-Studio-Token":"invalid"}))
+                    response=c.getresponse();self.assertEqual(response.status,403);response.read()
+                    adapter.assert_not_called()
+                c.close()
+                c=HTTPConnection("127.0.0.1",port,timeout=5)
+                request=dict(prompt="synthetic",size="256x320",steps=4,seed=42,mode="manual",confirmed=True,consent="local-review-once")
+                # This only verifies adapter routing; separate vault tests exercise the real adapter.
+                fixture=dict(art="fixture",receipt={"sha256":"a"*64},verification={"status":"artifact_verified"})
+                with patch("film.image_studio.manual_preview",return_value=fixture) as adapter:
+                    c.request("POST","/api/lii/generate",body=json.dumps(request),headers=headers)
+                    response=c.getresponse();self.assertEqual(response.status,200)
+                    self.assertEqual(json.loads(response.read()),fixture)
+                    adapter.assert_called_once_with(request)
                 c.close()
                 c=HTTPConnection("127.0.0.1",port,timeout=5)
                 c.request("GET","/api/lii/generate",headers=headers)

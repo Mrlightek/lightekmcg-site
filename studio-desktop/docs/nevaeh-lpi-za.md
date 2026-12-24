@@ -176,3 +176,40 @@ lock after its parent was killed was tested with a non-model subprocess.
 Actual SD 1.5 probe in this environment: BLOCKED_MISSING_WEIGHTS (exit 1).
 Intel Big Sur model execution, peak RSS, and production dispatch remain
 UNVERIFIED_ON_MAC. No generated character is claimed.
+
+### Human-confirmed local Look & Cast preview binding
+
+The owner authorized a narrow manual preview binding through the existing
+desktop film Gatekeeper. This does not authorize saved-project dispatch,
+autonomous jobs, publication, likeness approval or a new schema. Use the
+existing loopback Generate route with its session token. The server checks the
+existing LII permission registry, an explicit single-preview consent and the
+logged-in Mac console user's independent native confirmation. The server
+rechecks the input binding and probe evidence under the production flock.
+An artist can supply a reference; no Nevaeh role self-authorizes.
+
+Use Standard SD 1.5, As described, 256x320, four steps to match the default
+synthetic probe. For a larger canvas or more steps, first obtain a successful
+matching probe on that Mac, e.g. (with existing licensed local weights):
+
+    python3 -B -m film.lii_setup --probe-only --size 512x768 --steps 24
+
+The single current proof must match the requested size and cover the requested
+steps. No silent fallback. The probe may itself fail at the existing CPU and
+5120 MiB bounds. BiRefNet, optional contour correction, and the cinematic model
+are not authorized by this binding. Re-run the probe after code/model changes.
+The native worker uses the existing shared production lock, CPU address-space
+cap and measured peak RSS; admission also requires current Mac memory evidence.
+Neither the RSS measurement nor the virtual-address limit is a whole-system
+RAM isolation guarantee.
+
+Prompt, reference and preview PNG are read back through an erasable in-memory
+LII vault using existing tables; only the existing native CLI scratch files
+are transiently written. No saved project is fabricated or committed. The
+verified output is returned for manual review; visual approval stays unverified.
+Existing LII queued generation operations cannot use this narrow authority.
+
+Linux tests exercise permission, cancellation, lock, receipt and vault paths
+with synthetic fixtures; actual provider invocation here blocked on missing
+weights. Mac native dialog, provider outcome and hardware qualification remain
+unverified until run on the target.

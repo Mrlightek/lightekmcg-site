@@ -5,9 +5,10 @@
 import {chainProfile,normalField} from './wish-surface.mjs';
 import {connectedComplexion} from './wish-complexion.mjs';
 import {ocularSurface,skinMicrostructure} from './wish-face-optics.mjs';
-import {eyelashFibers,lipSurface} from './wish-face-detail.mjs';
+import {eyebrowFibers,eyelashFibers,lipSurface} from './wish-face-detail.mjs';
 import {ocularGlobe} from './wish-ocular-globe.mjs';
 import {contactDepth,gazeNames} from './ocular-rig.mjs';
+import {sculptProfile,smoother,softEnvelope,depthContinuity} from './wish-sculpt-profile.mjs';
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x);};
@@ -43,7 +44,7 @@ function polygonCenter(poly){
 }
 
 export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
- const head=shapes.get('head'),profile=chainProfile(['head'],shapes,aspect),[x0,y0,x1,y1]=head.box,h=y1-y0,span=(x1-x0)*aspect;
+ const head=shapes.get('head'),referenceSculpt=actor.modelGuide?.sculpt?.schema==='glamour-sculpt/1',originalProfile=chainProfile(['head'],shapes,aspect),profile=referenceSculpt?sculptProfile(originalProfile,aspect):originalProfile,[x0,y0,x1,y1]=head.box,h=y1-y0,span=(x1-x0)*aspect;
  const all=[...regions].filter(([r])=>anatomicalFaceRole(r)&&actor.layers[r]&&!actor.layers[r].controlOnly);
  const guide=new Map(all.map(([r,d])=>[r,d.polygon]));
  const rect=r=>guide.has(r)?bounds(guide.get(r)):null;
@@ -62,23 +63,25 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  const lipSeam=x=> (vertical('upper_lip',x)[1]+vertical('lower_lip',x)[0])/2;
  const blinkSeam=(side,x)=>{const range=vertical('eye_'+side,x);return mix(range[0],range[1],.68);};
  const eyeCenters=eyeRects.map(boxCenter),eyeWidth=eyeRects.map(b=>(b[2]-b[0])/2),eyeHeight=eyeRects.map(b=>(b[3]-b[1])/2);
- const referenceSculpt=actor.modelGuide?.sculpt?.schema==='glamour-sculpt/1';
  const baseDepth=(u,v)=>{
-  const q=profile.section(v),t=clamp((u-q.center)/q.rx,-1,1),front=Math.sqrt(Math.max(0,1-t*t));
+  const q=profile.section(v),t=clamp((u-q.center)/q.rx,-1,1),front=Math.pow(Math.max(0,1-t*t),referenceSculpt?.44:.5);
   // Landmark-dependent bridge, alar lobes, malar pads, philtrum and chin.
   // The geometry, not the painted nose, creates the profile.
   const b=(nose[2]-nose[0])/2,ny=nose[3]-nose[1],ey=(eyeCenters[0][1]+eyeCenters[1][1])/2;
-  let d=span*((referenceSculpt?.055:.081)*gauss(u,v,[nc[0],mix(ey,nc[1],.54)],b*(referenceSculpt?.86:.68),Math.max(ny,Math.abs(nc[1]-ey))*.96)+
-   (referenceSculpt?.157:.104)*gauss(u,v,[nc[0],nose[3]-ny*.28],b*.83,ny*.68)+
-   (referenceSculpt?.049:.034)*gauss(u,v,[nc[0]-b*.72,nose[3]-ny*.22],b*.52,ny*.48)+
-   (referenceSculpt?.049:.034)*gauss(u,v,[nc[0]+b*.72,nose[3]-ny*.22],b*.52,ny*.48)-
-   (referenceSculpt?.037:.023)*gauss(u,v,[nc[0]-b*.52,nose[3]-ny*.12],b*.27,ny*.24)-
-   (referenceSculpt?.037:.023)*gauss(u,v,[nc[0]+b*.52,nose[3]-ny*.12],b*.27,ny*.24)+
+  let d=span*((referenceSculpt?.047:.081)*gauss(u,v,[nc[0],mix(ey,nc[1],.54)],b*(referenceSculpt?1.2:.68),Math.max(ny,Math.abs(nc[1]-ey))*.96)+
+   (referenceSculpt?.128:.104)*gauss(u,v,[nc[0],nose[3]-ny*.28],b*(referenceSculpt?.96:.83),ny*.68)+
+   (referenceSculpt?.041:.034)*gauss(u,v,[nc[0]-b*.72,nose[3]-ny*.22],b*.52,ny*.48)+
+   (referenceSculpt?.041:.034)*gauss(u,v,[nc[0]+b*.72,nose[3]-ny*.22],b*.52,ny*.48)-
+   (referenceSculpt?.020:.023)*gauss(u,v,[nc[0]-b*.52,nose[3]-ny*.12],b*.27,ny*.24)-
+   (referenceSculpt?.020:.023)*gauss(u,v,[nc[0]+b*.52,nose[3]-ny*.12],b*.27,ny*.24)+
    .035*gauss(u,v,[mc[0],mouth[1]-mh*.28],mw*.92,mh*1.28)+
    .064*gauss(u,v,[mc[0],mix(mouth[3],y1,.57)],mw*1.12,Math.max(mh*1.4,(y1-mouth[3])*.81)));
   eyeCenters.forEach((c,i)=>{
-   d+=span*.061*gauss(u,v,[c[0],c[1]+eyeHeight[i]*2.5],eyeWidth[i]*1.22,eyeHeight[i]*2.05);
+   d+=span*(referenceSculpt?.073:.061)*gauss(u,v,[c[0],c[1]+eyeHeight[i]*2.5],eyeWidth[i]*(referenceSculpt?1.48:1.22),eyeHeight[i]*(referenceSculpt?2.9:2.05));
    d-=span*.032*gauss(u,v,c,eyeWidth[i]*1.12,eyeHeight[i]*1.5);
+   if(referenceSculpt){
+    const brow=rect('brow_'+(i?'L':'R'));if(brow)d+=span*.027*gauss(u,v,boxCenter(brow),eyeWidth[i]*1.75,eyeHeight[i]*2.1);
+   }
   });
   return q.z+q.rz*front + d*smooth(front/.35);
  };
@@ -98,7 +101,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  };
  const face=(role,a,b,c)=>{if(!faces.has(role))faces.set(role,[]);faces.get(role).push(a,b,c);};
  // Use fewer rear columns than front where anatomical features need resolution.
- const frontN=40,backN=16,rows=48;
+ const frontN=referenceSculpt?48:40,backN=referenceSculpt?20:16,rows=referenceSculpt?58:48;
  const first=y0+h*.0002,last=y1-h*.0002;
  const vv=j=>mix(first,last,j/rows);
  const grid=[];
@@ -106,7 +109,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   const v=vv(j),q=profile.section(v),ring=[];
   function lower(theta,u,z){
    const start=mix(neckStart,chinStart,smooth(Math.max(0,Math.cos(theta))));
-   const t=smooth((v-start)/Math.max(.0001,last-start));
+   const t=(referenceSculpt?smoother:smooth)((v-start)/Math.max(.0001,last-start));
    return [mix(u,neckCenter+neckRX*Math.sin(theta),t),mix(z,neckZ+neckRZ*Math.cos(theta),t)];
   }
   for(let k=0;k<=frontN;k++){
@@ -162,7 +165,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  }
  const roleFor=(a,b,c)=>{
   const u=(src[a][0]+src[b][0]+src[c][0])/3,v=(src[a][1]+src[b][1]+src[c][1])/3;
-  for(const r of ['nose','brow_R','brow_L','lash_R','lash_L'])if(guide.has(r)&&inPoly(guide.get(r),u,v))return r;
+  for(const r of referenceSculpt?['nose','brow_R','brow_L']:['nose','brow_R','brow_L','lash_R','lash_L'])if(guide.has(r)&&inPoly(guide.get(r),u,v))return r;
   return 'head';
  };
  for(let j=0;j<rows;j++)for(let k=0;k<n;k++){
@@ -297,8 +300,8 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
    const irisRadius=Math.min(radius*.78,(ib[2]-ib[0])*aspect*.55);
    const depths=innerContour.map(p=>baseDepth(p.u,p.v)+span*.013-Math.sqrt(Math.max(0,(radius*1.04)**2-((p.u-.5)*aspect-x)**2-(.5-p.v-y)**2))).sort((a,b)=>a-b);
    let centerDepth=depths[Math.floor(depths.length*(sculpted?.14:.45))];
-   if(sculpted)centerDepth-=radius*.095;
-   globe={side,center:[round(x),round(y),round(centerDepth)],radius,clearance:round(radius*.016),yaw:18,pitch:14,irisRadius:round(irisRadius),joint:ids.get(w.role)};
+   if(sculpted)centerDepth-=radius*.24;
+   globe={side,center:[round(x),round(y),round(centerDepth)],radius,clearance:round(radius*(sculpted?.035:.016)),yaw:18,pitch:14,irisRadius:round(irisRadius),joint:ids.get(w.role)};
    globes[side]=globe;
    if(sculpted){
     // The opening alone does not constrain the rest of the cranial shell.
@@ -306,14 +309,17 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
     // lateral temple and malar vertices. Recess first, then locally shape
     // the outside envelope with a chord-safe margin; do not alter the
     // canonical aperture or the internal socket surface.
-    const outer=radius*1.23,[gx,gy,gz]=globe.center;
+    const outer=radius*1.29,[gx,gy,gz]=globe.center;
     for(const row of grid)for(const k of row){
      const [px,py,pz]=pts[k],dx=px-gx,dy=py-gy,dz=pz-gz,m=Math.hypot(dx,dy,dz);
      if(m<1e-8)continue;
      const projected=dx*dx+dy*dy,front=!morphData[k].rear;
-     if(m>=outer&&!(front&&projected<outer*outer&&pz>gz-outer))continue;
+     // A lateral cranial edge can be behind the sphere and still
+     // form a chord across its visible front. Protect every projected
+     // anterior vertex inside the support envelope, including temple seams.
+     if(m>=outer&&!(front&&projected<outer*outer))continue;
      const z=front&&projected<outer*outer?Math.sqrt(Math.max(0,outer*outer-projected)):null;
-     if(z!==null){pts[k][2]=round(Math.max(pz,gz+z));}
+     if(z!==null){pts[k][2]=round(softEnvelope(pz,gz+z,radius*.20));}
      else{const a=outer/m;pts[k]=[round(gx+dx*a),round(gy+dy*a),round(gz+dz*a)];}
      const copy=seamCopies.get(k);if(copy!==undefined)pts[copy]=pts[k].slice();
     }
@@ -324,14 +330,15 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
    }
   }
   let skinContour=innerContour.map((p,i)=>{
-   const z=globe?contactDepth(globe,(p.u-.5)*aspect,.5-p.v):baseDepth(p.u,p.v)+(isMouth?span*.004:span*.013);
+   const z=globe?contactDepth(globe,(p.u-.5)*aspect,.5-p.v)+(referenceSculpt?globe.radius*.085:0):baseDepth(p.u,p.v)+(isMouth?span*.004:span*.013);
    return add(p.u,p.v,z,skinUV(p.u,p.v),isMouth?{lipEdge:true,upper:p.upper,dx:p.dx}:{lidEdge:side,upper:p.upper,seam:crease[i].seam,...(globe?{lidContact:side}:{})});
   });
   const lidRole=(i,j)=>!isMouth&&innerContour[i].upper&&guide.has('lash_'+side)?'lash_'+side:'head';
   if(globe){
    const band=ring.map((k,i)=>{
     const p=innerContour[i],q=src[k],u=mix(q[0],p.u,.55),v=mix(q[1],p.v,.55),x=(u-.5)*aspect,y=.5-v;
-    const z=Math.max(mix(pts[k][2],pts[skinContour[i]][2],.55),contactDepth(globe,x,y)+globe.radius*.025);
+    const linear=mix(pts[k][2],pts[skinContour[i]][2],.55),contact=contactDepth(globe,x,y)+globe.radius*(referenceSculpt?.075:.025);
+    const z=referenceSculpt?softEnvelope(linear,contact,globe.radius*.12):Math.max(linear,contact);
     return add(u,v,z,skinUV(u,v),{lidBand:side,lidContact:side,seam:crease[i].seam});
    });
    connect(ring,band,()=> 'head');connect(band,skinContour,()=> 'head');
@@ -339,8 +346,8 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
    // Preserve its outer contour and inset only the wet aperture, with
    // independently editable upper and lower pigmented lid margins.
    const rim=innerContour.map((p,i)=>{
-    const u=mix(p.u,c[0],referenceSculpt?.015:.035),seam=blinkSeam(side,u),v=mix(p.v,seam,referenceSculpt?(p.upper?.06:.05):(p.upper?.20:.12));
-    const z=contactDepth(globe,(u-.5)*aspect,.5-v);
+    const u=mix(p.u,c[0],referenceSculpt?.015:.035),seam=blinkSeam(side,u),v=mix(p.v,seam,referenceSculpt?(p.upper?.12:.05):(p.upper?.20:.12));
+    const z=contactDepth(globe,(u-.5)*aspect,.5-v)+(referenceSculpt?globe.radius*.025:0);
     return add(u,v,z,skinUV(u,v),{lidEdge:side,upper:p.upper,seam,lidContact:side});
    });
    connect(skinContour,rim,(i,j)=>innerContour[i].upper&&guide.has('lash_'+side)?'lash_'+side:'lid_margin_'+side);
@@ -443,7 +450,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  const triangles=[...faces.values()].flat(),normals=normalField(pts,triangles),j=ids.get('head'),group='head+facial-anatomy+neck+trunk';
  const canonical=new Map([...seamCopies].map(([a,b])=>[b,a]));
  const {material,evidence:complexion}=await connectedComplexion(actor,profile,trunk,all.map(([r])=>r).filter(r=>r!=='head'),joinV);
- const optics=await ocularSurface(actor,profile,guide),micro=skinMicrostructure(profile,guide);
+ const optics=await ocularSurface(actor,profile,guide),micro=skinMicrostructure(profile,guide,referenceSculpt);
  Object.assign(material,{physicalSurface:'skin/1',roughness:1,normalMap:micro.normalMap,surfaceMap:micro.surfaceMap});
  const vermilion=lipSurface(profile,mouth,material.baseMap),lashMaterial={name:'Lash · tapered dark fibers',base:[.027,.015,.012,1],roughness:.42,metallic:0};
  function influence(i){
@@ -470,9 +477,35 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
  const lashEvidence={};
  const fade=i=>1-smooth((src[i][1]-neckStart)/Math.max(.0001,last-neckStart));
  for(const {side,anchors} of lashSpecs){
-   const lashes=eyelashFibers(side,anchors.map(i=>({id:i,link:canonical.get(i)??i,point:pts[i]})),span,j,morphNames,(name,i)=>delta(name,i).map(d=>round(d*fade(i))));
+   const lashes=eyelashFibers(side,anchors.map(i=>({id:i,link:canonical.get(i)??i,point:pts[i]})),span,j,morphNames,(name,i)=>delta(name,i).map(d=>round(d*fade(i))),referenceSculpt);
    lashes.part.lidAttachments={surfaceGroup:group,roots:lashes.evidence.roots};
    result.push({part:lashes.part,material:lashMaterial});lashEvidence[side]=lashes.evidence;
+ }
+ // Actual fine brow fibers: sample the foremost skin triangle at each
+ // measured guide root and transfer the same barycentric facial motion.
+ const browEvidence={};
+ if(referenceSculpt){
+  const candidates=[...faces].filter(([r])=>r==='head'||r.startsWith('brow_')).flatMap(([,idx])=>Array.from({length:idx.length/3},(_,i)=>idx.slice(i*3,i*3+3)));
+  function sample(u,v){
+   const x=(u-.5)*aspect,y=.5-v;let best=null;
+   for(const tri of candidates){
+    const [a,b,c]=tri.map(i=>pts[i]),det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+    if(Math.abs(det)<1e-12)continue;
+    const wa=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/det,wb=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/det,wc=1-wa-wb;
+    if(Math.min(wa,wb,wc)<-1e-7)continue;
+    const weights=[wa,wb,wc],point=[x,y,wa*a[2]+wb*b[2]+wc*c[2]];
+    if(best&&best.point[2]>=point[2])continue;
+    const n=[0,1,2].map(k=>tri.reduce((s,id,i)=>s+normals[id][k]*weights[i],0)),d=Math.hypot(...n);
+    if(d<1e-7)continue;
+    best={point,normal:n.map(v=>v/d),triangle:tri,weights};
+   }return best;
+  }
+  const shade=actor.modelGuide.glamRecipe.palette.hairDark,base=[1,3,5].map(i=>Math.pow(parseInt(shade.slice(i,i+2),16)/255,2.2)*.78);
+  for(const side of ['R','L']){
+   const brow=eyebrowFibers(side,guide.get('brow_'+side),sample,span,j,morphNames,(name,i)=>delta(name,i).map(d=>d*fade(i)));
+   for(const root of brow.evidence.roots)root.triangle=root.triangle.map(i=>canonical.get(i)??i);
+   result.push({part:brow.part,material:{name:'Brow · individually rooted tapered hair',base:[...base,1],roughness:.61,metallic:0}});browEvidence[side]=brow.evidence;
+  }
  }
  // A true closed oral assembly is independent of the facial shell.
  // Approximate enamel shapes remain behind the neutral slit, move with jaw.
@@ -511,7 +544,7 @@ export async function buildAnatomicalFace(actor,shapes,regions,aspect,ids){
   result.push(component('nose_hoop',points,indices,{name:'Nose hoop · warm polished gold',base:[.84,.49,.14,1],roughness:.21,metallic:1},j));
  }
  if(all.some(([role])=>!result.some(({part})=>part.name===role)))throw Error('Review the feature contours: every measured facial region requires editable geometry.');
- return {parts:result,earAnchors,globes,consumed:[...all.map(([r])=>r),...earWindows.map(w=>w.role),...trunk.roles],metadata:{schema:'wish-face-anatomy/1',source:'measured facial contours',hidden:'inferred depth, oral anatomy and eye lens curvature',eyeConstruction:fullGlobes?'closed ocular globes with independently rigged axes, recessed socket and nonlinear lid contact':'welded lid and bounded exposed cap; missing complete iris measurements',gazeConstruction:fullGlobes?{schema:'wish-ocular-globe/1',source:'measured iris pigment and aperture; inferred globe and socket depth',controls:Object.keys(globes).flatMap(gazeNames),eyes:globes,cornea:'convex optically shaded anterior geometry; not a separate refractive layer'}:{schema:'wish-exposed-gaze/1',source:'inferred cap deformation anchored to measured aperture; no full globe',controls:morphNames.filter(n=>n.startsWith('Gaze '))},lashConstruction:lashEvidence,lipMaterial:{schema:'wish-vermilion/1',source:'measured lip pigment with inferred grooves and sheen'},mouthConstruction:'welded lip rim and recessed cavity with independent dentition and tongue',neckConstruction:'continuous face-neck-trunk topology with anterolateral jaw transition and interpolated head-to-torso weights; inferred profile',earConstruction:earEvidence,complexion,opticalSurface:optics?(fullGlobes?{...optics.evidence,geometry:'closed globes; measured iris pigment, inferred hidden scleral pigment',globeAtlas:[512,256]}:optics.evidence):{status:'missing measured iris'},skinMicrostructure:micro.evidence,controlNames:[...morphNames,...Object.keys(globes).flatMap(gazeNames)],artistic:'pending'}};
+ return {parts:result,earAnchors,globes,consumed:[...all.map(([r])=>r),...earWindows.map(w=>w.role),...trunk.roles],metadata:{schema:'wish-face-anatomy/1',source:'measured facial contours',hidden:'inferred depth, oral anatomy and eye lens curvature',eyeConstruction:fullGlobes?'closed ocular globes with independently rigged axes, recessed socket and nonlinear lid contact':'welded lid and bounded exposed cap; missing complete iris measurements',gazeConstruction:fullGlobes?{schema:'wish-ocular-globe/1',source:'measured iris pigment and aperture; inferred globe and socket depth',controls:Object.keys(globes).flatMap(gazeNames),eyes:globes,cornea:'convex optically shaded anterior geometry; not a separate refractive layer'}:{schema:'wish-exposed-gaze/1',source:'inferred cap deformation anchored to measured aperture; no full globe',controls:morphNames.filter(n=>n.startsWith('Gaze '))},lashConstruction:lashEvidence,...(referenceSculpt?{browConstruction:browEvidence}:{}),lipMaterial:{schema:'wish-vermilion/1',source:'measured lip pigment with inferred grooves and sheen'},mouthConstruction:'welded lip rim and recessed cavity with independent dentition and tongue',neckConstruction:'continuous face-neck-trunk topology with anterolateral jaw transition and interpolated head-to-torso weights; inferred profile',earConstruction:earEvidence,complexion,opticalSurface:optics?(fullGlobes?{...optics.evidence,geometry:'closed globes; measured iris pigment, inferred hidden scleral pigment',globeAtlas:[512,256]}:optics.evidence):{status:'missing measured iris'},skinMicrostructure:micro.evidence,...(referenceSculpt?{surfaceRefinement:{...depthContinuity(profile,aspect),frontColumns:frontN,backColumns:backN,rows,orbitalEnvelope:'conservative smooth union',legacyMaximum:depthContinuity(originalProfile,aspect).maximum}}:{}),controlNames:[...morphNames,...Object.keys(globes).flatMap(gazeNames)],artistic:'pending'}};
 }
 function ellipsoid(points,indices,c,r,n,rows,power=1){
  const shape=v=>Math.sign(v)*Math.abs(v)**power;

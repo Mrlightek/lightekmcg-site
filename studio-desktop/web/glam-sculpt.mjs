@@ -47,9 +47,17 @@ export async function installGlamSculpt(actor,recipe){
     glow(p[0]*W+(side==='R'?-8:8),p[1]*H+h*.14,w*.23,h*.14,tint(palette.skin,.36,'#e55a45'),.44);
    }
   }else if(r.role.startsWith('brow_')){
-   const tone=tint(palette.hairDark,.16,palette.skin),a=ctx.createLinearGradient(x,y,x+w,y+h);a.addColorStop(0,tint(palette.hairDark,.42,palette.skin));a.addColorStop(.55,tone);a.addColorStop(1,tint(palette.hairDark,.15,palette.skin));ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
+   const tone=tint(palette.hairDark,.16,palette.skin),a=ctx.createLinearGradient(x,y,x+w,y+h);a.addColorStop(0,tint(palette.hairDark,.42,palette.skin));a.addColorStop(.55,tone);a.addColorStop(1,tint(palette.hairDark,.15,palette.skin));ctx.globalAlpha=.65;ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
    ctx.lineWidth=.65;ctx.strokeStyle=tint(palette.hairDark,.3,palette.skin);
    for(let i=0;i<55;i++){const u=i/54;ctx.globalAlpha=.27;ctx.beginPath();ctx.moveTo(x+u*w,y+h*.85);ctx.quadraticCurveTo(x+u*w+w*.04,y+h*.52,x+u*w+w*.09,y+h*.12);ctx.stroke();}
+  }else if(r.role==='upper_lip'||r.role==='lower_lip'){
+   // Cosmetic pigment only: volumetric geometry and specular response make
+   // the highlight. No dark painted mouth slit or baked highlight is reused.
+   const a=ctx.createLinearGradient(0,y,0,y+h),upper=r.role==='upper_lip';
+   a.addColorStop(0,tint(palette.lip,upper?.18:.07,palette.hairDark));
+   a.addColorStop(.55,tint(palette.lip,upper?.06:.12,upper?palette.hairDark:palette.skin));
+   a.addColorStop(1,tint(palette.lip,.14,palette.skin));
+   ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
   }else{
    const im=new Image();im.src=layer.art;await im.decode();
    // Hair is a continuous volumetric guide: ensure the base pigment spans

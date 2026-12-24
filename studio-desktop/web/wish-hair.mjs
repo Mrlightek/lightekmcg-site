@@ -331,9 +331,15 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
  const ridgeProfile=profile==='curl-ridge',layered=ridgeProfile||profile==='layered',sculpted=profile!=='contour';
  const roles=['hair_back','hair_front','hair_curl'].filter(r=>shapes.has(r)&&ids.has(r)&&!actor.layers[r].controlOnly);
  if(!roles.length)return null;
- const head=shapes.get('head'),rear=shapes.get('hair_back'),clearance=proxy(shapes,aspect),tones=await palette(actor,regions,shapes);
+ const head=shapes.get('head'),rear=shapes.get('hair_back'),clearance=proxy(shapes,aspect),tones=await palette(actor,regions,shapes),reviewed=actor.modelGuide?.sculpt?.schema==='glamour-sculpt/1';
+ // An independent photo recipe supplies explicit root/tip pigment. Do not
+ // estimate dark roots from a subsequently recolored (gold) lock plate.
+ if(reviewed){
+  const pal=actor.modelGuide.glamRecipe.palette,hex=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)/255),root=hex(pal.hairDark),light=hex(pal.hairLight);
+  tones.root=root;tones.front=tones.front.map((v,i)=>mix(v,light[i],.62));tones.highlight=tones.highlight.map((v,i)=>mix(v,Math.min(1,light[i]*1.16),.50));
+ }
  const [hl,ht,hr,hb]=head.box,center=(hl+hr)/2,headWidth=(hr-hl)*aspect;
- const blonde=tones.front.map((v,k)=>mix(v,tones.highlight[k],.56)),deep=tones.root.map((v,k)=>mix(v,blonde[k],.18)),rearTip=tones.back.map((v,k)=>mix(v,blonde[k],.55));
+ const blonde=tones.front.map((v,k)=>mix(v,tones.highlight[k],.56)),deep=tones.root.map((v,k)=>mix(v,blonde[k],reviewed?.06:.18)),rearTip=tones.back.map((v,k)=>mix(v,blonde[k],.55));
  const materials=[fiberMaterial('Root / scalp pigment',deep,deep,0),fiberMaterial('Warm lowlight fibers',tones.root,blonde.map(v=>v*.81),1),fiberMaterial('Measured midtone fibers',deep,blonde,2),fiberMaterial('Measured highlight fibers',deep,tones.highlight,3),fiberMaterial('Inferred rear hair pigment',deep,rearTip,1),fiberMaterial('Curl continuation fibers',deep,blonde.map(v=>v*.93),2),fiberMaterial('Swept crown highlights',deep,blonde.map(v=>v*.89),1)];
  const parts=[],locks=[],dynamics=[],consumed=roles.slice();
  const profileGroups=[['head'],['torso','hips'],['garment_bodice','garment_skirt'],
@@ -355,7 +361,7 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
  const partTheta=sweep*clamp(Math.abs(Math.asin(clamp((measuredPart-cap.center)/cap.rx,-.8,.8))),.29,.62),partLine=[];
  const upperEnvelope=layered?await measuredFrontEnvelope(actor,['hair_front']):null,
   lowerEnvelope=layered?await measuredFrontEnvelope(actor,['hair_curl']):null;
- const hairline=ridgeProfile?await fitHairline(actor,cap,head,aspect):[],ridgeField=ridgeProfile?await measuredRidges(actor,roles.filter(r=>r!=='hair_back')):null;
+ const hairline=ridgeProfile||reviewed?await fitHairline(actor,cap,head,aspect):[],ridgeField=ridgeProfile?await measuredRidges(actor,roles.filter(r=>r!=='hair_back')):null;
  const scalpPart=scalp(cap,scalpj);
  if(layered){
   // Orient root pigment across the measured side part, not concentric
@@ -592,5 +598,5 @@ export async function buildWishHair(actor,shapes,regions,aspect,ids,addJoint,hea
   }
   if(best&&best.d>.004&&best.d<.028)contacts.push({a,b,ia:best.ia,ib:best.ib,min:round(best.d-.003)});
  }
- return {parts,consumed,dynamics:{schema:'ls-live-hair/1',driver:scalpj,profiles,profileJoints,locks:dynamics,contacts},metadata:{schema:'wish-hair-groom/1',status:'technical study',scalp:'fitted inferred mesh',crownLocks:crownCount,strandType:'closed tapered mesh locks with separate longitudinal fiber tubes',palettes:tones,locks,fiberCount:locks.reduce((n,l)=>n+l.fiberCount,0),crownFiberCount:crownCount*2+2,edgeFilaments:edge,partLine,flow:sculpted?'alpha-measured visible contour envelope with grouped three-dimensional sculpted S-wave crests, independent depth relief, continuous interleaved root-to-tip lanes and rounded ends':'alpha-measured visible contour envelope with continuous interleaved root-to-tip S-wave lanes and rounded ends',motion:'live deterministic fixed-step damped inertia, source animation driver, sampled joint-posed head/body/arm profiles and neighboring-lock collision guards',hidden:'inferred rear hair and scalp depth',artistic:'pending',geometryProfile:profile,...(sculpted?{sculptedCurls:'grouped-depth-relief/1'}:{}),...(layered?{layeredLocks:'measured-area-quantiles/1'}:{}),...(ridgeProfile?{curlRidge:'source-ridge-hairline/1',hairlineFit:hairline}:{})}};
+ return {parts,consumed,dynamics:{schema:'ls-live-hair/1',driver:scalpj,profiles,profileJoints,locks:dynamics,contacts},metadata:{schema:'wish-hair-groom/1',status:'technical study',scalp:'fitted inferred mesh',crownLocks:crownCount,strandType:'closed tapered mesh locks with separate longitudinal fiber tubes',palettes:tones,locks,fiberCount:locks.reduce((n,l)=>n+l.fiberCount,0),crownFiberCount:crownCount*2+2,edgeFilaments:edge,partLine,flow:sculpted?'alpha-measured visible contour envelope with grouped three-dimensional sculpted S-wave crests, independent depth relief, continuous interleaved root-to-tip lanes and rounded ends':'alpha-measured visible contour envelope with continuous interleaved root-to-tip S-wave lanes and rounded ends',motion:'live deterministic fixed-step damped inertia, source animation driver, sampled joint-posed head/body/arm profiles and neighboring-lock collision guards',hidden:'inferred rear hair and scalp depth',artistic:'pending',geometryProfile:profile,...(sculpted?{sculptedCurls:'grouped-depth-relief/1'}:{}),...(layered?{layeredLocks:'measured-area-quantiles/1'}:{}),...(ridgeProfile?{curlRidge:'source-ridge-hairline/1'}:{}),...(ridgeProfile||reviewed?{hairlineFit:hairline}:{})}};
 }

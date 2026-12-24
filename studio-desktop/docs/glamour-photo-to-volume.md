@@ -74,3 +74,41 @@ The private benchmark's artist-reviewed neutral geometry yielded 58,414
 triangles, 97 parts, 86 joints and zero outside-aperture samples in all fourteen
 eye/view checks. This is geometric evidence, **not** a likeness pass.
 No private contour coordinates or photos belong in the source repository.
+
+## Anatomical surface refinement for reviewed contour actors
+
+A sculpt-guided build now uses a smooth cranial depth envelope with a
+zero-slope/zero-curvature transition at the cap boundaries instead of the
+legacy clipped square-root taper. The measured frontal guide, skin chart,
+semantic part names and original rig remain the dependencies. Inferred cheek,
+orbital, nasal and mandibular volumes are blended into the physical surface.
+The ocular bundle retains its independent globe nodes and strict sampled
+coverage gate. Coverage diagnostics report failing view counts.
+
+The facial shell uses 48 anterior columns, 20 posterior columns and 58 rings.
+Review-guided limb and wardrobe surface chains use 24 circumference samples
+instead of 36, reserving the existing 60,000-triangle budget for facial detail.
+This changes sampling, not the source contour or articulated joint hierarchy.
+Ordinary non-sculpt semantic actors retain the legacy geometry resolution.
+
+The connected skin map no longer duplicates the eye, nose or lash plates
+as painted shadow and line art over their actual 3D geometry. The reviewed
+lip palette supplies cosmetic pigment, not baked shine. Irregular UV-anchored
+skin microrelief and regional roughness remain relightable. Separate curved
+eyebrow fibers are rooted barycentrically on the actual head shell and receive
+the same interpolated expression motion; finer lashes maintain canonical lid
+links. The derived strand parts and pigment maps remain editable in the rig.
+
+The synthetic fixture and a user's locally saved recipe exercise the same
+compiler. The receipt records a finite-difference slope-jump check at seven
+depth-profile progress samples, including the former taper kink. It also
+reports actual neutral/jaw/brow posed root gaps, both orbital containment
+checks, lash counts, manifold edge counts and the hard triangle budget. These
+numeric checks do not establish human-like anatomy or prove visual likeness.
+
+For the sculpt-guided groom, the explicit original recipe root/tip colors
+remain the upstream palette, and the visible authored forehead alpha drives
+the bounded hairline fit. Unsupported hairline rays retain the inferred cap
+shape, and the receipt records confidence per sample. Liner faces are restricted
+to triangles touching the actual wet-eye rim; no detached painted lash
+polygons are classified as dark liner material on the skull.

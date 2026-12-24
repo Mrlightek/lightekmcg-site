@@ -259,7 +259,10 @@ export function normalField(points,indices){
 }
 export async function joinedSurface(actor,roles,shapes,aspect,ids){
  const profile=chainProfile(roles,shapes,aspect),{box,boundaries,vertex}=profile;
- const [,, ,y1]=box,y0=box[1],n=36,points=[],uv=[],joints=[],weights=[],indices=[],sectionFaces=roles.map(()=>[]);
+ const [,, ,y1]=box,y0=box[1],// A reviewed facial sculpt reserves more triangles for the face.
+ // Long smooth limb/cloth cross-sections can share the budget at 24
+ // circumferential samples; old actors retain their established 36.
+ n=actor.modelGuide?.sculpt?.schema==='glamour-sculpt/1'&&/^(thigh_|upper_arm_|sleeve_|garment_)/.test(roles[0])?24:36,points=[],uv=[],joints=[],weights=[],indices=[],sectionFaces=roles.map(()=>[]);
  const texture=await material(actor,profile);
  // Influence transitions are evaluated in source-space at every shared ring.
  // Each duplicate vertex receives the same joint IDs, in the same order.

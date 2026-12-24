@@ -137,7 +137,7 @@ export async function glamourCompiledVolumeProject(compiled,id,name='Glamour cha
  const project=await wishVolumeProject(actor,id,name,options);
  project.reconstruction.front=recipe.sculpt?'original photo-measured palette with artist-reviewed target geometry; no benchmark or source pixels':'original photo-measured recipe and independent authored component contours; no benchmark or source pixels';
  project.reconstruction.glamour={source:recipe.source,recipe,sourcePixelsCopied:0,depth:'inferred stylized volumes',sculptGuide:recipe.sculpt?'artist-reviewed contour geometry':'original template',faceOpening:verifyGlamourFaceOpening(project.stage3d.objects[0]),approval:'pending'};
- if(recipe.sculpt){const coverage=auditOrbitalCoverage(project.stage3d.objects[0].rig);if(coverage.length!==14)throw Error('Sculpted ocular coverage requires two complete eyes.');project.reconstruction.glamour.orbitalCoverage=coverage;if(coverage.some(x=>x.leaks>0))throw Error('Sculpted eye surface extends outside the reviewed aperture at a sampled angle. Refine the wet-eye contours or use the original study.');project.reconstruction.glamour.orbitalReview='sampled containment passed';}
+ if(recipe.sculpt){const coverage=auditOrbitalCoverage(project.stage3d.objects[0].rig);if(coverage.length!==14)throw Error('Sculpted ocular coverage requires two complete eyes.');project.reconstruction.glamour.orbitalCoverage=coverage;if(coverage.some(x=>x.leaks>0))throw Error('Sculpted eye surface extends outside the reviewed aperture at a sampled angle: '+coverage.filter(x=>x.leaks>0).map(x=>x.side+'/'+x.angle+'°='+x.leaks).join(', ')+'. Refine the wet-eye contours or use the original study.');project.reconstruction.glamour.orbitalReview='sampled containment passed';}
  return project;
 }
 

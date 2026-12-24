@@ -82,7 +82,12 @@ export async function connectedComplexion(actor,face,trunk,roles,joinV){
  // Independent original plates are already complete and unobscured.
  const independent=actor.modelGuide?.underpaintMethod==='independent authored plates';
  const excluded=independent?[]:Object.keys(actor.layers).filter(r=>/^(hair_|ear_|earring_|necklace|garment_|sleeve_|bracelet_|rings_)/.test(r));
- const ordered=roles.slice().sort((a,b)=>rank(a)-rank(b));
+ // Sculpted wet apertures, eyelid fiber/liner and the nose are actual
+ // geometry. Reprojecting their 2D plates onto surrounding skin duplicates
+ // silhouettes and baked shading at a second position. Lip and brow pigment
+ // retain editable cosmetic color on the continuous skin atlas.
+ const sculpted=actor.modelGuide?.sculpt?.schema==='glamour-sculpt/1';
+ const ordered=roles.filter(r=>!sculpted||/^(brow_|upper_lip$|lower_lip$)/.test(r)).sort((a,b)=>rank(a)-rank(b));
  const [skin,block,pigment,body,bodyBlock]=await Promise.all([
   layers(actor,['head'],face.box,w,fh),layers(actor,excluded,face.box,w,fh),layers(actor,ordered,face.box,w,fh),
   layers(actor,bodyRoles,trunk.box,w,bh),layers(actor,independent?[]:[...excluded,'head'],trunk.box,w,bh)
@@ -128,6 +133,6 @@ export async function connectedComplexion(actor,face,trunk,roles,joinV){
  }
  g.putImageData(out,0,0);
  return {material:{name:'Connected skin complexion',base:[1,1,1,1],baseMap:c.toDataURL('image/png'),metallic:0,roughness:.49,surfaceType:'complexion',subsurface:.08},
-  evidence:{schema:'ls-skin-complexion/1',seed,headAccepted:head.accepted,headRejected:head.rejected,bodyAccepted:torso.accepted,bodyRejected:torso.rejected,featurePixels,atlas:[w,h],neckStart:.45,neckEnd:join,hidden:'skin-only inferred color field'}};
+  evidence:{schema:'ls-skin-complexion/1',seed,headAccepted:head.accepted,headRejected:head.rejected,bodyAccepted:torso.accepted,bodyRejected:torso.rejected,featurePixels,featureRoles:ordered,atlas:[w,h],neckStart:.45,neckEnd:join,hidden:'skin-only inferred color field'}};
 }
 const rank=r=>r.startsWith('eye_')?0:r.startsWith('iris_')?1:r.startsWith('lash_')?3:2;

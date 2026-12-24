@@ -139,21 +139,25 @@ export async function ocularSurface(actor,face,guide){
 }
 // Repeatable, UV-anchored fine relief and regional oiliness. Not recovered
 // pores; generated microstructure is deliberately subtle and stays on the rig.
-export function skinMicrostructure(face,guide){
+export function skinMicrostructure(face,guide,refined=false){
  const w=384,h=768,normal=imageData(w,h),surface=imageData(w,h),b=face.box;
  const nose=box(guide.get('nose')),nc=[(nose[0]+nose[2])/2,(nose[1]+nose[3])/2];
- const field=(x,y)=>.40*Math.sin(x*2*Math.PI*71/w+Math.sin(y*1.9))+.32*Math.sin(y*2.31+x*2*Math.PI*37/w)+.28*Math.cos(y*3.23-x*2*Math.PI*109/w);
+ // Deterministic irregular fine relief, with a periodic U chart. The
+ // authored contour version avoids the legacy repeating sinusoidal grain.
+ const hash=(x,y)=>{let z=Math.imul(((x%w+w)%w)+17,374761393)^Math.imul(y+101,668265263);z=Math.imul(z^(z>>>13),1274126177);return ((z^(z>>>16))>>>0)/4294967295*2-1;};
+ const field=(x,y)=>refined?.52*hash(x,y)+.24*hash(Math.floor(x/2)*2,Math.floor(y/2)*2)+.24*hash(Math.floor(x/4)*4,Math.floor(y/4)*4):.40*Math.sin(x*2*Math.PI*71/w+Math.sin(y*1.9))+.32*Math.sin(y*2.31+x*2*Math.PI*37/w)+.28*Math.cos(y*3.23-x*2*Math.PI*109/w);
  let min=1,max=0;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const ty=y/(h-1),theta=x/(w-1)*2*Math.PI-Math.PI,i=(y*w+x)*4;
-  const front=Math.max(0,Math.cos(theta)),v=mix(b[1],b[3],clamp(ty/.45));
-  const q=face.section(v),u=q.center+q.rx*Math.sin(theta);
+ for(let y=0;y<h;y++){
+  const ty=y/(h-1),v=mix(b[1],b[3],clamp(ty/.45)),q=face.section(v);
+  for(let x=0;x<w;x++){
+  const theta=x/(w-1)*2*Math.PI-Math.PI,i=(y*w+x)*4;
+  const front=Math.max(0,Math.cos(theta)),u=q.center+q.rx*Math.sin(theta);
   const tzone=Math.exp(-2*((u-nc[0])/Math.max(.001,(b[2]-b[0])*.12))**2)*front*(1-smooth((ty-.36)/.09));
-  const strength=.065*(1-.32*tzone),dx=(field(x+1,y)-field(x-1,y))*strength,dy=(field(x,y+1)-field(x,y-1))*strength;
+  const strength=(refined?.040:.065)*(1-.32*tzone),dx=(field(x+1,y)-field(x-1,y))*strength,dy=(field(x,y+1)-field(x,y-1))*strength;
   const len=Math.hypot(dx,dy,1);
   rgba(normal.data.data,i,127.5*(1-dx/len),127.5*(1+dy/len),127.5*(1+1/len));
-  const rough=clamp(.54-.16*tzone+.025*field(x,y),.33,.65);min=Math.min(min,rough);max=Math.max(max,rough);
+  const rough=clamp((refined?.585:.54)-(refined?.105:.16)*tzone+.025*field(x,y),.33,.65);min=Math.min(min,rough);max=Math.max(max,rough);
   rgba(surface.data.data,i,255,rough*255,0);
- }
- return {normalMap:encode(normal.c,normal.g,normal.data),surfaceMap:encode(surface.c,surface.g,surface.data),evidence:{schema:'wish-skin-microstructure/1',atlas:[w,h],roughness:[min,max],source:'inferred UV anchored microstructure and regional roughness'}};
+ }}
+ return {normalMap:encode(normal.c,normal.g,normal.data),surfaceMap:encode(surface.c,surface.g,surface.data),evidence:{schema:'wish-skin-microstructure/1',atlas:[w,h],roughness:[min,max],source:refined?'inferred irregular UV anchored fine relief and regional oiliness':'inferred UV anchored microstructure and regional roughness'}};
 }

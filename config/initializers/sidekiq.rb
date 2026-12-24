@@ -6,6 +6,9 @@ Sidekiq.configure_server do |config|
   # One speech slot per ordinary worker process bounds neural CPU/memory use.
   if staging_runner
     config.queues = %w[release_assurance]
+  elsif ENV["STUDIO_CLOUD_INGEST_WORKER"] == "1"
+    config.queues = %w[studio_ingest]
+    config.concurrency = 1
   elsif ENV["STUDIO_CPU_WORKER"] != "1"
     if ENV["LIGHTEK_INSTALL_STUDIO"] != "0"
       # Reserve a slot for Studio even when the default queue is backed up.
@@ -28,6 +31,7 @@ Sidekiq.configure_server do |config|
     end
   end
   config.on(:startup) do
+    next if ENV["STUDIO_CLOUD_INGEST_WORKER"] == "1"
     schedule_file = Rails.root.join("config/schedule.yml")
     if File.exist?(schedule_file)
       schedules = YAML.load_file(schedule_file)

@@ -139,7 +139,7 @@ class Dashboard::MediaStudioController < Dashboard::SettingsHomeController
     raise ActiveRecord::RecordNotFound unless attachment.attached?
     return stream_blob(attachment.blob) if %w[proxy thumbnail].include?(params[:flavor])
 
-    redirect_to Rails.application.routes.url_helpers.rails_blob_path(attachment, only_path: true)
+    stream_blob(attachment.blob, disposition: "attachment")
   end
 
   def save_generation_provider

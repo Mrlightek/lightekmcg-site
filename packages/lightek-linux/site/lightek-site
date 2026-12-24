@@ -7,7 +7,11 @@ ruby -e 'abort "Ruby 3.3+ required" if Gem::Version.new(RUBY_VERSION) < Gem::Ver
 case "${1:-}" in
 web) exec bundle exec rails server -b 127.0.0.1 -p "${PORT:-3000}" ;;
 worker) exec bundle exec sidekiq ;;
+studio-ingest)
+  [ "${STUDIO_CLOUD_BACKBONE:-0}" = 1 ] || { echo "Cloud backbone is not enabled" >&2; exit 1; }
+  [ "${STUDIO_CLOUD_INGEST_WORKER:-0}" = 1 ] || exit 1
+  exec bundle exec sidekiq -C config/sidekiq_studio_ingest.yml ;;
 migrate) exec bundle exec rails db:migrate ;;
 check) exec bundle check ;;
-*) echo "Usage: lightek-site {web|worker|migrate|check}" >&2; exit 2 ;;
+*) echo "Usage: lightek-site {web|worker|studio-ingest|migrate|check}" >&2; exit 2 ;;
 esac

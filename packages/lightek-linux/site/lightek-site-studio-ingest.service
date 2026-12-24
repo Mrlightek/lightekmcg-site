@@ -1,0 +1,26 @@
+[Unit]
+Description=Lightek owned Studio media ingestion worker
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/lightek/site.env
+ConditionPathExists=/etc/lightek/studio-ingest.env
+
+[Service]
+Type=simple
+User=lightek
+Group=lightek
+WorkingDirectory=/opt/lightek/site
+EnvironmentFile=/etc/lightek/site.env
+EnvironmentFile=/etc/lightek/studio-ingest.env
+Environment=STUDIO_CLOUD_INGEST_WORKER=1
+ExecStart=/usr/bin/lightek-site studio-ingest
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/lightek/site
+[Install]
+WantedBy=multi-user.target

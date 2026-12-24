@@ -29,6 +29,7 @@ module Studio
         raise ArgumentError, "Unsupported media type" unless studio_kind || allowed.include?(type)
         blob = ActiveStorage::Blob.create_and_upload!(io: file.tempfile, filename: file.original_filename,
           content_type: type, identify: false,
+          **(Studio::Compute::CloudIngest.enabled? && purpose == "studio_asset" && !%w[blend glb].include?(studio_kind) ? { service_name: "studio_minio" } : {}),
           metadata: { "lightek_user_id" => user.id, "lightek_site_id" => site.id, "studio_kind" => studio_kind })
         { signed_id: blob.signed_id, filename: blob.filename.to_s, content_type: type }
       end

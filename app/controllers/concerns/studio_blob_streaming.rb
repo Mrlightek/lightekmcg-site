@@ -4,6 +4,7 @@ module StudioBlobStreaming
   private
 
   def stream_blob(blob, disposition: "inline")
+    response.headers["Cache-Control"] = "private, no-store"
     size = blob.byte_size
     self.content_type = blob.content_type
     response.headers["Accept-Ranges"] = "bytes"

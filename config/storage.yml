@@ -32,3 +32,17 @@ local:
 #   service: Mirror
 #   primary: local
 #   mirrors: [ amazon, google, microsoft ]
+
+# Owned-object storage; no root credentials or public bucket.
+<% if ENV["STUDIO_CLOUD_BACKBONE"] == "1" || ENV["MINIO_STUDIO_BUCKET"].present? %>
+<% %w[MINIO_ENDPOINT MINIO_STUDIO_ACCESS_KEY MINIO_STUDIO_SECRET_KEY MINIO_STUDIO_BUCKET].each { |key| raise "#{key} must be configured" if ENV[key].blank? } %>
+studio_minio:
+  service: S3
+  endpoint: <%= ENV.fetch("MINIO_ENDPOINT").to_json %>
+  access_key_id: <%= ENV.fetch("MINIO_STUDIO_ACCESS_KEY").to_json %>
+  secret_access_key: <%= ENV.fetch("MINIO_STUDIO_SECRET_KEY").to_json %>
+  region: us-east-1
+  bucket: <%= ENV.fetch("MINIO_STUDIO_BUCKET").to_json %>
+  force_path_style: true
+  public: false
+<% end %>

@@ -50,9 +50,12 @@
     "alphaRange": [
       0,
       255
-    ]
+    ],
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "ortVersion": "1.19.2",
+    "provider": "CPUExecutionProvider"
   },
-  "matteCurrentAdapterVerified": false,
+  "matteCurrentAdapterVerified": true,
   "assetPack": {
     "technical": "pass",
     "visual": "pending human review",
@@ -76,7 +79,9 @@
     "cinematicPackUnit": "4 passed",
     "existingLII": "5 passed, 1 optional live standard skipped",
     "authenticatedHTTP": "passed on real loopback server",
-    "javascriptSyntax": "passed"
+    "javascriptSyntax": "passed",
+    "browser": "blocked: Chromium executable wrapper present, binary absent",
+    "githubWDD": "Studio Z-to-A acceptance passed on 00fb1b1"
   },
   "visualAcceptance": "not accepted",
   "macIntelBigSur": "not tested",

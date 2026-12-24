@@ -36,7 +36,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  <button type="button" hidden data-clear>Clear private photo</button></div>
  <small data-privacy>Private photos stay out of project history and the paid editor. Only save a result after reviewing it.</small>
  <label>Image model<select data-provider><option value="sd15">Standard · SD 1.5</option><option value="dreamshaper8-fp16">Cinematic · DreamShaper 8</option></select></label>
- <div data-pack-row hidden><small data-pack-state role="status">Check local pack</small><div class="lc-bar"><a href="https://huggingface.co/Lykon/dreamshaper-8" target="_blank" rel="noreferrer">Model terms</a><button type="button" data-pack-install>Review terms &amp; install cinematic pack</button><button type="button" data-pack-refresh>Check installation</button></div><small>2.13 GB of pinned weights; no image leaves LS. Setup must pass CPU probes.</small></div>
+ <div data-pack-row hidden><small data-pack-state role="status">Check local pack</small><div class="lc-bar"><a href="https://huggingface.co/Lykon/dreamshaper-8" target="_blank" rel="noreferrer">Model terms</a><button type="button" data-pack-install>Review terms &amp; install cinematic pack</button><button type="button" data-pack-refresh>Check installation</button></div><small>2.13 GB of pinned weights; no image leaves LS. Start with a small preview. Full-body CPU rendering can take many minutes; higher step counts may exceed the time limit. Setup must pass CPU probes.</small></div>
  <label>Image direction<textarea rows="3" maxlength="1200" data-prompt placeholder="Describe an image or use the character description"></textarea></label>
  <div class="lc-grid">
  <label>Finish<select data-finish><option value="plain">As described</option><option value="wdd-full">WDD · cinematic full-body character</option><option value="shelly">Shelly · illustrated portrait</option></select></label>
@@ -78,7 +78,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  let original,privatePhoto,draft,polished,facePhoto,wardrobeArt,reviewedInput;
  let packReady=false,packPoll;
  async function refreshPack(){const r=await studio.cinematicPack({action:'status'});packReady=r.ready===true;const state=r.state??{};q('[data-pack-state]').textContent=packReady?'Local cinematic pack verified. Review generated art.':(state.message||'Not installed');q('[data-pack-install]').disabled=['starting','prerequisite','downloading','probing'].includes(state.phase);return r;}
- q('[data-provider]').onchange=()=>run(async()=>{const cinematic=q('[data-provider]').value==='dreamshaper8-fp16';q('[data-pack-row]').hidden=!cinematic;if(cinematic)await refreshPack();});
+ q('[data-provider]').onchange=()=>run(async()=>{const cinematic=q('[data-provider]').value==='dreamshaper8-fp16';q('[data-pack-row]').hidden=!cinematic;if(cinematic){if(q('[data-finish]').value==='wdd-full'&&q('[data-steps]').value==='24')q('[data-steps]').value='8';await refreshPack();}});
  q('[data-pack-refresh]').onclick=()=>run(refreshPack);
  if(defaultProvider==='dreamshaper8-fp16'){q('[data-provider]').value=defaultProvider;q('[data-pack-row]').hidden=false;run(refreshPack);}
  q('[data-pack-install]').onclick=()=>run(async()=>{if(!window.confirm('Have you reviewed and accepted the DreamShaper 8 CreativeML OpenRAIL-M model terms? This downloads 2.13 GB of weights and runs local CPU probes.'))return;await studio.cinematicPack({action:'install',acceptLicense:true});await refreshPack();clearInterval(packPoll);packPoll=setInterval(async()=>{if(!host.isConnected){clearInterval(packPoll);return;}try{const r=await refreshPack();if(r.ready||r.state?.phase==='failed')clearInterval(packPoll);}catch(e){clearInterval(packPoll);status(e.message);}},3000);});
@@ -163,7 +163,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-face-reference]').hidden=!full;q('[data-note]').hidden=!portrait&&!full;q('[data-note]').textContent=full?'Full-body character · use the wardrobe photo alone or register a second close-up. Review all inferred details.':'Nevaeh uses the selected photo for composition and Shelly for colour and art direction. Likeness needs review.';q('[data-auto-row]').hidden=!portrait;
    q('[data-redraw-row]').hidden=!portrait&&!full;q('[data-framing-row]').hidden=!full;
    if(portrait){q('[data-source]').checked=true;q('[data-size]').value='512x512';q('[data-steps]').value='12';}
-   if(full){q('[data-source]').checked=true;q('[data-size]').value='512x768';q('[data-steps]').value='24';q('[data-redraw]').value='64';q('output').textContent='64%';}
+   if(full){q('[data-source]').checked=true;q('[data-size]').value='512x768';q('[data-steps]').value=q('[data-provider]').value==='dreamshaper8-fp16'?'8':'24';q('[data-redraw]').value='64';q('output').textContent='64%';}
  };
  q('[data-framing]').onchange=()=>{dirtyFace();if(q('[data-framing]').value==='cropped'){q('[data-redraw]').value='58';q('output').textContent='58%';}};
  q('[data-redraw]').oninput=()=>{q('output').textContent=q('[data-redraw]').value+'%';};

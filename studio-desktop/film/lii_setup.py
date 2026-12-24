@@ -85,7 +85,7 @@ def probe(runtime, size="256x320", steps=4, *, production=None, evidence_dir=Non
     diagnostics = evidence_dir / "probe-worker.log"
     print(f"LII · synthetic worker log: {diagnostics}", flush=True)
     try:
-        limit = lii.verify_cpu_limit()
+        limit = lii.verify_cpu_limit(runtime)
     except lii.CpuLimitError as exc:
         diagnostics.write_text(str(exc) + "\n" + json.dumps(getattr(exc, "observation", {})) + "\n")
         raise
@@ -122,7 +122,7 @@ def probe(runtime, size="256x320", steps=4, *, production=None, evidence_dir=Non
             if platform.system() == "Darwin":
                 from film.maintenance import Gatekeeper
                 Gatekeeper.lii_cpu_admission(runtime, lii.CPU_CAP_BYTES // 1024**2)
-            limit = lii.verify_cpu_limit()
+            limit = lii.verify_cpu_limit(runtime)
             first, second, measured = pair("low-memory", lease)
         receipts = [_probe_artifact(evidence_dir / name, result, mode, size)
                     for name, result, mode in zip(PROBE_FILES, (first, second), ("txt2img", "img2img"))]
@@ -165,6 +165,9 @@ def tested(runtime, config):
             and record["host"]["osVersion"] == (platform.mac_ver()[0] or platform.release())
             and 0 <= time.time() - record["verifiedAt"] < 30 * 86400
             and 0 < limit["softBytes"] <= limit["hardBytes"] <= lii.CPU_CAP_BYTES
+            and (platform.system() != "Darwin" or (
+                config.get("cpuGuard") == lii.native_guard_fingerprint()
+                and limit.get("method") == "native-entry-v1"))
             and limit["oversizedMappingRejected"] is True
             and limit["sharedMappingRejected"] is True
             and limit["privateMappingRejected"] is True
@@ -206,6 +209,7 @@ def installed_runtime(root):
         raise ValueError("BLOCKED_MISSING_WEIGHTS: local SD 1.5 runtime is missing")
     config = json.loads((runtime / "install.json").read_text())
     if (config.get("revision") != REVISION
+            or (platform.system() == "Darwin" and config.get("cpuGuard") != lii.native_guard_fingerprint())
             or config["model"] != lii.DEFAULT_MODEL
             or lii.digest(runtime / "model.safetensors") != config["model"]
             or lii.digest(runtime / "sd-cli") != config["engine"]
@@ -358,6 +362,7 @@ def ensure(root, strict=False):
             if (
                 good
                 and config.get("revision") == REVISION
+                and (platform.system() != "Darwin" or config.get("cpuGuard") == lii.native_guard_fingerprint())
                 and cli.is_file()
                 and os.access(cli, os.X_OK)
                 and lii.digest(cli) == config["engine"]

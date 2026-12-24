@@ -148,8 +148,41 @@ def _valid_limit(result):
             and result["privateMappingRejected"] is True)
 
 
-def verify_cpu_limit():
+def native_guard_fingerprint():
+    return digest(Path(__file__).with_name("lii_cpu_guard.h"))
+
+
+def _native_limit(runtime):
+    # The exact pinned executable, not a Python surrogate. The same guard
+    # runs again on every inference invocation, with the same inherited cap.
+    try:
+        config = json.loads((runtime / "install.json").read_text())
+        cli = runtime / "sd-cli"
+        if config.get("cpuGuard") != native_guard_fingerprint() or digest(cli) != config["engine"]:
+            raise ValueError("Native guard missing or changed")
+        result = subprocess.run(bounded_cpu_command([str(cli), "--lightek-cpu-limit-proof"]),
+                                capture_output=True, timeout=15,
+                                env={"PATH": "/usr/bin:/bin"}, check=False)
+        try:
+            observation = json.loads(result.stdout)
+        except (ValueError, TypeError):
+            # Fixed proof-only invocation, never private inference stderr.
+            observation = {"diagnosticTail": result.stderr[-2048:].decode("utf-8", "replace")}
+        if result.returncode == 0 and observation.get("method") == "native-entry-v1" and _valid_limit(observation):
+            return observation
+        details = {"exitCode": result.returncode, "native": observation}
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        details = {"failureClass": type(exc).__name__}
+    print("LII native CPU limit diagnostic: " + json.dumps(details, sort_keys=True), file=sys.stderr, flush=True)
+    error = CpuLimitError("BLOCKED_CPU_LIMIT: native sd-cli did not demonstrate the 5120 MiB hard cap. No inference was started.")
+    error.observation = details
+    raise error
+
+
+def verify_cpu_limit(runtime=None):
     """Prove the inherited hard limit. Diagnostics never substitute for it."""
+    if runtime is not None and platform.system() == "Darwin":
+        return _native_limit(runtime)
     try:
         result = _limit_observation()
         if _valid_limit(result):
@@ -375,7 +408,7 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
             # Recipe leases use the existing 2400-second TTL; do not outlive it.
             timeout = 1800 if recipe else generation_timeout()
             # Fail closed on hosts that do not demonstrate an enforceable cap.
-            verify_cpu_limit()
+            verify_cpu_limit(runtime if provider == "sd15" else None)
             offset = Path(_diagnostics).stat().st_size if _diagnostics is not None and Path(_diagnostics).exists() else 0
             try:
                 with (Path(_diagnostics).open("ab") if _diagnostics else nullcontext(subprocess.DEVNULL)) as log:
@@ -398,6 +431,8 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                     f"Local render exceeded {timeout // 60} minutes. No output was accepted."
                 ) from None
             except subprocess.CalledProcessError as error:
+                if provider == "sd15" and error.returncode == 86:
+                    raise CpuLimitError("BLOCKED_CPU_LIMIT: native inference guard rejected the hard cap.") from None
                 code = _synthetic_failure(_diagnostics, offset)
                 if _diagnostics is not None:
                     print(f"LII synthetic worker: {code}; exit={error.returncode}; peakRSSBytes={getattr(error, 'peakRSSBytes', 'unavailable')}", flush=True)

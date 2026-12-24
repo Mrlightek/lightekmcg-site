@@ -24,7 +24,7 @@ class StartupTests(unittest.TestCase):
         (self.runtime / "sd-cli").write_bytes(b"fixture engine")
         (self.runtime / "sd-cli").chmod(0o700)
         (self.runtime / "model.safetensors").write_bytes(b"fixture weights")
-        self.config = dict(revision=lii_setup.REVISION,
+        self.config = dict(revision=lii_setup.REVISION, cpuGuard=lii.native_guard_fingerprint(),
                            model=lii.digest(self.runtime / "model.safetensors"),
                            engine=lii.digest(self.runtime / "sd-cli"))
         (self.runtime / "install.json").write_text(json.dumps(self.config))
@@ -38,7 +38,7 @@ class StartupTests(unittest.TestCase):
         self.stack.enter_context(patch.object(lii_setup,"host_observation",return_value={
             "system":"Darwin","arch":"x86_64","osVersion":"11.7.10"}))
         self.stack.enter_context(patch.object(lii,"verify_cpu_limit",return_value={
-            "softBytes":lii.CPU_CAP_BYTES,"hardBytes":lii.CPU_CAP_BYTES,"oversizedMappingRejected":True,
+            "method":"native-entry-v1","softBytes":lii.CPU_CAP_BYTES,"hardBytes":lii.CPU_CAP_BYTES,"oversizedMappingRejected":True,
             "sharedMappingRejected":True,"privateMappingRejected":True}))
         self.admit = self.stack.enter_context(patch.object(Gatekeeper,"lii_cpu_admission"))
         self.generate = self.stack.enter_context(patch.object(lii,"generate",side_effect=self.synthetic))
@@ -59,6 +59,18 @@ class StartupTests(unittest.TestCase):
         return dict(art=lii.PREFIX+base64.b64encode(raw).decode(),
                     receipt=dict(self.config,size=req["size"],steps=req["steps"],mode="img2img" if ref else "txt2img",
                                  sha256=core.sha(raw),referenceSHA256=core.sha(base64.b64decode(ref[len(lii.PREFIX):])) if ref else None))
+
+    def test_old_unguarded_engine_cannot_unlock_and_rebuild_reuses_weights(self):
+        config = dict(self.config)
+        config.pop("cpuGuard")
+        (self.runtime / "install.json").write_text(json.dumps(config))
+        result = lii_setup.startup_probe(self.root, wait_seconds=0)
+        self.assertEqual(result["code"], "BLOCKED_RUNTIME")
+        self.generate.assert_not_called()
+        with patch("film.lii_setup.subprocess.run") as install:
+            lii_setup.ensure(self.root)
+        self.assertEqual(install.call_args.args[0][-2:],
+                         [str(self.runtime / "model.safetensors"), config["model"]])
 
     def test_fresh_then_reuse_and_repair_tampered_png(self):
         result = lii_setup.startup_probe(self.root,wait_seconds=0)

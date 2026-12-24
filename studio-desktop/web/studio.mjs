@@ -12,6 +12,7 @@ import {heldPropKinds} from './held-props.mjs';
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
 import {openTraceWorkshop} from './chibi-trace-workshop.mjs';
 import {openGlamWorkshop} from './glam-workshop.mjs';
+import {openPhotoChibiWorkshop} from './photo-chibi-workshop.mjs';
 import {createAuthoredRig,kaiTemplate} from './chibi-author.mjs';
 import {buildVaultToHorizon} from './vault-horizon.mjs';
 import {mountHumanWorkshop} from './human-workshop.mjs';
@@ -3291,6 +3292,7 @@ async function startStudio() {
       '<div class="actions">'+button('Rig character image','data-action="character-chibi-image"')+
       button('Import painted layers or ChibiRig folder','data-action="character-chibi-import"')+
       button('Trace artwork and sample photo colors','data-action="character-chibi-trace"')+
+      button('Chibi Creator · photograph or illustration','data-action="character-photo-chibi"')+
       button('Paint original glamour character','data-action="character-glam-new"')+
       (r?.meta?.glamRecipe?button('Rebuild glamour art as a variant','data-action="character-glam-variant"'):'')+
       button('Set up local image rigging','data-action="character-chibi-setup"')+'</div>'));
@@ -3340,6 +3342,7 @@ async function startStudio() {
       '<button type="submit" class="accent">Build character</button></form>':'';
     const actions='<div class="actions">'+button('Fabricate an original character','data-action="character-fabricate"')+
       button('New portrait character','data-action="character-new"')+
+      button('Chibi Creator','data-action="character-photo-chibi"')+
       button('Add Gatekeeper','data-action="character-gatekeeper"')+
       button('Saved resources','data-action="character-library"')+
       button('3D Character Workshop','data-action="character-workshop"')+
@@ -3507,6 +3510,13 @@ async function startStudio() {
       chibiMode=key==='character-chibi-edit'?'edit':key==='character-chibi-derive'?'derive':'new';chibiOpen=true;drawPanel();return;
     }
     if(key==='character-chibi-image'){$('chibi-image-file').click();return;}
+    if(key==='character-photo-chibi'){
+      const current=project,revision=projectRevision;
+      openPhotoChibiWorkshop({install:async(result,name)=>{
+        if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed during creation. Reopen the workshop.');
+        await addChibi(result,name);
+      },openArtwork:()=>characterAction('character-chibi-trace')});return;
+    }
     if(key==='character-glam-new'||key==='character-glam-variant'){
       const current=project,revision=projectRevision,actor=key==='character-glam-variant'?selectedActor():null;
       openGlamWorkshop({initial:actor?.chibiRig?.meta?.glamRecipe??null,install:async(result,name)=>{

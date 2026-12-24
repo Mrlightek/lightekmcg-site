@@ -28,7 +28,7 @@ function dimensions(a){
  return a;
 }
 function checkGraph(parts,w,h){
- if(!Array.isArray(parts)||!parts.length||parts.length>16)throw Error('Choose 1–16 independently authored parts.');
+ if(!Array.isArray(parts)||!parts.length||parts.length>32)throw Error('Choose 1–32 independently authored parts.');
  const names=new Set(parts.map(p=>p.name));
  if(names.size!==parts.length||parts.filter(p=>p.parent===null).length!==1)throw Error('The manifest needs unique parts and one root.');
  for(const p of parts){
@@ -84,7 +84,7 @@ export async function traceIllustration(art,cfg,palette={}){
  const r=cfg?.rig??cfg;
  if(!r||!Array.isArray(r.parts)||!Number.isInteger(r.alpha_floor)||!finite(r.alpha_floor,0,32)||!finite(r.joint_overlap,0,128))throw Error('Invalid trace profile.');
  const seam=r.seam_overlap??Math.min(24,Math.round(r.joint_overlap*.7));
- if(!Number.isInteger(seam)||!finite(seam,0,48))throw Error('Invalid seam overlap.');
+ if(!Number.isInteger(seam)||!finite(seam,0,48)||(r.support_adjacent!==undefined&&typeof r.support_adjacent!=='boolean'))throw Error('Invalid seam overlap.');
  const root={name:r.root,parent:null,z:r.root_z,pivot:r.root_pivot},parts=[...r.parts,root];
  checkGraph(parts,w,h);
  for(const p of r.parts)if(!Array.isArray(p.polygon)||p.polygon.length<3||p.polygon.length>128||!p.polygon.every(v=>pair(v,w,h))||p.parent===null)throw Error('Trace every part with a polygon and joint.');
@@ -113,7 +113,7 @@ export async function traceIllustration(art,cfg,palette={}){
   function edge(a,b){
    const ai=owner[a],bi=owner[b];if(!ai||!bi||ai===bi)return;
    const ap=parts[ai-1],bp=parts[bi-1];
-   if(ap.parent!==bp.name&&bp.parent!==ap.name)return;
+   if(r.support_adjacent!==true&&ap.parent!==bp.name&&bp.parent!==ap.name)return;
    if(ap.z===bp.z)return;
    const front=ap.z>bp.z?ai:bi,back=front===ai?bi:ai,key=front*32+back;
    if(!edges.has(key))edges.set(key,{front,back,seeds:[]});

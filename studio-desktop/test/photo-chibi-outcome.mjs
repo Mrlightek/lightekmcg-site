@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {createHash} from 'node:crypto';
+const require=createRequire(import.meta.url),{createCanvas,Image,Path2D}=require('@napi-rs/canvas');
+globalThis.document={createElement:()=>createCanvas(1,1)};globalThis.Image=Image;globalThis.Path2D=Path2D;
+const {compilePhotoChibi,validatePhotoChibiGuide,photoChibiRegions}=await import('../web/photo-chibi.mjs');
+const {newGlamRecipe}=await import('../web/glam-character.mjs');
+const {drawChibi,chibiArtSources,chibiMatrices,validateChibiRig,setChibiKey}=await import('../web/chibi-rig.mjs');
+const {defaultRig,blankProject,readProject,validateActor}=await import('../web/project.mjs');
+const [out,photo,guideFile]=process.argv.slice(2);if(!out)throw Error('Choose evidence directory.');mkdirSync(out,{recursive:true});
+const png=a=>Buffer.from(a.split(',')[1],'base64'),digest=b=>createHash('sha256').update(b).digest('hex'),save=(n,a)=>writeFileSync(join(out,n),png(a));
+async function image(src){const im=new Image();im.src=src;await im.decode();return im;}
+const fixture=createCanvas(600,800),fg=fixture.getContext('2d');fg.fillStyle='#30415f';fg.fillRect(0,0,600,800);
+const ell=(x,y,a,b,color)=>{fg.beginPath();fg.ellipse(x,y,a,b,0,0,Math.PI*2);fg.fillStyle=color;fg.fill();};
+ell(300,255,148,205,'#755139');ell(300,250,124,168,'#bd815f');ell(250,240,27,14,'#1c1518');ell(350,240,27,14,'#1c1518');ell(250,207,29,5,'#422b23');ell(350,207,29,5,'#422b23');ell(300,282,15,17,'#ad6e52');ell(300,333,37,15,'#9b4b54');ell(173,340,40,155,'#8e5b39');ell(427,330,37,140,'#8e5b39');
+const rect=(x,y,X,Y)=>[[x/600,y/800],[X/600,y/800],[X/600,Y/800],[x/600,Y/800]];
+const fixtureGuide={format:'lightek.photo-chibi',version:1,leftPupil:[250/600,240/800],rightPupil:[350/600,240/800],chin:[.5,416/800],crown:[.5,50/800],eyeScale:1.2,headScale:1,brightness:1.1,regions:{head:rect(198,91,402,409),hair_front:[[.25,.28],[.25,.13],[.39,.067],[.61,.067],[.75,.13],[.75,.28],[.68,.19],[.50,.13],[.32,.19]],hair_curl:rect(146,220,197,470),hair_back:rect(402,220,452,465),eye_l:rect(220,221,280,259),eye_r:rect(320,221,380,259),brow_l:rect(220,199,280,216),brow_r:rect(320,199,380,216),nose:rect(283,260,317,303),mouth:rect(260,315,340,351)}};
+let frame=fg.getImageData(0,0,600,800),guide=fixtureGuide;
+if(photo){const im=await image(readFileSync(photo)),c=createCanvas(im.naturalWidth,im.naturalHeight),g=c.getContext('2d');g.drawImage(im,0,0);frame=g.getImageData(0,0,c.width,c.height);guide=JSON.parse(readFileSync(guideFile));}
+assert.throws(()=>validatePhotoChibiGuide({...guide,regions:{}}),/Trace/);
+const result=await compilePhotoChibi(frame,guide,newGlamRecipe());validateChibiRig(result.rig);
+assert.ok(result.rig.parts.length>=30);assert.equal(result.receipt.sourceDerived,10);assert.equal(result.receipt.expressionVariants,16);
+for(const n of photoChibiRegions)assert.ok(result.rig.parts.find(v=>v.name===n)?.art);
+assert.equal(new Set(result.rig.parts.filter(p=>photoChibiRegions.includes(p.name)).map(p=>digest(png(p.art)))).size,photoChibiRegions.length);
+save('neutral.png',result.art);
+const images=new Map();for(const art of chibiArtSources(result.rig))if(!images.has(art))images.set(art,await image(art));
+function render(t,filter=null){const r=filter?{...result.rig,parts:result.rig.parts.filter(filter)}:result.rig,c=createCanvas(1024,1536);drawChibi(c.getContext('2d'),r,images,c.width,c.height,t);return c.toBuffer('image/png');}
+const rest=render(0),pose=render(1.4),blink=render(.83),underpaint=render(0,p=>!['eye_l','eye_r','mouth','brow_l','brow_r','nose','hair_front','hair_curl','hair_back','earring_l','earring_r'].includes(p.name));
+assert.notEqual(digest(rest),digest(pose));assert.notEqual(digest(rest),digest(blink));assert.notEqual(digest(rest),digest(underpaint));
+const editable=JSON.parse(JSON.stringify(result.rig));setChibiKey(editable,'hair_curl','rotate',1,[15]);assert.notDeepEqual(chibiMatrices(editable,1).get('hair_curl'),chibiMatrices(result.rig,1).get('hair_curl'));
+const actor={id:'photo-chibi',name:'Photo chibi',art:result.art,mouth:[.5,.24],mouthWidth:.12,voice:'warm',x:.5,depth:1.05,rig:defaultRig(),chibiRig:result.rig,layerMode:'flat'};validateActor(actor);
+const project=blankProject({title:'Photo chibi performance'});project.duration=3;project.actors=[actor];project.shots=[{id:'master',name:'Master',start:0,focal:35,target:actor.id}];readProject(project);
+save('neutral.png',result.art);writeFileSync(join(out,'pose.png'),pose);writeFileSync(join(out,'blink.png'),blink);writeFileSync(join(out,'underpaint.png'),underpaint);
+writeFileSync(join(out,'character.ltkactor'),JSON.stringify({format:'lightek.actor',version:1,character:actor}));writeFileSync(join(out,'performance.ltkstudio'),JSON.stringify(project));
+const receipt={...result.receipt,technical:'pass',artistic:'pending human approval',localEdit:true,actualPosePixels:true,actualBlinkPixels:true,embeddedProjectReopened:true};
+writeFileSync(join(out,'receipt.json'),JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));

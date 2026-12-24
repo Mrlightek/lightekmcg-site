@@ -1,0 +1,89 @@
+{
+  "schema": "ls.wdd.acceptance/1",
+  "commit": "00fb1b1ad53fe562c6f604772b0a5ac2d0916bf2",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "providerProbe": {
+    "adapter": "65483245b7b046db9b550b6193a7d3915fa690bbc6271184c896bd545e16dfc3",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "receipts": [
+      {
+        "schema": "lii.preview/1",
+        "engine": "ff31febdd894467201f95291efca38204ef1d6172ad3e7e11567c7abc8dd9036",
+        "model": "50c5cdff0119c5f316394fea07d768c9ff06ce6ffb503cea05ae32b7f31c5f4e",
+        "size": "256x320",
+        "steps": 4,
+        "seed": 42,
+        "finish": "plain",
+        "redraw": null,
+        "mode": "txt2img",
+        "sha256": "6660d89cd86aeaebef3920512da9a3e6ff7151e9be7fd546b8e9979d39511f50",
+        "referenceSHA256": null,
+        "provider": "dreamshaper8-fp16",
+        "weightType": "q8_0",
+        "threads": 8,
+        "hubRevision": "a7e52b98680b1ba8ff7bce97c7f9f2e2e5337917"
+      },
+      {
+        "schema": "lii.preview/1",
+        "engine": "ff31febdd894467201f95291efca38204ef1d6172ad3e7e11567c7abc8dd9036",
+        "model": "50c5cdff0119c5f316394fea07d768c9ff06ce6ffb503cea05ae32b7f31c5f4e",
+        "size": "256x320",
+        "steps": 4,
+        "seed": 42,
+        "finish": "plain",
+        "redraw": 60,
+        "mode": "img2img",
+        "sha256": "9c29602d151c65fbc092083908769e795619bf524f9b34515b117f5423aaa2bd",
+        "referenceSHA256": "6660d89cd86aeaebef3920512da9a3e6ff7151e9be7fd546b8e9979d39511f50",
+        "provider": "dreamshaper8-fp16",
+        "weightType": "q8_0",
+        "threads": 8,
+        "hubRevision": "a7e52b98680b1ba8ff7bce97c7f9f2e2e5337917"
+      }
+    ],
+    "verifiedAt": 1798120282
+  },
+  "matteProbe": {
+    "sha256": "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333",
+    "adapter": "8e9a18e9389c4eeb9aaf89d113c3fc6c7e232724a83e70eaf38be4d45b516aa9",
+    "result": "ddf0d77ec3f86c86a416971a6f4aff1c6ef6b39e1471bf283948889578dcbd19",
+    "alphaRange": [
+      0,
+      255
+    ]
+  },
+  "matteCurrentAdapterVerified": false,
+  "assetPack": {
+    "technical": "pass",
+    "visual": "pending human review",
+    "parts": 27,
+    "bones": 27,
+    "categories": [
+      "face",
+      "jewelry",
+      "hair",
+      "body",
+      "context",
+      "clothes"
+    ],
+    "restSHA256": "c4a24f005974e19fbd9fef4a573ea6cb4058cd7b39ade3ea0b19aa62e290ba08",
+    "poseSHA256": "ed471fc38598e14c082a6a401a690c6fe7915ffb24fb4fe82ccc944dc875b1f2",
+    "editedSHA256": "59e3a0ba46d55ae049280d057486edcd6f20af731eed6f2f9578e856945b2710",
+    "editedSlot": "hair_curl",
+    "source": "existing benchmark-derived layered actor; not newly generated art"
+  },
+  "tests": {
+    "cinematicPackUnit": "4 passed",
+    "existingLII": "5 passed, 1 optional live standard skipped",
+    "authenticatedHTTP": "passed on real loopback server",
+    "javascriptSyntax": "passed"
+  },
+  "visualAcceptance": "not accepted",
+  "macIntelBigSur": "not tested",
+  "limitations": [
+    "No direct raw-photo likeness result accepted",
+    "Generated reference study not yet evaluated",
+    "Face plates and cutouts are not complete 3D geometry",
+    "No external inference or original photographs transmitted"
+  ]
+}

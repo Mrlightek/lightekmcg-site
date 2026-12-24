@@ -455,7 +455,7 @@ class Studio(Service):
         )
 
 
-def run_one(db, p, job, fence):
+def run_one(db, p, job, fence, production=None):
     s = Studio(db, p)
     spec, op = s.job_spec(job)
 
@@ -507,7 +507,7 @@ def run_one(db, p, job, fence):
                 lii.ROOT / "fast.safetensors"
             )
         else:
-            data = read_png(lii.generate(req, root=folder, recipe=True)["art"])
+            data = read_png(lii.generate(req, root=folder, recipe=True, _production_lease=production)["art"])
     else:
         need(
             spec.get("processor") == processor(),
@@ -537,7 +537,7 @@ def drain(p):
                 if not item:
                     return
                 try:
-                    run_one(db, p, *item)
+                    run_one(db, p, *item, production=production)
                 except Exception as exc:
                     with store.tx(db):
                         code = exc.code if isinstance(exc, LIIError) else "LII_RENDER"

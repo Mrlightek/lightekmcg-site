@@ -5,6 +5,8 @@ import hashlib
 import json
 import os
 import platform
+import signal
+import time
 from contextlib import nullcontext
 from pathlib import Path
 import struct
@@ -24,6 +26,7 @@ SIZES = {
 }
 LOCK = threading.Lock()
 PREFIX = "data:image/png;base64,"
+CPU_CAP_BYTES = 5120 * 1024**2
 DEFAULT_MODEL = "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa"
 
 
@@ -40,9 +43,73 @@ def bounded_cpu_command(args):
     # Preserve any tighter inherited bound, fail closed if setrlimit fails.
     limit = "import os,resource,sys; " \
         "s,h=resource.getrlimit(resource.RLIMIT_AS); " \
-        "c=min([5120*1024**2]+[v for v in (s,h) if v>0]); " \
+        "c=min([5120*1024**2]+[v for v in (s,h) if v>=0]); " \
         "resource.setrlimit(resource.RLIMIT_AS,(c,c)); os.execv(sys.argv[1],sys.argv[1:])"
     return [sys.executable, "-c", limit, *args]
+
+
+def run_bounded(args, *, cwd, env, timeout, stdout, stderr, lease=None):
+    """Run the existing CPU wrapper and measure *this* child's peak RSS.
+
+    Inherit the production lock until the native process exits, even if the
+    Studio parent dies. Timeout kills the process group before releasing it.
+    """
+    fds = () if lease is None else (lease.fileno(),)
+    with subprocess.Popen(bounded_cpu_command(args), cwd=cwd, env=env,
+                          stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
+                          start_new_session=True, pass_fds=fds) as child:
+        deadline = time.monotonic() + timeout
+        try:
+            while True:
+                pid, status, usage = os.wait4(child.pid, os.WNOHANG)
+                if pid:
+                    child.returncode = os.waitstatus_to_exitcode(status)
+                    break
+                if time.monotonic() >= deadline:
+                    raise subprocess.TimeoutExpired(args, timeout)
+                time.sleep(0.1)
+        except BaseException:
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            child.wait()
+            raise
+        if child.returncode:
+            raise subprocess.CalledProcessError(child.returncode, args)
+        # Darwin reports bytes; Linux reports KiB. Never equate RSS with VAS.
+        if platform.system() not in ("Darwin", "Linux"):
+            raise ValueError("CPU memory accounting unavailable on this host.")
+        peak = usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)
+        if not 0 < peak <= CPU_CAP_BYTES:
+            raise ValueError("CPU worker peak RSS exceeded the admission ceiling.")
+        return dict(peakRSSBytes=peak, addressSpaceCeilingBytes=CPU_CAP_BYTES)
+
+
+def verify_cpu_limit():
+    """Check actual inherited limits and reject an oversized virtual mapping.
+
+    No pages of the oversized mapping are touched. Big Sur must pass this
+    check itself; a Linux observation cannot establish Mac enforcement.
+    """
+    code = """import mmap, resource, json
+soft, hard = resource.getrlimit(resource.RLIMIT_AS)
+blocked = False
+try:
+    mapping = mmap.mmap(-1, 5120 * 1024**2 + 4096)
+except (OSError, MemoryError, OverflowError):
+    blocked = True
+else:
+    mapping.close()
+print(json.dumps(dict(softBytes=soft, hardBytes=hard, oversizedMappingRejected=blocked)))
+"""
+    output = subprocess.check_output(bounded_cpu_command([sys.executable, "-I", "-c", code]),
+                                     timeout=15, stderr=subprocess.DEVNULL)
+    result = json.loads(output)
+    if not (0 < result["softBytes"] <= result["hardBytes"] <= CPU_CAP_BYTES
+            and result["oversizedMappingRejected"] is True):
+        raise ValueError("This host has not demonstrated the 5120 MiB address-space limit.")
+    return result
 
 
 def digest(path):
@@ -69,7 +136,7 @@ def clean_png(path, size):
     return bytes(out)
 
 
-def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnostics=None):
+def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnostics=None, _measurement=None, _production_lease=None):
     if not isinstance(req, dict) or set(req) - {
         "prompt",
         "seed",
@@ -224,10 +291,12 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                 args.extend(["--negative-prompt", "blurry, text, watermark, distorted eyes, extra fingers, extra limbs, duplicate person, cropped head, cropped feet, collage"])
             # Recipe leases use the existing 2400-second TTL; do not outlive it.
             timeout = 1800 if recipe else generation_timeout()
+            # Fail closed on hosts that do not demonstrate an enforceable cap.
+            verify_cpu_limit()
             try:
                 with (Path(_diagnostics).open("ab") if _diagnostics else nullcontext(subprocess.DEVNULL)) as log:
-                    subprocess.run(
-                        bounded_cpu_command(args),
+                    measurement = run_bounded(
+                        args,
                         cwd=work,
                         env={
                             "HOME": folder,
@@ -235,8 +304,7 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                             "PATH": "/usr/bin:/bin",
                             "OMP_NUM_THREADS": str(threads),
                         },
-                        check=True,
-                        stdin=subprocess.DEVNULL,
+                        lease=lease if lease is not None else _production_lease,
                         stdout=log,
                         stderr=log,
                         timeout=timeout,
@@ -250,6 +318,8 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                     "Native inference failed. Check model compatibility and available RAM."
                 ) from None
             data = clean_png(output, (w, h))
+            if _measurement is not None:
+                _measurement.update(measurement)
             receipt = dict(
                 schema="lii.preview/1",
                 engine=config["engine"],

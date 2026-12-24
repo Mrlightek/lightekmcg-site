@@ -1,3 +1,4 @@
+import {requestStudio} from './local-api.mjs';
 import {openWardrobeWorkshop} from './wardrobe-workshop.mjs';
 import {openIllustratedPartsWorkshop} from './illustrated-parts-workshop.mjs';
 import {openModularCharacterWorkshop} from './modular-character-workshop.mjs';
@@ -239,14 +240,7 @@ async function startStudio() {
     return `<label>${label}<input type="text" data-field="${key}" maxlength="${max}" value="${escapeHTML(value)}"></label>`;
   }
 
-  async function api(path,body) {
-    const result=await fetch('/api/'+path,{method:'POST',headers:{'X-Studio-Token':caps.token},body});
-    if(!result.ok) {
-      const problem=await result.json();
-      throw new Error(problem.error||'Studio could not complete the operation.');
-    }
-    return result;
-  }
+  const api=(path,body)=>requestStudio(path,body,caps);
 
   configureProductionLibrary(async body=>(await api('library',JSON.stringify(body))).json());
   const lomSend=async request=>(await api('lom',JSON.stringify(request))).json();

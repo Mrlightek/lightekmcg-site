@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="./creative-workspace.css"><link rel="stylesheet" href="./studio.css"><style>body{background:#0a1624;color:#e5efff;margin:16px} .film-setup{width:100%;max-width:none} .film-setup section{display:block}</style>
+<div class="film-setup"><form><input name="mode" value="Manual"><input name="search"><input name="features" type="checkbox"><input name="wardrobe" type="checkbox"><input name="pigment" type="checkbox"><input name="maturity" type="checkbox"><input name="materials" type="checkbox"><input name="comparison" type="checkbox"><section><div data-workshop></div><div class="film-grid"></div><details data-looks></details><details data-casting><div data-added></div><div class="film-grid"></div><small>Review</small></details></section></form></div>
+<script type="module">
+import {mountCasting} from './look-cast.mjs';
+import {requestStudio} from './local-api.mjs';
+const root=document.querySelector('[data-workshop]'),form=document.querySelector('form');
+const studio={id:()=>crypto.randomUUID(),localImage:req=>requestStudio('lii/generate',JSON.stringify(req),{token:'fixture',liiTimeoutSeconds:3600},async()=>new Response('<html>gateway timeout</html>',{status:504,headers:{'Content-Type':'text/html'}})).then(r=>r.json()),traceCast:async()=>({}),loadStarterArt:async()=>{},thumbnail:()=>{}};
+const w=mountCasting({root,form,studio,project:{},send:async()=>({templates:[]}),run:async f=>{try{await f()}catch{}},val:k=>({medium:'2D',style:'Multiplane',mode:'Manual',vision:'',script:''}[k]),status:()=>{},cast:()=>{},baseCast:[],additions:[],touch:()=>{},sample:null,edit:false,choose:()=>{}});
+window.workshop=w;w.show('Create');window.ready=true;
+</script>

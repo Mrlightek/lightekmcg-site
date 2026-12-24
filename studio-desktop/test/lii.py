@@ -145,11 +145,17 @@ class Local(unittest.TestCase):
         self.assertEqual(result["receipt"]["finish"], "shelly")
         self.assertNotIn(ref, json.dumps(result["receipt"]))
 
+    def test_real_bounded_child(self):
+        result = subprocess.check_output(lii.bounded_cpu_command([sys.executable,"-c",
+            "import resource,json; print(json.dumps(resource.getrlimit(resource.RLIMIT_AS)))"]))
+        soft,hard=json.loads(result)
+        self.assertTrue(0 < soft <= hard <= 5120*1024**2)
+
     def test_failure(self):
         with patch.object(
             subprocess, "run", side_effect=subprocess.TimeoutExpired(["test"], 1)
         ):
-            with self.assertRaisesRegex(ValueError, "30 minutes"):
+            with self.assertRaisesRegex(ValueError, f"{lii.generation_timeout() // 60} minutes"):
                 lii.generate(REQUEST, self.path)
         self.assertFalse(lii.LOCK.locked())
         with lii.LOCK, self.assertRaisesRegex(ValueError, "already"):

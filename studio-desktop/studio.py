@@ -146,7 +146,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}":
-            self.send_error(403)
+            self.send_json({"error": "Open this tool from Lightek Studio."}, 403)
             return
         path = urlsplit(self.path).path
         if path == "/studio-music-core.js":
@@ -182,12 +182,16 @@ class StudioHandler(SimpleHTTPRequestHandler):
         elif path == "/api/setup":
             self.send_json(local_setup.status(executable("rhubarb"), custom_worker_file().is_file()))
         elif path == "/api/status":
+            from film.lii import generation_timeout
             self.send_json({"grannyReview": bool(REVIEW), "token": TOKEN, "lom": True, "lomProcedures": True, "ffmpeg": bool(executable("ffmpeg")),
                             "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
                             "nativeUSDZ": bool(usdz_reader()),
                             "poseCapture": sys.platform == "darwin" and bool(executable("osascript")) and bool(executable("ffprobe")),
-                            "nevaehModel": nevaeh_director.model_name()})
+                            "nevaehModel": nevaeh_director.model_name(),
+                            "liiTimeoutSeconds": generation_timeout()})
+        elif path.startswith("/api/"):
+            self.send_json({"error": "Unknown Studio GET operation."}, 404)
         else:
             super().do_GET()
 
@@ -276,8 +280,10 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 from film.cinematic_pack import act
                 self.send_json(act(json.loads(self.body(16384))))
             elif path == ["", "api", "lii", "generate"]:
-                from film.lii import generate
-                self.send_json(generate(json.loads(self.body(3_130_000))))
+                # PR #555 does not authorize live LII dispatch. This legacy route
+                # must not offer a bypass while Gatekeeper and Mac probes are unverified.
+                self.send_json({"error": "Local generation is gated pending Gatekeeper, bounded CPU execution and Mac verification.",
+                                "code": "GATEKEEPER_LII_BINDING_UNVERIFIED / BOUNDED_EXECUTOR_UNVERIFIED / UNVERIFIED_ON_MAC"}, 409)
             elif path == ["", "api", "portrait", "illustrate"]:
                 from film.illustration import illustrate
                 self.send_json(illustrate(json.loads(self.body(13_100_000))))
@@ -359,12 +365,18 @@ class StudioHandler(SimpleHTTPRequestHandler):
                     self.render(job, path[4])
             else:
                 self.send_json({"error": "Unknown Studio operation."}, 404)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
         except (ValueError, OSError, BadZipFile, subprocess.TimeoutExpired) as error:
             self.send_json({"error": str(error)}, 400)
         except sqlite3.Error:
             self.send_json({"error": "Local workflow storage is unavailable."}, 400)
         except (KeyError, TypeError):
             self.send_json({"error": "Invalid Studio request."}, 400)
+        except Exception as error:
+            # Do not echo private prompt, file paths, or traceback in API errors.
+            self.log_error("Studio API failed: %s", type(error).__name__)
+            self.send_json({"error": "Local Studio operation failed. Check the server log."}, 500)
 
     def render_queue(self, parts):
         directory = queue_directory()

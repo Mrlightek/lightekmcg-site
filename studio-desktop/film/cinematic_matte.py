@@ -28,7 +28,9 @@ REV = "de15b22ba131738a16dff04aab8bdf8dc32e3ac1"
 SHA = "5600024376f572a557870a5eb0afb1e5961636bef4e1e22132025467d0f03333"
 SIZE = 224005088
 LOCK=threading.Lock()
-STATE={"phase":"idle","message":""}
+STATE={"phase":"blocked","message":"BiRefNet Lite bypassed: CPU memory probe and Mac verification required."}
+CAP=5120*1024**2
+BLOCKER="BOUNDED_EXECUTOR_UNVERIFIED / UNVERIFIED_ON_MAC"
 
 
 def _model(root):
@@ -48,37 +50,70 @@ def status(root=None):
         ready=(r["sha256"]==SHA and r["adapter"]==lii.digest(Path(__file__)) and r["platform"]==platform.platform()
                and _model(root).is_file() and _model(root).stat().st_size==SIZE)
     except (OSError,KeyError,ValueError):pass
-    return dict(model=REPO,revision=REV,license="MIT",bytes=SIZE,ready=ready,state=STATE.copy())
+    return dict(model=REPO,revision=REV,license="MIT",bytes=SIZE,ready=False,probeVerified=ready,blocker=BLOCKER,state=STATE.copy())
 
 
-def invoke(source, dest, root, *, runtime=None, probe=False):
-    if not verified(root) or (not probe and not status(root)["ready"]):
+def invoke(source, dest, root, *, runtime=None, probe=False, diagnostics=None):
+    # Raw stderr may include private filenames. Capture it only for an explicitly
+    # synthetic/cleared probe; do not expose it through normal image operations.
+    if not probe:
+        raise ValueError("BiRefNet Lite is bypassed until bounded CPU and Mac probes are verified. Use reviewed manual background removal.")
+    if not verified(root):
         raise ValueError("Install and verify the local foreground model first")
     if runtime is None:
         runtime=lii.ROOT/"depth-python"
     managed=lii.ROOT.parent/"film-managed/current/bin/python"
     python=str(managed if managed.is_file() else Path(sys.executable))
-    env={"PATH":"/usr/bin:/bin","HOME":str(Path.home()),"PYTHONPATH":str(runtime),"OMP_NUM_THREADS":"2"}
+    env={"PATH":"/usr/bin:/bin","HOME":str(Path.home()),"PYTHONPATH":str(runtime),"OMP_NUM_THREADS":"2","OPENBLAS_NUM_THREADS":"1","MKL_NUM_THREADS":"1"}
+    from film.managed import acquire_production
+    lease=acquire_production()
     try:
-        reply=subprocess.run([python,str(Path(__file__).resolve()),"--worker",str(_model(root)),str(source),str(dest)],env=env,check=True,timeout=300,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+        reply=subprocess.run([python,str(Path(__file__).resolve()),"--probe-worker" if diagnostics is not None else "--worker",str(_model(root)),str(source),str(dest)],env=env,check=False,timeout=300,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE if diagnostics is not None else subprocess.DEVNULL)
+        if diagnostics is not None:
+            diagnostics.update(exitCode=reply.returncode,
+                               stderr=reply.stderr[-16384:].decode("utf-8",errors="replace"),
+                               telemetry=None)
+            for line in diagnostics["stderr"].splitlines():
+                if line.startswith("LII_PROBE_RESOURCES "):
+                    try: diagnostics["telemetry"]=json.loads(line.split(" ",1)[1])
+                    except ValueError: pass
+        reply.check_returncode()
         result=json.loads(reply.stdout)
         if not probe and result["ortVersion"]!=json.loads((Path(root)/"probe.json").read_text())["ortVersion"]:
             raise ValueError("ONNX runtime changed; reinstall/reverify foreground model")
         return result
     except (OSError,subprocess.SubprocessError,KeyError,ValueError) as exc:
         raise ValueError("Local foreground inference failed; verify the CPU ONNX runtime and available RAM") from exc
+    finally:
+        lease.close()
 
 
 def worker(model,source,dest):
+    import resource
+    soft,hard=resource.getrlimit(resource.RLIMIT_AS)
+    cap=min([CAP]+[v for v in (soft,hard) if v>0])
+    resource.setrlimit(resource.RLIMIT_AS,(cap,cap))
     import numpy as np
     from PIL import Image
     import onnxruntime as ort
     im=Image.open(source).convert("RGBA")
-    rgb=np.asarray(im.convert("RGB").resize((1024,1024),Image.Resampling.BILINEAR),dtype=np.float32)/255
-    tensor=((rgb-np.array([.485,.456,.406],np.float32))/np.array([.229,.224,.225],np.float32)).transpose(2,0,1)[None]
     options=ort.SessionOptions(); options.intra_op_num_threads=2;options.inter_op_num_threads=1
+    options.execution_mode=ort.ExecutionMode.ORT_SEQUENTIAL
+    # Avoid permanently retaining arena allocations and cached allocation patterns.
+    options.enable_cpu_mem_arena=False
+    options.enable_mem_pattern=False
     session=ort.InferenceSession(str(model),options,providers=["CPUExecutionProvider"])
-    output=session.run(None,{session.get_inputs()[0].name:tensor})[-1]
+    inp=session.get_inputs()[0]
+    shape=inp.shape
+    if len(shape)!=4 or shape[1]!=3:
+        raise ValueError("Unsupported foreground model input")
+    # Fixed-size exports must never be fed a guessed smaller tensor. Dynamic
+    # exports may use 512, but require their own memory and visual verification.
+    h,w=(v if isinstance(v,int) else 512 for v in shape[2:])
+    if not (0<h<=1024 and 0<w<=1024):raise ValueError("Unsupported foreground resolution")
+    rgb=np.asarray(im.convert("RGB").resize((w,h),Image.Resampling.BILINEAR),dtype=np.float32)/255
+    tensor=((rgb-np.array([.485,.456,.406],np.float32))/np.array([.229,.224,.225],np.float32)).transpose(2,0,1)[None]
+    output=session.run(None,{inp.name:tensor})[-1]
     a=np.squeeze(output)
     if a.ndim!=2 or not np.isfinite(a).all():
         raise ValueError("Invalid foreground output")
@@ -89,7 +124,7 @@ def worker(model,source,dest):
     from PIL import ImageChops
     im.putalpha(ImageChops.multiply(im.getchannel("A"),matte))
     im.save(dest,"PNG")
-    print(json.dumps({"alphaRange":list(im.getchannel("A").getextrema()),"ortVersion":ort.__version__,"provider":"CPUExecutionProvider"}))
+    print(json.dumps({"alphaRange":list(im.getchannel("A").getextrema()),"ortVersion":ort.__version__,"provider":"CPUExecutionProvider","inputResolution":[w,h]}))
 
 
 def install(*,root=None,cache=None,runtime=None,accepted=False):
@@ -137,53 +172,41 @@ def install(*,root=None,cache=None,runtime=None,accepted=False):
             if hi-lo<60:raise ValueError("Foreground probe returned an effectively uniform mask")
             receipt=dict(sha256=SHA,adapter=lii.digest(Path(__file__)),result=lii.digest(dst),alphaRange=[lo,hi],platform=platform.platform(),ortVersion=result["ortVersion"],provider=result["provider"])
             (root/"probe.json").write_text(json.dumps(receipt))
-        STATE.update(phase="ready",message="Actual CPU matte probe ran; inspect boundaries before casting")
+        STATE.update(phase="blocked",message="Local diagnostic completed; production matte remains bypassed until verified on Mac.")
         return status(root)
     except Exception as exc:
         STATE.update(phase="failed",message=str(exc)[:350]);raise
 
 
 def apply(art,*,root=None,runtime=None):
-    if not isinstance(art,str) or not art.startswith(lii.PREFIX) or len(art)>5500000:
-        raise ValueError("Choose a local PNG preview")
-    root=Path(root or ROOT)
-    if not lii.LOCK.acquire(False):raise ValueError("Wait for the current heavy image operation")
-    try:
-        with tempfile.TemporaryDirectory(prefix="ls-matte-") as d:
-            src=Path(d)/"source.png";dst=Path(d)/"cutout.png"
-            src.write_bytes(base64.b64decode(art[len(lii.PREFIX):],validate=True))
-            w,h=verify_png(src)
-            if w*h>4_194_304 or max(w,h)>2048:raise ValueError("Foreground preview exceeds pixel budget")
-            invoke(src,dst,root,runtime=runtime)
-            data=lii.clean_png(dst,(w,h))
-            return dict(art=lii.PREFIX+base64.b64encode(data).decode(),receipt=dict(model=SHA,revision=REV,sha256=hashlib.sha256(data).hexdigest(),review="pending"))
-    finally:lii.LOCK.release()
-
-
-def _worker():
-    try:
-        # Do not overlap segmentation probe and diffusion inference.
-        if not lii.LOCK.acquire(False):raise ValueError("Wait for the current image operation")
-        try:install(accepted=True)
-        finally:lii.LOCK.release()
-    except Exception as exc:STATE.update(phase="failed",message=str(exc)[:350])
-    finally:LOCK.release()
+    raise ValueError("BiRefNet Lite is bypassed pending bounded CPU and Mac verification. Use reviewed manual background removal.")
 
 
 def act(req):
     if req=={"action":"status"}:return status()
     if req=={"action":"install","acceptLicense":True}:
-        if LOCK.acquire(False):
-            STATE.update(phase="starting",message="Preparing local matte model")
-            threading.Thread(target=_worker,daemon=True).start()
-        return status()
+        return status()  # Disabled from live UI; explicit offline probe only.
     if isinstance(req,dict) and set(req)=={"action","art"} and req["action"]=="apply":return apply(req["art"])
     raise ValueError("Invalid foreground operation")
 
 
 if __name__=="__main__":
-    if len(sys.argv)==5 and sys.argv[1]=="--worker":
-        worker(*map(Path,sys.argv[2:]));sys.exit(0)
+    if len(sys.argv)==5 and sys.argv[1] in ("--worker","--probe-worker"):
+        if sys.argv[1]=="--worker":
+            worker(*map(Path,sys.argv[2:]));sys.exit(0)
+        # The child reports its own peak RSS even on a Python exception.
+        # A killed worker cannot report; caller retains null, never guesses.
+        try:
+            worker(*map(Path,sys.argv[2:]))
+        finally:
+            import resource
+            peak=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            if platform.system()!="Darwin":peak*=1024
+            soft,hard=resource.getrlimit(resource.RLIMIT_AS)
+            print("LII_PROBE_RESOURCES "+json.dumps(dict(
+                peakRssBytes=peak, addressSpaceSoftBytes=None if soft==resource.RLIM_INFINITY else soft,
+                addressSpaceHardBytes=None if hard==resource.RLIM_INFINITY else hard)),file=sys.stderr,flush=True)
+        sys.exit(0)
     p=argparse.ArgumentParser();p.add_argument("--install",action="store_true");p.add_argument("--accept-license",action="store_true")
     p.add_argument("--cache",type=Path);p.add_argument("--runtime",type=Path);p.add_argument("--input",type=Path);p.add_argument("--output",type=Path)
     a=p.parse_args()

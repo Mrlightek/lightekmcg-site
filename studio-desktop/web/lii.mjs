@@ -28,9 +28,9 @@ async function shellyColour(ctx,w,h){
 }
 
 // Keep source pixels in memory. Never invoke the paid editor from this panel.
-export function mountLocalImages(host,{studio,photo,direction,run,build,status,defaultProvider="sd15"}){
+export function mountLocalImages(host,{studio,photo,direction,run,build,status,defaultProvider="sd15",preview=()=>{}}){
  host.innerHTML=`<summary>Generate locally · LII</summary>
- <small>Local CPU generation · requires verified model weights. For cutouts, ask for one full-length figure on a plain contrasting background.</small>
+ <small>Local CPU generation · requires verified model weights.</small><small class="lc-matte-warning">Smart cutout is bypassed pending bounded CPU and Mac verification. Manual cutout remains available after generation.</small>
  <div class="lc-bar"><button type="button" data-private>Choose private photo</button>
  <input type="file" hidden data-file accept="image/jpeg,image/png,image/webp">
  <button type="button" hidden data-clear>Clear private photo</button></div>
@@ -68,7 +68,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
  <p data-info></p>
  <div data-detail hidden><label>1024 × 1536 detail pass<select data-detail-region><option value="face">Face and hair</option><option value="torso">Bodice and jewelry</option><option value="wardrobe">Wardrobe</option><option value="shoes">Legs and shoes</option></select></label>
  <button type="button" data-refine>Refine selected region locally</button><button type="button" data-revert>Revert to draft</button><small>One CPU pass at a time. This is an inferred detail edit, not proof of improved identity.</small></div>
- <div class="lc-bar"><button type="button" data-smart-matte>Smart cutout · local BiRefNet</button><button type="button" data-matte-setup>Install smart cutout</button><a href="https://huggingface.co/onnx-community/BiRefNet_lite-ONNX" target="_blank" rel="noreferrer">MIT model terms</a></div><small data-matte-status role="status">Foreground model optional; inspect the matte before tracing.</small>
+ <div class="lc-bar" hidden><button type="button" data-smart-matte data-matte-disabled disabled>Smart cutout · disabled</button><button type="button" data-matte-setup data-matte-disabled disabled>Install smart cutout</button><a href="https://huggingface.co/onnx-community/BiRefNet_lite-ONNX" target="_blank" rel="noreferrer">MIT model terms</a></div><small data-matte-status role="status">BiRefNet Lite bypassed: bounded CPU and Mac verification pending. Use the manual background slider and review the outline.</small>
  <label>Background removal<input data-tolerance type="range" min="0" max="140" value="0"></label>
  <small>Removes connected background colors; review the outline before separating layers.</small>
  <label><input type="checkbox" data-reviewed> I reviewed the transparent outline</label>
@@ -173,7 +173,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    if(threshold){
      const frame=ctx.getImageData(0,0,w,h),d=frame.data;
      if(q('[data-finish]').value==='wdd-full'){
-       ctx.putImageData(removeWishMatte(frame,threshold),0,0);q('a[download]').href=view.toDataURL();return;
+       ctx.putImageData(removeWishMatte(frame,threshold),0,0);q('a[download]').href=view.toDataURL();preview(view);return;
      }
      // Remove only connected background. Matching interior colours survive.
      const seen=new Uint8Array(w*h),queue=new Uint32Array(w*h);
@@ -196,7 +196,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
      }
      ctx.putImageData(frame,0,0);
    }
-   q('a[download]').href=view.toDataURL();
+   q('a[download]').href=view.toDataURL();preview(view);
  }
  q('[data-tolerance]').oninput=()=>{q('[data-reviewed]').checked=false;matte();};
  q('[data-separate]').onclick=()=>run(()=>{
@@ -265,9 +265,11 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    let art=result.art,review='';
    if(auto){
      status('Checking contours and fine lines locally…');
-     const correction=await studio.correctPortrait({reference,candidate:art,consent:'local-review-once'});
-     art=correction.art;
-     review=' · '+correction.evaluation.iterations+' detail checks · Review likeness';
+     try {
+       const correction=await studio.correctPortrait({reference,candidate:art,consent:'local-review-once'});
+       art=correction.art;review=' · '+correction.evaluation.iterations+' detail checks · Review likeness';
+     } catch(error) {review=' · Optional correction failed; uncorrected preview only';}
+
    }
    resetPreview();
    const img=new Image();img.src=art;await img.decode();
@@ -283,4 +285,6 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-result]').hidden=false;
    status('Local preview ready. Save it or review the cutout.');
  });
+ return {reset:()=>{q('[data-clear]').click();q('[data-prompt]').value='';q('[data-privacy]').textContent='Private photos stay out of project history and the paid editor.';}};
+
 }

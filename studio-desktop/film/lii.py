@@ -9,6 +9,7 @@ from contextlib import nullcontext
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -24,6 +25,24 @@ SIZES = {
 LOCK = threading.Lock()
 PREFIX = "data:image/png;base64,"
 DEFAULT_MODEL = "6ce0161689b3853acaa03779ec93eafe75a02f4ced659bee03f50797806fa2fa"
+
+
+def generation_timeout():
+    """Server-owned deadline; reject malformed settings by retaining the default."""
+    try:
+        return max(1800, min(7200, int(os.environ.get("LIGHTEK_LII_TIMEOUT_SECONDS", "3600"))))
+    except ValueError:
+        return 3600
+
+
+def bounded_cpu_command(args):
+    # Separate exec worker rather than preexec_fn (the HTTP server is threaded).
+    # Preserve any tighter inherited bound, fail closed if setrlimit fails.
+    limit = "import os,resource,sys; " \
+        "s,h=resource.getrlimit(resource.RLIMIT_AS); " \
+        "c=min([5120*1024**2]+[v for v in (s,h) if v>0]); " \
+        "resource.setrlimit(resource.RLIMIT_AS,(c,c)); os.execv(sys.argv[1],sys.argv[1:])"
+    return [sys.executable, "-c", limit, *args]
 
 
 def digest(path):
@@ -123,7 +142,12 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
         )
     if not LOCK.acquire(False):
         raise ValueError("An image is already rendering. Try again when it finishes.")
+    lease = None
     try:
+        # The existing image_studio recipe drain already owns the same lease.
+        if not recipe:
+            from film.managed import acquire_production
+            lease = acquire_production()
         if provider == "dreamshaper8-fp16":
             from film import cinematic_pack
             config, cli, model_args = cinematic_pack.runtime(root, probe=_cinematic_probe)
@@ -198,10 +222,12 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                     )
             if provider == "dreamshaper8-fp16" and not ref:
                 args.extend(["--negative-prompt", "blurry, text, watermark, distorted eyes, extra fingers, extra limbs, duplicate person, cropped head, cropped feet, collage"])
+            # Recipe leases use the existing 2400-second TTL; do not outlive it.
+            timeout = 1800 if recipe else generation_timeout()
             try:
                 with (Path(_diagnostics).open("ab") if _diagnostics else nullcontext(subprocess.DEVNULL)) as log:
                     subprocess.run(
-                        args,
+                        bounded_cpu_command(args),
                         cwd=work,
                         env={
                             "HOME": folder,
@@ -213,11 +239,11 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                         stdin=subprocess.DEVNULL,
                         stdout=log,
                         stderr=log,
-                        timeout=1800,
+                        timeout=timeout,
                     )
             except subprocess.TimeoutExpired:
                 raise ValueError(
-                    "Local render exceeded 30 minutes. Reduce size or steps."
+                    f"Local render exceeded {timeout // 60} minutes. Reduce size or steps."
                 ) from None
             except (OSError, subprocess.CalledProcessError):
                 raise ValueError(
@@ -244,6 +270,8 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                 receipt["hubRevision"] = config["hubRevision"]
             return dict(art=PREFIX + base64.b64encode(data).decode(), receipt=receipt)
     finally:
+        if lease is not None:
+            lease.close()
         LOCK.release()
 
 

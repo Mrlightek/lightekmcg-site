@@ -43,3 +43,34 @@ Cycles or Intel Big Sur verification. The 8-angle project includes rear and
 side views; these views are inferred, not observations. Benchmark likeness,
 anatomical depth, natural strands and wardrobe quality require visual review;
 technical tests must not set creative approval to passed.
+
+## Reviewed facial contours (optional 3D input)
+
+A saved original glamour recipe can carry a `sculpt` object with schema
+`glamour-sculpt/1`. In the workshop, **Optional 3D sculpt contour guide** accepts that
+object as JSON; **Clear 3D guide** returns to the ordinary actor.
+Every region has a semantic `role`, normalized `pivot: [x,y]` and a closed
+outline expressed by 3–128 normalized `polygon` vertices (closure implicit).
+Required: head, left/right wet-eye apertures, irises, lashes, brows, nose,
+upper/lower lips. Optional: ears, earrings, front/back/curl hair regions,
+and a separate `noseHoop` with normalized center, radius and tube radius.
+Coordinates are in the original character canvas, with Y down. The illustrator
+must review the coordinates; this is not automatic 3D recovery from one photo.
+
+The volume compiler installs the contours into the independent components,
+supports the globe inside a recessed anatomical socket, builds the nose hoop as
+a closed surface attached to the face, and tests actual projected triangle
+depths for both eyes at 0, ±30, ±60 and ±90 degrees. The compiler rejects a
+sampled globe exposure outside the eyelid seam. This sampled frontal-biased
+test is not a proof for all continuous viewpoints or expressive poses.
+
+Run the public, synthetic contour fixture through the same provider:
+
+```sh
+node --expose-gc test/glam-volume-outcome.mjs public /tmp/glam-sculpt generated-public
+```
+
+The private benchmark's artist-reviewed neutral geometry yielded 58,414
+triangles, 97 parts, 86 joints and zero outside-aperture samples in all fourteen
+eye/view checks. This is geometric evidence, **not** a likeness pass.
+No private contour coordinates or photos belong in the source repository.

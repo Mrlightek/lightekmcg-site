@@ -1,13 +1,24 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {glamourVolumeProject} from '../web/glam-volume.mjs';
+import {glamourVolumeProject,glamourSemanticActor} from '../web/glam-volume.mjs';
+import {compileGlamCharacter} from '../web/glam-character.mjs';
+import {sculptRoles} from '../web/glam-sculpt.mjs';
 import {newGlamRecipe,newGlamFinish} from '../web/glam-schema.mjs';
 import {validateRig,poseRigForObject} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
 const require=createRequire(import.meta.url),{createCanvas,Image,Path2D}=require('@napi-rs/canvas');
 Object.assign(globalThis,{Image,Path2D,document:{createElement:()=>createCanvas(1,1)}});
-const [source,output]=process.argv.slice(2),recipe=source==='public'?{...newGlamRecipe(),finish:newGlamFinish()}:JSON.parse(readFileSync(source));
+const [source,output,guide]=process.argv.slice(2),recipe=source==='public'?{...newGlamRecipe(),finish:newGlamFinish()}:JSON.parse(readFileSync(source));
+if(guide==='generated-public'){
+ // Generate independent synthetic contour inputs entirely from the built-in
+ // original-style actor; no private reference measurements in the fixture.
+ assert.equal(source,'public','Generated fixture must use the original public recipe');
+ const actor=await glamourSemanticActor(await compileGlamCharacter(recipe),'Synthetic actor');
+ const regions=actor.modelGuide.guide.regions.filter(r=>sculptRoles.includes(r.role)).map(r=>structuredClone(r));
+ const nose=regions.find(r=>r.role==='nose').pivot;
+ recipe.sculpt={schema:'glamour-sculpt/1',regions,noseHoop:{center:[nose[0]-.015,nose[1]+.005],radius:.005,tube:.0008}};
+}else if(guide)recipe.sculpt=JSON.parse(readFileSync(guide));
 const doc=await glamourVolumeProject(recipe,'glam-volume','Original glamour');
 const o=doc.stage3d.objects[0],rig=o.rig,triangles=validateRig(rig),a=doc.reconstruction.facialAnatomy;
 assert.ok(a.mouthConstruction&&a.neckConstruction&&a.gazeConstruction.schema==='wish-ocular-globe/1');
@@ -22,6 +33,12 @@ const head=rig.parts.find(p=>p.name==='head'),lo=[0,1,2].map(k=>Math.min(...head
 const close={azimuth:0,elevation:0,distance:Math.max(1.45,(hi[1]-lo[1])*o.height*4.0),targetX:(lo[0]+hi[0])/2*o.width,targetY:((lo[1]+hi[1])/2-rig.fit.bottom)*o.height,targetZ:hi[2]*o.depth*.35};
 doc.duration=16;doc.shots=[0,45,90,135,180,-135,-90,-45].map((azimuth,i)=>({...doc.shots[0],id:'view-'+i,name:'Angle '+azimuth,start:i*2,focal:55,camera3d:{...close,azimuth}}));readProject(doc);
 assert.equal(doc.reconstruction.glamour.faceOpening.length,4);
+if(recipe.sculpt){assert.equal(doc.reconstruction.glamour.orbitalCoverage.length,14);assert.ok(doc.reconstruction.glamour.orbitalCoverage.every(a=>a.samples>500&&a.leaks===0));if(recipe.sculpt.noseHoop){
+ const p=rig.parts.find(p=>p.name==='nose_hoop');assert.ok(p);
+ const edges=new Map();let volume=0;
+ for(let i=0;i<p.indices.length;i+=3){const [a,b,c]=p.indices.slice(i,i+3).map(k=>p.points[k]);volume+=a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]);for(let j=0;j<3;j++){const e=[p.indices[i+j],p.indices[i+(j+1)%3]].sort((a,b)=>a-b).join(':');edges.set(e,(edges.get(e)||0)+1);}}
+ assert.ok(volume>0&&[...edges.values()].every(n=>n===2),'nose hoop must be closed and outward wound');
+ }}
 mkdirSync(output,{recursive:true});writeFileSync(output+'/face-views.ltkstudio',JSON.stringify(doc));
 const performance=structuredClone(doc);performance.duration=4;performance.shots=[{...performance.shots[0],id:'performance',name:'Jaw, gaze, blink, and articulation'}];
 const keys=values=>values.map(([time,value])=>({time,value}));
@@ -30,5 +47,5 @@ performer.filmExpressions={'Jaw open':keys([[0,0],[.9,1],[1.8,0],[4,0]]),'Blink 
 readProject(performance);
 const rest=poseRigForObject(performer,0),opened=poseRigForObject(performer,.9),lip=rig.parts.findIndex(p=>p.name==='lower_lip');
 assert.ok(rest[lip].positions.some((v,i)=>Math.abs(v-opened[lip].positions[i])>.002),'Native posed lower lip must move');
-writeFileSync(output+'/face-performance.ltkstudio',JSON.stringify(performance));writeFileSync(output+'/receipt.json',JSON.stringify({source:recipe.source,triangles,parts:rig.parts.length,joints:rig.nodes.length,weldedEdges:edges.size,sourcePixelsCopied:0,angles:doc.shots.map(s=>s.camera3d.azimuth),approval:'pending'},null,2));
+writeFileSync(output+'/face-performance.ltkstudio',JSON.stringify(performance));writeFileSync(output+'/receipt.json',JSON.stringify({source:recipe.source,triangles,parts:rig.parts.length,joints:rig.nodes.length,weldedEdges:edges.size,sourcePixelsCopied:0,orbitalCoverage:doc.reconstruction.glamour.orbitalCoverage??null,angles:doc.shots.map(s=>s.camera3d.azimuth),approval:'pending'},null,2));
 console.log('PASS',triangles,rig.parts.length,rig.nodes.length,edges.size);

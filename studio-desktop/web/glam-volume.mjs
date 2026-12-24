@@ -4,6 +4,8 @@
 import {compileGlamCharacter,validateGlamRecipe} from './glam-character.mjs';
 import {wishVolumeProject} from './cast-volume.mjs';
 import {bodyArtworkRoles,cutoutParents,defaultDepth} from './artwork.mjs';
+import {auditOrbitalCoverage} from './ocular-coverage.mjs';
+import {installGlamSculpt} from './glam-sculpt.mjs';
 import {validWishRig} from './semantic-artwork.mjs';
 
 const W=1024,H=1536;
@@ -98,6 +100,7 @@ export async function glamourSemanticActor(compiled,name='Glamour character'){
  for(const role of Object.keys(bodyArtworkRoles))if(!layers[role])throw Error('Missing body component '+role);
  for(const role of Object.keys(layers))if(cutoutParents[role]&&!layers[cutoutParents[role]])throw Error('Missing attachment '+cutoutParents[role]);
  const actor={name,illustrated:true,layers,modelGuide:{schema:'character-wish-rig/1',sourceSize:[W,H],guide:{schema:'character-wish-guide/1',source:'artist-adjusted',review:'pending',regions},visible:Object.keys(layers),controlOnly:[],inferredUnderpaint:[],missingFace:[],missingBody:[],missingViews:['profile','back','occluded surfaces'],approval:'pending',underpaintMethod:'independent authored plates',glamRecipe:recipe}};
+ await installGlamSculpt(actor,recipe);
  if(!validWishRig(actor))throw Error('Original glamour plates failed semantic rig validation.');
  return actor;
 }
@@ -132,8 +135,9 @@ export async function glamourCompiledVolumeProject(compiled,id,name='Glamour cha
  const recipe=validateGlamRecipe(compiled.rig.meta.glamRecipe);
  const actor=await glamourSemanticActor(compiled,name);
  const project=await wishVolumeProject(actor,id,name,options);
- project.reconstruction.front='original photo-measured recipe and independent authored component contours; no benchmark or source pixels';
- project.reconstruction.glamour={source:recipe.source,recipe,sourcePixelsCopied:0,depth:'inferred stylized volumes',faceOpening:verifyGlamourFaceOpening(project.stage3d.objects[0]),approval:'pending'};
+ project.reconstruction.front=recipe.sculpt?'original photo-measured palette with artist-reviewed target geometry; no benchmark or source pixels':'original photo-measured recipe and independent authored component contours; no benchmark or source pixels';
+ project.reconstruction.glamour={source:recipe.source,recipe,sourcePixelsCopied:0,depth:'inferred stylized volumes',sculptGuide:recipe.sculpt?'artist-reviewed contour geometry':'original template',faceOpening:verifyGlamourFaceOpening(project.stage3d.objects[0]),approval:'pending'};
+ if(recipe.sculpt){const coverage=auditOrbitalCoverage(project.stage3d.objects[0].rig);if(coverage.length!==14)throw Error('Sculpted ocular coverage requires two complete eyes.');project.reconstruction.glamour.orbitalCoverage=coverage;if(coverage.some(x=>x.leaks>0))throw Error('Sculpted eye surface extends outside the reviewed aperture at a sampled angle. Refine the wet-eye contours or use the original study.');project.reconstruction.glamour.orbitalReview='sampled containment passed';}
  return project;
 }
 

@@ -1,3 +1,4 @@
+import {validateGlamSculpt} from './glam-sculpt.mjs';
 import {compileGlamCharacter,measureGlamPhoto,glamControls,glamLandmarks,glamColors,newGlamRecipe,validateGlamRecipe} from './glam-character.mjs';
 import {newGlamFinish,glamFinishControls} from './glam-schema.mjs';
 import {portraitFile} from './characters.mjs';
@@ -18,7 +19,7 @@ export function openGlamWorkshop({initial=null,install,installVolume}){
  <label>Mark or sample<select data-mark>${glamLandmarks.map(k=>'<option value="m:'+k+'">'+labels[k]+'</option>').join('')}${glamColors.map(k=>'<option value="c:'+k+'">Sample '+rgbName(k)+'</option>').join('')}</select></label>
  <canvas data-photo style="display:block;width:100%;height:auto;max-width:100%;cursor:crosshair;background:#263343"></canvas>
  <p data-mark-status></p><button data-measure>Measure marked photograph</button><button data-reset>Clear marks and samples</button>
- <label>Open saved art recipe<input type="file" data-recipe accept=".json,application/json"></label><button data-save>Save art recipe</button></div>
+ <label>Open saved art recipe<input type="file" data-recipe accept=".json,application/json"></label><button data-save>Save art recipe</button><label>Optional 3D sculpt contour guide<input type="file" data-sculpt accept=".json,application/json"></label><button data-clear-sculpt>Clear 3D guide</button><p data-sculpt-status></p></div>
  <div><label>Character name<input data-name maxlength="55" value="Glamour character"></label>
  <label>Hair<select data-hair><option value="side-wave">Long side-part S-waves</option><option value="short-wave">Shorter waves</option></select></label>
  <label>Wardrobe<select data-wardrobe-style><option value="one-shoulder">One-shoulder sequined gown</option><option value="sleeveless">Sleeveless sequined gown</option></select></label>
@@ -31,6 +32,7 @@ export function openGlamWorkshop({initial=null,install,installVolume}){
  const run=async op=>{if(busy||closed)return;busy=true;try{await op();}catch(e){status(e.message);}finally{busy=false;}};
  const invalidate=()=>{result=undefined;images=undefined;q('[data-install]').disabled=true;q('[data-volume]').disabled=true;q('[data-pose]').disabled=true;preview.getContext('2d').clearRect(0,0,preview.width,preview.height);};
  const updateFields=()=>{
+  q('[data-sculpt-status]').textContent=recipe.sculpt?'Artist-reviewed 3D contour guide loaded ('+recipe.sculpt.regions.length+' regions). It applies when building the 3D study, not to the painted preview.':'Default 3D contour geometry.';
   q('[data-finish]').value=recipe.finish?'relief':'classic';const finishControl=q('[data-finish-controls]');finishControl.replaceChildren();if(recipe.finish)for(const [k,[a,b]] of Object.entries(glamFinishControls)){const label=document.createElement('label'),input=document.createElement('input'),value=document.createElement('span');label.textContent=title(k)+' ';value.textContent=recipe.finish[k].toFixed(2);input.type='range';input.min=a;input.max=b;input.step=.01;input.value=recipe.finish[k];input.dataset.finishControl=k;input.oninput=()=>{recipe.finish[k]=+input.value;value.textContent=recipe.finish[k].toFixed(2);invalidate();};label.append(value,input);finishControl.append(label);}
   q('[data-hair]').value=recipe.hair;q('[data-wardrobe-style]').value=recipe.wardrobe;
   const colors=q('[data-colors]'),control=q('[data-controls]');colors.replaceChildren();control.replaceChildren();
@@ -60,6 +62,8 @@ export function openGlamWorkshop({initial=null,install,installVolume}){
  q('[data-measure]').onclick=()=>run(async()=>{if(!photos.face)throw Error('Choose a face photograph.');recipe=measureGlamPhoto(photos.face,marks,samples.face,photos.wardrobe??photos.face,samples.wardrobe);invalidate();updateFields();});
  q('[data-recipe]').onchange=()=>run(async()=>{const f=q('[data-recipe]').files[0];if(!f)return;if(f.size>100000)throw Error('Art recipe exceeds size limit.');recipe=validateGlamRecipe(JSON.parse(await f.text()));invalidate();updateFields();});
  q('[data-save]').onclick=()=>save(validateGlamRecipe(recipe),'glamour-art-recipe.json');
+ q('[data-sculpt]').onchange=()=>run(async()=>{const f=q('[data-sculpt]').files[0];if(!f)return;if(f.size>100000)throw Error('3D guide exceeds size limit.');recipe.sculpt=validateGlamSculpt(JSON.parse(await f.text()));invalidate();updateFields();});
+ q('[data-clear-sculpt]').onclick=()=>{delete recipe.sculpt;invalidate();updateFields();};
  q('[data-finish]').onchange=()=>{if(q('[data-finish]').value==='relief')recipe.finish=newGlamFinish();else delete recipe.finish;invalidate();updateFields();};
  q('[data-hair]').onchange=()=>{recipe.hair=q('[data-hair]').value;invalidate();};q('[data-wardrobe-style]').onchange=()=>{recipe.wardrobe=q('[data-wardrobe-style]').value;invalidate();};
  function draw(){if(!result||!images)return;const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);drawChibi(g,result.rig,images,preview.width,preview.height,+q('[data-pose]').value);}

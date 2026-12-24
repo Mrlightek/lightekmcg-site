@@ -28,13 +28,15 @@ async function shellyColour(ctx,w,h){
 }
 
 // Keep source pixels in memory. Never invoke the paid editor from this panel.
-export function mountLocalImages(host,{studio,photo,direction,run,build,status}){
+export function mountLocalImages(host,{studio,photo,direction,run,build,status,defaultProvider="sd15"}){
  host.innerHTML=`<summary>Generate locally · LII</summary>
- <small>CPU preview · requires the local model. For cutouts, ask for one full-length figure on a plain contrasting background.</small>
+ <small>Local CPU generation · requires verified model weights. For cutouts, ask for one full-length figure on a plain contrasting background.</small>
  <div class="lc-bar"><button type="button" data-private>Choose private photo</button>
  <input type="file" hidden data-file accept="image/jpeg,image/png,image/webp">
  <button type="button" hidden data-clear>Clear private photo</button></div>
  <small data-privacy>Private photos stay out of project history and the paid editor. Only save a result after reviewing it.</small>
+ <label>Image model<select data-provider><option value="sd15">Standard · SD 1.5</option><option value="dreamshaper8-fp16">Cinematic · DreamShaper 8</option></select></label>
+ <div data-pack-row hidden><small data-pack-state role="status">Check local pack</small><div class="lc-bar"><a href="https://huggingface.co/Lykon/dreamshaper-8" target="_blank" rel="noreferrer">Model terms</a><button type="button" data-pack-install>Review terms &amp; install cinematic pack</button><button type="button" data-pack-refresh>Check installation</button></div><small>2.13 GB of pinned weights; no image leaves LS. Setup must pass CPU probes.</small></div>
  <label>Image direction<textarea rows="3" maxlength="1200" data-prompt placeholder="Describe an image or use the character description"></textarea></label>
  <div class="lc-grid">
  <label>Finish<select data-finish><option value="plain">As described</option><option value="wdd-full">WDD · cinematic full-body character</option><option value="shelly">Shelly · illustrated portrait</option></select></label>
@@ -66,6 +68,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
  <p data-info></p>
  <div data-detail hidden><label>1024 × 1536 detail pass<select data-detail-region><option value="face">Face and hair</option><option value="torso">Bodice and jewelry</option><option value="wardrobe">Wardrobe</option><option value="shoes">Legs and shoes</option></select></label>
  <button type="button" data-refine>Refine selected region locally</button><button type="button" data-revert>Revert to draft</button><small>One CPU pass at a time. This is an inferred detail edit, not proof of improved identity.</small></div>
+ <div class="lc-bar"><button type="button" data-smart-matte>Smart cutout · local BiRefNet</button><button type="button" data-matte-setup>Install smart cutout</button><a href="https://huggingface.co/onnx-community/BiRefNet_lite-ONNX" target="_blank" rel="noreferrer">MIT model terms</a></div><small data-matte-status role="status">Foreground model optional; inspect the matte before tracing.</small>
  <label>Background removal<input data-tolerance type="range" min="0" max="140" value="0"></label>
  <small>Removes connected background colors; review the outline before separating layers.</small>
  <label><input type="checkbox" data-reviewed> I reviewed the transparent outline</label>
@@ -73,6 +76,12 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
  <button type="button" data-separate>Use as illustrated actor</button></div></div>`;
  const q=s=>host.querySelector(s),view=q('[data-result] canvas'),ctx=view.getContext('2d');
  let original,privatePhoto,draft,polished,facePhoto,wardrobeArt,reviewedInput;
+ let packReady=false,packPoll;
+ async function refreshPack(){const r=await studio.cinematicPack({action:'status'});packReady=r.ready===true;const state=r.state??{};q('[data-pack-state]').textContent=packReady?'Local cinematic pack verified. Review generated art.':(state.message||'Not installed');q('[data-pack-install]').disabled=['starting','prerequisite','downloading','probing'].includes(state.phase);return r;}
+ q('[data-provider]').onchange=()=>run(async()=>{const cinematic=q('[data-provider]').value==='dreamshaper8-fp16';q('[data-pack-row]').hidden=!cinematic;if(cinematic)await refreshPack();});
+ q('[data-pack-refresh]').onclick=()=>run(refreshPack);
+ if(defaultProvider==='dreamshaper8-fp16'){q('[data-provider]').value=defaultProvider;q('[data-pack-row]').hidden=false;run(refreshPack);}
+ q('[data-pack-install]').onclick=()=>run(async()=>{if(!window.confirm('Have you reviewed and accepted the DreamShaper 8 CreativeML OpenRAIL-M model terms? This downloads 2.13 GB of weights and runs local CPU probes.'))return;await studio.cinematicPack({action:'install',acceptLicense:true});await refreshPack();clearInterval(packPoll);packPoll=setInterval(async()=>{if(!host.isConnected){clearInterval(packPoll);return;}try{const r=await refreshPack();if(r.ready||r.state?.phase==='failed')clearInterval(packPoll);}catch(e){clearInterval(packPoll);status(e.message);}},3000);});
  const wardrobePoints=[],facePoints=[], faceCanvases={wardrobe:q('[data-wardrobe-points]'),face:q('[data-face-points]')};
  function dirtyFace(){
    reviewedInput=null;
@@ -129,7 +138,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    draft=null;polished=null;q('[data-detail]').hidden=true;
    q('[data-result]').hidden=true;
    q('[data-result] img').removeAttribute('src');
-   q('a').removeAttribute('href');
+   q('a[download]').removeAttribute('href');
    q('[data-info]').textContent='';
    q('[data-reviewed]').checked=false;
  }
@@ -164,7 +173,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    if(threshold){
      const frame=ctx.getImageData(0,0,w,h),d=frame.data;
      if(q('[data-finish]').value==='wdd-full'){
-       ctx.putImageData(removeWishMatte(frame,threshold),0,0);q('a').href=view.toDataURL();return;
+       ctx.putImageData(removeWishMatte(frame,threshold),0,0);q('a[download]').href=view.toDataURL();return;
      }
      // Remove only connected background. Matching interior colours survive.
      const seen=new Uint8Array(w*h),queue=new Uint32Array(w*h);
@@ -187,22 +196,24 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
      }
      ctx.putImageData(frame,0,0);
    }
-   q('a').href=view.toDataURL();
+   q('a[download]').href=view.toDataURL();
  }
  q('[data-tolerance]').oninput=()=>{q('[data-reviewed]').checked=false;matte();};
  q('[data-separate]').onclick=()=>run(()=>{
    if(!q('[data-reviewed]').checked)throw Error('Review the matte before separating the actor.');
    if(q('[data-finish]').value==='wdd-full'){const report=assessWishFraming(ctx.getImageData(0,0,view.width,view.height));if(report.result==='reject')throw Error(report.reasons.join(' '));}
-   return build(q('a').href);
+   return build(q('a[download]').href);
  });
  async function display(url){
    const img=new Image();img.src=url;await img.decode();view.width=img.width;view.height=img.height;ctx.drawImage(img,0,0);
    original=ctx.getImageData(0,0,img.width,img.height);q('[data-reviewed]').checked=false;matte();
  }
+ q('[data-matte-setup]').onclick=()=>run(async()=>{if(!window.confirm('Install the local MIT BiRefNet lite foreground model (224 MB) and, if necessary, the pinned CPU ONNX runtime?'))return;const r=await studio.cinematicMatte({action:'install',acceptLicense:true});q('[data-matte-status]').textContent=r.state.message||'Preparing local foreground model. Check by choosing Smart cutout.';});
+ q('[data-smart-matte]').onclick=()=>run(async()=>{const r=await studio.cinematicMatte({action:'status'});if(!r.ready){q('[data-matte-status]').textContent=r.state.message||'Install smart cutout first.';return;}if(!original)throw Error('Generate a preview first.');const c=document.createElement('canvas');c.width=original.width;c.height=original.height;c.getContext('2d').putImageData(original,0,0);status('Separating foreground on local CPU…');const cut=await studio.cinematicMatte({action:'apply',art:c.toDataURL('image/png')});q('[data-tolerance]').value=0;await display(cut.art);q('[data-matte-status]').textContent='Actual model matte applied; review the hair, clothing and shoes before separating layers.';});
  q('[data-refine]').onclick=()=>run(async()=>{
    if(!draft)throw Error('Generate a full-body draft first.');
    status('Refining one 512px region on the local CPU…');
-   const result=await refineWishTile(studio,polished||draft,q('[data-detail-region]').value,q('[data-prompt]').value.trim()||direction(),Number(q('[data-seed]').value));
+   const result=await refineWishTile({...studio,localImage:req=>studio.localImage({...req,provider:q('[data-provider]').value})},polished||draft,q('[data-detail-region]').value,q('[data-prompt]').value.trim()||direction(),Number(q('[data-seed]').value));
    polished=result.art;await display(polished);status('Detail pass complete · inspect anatomy, identity and matte again.');
  });
  q('[data-revert]').onclick=()=>run(async()=>{if(draft){polished=null;await display(draft);status('Original draft restored.');}});
@@ -210,6 +221,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    const req={prompt:q('[data-prompt]').value.trim()||direction(),size:q('[data-size]').value,
      steps:Number(q('[data-steps]').value),seed:Number(q('[data-seed]').value)};
    if(!req.prompt.trim())throw Error('Describe the image first.');
+   req.provider=q('[data-provider]').value;if(req.provider==='dreamshaper8-fp16'){await refreshPack();if(!packReady)throw Error('Install and verify the cinematic pack first.');}
    const portrait=q('[data-finish]').value==='shelly';
    const full=q('[data-finish]').value==='wdd-full';
    const url=q('[data-source]').checked?(privatePhoto||photo()):null;
@@ -266,7 +278,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status})
    view.style.maxWidth=url?'48%':'100%';
    original=ctx.getImageData(0,0,img.width,img.height);
    q('[data-tolerance]').value=0;matte();
-   q('[data-info]').textContent=[receipt.mode,receipt.size,'Seed '+receipt.seed,receipt.steps+' steps',elapsed()+'s','Model '+receipt.model.slice(0,10)].join(' · ')+review;
+   q('[data-info]').textContent=[receipt.mode,receipt.size,'Seed '+receipt.seed,receipt.steps+' steps',elapsed()+'s',(receipt.provider||'SD 1.5')+' · Model '+receipt.model.slice(0,10)].join(' · ')+review;
    if(full){draft=art;q('[data-detail]').hidden=false;q('[data-info]').textContent+=' · Awaiting visual likeness and framing review';}
    q('[data-result]').hidden=false;
    status('Local preview ready. Save it or review the cutout.');

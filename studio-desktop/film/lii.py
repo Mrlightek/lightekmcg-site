@@ -3,6 +3,9 @@
 import base64
 import hashlib
 import json
+import os
+import platform
+from contextlib import nullcontext
 from pathlib import Path
 import struct
 import subprocess
@@ -47,7 +50,7 @@ def clean_png(path, size):
     return bytes(out)
 
 
-def generate(req, root=None, *, recipe=False):
+def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnostics=None):
     if not isinstance(req, dict) or set(req) - {
         "prompt",
         "seed",
@@ -56,8 +59,12 @@ def generate(req, root=None, *, recipe=False):
         "reference",
         "finish",
         "redraw",
+        "provider",
     }:
         raise ValueError("Invalid local generation request.")
+    provider = req.get("provider", "sd15")
+    if provider not in ("sd15", "dreamshaper8-fp16") or (recipe and provider != "sd15"):
+        raise ValueError("Unsupported local image provider.")
     prompt = req.get("prompt")
     if (
         not isinstance(prompt, str)
@@ -117,32 +124,37 @@ def generate(req, root=None, *, recipe=False):
     if not LOCK.acquire(False):
         raise ValueError("An image is already rendering. Try again when it finishes.")
     try:
-        runtime = (root or (ROOT / "current")).resolve()
-        cli = runtime / "sd-cli"
-        if not (runtime / "install.json").is_file():
-            raise ValueError(
-                "Local engine missing. Run bash film/install-lii.sh with a licensed model. No cloud request made."
-            )
-        config = json.loads((runtime / "install.json").read_text())
-        model = runtime / "model.safetensors"
-        if (
-            not cli.is_file()
-            or not model.is_file()
-            or digest(cli) != config["engine"]
-            or digest(model) != config["model"]
-        ):
-            raise ValueError(
-                "Local engine or weights changed. Reinstall before generating."
-            )
+        if provider == "dreamshaper8-fp16":
+            from film import cinematic_pack
+            config, cli, model_args = cinematic_pack.runtime(root, probe=_cinematic_probe)
+        else:
+            runtime = (root or (ROOT / "current")).resolve()
+            cli = runtime / "sd-cli"
+            if not (runtime / "install.json").is_file():
+                raise ValueError(
+                    "Local engine missing. Run bash film/install-lii.sh with a licensed model. No cloud request made."
+                )
+            config = json.loads((runtime / "install.json").read_text())
+            model = runtime / "model.safetensors"
+            if (
+                not cli.is_file()
+                or not model.is_file()
+                or digest(cli) != config["engine"]
+                or digest(model) != config["model"]
+            ):
+                raise ValueError(
+                    "Local engine or weights changed. Reinstall before generating."
+                )
+            model_args = ["--model", str(model)]
         w, h = SIZES[size]
+        threads = min(4 if platform.system() == "Darwin" else 8, os.cpu_count() or 2) if provider == "dreamshaper8-fp16" else 2
         with tempfile.TemporaryDirectory(prefix="lii-") as folder:
             work = Path(folder)
             output = work / "result.png"
             (work / "brief.txt").write_text(prompt.strip(), encoding="utf8")
             args = [
                 str(cli),
-                "--model",
-                str(model),
+                *model_args,
                 "--prompt-file",
                 "brief.txt",
                 "--width",
@@ -154,10 +166,14 @@ def generate(req, root=None, *, recipe=False):
                 "--seed",
                 str(seed),
                 "--threads",
-                "2",
+                str(threads),
                 "--output",
                 output.name,
             ]
+            if provider == "dreamshaper8-fp16":
+                if max(w,h)>512:
+                    args.append("--vae-tiling")
+                args.extend(["--sampling-method","euler_a","--scheduler","discrete","--rng","cpu","--cfg-scale","7"])
             if recipe:
                 args.extend(["--sampling-method","euler_a","--scheduler","discrete","--rng","cpu","--cfg-scale","7"])
             if ref is not None:
@@ -180,22 +196,25 @@ def generate(req, root=None, *, recipe=False):
                             + (", headshot, closeup, portrait crop, poster, magazine cover, title, lettering, collage, held objects" if finish == "wdd-full" else ""),
                         ]
                     )
+            if provider == "dreamshaper8-fp16" and not ref:
+                args.extend(["--negative-prompt", "blurry, text, watermark, distorted eyes, extra fingers, extra limbs, duplicate person, cropped head, cropped feet, collage"])
             try:
-                subprocess.run(
-                    args,
-                    cwd=work,
-                    env={
-                        "HOME": folder,
-                        "TMPDIR": folder,
-                        "PATH": "/usr/bin:/bin",
-                        "OMP_NUM_THREADS": "2",
-                    },
-                    check=True,
-                    stdin=subprocess.DEVNULL,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    timeout=1800,
-                )
+                with (Path(_diagnostics).open("ab") if _diagnostics else nullcontext(subprocess.DEVNULL)) as log:
+                    subprocess.run(
+                        args,
+                        cwd=work,
+                        env={
+                            "HOME": folder,
+                            "TMPDIR": folder,
+                            "PATH": "/usr/bin:/bin",
+                            "OMP_NUM_THREADS": str(threads),
+                        },
+                        check=True,
+                        stdin=subprocess.DEVNULL,
+                        stdout=log,
+                        stderr=log,
+                        timeout=1800,
+                    )
             except subprocess.TimeoutExpired:
                 raise ValueError(
                     "Local render exceeded 30 minutes. Reduce size or steps."
@@ -218,6 +237,11 @@ def generate(req, root=None, *, recipe=False):
                 sha256=hashlib.sha256(data).hexdigest(),
                 referenceSHA256=hashlib.sha256(source.read_bytes()).hexdigest() if ref else None,
             )
+            if provider != "sd15":
+                receipt["provider"] = provider
+                receipt["weightType"] = "q8_0"
+                receipt["threads"] = threads
+                receipt["hubRevision"] = config["hubRevision"]
             return dict(art=PREFIX + base64.b64encode(data).decode(), receipt=receipt)
     finally:
         LOCK.release()

@@ -13,6 +13,7 @@ import {ObjectSession,installObjectBrowser} from './lom-session.mjs';
 import {isGrannyOpening,stageGrannyOpening} from './granny-scene.mjs';
 import {heldPropKinds} from './held-props.mjs';
 import {validateChibiRig,sampleTrack,setChibiKey,importChibiDirectory,motionFile,captureMotion,installMotion} from './chibi-rig.mjs';
+import {mountLocalImages} from './lii.mjs';
 import {openTraceWorkshop} from './chibi-trace-workshop.mjs';
 import {openGlamWorkshop} from './glam-workshop.mjs';
 import {openPhotoChibiWorkshop} from './photo-chibi-workshop.mjs';
@@ -3491,10 +3492,22 @@ async function startStudio() {
       return;
     }
 
+    if(key==='character-cinematic'){
+      const current=project,revision=projectRevision,root=document.createElement('dialog');root.className='modular-character';root.setAttribute('aria-label','Cinematic character');
+      root.innerHTML='<header><h2>Cinematic character</h2><button data-close>Close</button></header><label>Character name<input data-name maxlength="55" value="New cinematic character"></label><details data-local open></details><p data-status role="status"></p>';
+      document.body.append(root);root.showModal();let busy=false,closed=false;
+      const q=s=>root.querySelector(s),report=t=>q('[data-status]').textContent=t;
+      const check=()=>{if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen Character Creator.');};
+      const close=()=>{closed=true;root.close();root.remove();};q('[data-close]').onclick=()=>{if(!busy)close();};root.oncancel=e=>{e.preventDefault();if(!busy)close();};
+      const run=async f=>{if(busy||closed)return;busy=true;try{await f();}catch(e){report(e.message??String(e));}finally{busy=false;}};
+      const client={localImage:async request=>(await api('lii/generate',JSON.stringify(request))).json(),correctPortrait:async request=>(await api('lii/correct',JSON.stringify(request))).json(),cinematicPack:async request=>(await api('lii/cinematic',JSON.stringify(request))).json(),cinematicMatte:async request=>(await api('lii/matte',JSON.stringify(request))).json()};
+      mountLocalImages(q('[data-local]'),{studio:client,photo:()=>null,direction:()=> 'one polished full-body stylized adult Black Caribbean character, arms separated from body, hands and shoes visible, expressive eyes, dimensional skin, fine hair, detailed wardrobe, plain contrasting studio background',run,status:report,defaultProvider:'dreamshaper8-fp16',build:art=>{check();const name=q('[data-name]').value.trim()||'New cinematic character';close();openTraceWorkshop({initialArt:art,initialName:name,install:async(result,n)=>{check();await addChibi(result,n);}});}});
+      return;
+    }
     if(key==='character-modular-new'||key==='character-illustrated-variant'){
       const current=project,revision=projectRevision,actor=key==='character-illustrated-variant'?selectedActor():null;
       openIllustratedPartsWorkshop({request:async body=>(await api('library/illustrated-parts',JSON.stringify(body))).json(),
-        initialActor:actor,openWardrobe:()=>characterAction('character-wardrobe-studio'),
+        initialActor:actor,openWardrobe:()=>characterAction('character-wardrobe-studio'),openCinematic:()=>characterAction('character-cinematic'),
         install:async(result,name)=>{
           if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the character creator.');
           await addChibi(result,name);
@@ -4481,7 +4494,7 @@ async function startStudio() {
   }
 
   const creative=mountCreativeWorkspace($('creative-workspace'),{
-    production:lomSend,flush:flushObjects,correctPortrait:async request=>(await api('lii/correct',JSON.stringify(request))).json(),localImage:async request=>(await api('lii/generate',JSON.stringify(request))).json(),illustrateCast:async request=>(await api('portrait/illustrate',JSON.stringify(request))).json(),traceCast:art=>autotracePortrait(art,api,true),
+    production:lomSend,flush:flushObjects,correctPortrait:async request=>(await api('lii/correct',JSON.stringify(request))).json(),localImage:async request=>(await api('lii/generate',JSON.stringify(request))).json(),cinematicPack:async request=>(await api('lii/cinematic',JSON.stringify(request))).json(),cinematicMatte:async request=>(await api('lii/matte',JSON.stringify(request))).json(),illustrateCast:async request=>(await api('portrait/illustrate',JSON.stringify(request))).json(),traceCast:art=>autotracePortrait(art,api,true),
     recent:async()=>caps.lom?(await lomSend({action:'recentProjects'})).projects:null,
     reopen:async id=>{
       await flushObjects();

@@ -37,6 +37,10 @@ module Gatekeeper
         )
       end
 
+      if context["authorization_scope"] == "studio_cloud_ingest_v1"
+        return authorize_studio_cloud_ingest
+      end
+
       if capability_name == "nevaeh.os.execute"
         begin
           NevaehOs::Executor.authorize!(subject)
@@ -119,6 +123,38 @@ module Gatekeeper
     private
 
     attr_reader :capability_name, :subject, :context
+
+    def authorize_studio_cloud_ingest
+      cloud = Studio::Compute::CloudIngest
+      return deny("Invalid cloud ingest capability") unless capability_name == Studio::Compute::CloudIngest::CAPABILITY
+      return deny("Persisted StudioAsset required") unless subject.is_a?(StudioAsset) && subject.persisted?
+      return deny("Cloud dispatch disabled") unless cloud.dispatch_enabled? && cloud.route?(subject)
+      return deny("Invalid phase") unless %w[enqueue execute].include?(context["phase"])
+      return deny("Invalid attempt identity") unless context["attempt_id"].to_s.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/)
+      return deny("Asset, site or source changed") unless subject.site && subject.file.attached? &&
+        [subject.id, subject.site_id, subject.owner_id, subject.file.blob.id].map(&:to_s) ==
+          context.values_at("asset_id", "site_id", "owner_id", "blob_id").map(&:to_s)
+      blob = subject.file.blob
+      return deny("Source upload ownership mismatch") unless blob.metadata["lightek_user_id"].to_s == subject.owner_id.to_s &&
+        blob.metadata["lightek_site_id"].to_s == subject.site_id.to_s
+      actor = User.find_by(id: context["actor_id"])
+      return deny("Actor unavailable") unless actor
+      access = Studio::PwaAccess.new("user_id" => actor.id, "site_id" => subject.site_id)
+      return deny("Asset is outside actor scope") unless StudioAsset.for_actor(access).where(site_id: subject.site_id, id: subject.id).exists?
+      LightekPwa::Policy.new(user: actor, site: subject.site).authorize_capability!(capability_name)
+      LightekPwa::Network.require_studio_write!(user: actor, site: subject.site, capability: capability_name)
+      if context["phase"] == "execute"
+        attempt = Studio::Compute::CloudIngestLifecycle.current(subject)
+        return deny("Attempt is not reserved or current") unless attempt && attempt["id"] == context["attempt_id"] &&
+          attempt.values_at("actor_id", "site_id", "owner_id", "blob_id").map(&:to_s) ==
+            context.values_at("actor_id", "site_id", "owner_id", "blob_id").map(&:to_s) &&
+          %w[leasing running].include?(Studio::Compute::CloudIngestLifecycle.state(attempt)) &&
+          Studio::Compute::CloudIngestLifecycle.event(attempt)["dispatch_id"] == context["dispatch_id"] && !Studio::Compute::CloudIngestLifecycle.expired?(attempt)
+      end
+      allow(policy: Studio::Compute::CloudIngest::SCOPE, reason: "Registered capability, current actor scope, private source and ingest reservation verified")
+    rescue ActiveRecord::RecordNotFound, LightekPwa::Policy::Denied
+      deny("Current actor or site authorization denied")
+    end
 
     def capability_record
       @capability_record ||=

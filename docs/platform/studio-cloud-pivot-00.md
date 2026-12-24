@@ -12,7 +12,8 @@ Blender, render and ML services are not migrated by this slice.
    No anonymous access or root keys in Rails. Configure MINIO_ENDPOINT,
    MINIO_STUDIO_ACCESS_KEY, MINIO_STUDIO_SECRET_KEY, MINIO_STUDIO_BUCKET.
    Keep credentials configured even if cloud routing is rolled back.
-2. Build the isolated worker from docker/studio-media/Dockerfile.ingest;
+2. Build the isolated worker from the repository root with
+   `docker build -f docker/studio-media/Dockerfile.ingest -t lightek-studio-ingest:local .`;
    configure STUDIO_MEDIA_WORKER_IMAGE to the inspected local sha256 image ID.
    Use a dedicated restricted Docker daemon/socket accessible only to the
    worker. Verify the service identity, filesystem permissions, mount paths
@@ -48,3 +49,61 @@ container probe and native service validation, separate daemon identity,
 full object capability projection, six-state lease/retry/DLQ receipts,
 storage-wide capacity monitoring, and other heavy worker isolation. Catalog,
 actual streaming proxies, HLS, sprites, captions and SSE are subsequent work.
+
+## Queue lifecycle increment (proposed until deployed)
+
+A Mac-hosted Cloud OS VM is a local boot/smoke environment, not independent
+production capacity. Boot web, DB, Redis, MinIO and the idle queue service with
+`STUDIO_CLOUD_HOST_MODE=mac_vm` and `STUDIO_CLOUD_BACKBONE=0`. Actual
+cloud ingest stays blocked there. Native LII retains its CPU-only, one-heavy-job,
+5120 MiB limit. Do not run heavy acceptance workloads on the Mac VM or falsely
+declare it dedicated. On an independently provisioned VPS, use
+`STUDIO_CLOUD_HOST_MODE=dedicated` only after confirming actual host placement
+and the deployment checks above; this is an operator declaration, not automatic
+hypervisor or physical-host detection.
+
+The existing registered `studio.workspace.asset.import` capability now has
+a scoped Gatekeeper policy for the private ingest path. It checks the persisted
+user, asset, site, upload ownership, current PWA/Network permissions, capability
+enablement, and current attempt/dispatch identity at execution. No new public
+route, DB table, LOM revision or AI service is used.
+
+Private assets record an attempt history in existing StudioAsset.metadata.
+UUID-fenced broker messages transition queued → leasing → running → succeeded,
+or retrying/dead_letter. Queued distinguishes reservation from adapter-reported
+enqueue acceptance; this is not proof of delivery. CPU-slot contention before
+execution can schedule at most three retries at 30 seconds; other errors do not
+automatically rerun media. Expired unclaimed reservations permit explicit retry;
+expired leasing/running attempts remain uncertain and cannot be replayed until
+reconciled by the operator. The existing CPU lease sweeper reconciles these
+records without superseding a locked executing asset. Old unbound queue jobs
+cannot execute private media; retry explicitly. Attempt history is capped at 10
+without pruning prior evidence. Application dead_letter states are authoritative
+for this slice rather than claiming equivalence to the Sidekiq dead set.
+
+Success requires a locally generated and decoded container probe receipt plus
+a source checksum, decoded thumbnail or audio sample and verified private blob
+readback hashes. The original serves as proxy when there is no conversion;
+this is not a transcoded or HLS playback derivative. Receipt metadata contains
+IDs and digests, not media bytes, signed URLs or raw worker logs. The existing
+asset listing returns queue state and conservative capability flags; publication,
+rendering, editing and sharing flags for this slice stay disabled. Existing
+legacy asset functionality is not migrated.
+
+Local VM smoke (no heavy workload): verify the image mounts, network/storage
+mounts, service boot, Rails and Redis readiness, then the idle worker status.
+Use the packaged `/etc/lightek/studio-ingest.env.example` as the
+0600 local VM configuration. Run `lightek-site check` as the lightek account
+using the existing environment and `systemctl status lightek-site-web lightek-site-worker
+lightek-site-studio-ingest`, and the existing authenticated Studio page.
+The actual Mac VM is not reachable from the implementation workspace, so this
+smoke remains UNVERIFIED_ON_MAC_VM. No requirement to run container or load
+tests on it. Once provisioned on a real VPS, run the container proof and
+full persisted Rails/Redis/Postgres/MinIO acceptance sequence above, including
+permission revocation, duplicate deliveries, retries, crash reconciliation,
+cross-tenant denial, private ranges and digest comparison.
+
+The rebuilt image entrypoint also verifies actual cgroup v2 memory (≤2 GiB),
+zero swap, one CPU and PID limits inside each container. Previous unguarded
+image pins must be replaced. Native host FFmpeg smoke reports bounds=null;
+it must never unlock cloud dispatch.

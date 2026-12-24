@@ -1,6 +1,8 @@
 FROM ubuntu:24.04
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg imagemagick ca-certificates && rm -rf /var/lib/apt/lists/*
+COPY --chmod=0555 docker/studio-media/verify-bounds.sh /usr/local/bin/studio-media-guard
 ENV HOME=/tmp
 WORKDIR /work
 USER 65532:65532
+ENTRYPOINT ["/usr/local/bin/studio-media-guard"]
 CMD ["ffmpeg", "-version"]

@@ -84,40 +84,69 @@ def probe(runtime, size="256x320", steps=4, *, production=None, evidence_dir=Non
     # Log only the fixed synthetic probe; never enable this for user photos.
     diagnostics = evidence_dir / "probe-worker.log"
     print(f"LII · synthetic worker log: {diagnostics}", flush=True)
-    limit = lii.verify_cpu_limit()
+    try:
+        limit = lii.verify_cpu_limit()
+    except lii.CpuLimitError as exc:
+        diagnostics.write_text(str(exc) + "\n" + json.dumps(getattr(exc, "observation", {})) + "\n")
+        raise
     host = host_observation(runtime)
     request = dict(
         prompt="original stylized Caribbean woman character, teal blouse, gold earrings, expressive eyes, illustrated character portrait",
         size=size, steps=steps, seed=42
     )
-    measured = [{}, {}]
-    print("LII 1/2 · generating a synthetic character on CPU", flush=True)
-    first = lii.generate(request, runtime, _measurement=measured[0], _diagnostics=diagnostics, _production_lease=production)
-    print("LII 2/2 · restyling the synthetic character reference on CPU", flush=True)
-    second = lii.generate(dict(request, reference=first["art"]), runtime, _measurement=measured[1], _diagnostics=diagnostics, _production_lease=production)
-    receipts = [_probe_artifact(evidence_dir / name, result, mode, size)
-                for name, result, mode in zip(PROBE_FILES, (first, second), ("txt2img", "img2img"))]
-    if receipts[0]["sha256"] == receipts[1]["sha256"] or receipts[1].get("referenceSHA256") != receipts[0]["sha256"]:
-        raise ValueError("LII probe output or reference identity mismatch")
-    evidence = dict(
-        platform=platform.platform(),
-        adapter=lii.digest(HERE / "lii.py"),
-        verifier=lii.digest(Path(__file__)),
-        receipts=receipts,
-        cpuLimit=limit,
-        host=host,
-        execution=measured,
-        verifiedAt=int(time.time()),
-    )
-    _atomic_bytes(evidence_dir / "probe.json", json.dumps(evidence, indent=2).encode())
-    config = json.loads((runtime / "install.json").read_text())
-    if not tested(evidence_dir, config):
-        (evidence_dir / "probe.json").unlink(missing_ok=True)
-        raise ValueError("Local character probe failed final read-back")
-    print("LII · verified synthetic character artifact receipts:", flush=True)
-    for name, receipt, measurement in zip(PROBE_FILES, receipts, measured):
-        print(f"  {evidence_dir / name} SHA256={receipt['sha256']} "
-              f"peakRSS={measurement['peakRSSBytes'] / 1024**2:.2f} MiB", flush=True)
+
+    def pair(profile, lease):
+        measured = [{"cpuProfile": profile}, {"cpuProfile": profile}]
+        with diagnostics.open("a") as log:
+            log.write(f"\n=== synthetic {size} / {steps} steps / {profile} ===\n")
+        print(f"LII 1/2 · generating a synthetic character on CPU ({profile})", flush=True)
+        first = lii.generate(request, runtime, _measurement=measured[0], _diagnostics=diagnostics,
+                             _production_lease=lease, _cpu_profile=profile)
+        print(f"LII 2/2 · restyling the synthetic character reference on CPU ({profile})", flush=True)
+        second = lii.generate(dict(request, reference=first["art"]), runtime,
+                              _measurement=measured[1], _diagnostics=diagnostics,
+                              _production_lease=lease, _cpu_profile=profile)
+        return first, second, measured
+
+    from contextlib import nullcontext
+    from film import managed
+    with (nullcontext(production) if production is not None else managed.acquire_production()) as lease:
+        try:
+            first, second, measured = pair("standard", lease)
+        except lii.NativeFailure as exc:
+            if exc.code != "LII_MEMORY_ALLOCATION_FAILED":
+                raise
+            print("LII · explicit allocation failure; retrying same canvas and steps with one CPU thread and tiled VAE", flush=True)
+            # Recheck live host admission before an unmeasured retry. No retry
+            # follows a failed hard-limit proof or unknown worker failure.
+            if platform.system() == "Darwin":
+                from film.maintenance import Gatekeeper
+                Gatekeeper.lii_cpu_admission(runtime, lii.CPU_CAP_BYTES // 1024**2)
+            limit = lii.verify_cpu_limit()
+            first, second, measured = pair("low-memory", lease)
+        receipts = [_probe_artifact(evidence_dir / name, result, mode, size)
+                    for name, result, mode in zip(PROBE_FILES, (first, second), ("txt2img", "img2img"))]
+        if receipts[0]["sha256"] == receipts[1]["sha256"] or receipts[1].get("referenceSHA256") != receipts[0]["sha256"]:
+            raise ValueError("LII probe output or reference identity mismatch")
+        evidence = dict(
+            platform=platform.platform(),
+            adapter=lii.digest(HERE / "lii.py"),
+            verifier=lii.digest(Path(__file__)),
+            receipts=receipts,
+            cpuLimit=limit,
+            host=host,
+            execution=measured,
+            verifiedAt=int(time.time()),
+        )
+        _atomic_bytes(evidence_dir / "probe.json", json.dumps(evidence, indent=2).encode())
+        config = json.loads((runtime / "install.json").read_text())
+        if not tested(evidence_dir, config):
+            (evidence_dir / "probe.json").unlink(missing_ok=True)
+            raise ValueError("Local character probe failed final read-back")
+        print("LII · verified synthetic character artifact receipts:", flush=True)
+        for name, receipt, measurement in zip(PROBE_FILES, receipts, measured):
+            print(f"  {evidence_dir / name} SHA256={receipt['sha256']} "
+                  f"peakRSS={measurement['peakRSSBytes'] / 1024**2:.2f} MiB", flush=True)
 
 
 def tested(runtime, config):
@@ -137,7 +166,11 @@ def tested(runtime, config):
             and 0 <= time.time() - record["verifiedAt"] < 30 * 86400
             and 0 < limit["softBytes"] <= limit["hardBytes"] <= lii.CPU_CAP_BYTES
             and limit["oversizedMappingRejected"] is True
+            and limit["sharedMappingRejected"] is True
+            and limit["privateMappingRejected"] is True
             and len(execution) == 2
+            and execution[0]["cpuProfile"] in lii.CPU_PROFILES
+            and execution[0]["cpuProfile"] == execution[1]["cpuProfile"]
             and all(0 < m["peakRSSBytes"] <= lii.CPU_CAP_BYTES
                     and m["addressSpaceCeilingBytes"] == lii.CPU_CAP_BYTES for m in execution)
             and first["size"] in lii.SIZES
@@ -284,7 +317,13 @@ def startup_probe(root, *, wait_seconds=60, size=None, steps=None):
                                 message="Local CPU character probe verified; Generate requires your approval.",
                                 size=first["size"], maxSteps=first["steps"], probeDigest=digest,
                                 peakRSSBytes=max(m["peakRSSBytes"] for m in record["execution"]),
-                                reused=reused)
+                                cpuProfile=record["execution"][0]["cpuProfile"], reused=reused)
+                except lii.CpuLimitError as exc:
+                    print("LII startup blocked: " + str(exc), file=sys.stderr, flush=True)
+                    return dict(status="blocked", code=exc.code, message=str(exc))
+                except lii.NativeFailure as exc:
+                    print("LII startup worker failed: " + str(exc), file=sys.stderr, flush=True)
+                    return dict(status="blocked", code=exc.code, message=str(exc) + " No settings were reduced.")
                 except LIIError as exc:
                     print("LII startup blocked: " + str(exc), file=sys.stderr, flush=True)
                     return dict(status="blocked", code=exc.code, message=str(exc))

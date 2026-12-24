@@ -273,3 +273,30 @@ exercise larger setting selection, proof reuse, tamper detection and
 failure preservation. Native Mac build and actual larger model execution
 remain unverified; a 512x768 result cannot be claimed until the target
 produces matching real receipts under the unchanged ceiling.
+
+### Diagnostic-driven same-canvas CPU recovery
+
+The reported Intel Big Sur build stopped before the SD 1.5 worker ran:
+the inherited 5120 MiB address-space proof failed. Its previous message
+did not distinguish reported soft/hard limits, map enforcement, or child
+failure. The verifier now records those observations on the actual bounded
+exec path (oversized shared and private anonymous mappings, no pages
+touched). If inherited enforcement fails, a separate diagnostic child
+may reapply the same cap to distinguish the failure, but that result
+**never** qualifies the inherited native worker. Report BLOCKED_CPU_LIMIT;
+do not run inference, raise the cap, offset virtual memory, or substitute
+RSS polling for the hard limit. Native Big Sur enforcement remains unverified.
+
+If the hard-limit proof and live admission pass but a synthetic SD 1.5
+worker explicitly reports allocation failure, repeat both synthetic passes
+once with one CPU thread and the existing CLI VAE tiling option. Keep the
+model, canvas, diffusion steps and seed identical. Never retry a failed cap,
+unknown crash, timeout or bad receipt. Keep the shared production lock
+through the pair and terminal read-back. Preserve prior active successful
+proof on failed selected settings. The measurement records the actual
+CPU profile in the existing local probe evidence; manual Generate uses
+only that verified profile, with the same existing Gatekeeper checks,
+bounds and user approval. No private input in diagnostic logs, no new
+HTTP routes, LOM tables or contract changes, no external fallback.
+Tiling can change pixel-level appearance; visual quality remains subject
+to human review. Linux fixture/proof tests do not certify Mac inference.

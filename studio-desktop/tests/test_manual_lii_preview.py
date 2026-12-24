@@ -33,7 +33,7 @@ class PreviewTests(unittest.TestCase):
         (self.root / "current").symlink_to(self.folder)
         self.config = dict(revision=lii_setup.REVISION, model=lii.DEFAULT_MODEL, engine="a"*64)
         (self.folder / "install.json").write_text(json.dumps(self.config))
-        (self.folder / "probe.json").write_text("{}")
+        (self.folder / "probe.json").write_text(json.dumps({"execution":[{"cpuProfile":"low-memory"}]*2}))
         self.probe = lii.digest(self.folder / "probe.json")
         self.env = patch.dict(os.environ, LIGHTEK_LII_ROLE="artist")
         self.env.start()
@@ -44,9 +44,10 @@ class PreviewTests(unittest.TestCase):
             obj.start()
             self.addCleanup(obj.stop)
 
-    def provider(self, request, *, root, _production_lease, _measurement):
+    def provider(self, request, *, root, _production_lease, _measurement, _cpu_profile):
         # Fixture only. Check actual data path and production lock.
         self.assertEqual(root, self.folder)
+        self.assertEqual(_cpu_profile,"low-memory")
         self.assertEqual(request["prompt"], REQUEST["prompt"])
         self.assertNotIn("confirmed", request)
         self.assertNotIn("consent", request)
@@ -55,7 +56,7 @@ class PreviewTests(unittest.TestCase):
             managed.acquire_production()
         output = raster((70,90,130,255))
         ref = request.get("reference")
-        _measurement.update(peakRSSBytes=300*1024**2,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES)
+        _measurement.update(peakRSSBytes=300*1024**2,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES,cpuProfile=_cpu_profile)
         return dict(art=image_studio.url(output),receipt=dict(
             schema="lii.preview/1",engine=self.config["engine"],model=self.config["model"],
             size=request["size"],steps=request["steps"],seed=request["seed"],finish=request.get("finish","plain"),

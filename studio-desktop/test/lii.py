@@ -101,7 +101,7 @@ class Local(unittest.TestCase):
         config = dict(json.loads(meta.read_text()), revision=lii_setup.REVISION)
         meta.write_text(json.dumps(config))
 
-        def fake(req, runtime, _measurement, _diagnostics, _production_lease=None):
+        def fake(req, runtime, _measurement, _diagnostics, _production_lease=None, _cpu_profile="standard"):
             # Synthetic fixture only; the test does not certify a real model.
             mode = "img2img" if req.get("reference") else "txt2img"
             source = runtime / "fixture.png"
@@ -166,6 +166,46 @@ class Local(unittest.TestCase):
             )
         self.assertEqual(result["receipt"]["finish"], "shelly")
         self.assertNotIn(ref, json.dumps(result["receipt"]))
+
+    def test_failed_inherited_limit_not_qualified_by_reapply(self):
+        observation = dict(softBytes=lii.CPU_CAP_BYTES, hardBytes=lii.CPU_CAP_BYTES,
+                           oversizedMappingRejected=False, sharedMappingRejected=False,
+                           privateMappingRejected=True)
+        reapplied = dict(observation, oversizedMappingRejected=True, sharedMappingRejected=True)
+        with patch.object(lii, "_limit_observation", side_effect=[observation, reapplied]) as check:
+            with self.assertRaises(lii.CpuLimitError) as caught:
+                lii.verify_cpu_limit()
+        self.assertEqual(check.call_count, 2)
+        self.assertEqual(caught.exception.observation["inherited"], observation)
+        self.assertEqual(caught.exception.observation["reappliedInDiagnosticChild"], reapplied)
+
+    def test_low_memory_arguments_preserve_dimensions_steps_and_seed(self):
+        request = dict(REQUEST, size="512x768", steps=24)
+        def process(args, cwd, env, **kwargs):
+            self.assertEqual(args[args.index("--width")+1],"512")
+            self.assertEqual(args[args.index("--height")+1],"768")
+            self.assertEqual(args[args.index("--steps")+1],"24")
+            self.assertEqual(args[args.index("--seed")+1],"42")
+            self.assertEqual(args[args.index("--threads")+1],"1")
+            self.assertEqual(env["OMP_NUM_THREADS"],"1")
+            self.assertIn("--vae-tiling",args)
+            (cwd/"result.png").write_bytes(fixture(512,768))
+            return dict(peakRSSBytes=1024,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES)
+        measured={}
+        with patch.object(lii,"run_bounded",side_effect=process):
+            result=lii.generate(request,self.path,_measurement=measured,_cpu_profile="low-memory")
+        self.assertEqual(result["receipt"]["size"],"512x768")
+        self.assertEqual(result["receipt"]["steps"],24)
+        self.assertEqual(measured["cpuProfile"],"low-memory")
+
+    def test_failure_classification_only_current_synthetic_log(self):
+        log=self.path/"diagnostics.log"
+        log.write_text("failed to allocate memory")
+        offset=log.stat().st_size
+        with log.open("a") as stream: stream.write("ordinary exit")
+        self.assertEqual(lii._synthetic_failure(log,offset),"LII_WORKER_EXIT")
+        self.assertEqual(lii._synthetic_failure(log,0),"LII_MEMORY_ALLOCATION_FAILED")
+        self.assertEqual(lii._synthetic_failure(None,0),"LII_WORKER_EXIT")
 
     def test_real_bounded_child(self):
         result = subprocess.check_output(lii.bounded_cpu_command([sys.executable,"-c",

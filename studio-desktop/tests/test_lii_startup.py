@@ -38,12 +38,13 @@ class StartupTests(unittest.TestCase):
         self.stack.enter_context(patch.object(lii_setup,"host_observation",return_value={
             "system":"Darwin","arch":"x86_64","osVersion":"11.7.10"}))
         self.stack.enter_context(patch.object(lii,"verify_cpu_limit",return_value={
-            "softBytes":lii.CPU_CAP_BYTES,"hardBytes":lii.CPU_CAP_BYTES,"oversizedMappingRejected":True}))
+            "softBytes":lii.CPU_CAP_BYTES,"hardBytes":lii.CPU_CAP_BYTES,"oversizedMappingRejected":True,
+            "sharedMappingRejected":True,"privateMappingRejected":True}))
         self.admit = self.stack.enter_context(patch.object(Gatekeeper,"lii_cpu_admission"))
         self.generate = self.stack.enter_context(patch.object(lii,"generate",side_effect=self.synthetic))
         self.inference_leases = []
 
-    def synthetic(self, req, folder, *, _measurement, _diagnostics, _production_lease):
+    def synthetic(self, req, folder, *, _measurement, _diagnostics, _production_lease, _cpu_profile):
         self.assertEqual(folder,self.runtime)
         self.assertFalse(_production_lease.closed)
         with self.assertRaisesRegex(ValueError,"production render"):
@@ -54,7 +55,7 @@ class StartupTests(unittest.TestCase):
         ref = req.get("reference")
         w,h=lii.SIZES[req["size"]]
         raw = core.png_write(w,h,[(50,60,70,255) if ref else (10,20,30,255)]*(w*h))
-        _measurement.update(peakRSSBytes=300*1024**2,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES)
+        _measurement.update(peakRSSBytes=300*1024**2,addressSpaceCeilingBytes=lii.CPU_CAP_BYTES,cpuProfile=_cpu_profile)
         return dict(art=lii.PREFIX+base64.b64encode(raw).decode(),
                     receipt=dict(self.config,size=req["size"],steps=req["steps"],mode="img2img" if ref else "txt2img",
                                  sha256=core.sha(raw),referenceSHA256=core.sha(base64.b64decode(ref[len(lii.PREFIX):])) if ref else None))
@@ -131,6 +132,39 @@ class StartupTests(unittest.TestCase):
         result=lii_setup.startup_probe(self.root,wait_seconds=0)
         self.assertEqual(result["code"],"FAILED_LOCAL_PROVIDER_PROBE")
         self.assertFalse((self.runtime/"probe.json").exists())
+
+    def test_memory_retry_same_settings_and_profile_pinned(self):
+        def memory_then_success(req, folder, **kwargs):
+            self.assertEqual((req["size"], req["steps"], req["seed"]), ("512x768",24,42))
+            if kwargs["_cpu_profile"] == "standard":
+                raise lii.NativeFailure("LII_MEMORY_ALLOCATION_FAILED","fixture allocation failure")
+            return self.synthetic(req, folder, **kwargs)
+        self.generate.side_effect=memory_then_success
+        result=lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=24)
+        self.assertEqual(result["status"],"ready")
+        self.assertEqual(result["cpuProfile"],"low-memory")
+        self.assertEqual(self.generate.call_count,3)
+        record=json.loads((self.runtime/"probe.json").read_text())
+        self.assertEqual([x["cpuProfile"] for x in record["execution"]],["low-memory"]*2)
+        self.assertTrue(lii_setup.tested(self.runtime,self.config))
+        record["execution"][1]["cpuProfile"]="standard"
+        (self.runtime/"probe.json").write_text(json.dumps(record))
+        self.assertFalse(lii_setup.tested(self.runtime,self.config))
+
+    def test_cap_failure_blocks_without_retry(self):
+        self.admit.side_effect=lii.CpuLimitError("fixture limit failed")
+        result=lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=24)
+        self.assertEqual(result["code"],"BLOCKED_CPU_LIMIT")
+        self.generate.assert_not_called()
+
+    def test_two_allocation_failures_stop_and_preserve_previous(self):
+        first=lii_setup.startup_probe(self.root,wait_seconds=0)
+        self.generate.reset_mock()
+        self.generate.side_effect=lii.NativeFailure("LII_MEMORY_ALLOCATION_FAILED","fixture allocation failure")
+        result=lii_setup.startup_probe(self.root,wait_seconds=0,size="512x768",steps=24)
+        self.assertEqual(result["code"],"LII_MEMORY_ALLOCATION_FAILED")
+        self.assertEqual(self.generate.call_count,2)
+        self.assertEqual(lii.digest(self.runtime/"probe.json"),first["probeDigest"])
 
     def test_unsupported_host_never_dispatches(self):
         with patch("platform.system",return_value="Linux"):

@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import signal
 import time
 from contextlib import nullcontext
@@ -75,41 +76,116 @@ def run_bounded(args, *, cwd, env, timeout, stdout, stderr, lease=None):
                 pass
             child.wait()
             raise
-        if child.returncode:
-            raise subprocess.CalledProcessError(child.returncode, args)
         # Darwin reports bytes; Linux reports KiB. Never equate RSS with VAS.
         if platform.system() not in ("Darwin", "Linux"):
             raise ValueError("CPU memory accounting unavailable on this host.")
         peak = usage.ru_maxrss * (1 if platform.system() == "Darwin" else 1024)
         if not 0 < peak <= CPU_CAP_BYTES:
-            raise ValueError("CPU worker peak RSS exceeded the admission ceiling.")
+            raise CpuLimitError("BLOCKED_CPU_LIMIT: CPU worker RSS measurement unavailable or above the ceiling.")
+        if child.returncode:
+            error = subprocess.CalledProcessError(child.returncode, args)
+            error.peakRSSBytes = peak
+            raise error
         return dict(peakRSSBytes=peak, addressSpaceCeilingBytes=CPU_CAP_BYTES)
 
 
-def verify_cpu_limit():
-    """Check actual inherited limits and reject an oversized virtual mapping.
+class CpuLimitError(ValueError):
+    """A failure of the hard-cap proof, never eligible for inference retry."""
+    code = "BLOCKED_CPU_LIMIT"
 
-    No pages of the oversized mapping are touched. Big Sur must pass this
-    check itself; a Linux observation cannot establish Mac enforcement.
-    """
-    code = """import mmap, resource, json
-soft, hard = resource.getrlimit(resource.RLIMIT_AS)
-blocked = False
-try:
-    mapping = mmap.mmap(-1, 5120 * 1024**2 + 4096)
-except (OSError, MemoryError, OverflowError):
-    blocked = True
-else:
-    mapping.close()
-print(json.dumps(dict(softBytes=soft, hardBytes=hard, oversizedMappingRejected=blocked)))
+
+class NativeFailure(ValueError):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+CPU_PROFILES = ("standard", "low-memory")
+
+
+def _limit_observation(reapply=False):
+    # The same exec path as the provider, testing both anonymous mapping modes.
+    # No pages of oversized mappings are touched. Reapplying inside a diagnostic
+    # child is explanatory only: it cannot qualify a different native worker.
+    code = """import mmap, resource, json, sys
+if sys.argv[1] == "reapply":
+    s,h=resource.getrlimit(resource.RLIMIT_AS)
+    c=min([5120*1024**2]+[v for v in (s,h) if v>=0])
+    resource.setrlimit(resource.RLIMIT_AS,(c,c))
+soft,hard=resource.getrlimit(resource.RLIMIT_AS)
+result=dict(softBytes=soft,hardBytes=hard)
+for name,flags in (("shared",mmap.MAP_SHARED),("private",mmap.MAP_PRIVATE)):
+    try:
+        mapping=mmap.mmap(-1,5120*1024**2+4096,flags=flags|mmap.MAP_ANON,
+                          prot=mmap.PROT_READ|mmap.PROT_WRITE)
+    except (OSError,MemoryError,OverflowError) as exc:
+        result[name+"MappingRejected"]=True
+        result[name+"MappingErrno"]=getattr(exc,"errno",None)
+    else:
+        mapping.close()
+        result[name+"MappingRejected"]=False
+result["oversizedMappingRejected"]=result["sharedMappingRejected"] and result["privateMappingRejected"]
+print(json.dumps(result))
 """
-    output = subprocess.check_output(bounded_cpu_command([sys.executable, "-I", "-c", code]),
-                                     timeout=15, stderr=subprocess.DEVNULL)
-    result = json.loads(output)
-    if not (0 < result["softBytes"] <= result["hardBytes"] <= CPU_CAP_BYTES
-            and result["oversizedMappingRejected"] is True):
-        raise ValueError("This host has not demonstrated the 5120 MiB address-space limit.")
-    return result
+    # This is a fixed, non-private diagnostic; record wrapper/child errors
+    # without capturing anything from an actual character request.
+    try:
+        output = subprocess.check_output(bounded_cpu_command(
+            [sys.executable, "-I", "-c", code, "reapply" if reapply else "inherited"]),
+            timeout=15, stderr=subprocess.STDOUT)
+    except subprocess.CalledProcessError as exc:
+        error = CpuLimitError("Bounded diagnostic child failed before reporting its limits.")
+        error.observation = {"exitCode": exc.returncode,
+                             "diagnosticTail": (exc.output or b"")[-2048:].decode("utf-8", "replace")}
+        raise error from None
+    return json.loads(output)
+
+
+def _valid_limit(result):
+    return (0 < result["softBytes"] <= result["hardBytes"] <= CPU_CAP_BYTES
+            and result["oversizedMappingRejected"] is True
+            and result["sharedMappingRejected"] is True
+            and result["privateMappingRejected"] is True)
+
+
+def verify_cpu_limit():
+    """Prove the inherited hard limit. Diagnostics never substitute for it."""
+    try:
+        result = _limit_observation()
+        if _valid_limit(result):
+            return result
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
+        details = getattr(exc, "observation", {"failureClass": type(exc).__name__})
+        print("LII CPU limit diagnostic: " + json.dumps(details, sort_keys=True), file=sys.stderr, flush=True)
+        error = CpuLimitError("BLOCKED_CPU_LIMIT: the bounded exec child could not report its limits. No inference was started.")
+        error.observation = details
+        raise error from None
+    details = {"inherited": result}
+    try:
+        details["reappliedInDiagnosticChild"] = _limit_observation(reapply=True)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        details["reappliedInDiagnosticChild"] = "unavailable"
+    print("LII CPU limit diagnostic: " + json.dumps(details, sort_keys=True), file=sys.stderr, flush=True)
+    error = CpuLimitError("BLOCKED_CPU_LIMIT: this host has not demonstrated the 5120 MiB address-space limit. "
+                          "The inherited hard limit must reject both oversized mappings. No inference was started.")
+    error.observation = details
+    raise error
+
+
+def _synthetic_failure(path, offset):
+    """Classify bounded synthetic stderr only, not a private render log."""
+    if path is None:
+        return "LII_WORKER_EXIT"
+    try:
+        with Path(path).open("rb") as stream:
+            stream.seek(max(offset, os.fstat(stream.fileno()).st_size - 65536))
+            tail = stream.read().decode("utf-8", "replace")
+    except OSError:
+        return "LII_WORKER_EXIT"
+    # Explicit allocation failures, never an ordinary memory statistics line.
+    if re.search(r"out of memory|cannot allocate memory|failed to allocate|allocation failed|std::bad_alloc|not enough memory|\bENOMEM\b", tail, re.I):
+        return "LII_MEMORY_ALLOCATION_FAILED"
+    return "LII_WORKER_EXIT"
 
 
 def digest(path):
@@ -136,7 +212,7 @@ def clean_png(path, size):
     return bytes(out)
 
 
-def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnostics=None, _measurement=None, _production_lease=None):
+def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnostics=None, _measurement=None, _production_lease=None, _cpu_profile="standard"):
     if not isinstance(req, dict) or set(req) - {
         "prompt",
         "seed",
@@ -151,6 +227,8 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
     provider = req.get("provider", "sd15")
     if provider not in ("sd15", "dreamshaper8-fp16") or (recipe and provider != "sd15"):
         raise ValueError("Unsupported local image provider.")
+    if _cpu_profile not in CPU_PROFILES or (_cpu_profile != "standard" and (provider != "sd15" or recipe)):
+        raise ValueError("Unsupported local CPU execution profile.")
     prompt = req.get("prompt")
     if (
         not isinstance(prompt, str)
@@ -239,6 +317,8 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
             model_args = ["--model", str(model)]
         w, h = SIZES[size]
         threads = min(4 if platform.system() == "Darwin" else 8, os.cpu_count() or 2) if provider == "dreamshaper8-fp16" else 2
+        if _cpu_profile == "low-memory":
+            threads = 1
         with tempfile.TemporaryDirectory(prefix="lii-") as folder:
             work = Path(folder)
             output = work / "result.png"
@@ -261,6 +341,9 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                 "--output",
                 output.name,
             ]
+            if _cpu_profile == "low-memory":
+                # Same canvas and diffusion steps; tile VAE decode, not the output.
+                args.append("--vae-tiling")
             if provider == "dreamshaper8-fp16":
                 if max(w,h)>512:
                     args.append("--vae-tiling")
@@ -293,6 +376,7 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
             timeout = 1800 if recipe else generation_timeout()
             # Fail closed on hosts that do not demonstrate an enforceable cap.
             verify_cpu_limit()
+            offset = Path(_diagnostics).stat().st_size if _diagnostics is not None and Path(_diagnostics).exists() else 0
             try:
                 with (Path(_diagnostics).open("ab") if _diagnostics else nullcontext(subprocess.DEVNULL)) as log:
                     measurement = run_bounded(
@@ -310,16 +394,22 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                         timeout=timeout,
                     )
             except subprocess.TimeoutExpired:
-                raise ValueError(
-                    f"Local render exceeded {timeout // 60} minutes. Reduce size or steps."
+                raise NativeFailure("LII_TIMEOUT",
+                    f"Local render exceeded {timeout // 60} minutes. No output was accepted."
                 ) from None
-            except (OSError, subprocess.CalledProcessError):
-                raise ValueError(
-                    "Native inference failed. Check model compatibility and available RAM."
+            except subprocess.CalledProcessError as error:
+                code = _synthetic_failure(_diagnostics, offset)
+                if _diagnostics is not None:
+                    print(f"LII synthetic worker: {code}; exit={error.returncode}; peakRSSBytes={getattr(error, 'peakRSSBytes', 'unavailable')}", flush=True)
+                raise NativeFailure(code,
+                    "Native inference failed. Check the local synthetic probe log."
                 ) from None
+            except OSError:
+                raise NativeFailure("LII_WORKER_EXIT", "Native inference could not start.") from None
             data = clean_png(output, (w, h))
             if _measurement is not None:
                 _measurement.update(measurement)
+                _measurement["cpuProfile"] = _cpu_profile
             receipt = dict(
                 schema="lii.preview/1",
                 engine=config["engine"],

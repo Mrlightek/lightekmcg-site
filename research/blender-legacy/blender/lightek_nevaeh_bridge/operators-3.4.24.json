@@ -1,0 +1,1065 @@
+{
+  "version": [
+    3,
+    4,
+    24
+  ],
+  "operators": {
+    "add_dialogue": {
+      "label": "Add Dialogue Audio at Playhead",
+      "category": "shot_tools",
+      "invoke": true,
+      "modal": true
+    },
+    "add_lower_third": {
+      "label": "Add Lower Third at Playhead",
+      "category": "production",
+      "invoke": false,
+      "modal": false
+    },
+    "add_scene_strip": {
+      "label": "Add Shot to Edit at Playhead",
+      "category": "screenplay",
+      "invoke": false,
+      "modal": false
+    },
+    "add_voice_profile": {
+      "label": "Add Voice Profile",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "analyze_generated_take": {
+      "label": "Generate Mouth Cues for Selected Take",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "append_asset": {
+      "label": "Append Collection",
+      "category": "shot_tools",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_blocking_facing": {
+      "label": "Apply Actor Facing",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_character_style": {
+      "label": "Apply Character Shader Style",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_cinematic_character": {
+      "label": "Apply Cinematic Setup",
+      "category": "cinematic_panel",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_gate": {
+      "label": "Apply Cinema Gate and Glass",
+      "category": "grip",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_generated_cues": {
+      "label": "Apply Selected Take Cues to Active Character",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "apply_take_voice_source": {
+      "label": "Apply Source Changes",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "artwork_apple_tools": {
+      "label": "Install Apple Command Line Tools",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
+    },
+    "artwork_cancel": {
+      "label": "Cancel Artwork Job",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "artwork_setup": {
+      "label": "Setup Artwork Engine",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
+    },
+    "attach_show_bible": {
+      "label": "Attach Editable Show Bible",
+      "category": "show_bibles",
+      "invoke": false,
+      "modal": false
+    },
+    "bind_voice_speaker": {
+      "label": "Bind Speaker to Actor",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "block_script_scene": {
+      "label": "Block Selected Scene",
+      "category": "screenplay",
+      "invoke": false,
+      "modal": false
+    },
+    "build_animated_short": {
+      "label": "Create One More Roll",
+      "category": "animated_short",
+      "invoke": false,
+      "modal": false
+    },
+    "build_camera": {
+      "label": "Create Shot Camera",
+      "category": "cameras",
+      "invoke": false,
+      "modal": false
+    },
+    "build_cutout": {
+      "label": "Build Rig from PNG Layers",
+      "category": "cutout",
+      "invoke": true,
+      "modal": true
+    },
+    "build_grip": {
+      "label": "Build Grip Rig From Active Camera",
+      "category": "grip",
+      "invoke": false,
+      "modal": false
+    },
+    "build_illustrated_actor": {
+      "label": "Build Illustrated Character",
+      "category": "illustrated_actor",
+      "invoke": false,
+      "modal": false
+    },
+    "build_image_prop": {
+      "label": "Build Prop from Image",
+      "category": "props",
+      "invoke": true,
+      "modal": true
+    },
+    "build_lighting_look": {
+      "label": "Build Actor-Follow Lighting",
+      "category": "lighting",
+      "invoke": false,
+      "modal": false
+    },
+    "build_multicam_dailies": {
+      "label": "Build Six-Angle Multicam Dailies",
+      "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "build_practical": {
+      "label": "Add Practical or Gobo",
+      "category": "lighting",
+      "invoke": false,
+      "modal": false
+    },
+    "build_production": {
+      "label": "Build Production and Master Edit",
+      "category": "production",
+      "invoke": false,
+      "modal": false
+    },
+    "build_set": {
+      "label": "Build Set Scene",
+      "category": "production",
+      "invoke": false,
+      "modal": false
+    },
+    "build_show_bible_episode": {
+      "label": "Build Episode from Show Bible",
+      "category": "show_bibles",
+      "invoke": false,
+      "modal": false
+    },
+    "build_title": {
+      "label": "Build Title or Credits Scene",
+      "category": "production",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_apply_dimensions": {
+      "label": "Apply Dimensions",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_build": {
+      "label": "Build Set or Prop",
+      "category": "set_builder",
+      "invoke": true,
+      "modal": true
+    },
+    "cad_clone": {
+      "label": "Build Another Copy at Cursor",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_export": {
+      "label": "Export Dimension Preset",
+      "category": "set_builder",
+      "invoke": true,
+      "modal": true
+    },
+    "cad_import": {
+      "label": "Load Dimension Preset",
+      "category": "set_builder",
+      "invoke": true,
+      "modal": true
+    },
+    "cad_load_defaults": {
+      "label": "Reset to Preset Dimensions",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_measure_guide": {
+      "label": "Copy Guide Measurements",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_monitor_screen": {
+      "label": "Choose Screen Image",
+      "category": "set_builder",
+      "invoke": true,
+      "modal": true
+    },
+    "cad_place_at_wall": {
+      "label": "Place Prop Along Wall",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_snap": {
+      "label": "Snap Selected to Grid",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_snap_angle": {
+      "label": "Snap Selected Heading",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "cad_use_guide": {
+      "label": "Use Selected as Guide",
+      "category": "set_builder",
+      "invoke": false,
+      "modal": false
+    },
+    "camera_cut": {
+      "label": "Cut to Camera at Playhead",
+      "category": "shot_tools",
+      "invoke": false,
+      "modal": false
+    },
+    "capture_cast": {
+      "label": "Set Formation Cast From Selection",
+      "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "cast_created_character": {
+      "label": "Assign Blocking Role",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "character_set_height": {
+      "label": "Set Character Height",
+      "category": "character_height",
+      "invoke": false,
+      "modal": false
+    },
+    "check_clearance": {
+      "label": "Check Actor Spacing",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "check_pocket_voice": {
+      "label": "Check Custom Voice Setup",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "check_scan_tools": {
+      "label": "Check Local Scan Tools",
+      "category": "scan_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "check_screen_direction": {
+      "label": "Check Screen Direction and Eyelines",
+      "category": "grip",
+      "invoke": false,
+      "modal": false
+    },
+    "choose_assets": {
+      "label": "Choose Asset .blend",
+      "category": "shot_tools",
+      "invoke": true,
+      "modal": true
+    },
+    "choose_wardrobe_file": {
+      "label": "Choose Wardrobe .blend",
+      "category": "character_creator",
+      "invoke": true,
+      "modal": true
+    },
+    "clear_blocking_facing": {
+      "label": "Remove Live Facing",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "correct_voice_syllables": {
+      "label": "Correct Syllable Split",
+      "category": "voice",
+      "invoke": true,
+      "modal": true
+    },
+    "create_character": {
+      "label": "Create Rigged Character",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "cut_dailies": {
+      "label": "Cut to Dailies Angle",
+      "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "cutout_mouth": {
+      "label": "Import Cutout Lip Sync JSON",
+      "category": "cutout",
+      "invoke": true,
+      "modal": true
+    },
+    "edit_take_voice_source": {
+      "label": "Edit Take Source",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "equip_wardrobe": {
+      "label": "Equip Wardrobe",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "export_editorial": {
+      "label": "Export Editorial Timeline",
+      "category": "interchange",
+      "invoke": true,
+      "modal": true
+    },
+    "export_script": {
+      "label": "Export Fountain",
+      "category": "screenplay",
+      "invoke": true,
+      "modal": true
+    },
+    "export_utterance": {
+      "label": "Export Utterance JSON",
+      "category": "voice",
+      "invoke": true,
+      "modal": true
+    },
+    "form_group": {
+      "label": "Build Live Group Formation",
+      "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "generate_voice": {
+      "label": "Generate Dialogue WAV",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "import_completed_scan": {
+      "label": "Import Completed Scan OBJ",
+      "category": "scan_studio",
+      "invoke": true,
+      "modal": true
+    },
+    "import_mouth": {
+      "label": "Import Rhubarb JSON at Playhead",
+      "category": "shot_tools",
+      "invoke": true,
+      "modal": true
+    },
+    "import_script": {
+      "label": "Import Fountain",
+      "category": "screenplay",
+      "invoke": true,
+      "modal": true
+    },
+    "import_utterance": {
+      "label": "Import Utterance JSON",
+      "category": "voice",
+      "invoke": true,
+      "modal": true
+    },
+    "insert_generated_take": {
+      "label": "Insert Selected Take at Playhead",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "key_blocking_move": {
+      "label": "Key Move to Mark",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "key_pose": {
+      "label": "Key Selected Bones",
+      "category": "shot_tools",
+      "invoke": false,
+      "modal": false
+    },
+    "link_editorial_media": {
+      "label": "Link Render for Editorial",
+      "category": "interchange",
+      "invoke": true,
+      "modal": true
+    },
+    "list_system_voices": {
+      "label": "List System Voices",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "load_original_voice_input": {
+      "label": "Load Original Input",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "load_voice_starters": {
+      "label": "Load Havic and Nevaeh Starter Voices",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "lock_voice_timbre": {
+      "label": "Toggle Timbre Lock",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "new_dialogue": {
+      "label": "New Dialogue Scene",
+      "category": "shot_tools",
+      "invoke": false,
+      "modal": false
+    },
+    "new_script": {
+      "label": "New Fountain Screenplay",
+      "category": "screenplay",
+      "invoke": false,
+      "modal": false
+    },
+    "open_notes": {
+      "label": "Open Production Notes",
+      "category": "production",
+      "invoke": false,
+      "modal": false
+    },
+    "open_reference_canvas": {
+      "label": "Open Reference Canvas",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "open_script": {
+      "label": "Open Script at Selected Scene",
+      "category": "screenplay",
+      "invoke": false,
+      "modal": false
+    },
+    "open_show_bible": {
+      "label": "Open Show Bible",
+      "category": "show_bibles",
+      "invoke": false,
+      "modal": false
+    },
+    "open_studio_workspace": {
+      "label": "Open Lightek Studio Workspace",
+      "category": "studio_workspace",
+      "invoke": false,
+      "modal": false
+    },
+    "open_voice_text": {
+      "label": "Edit Voice Text",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "place_actor": {
+      "label": "Place Anchor at Mark",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "place_motion": {
+      "label": "Add Motion at Playhead",
+      "category": "cutout",
+      "invoke": false,
+      "modal": false
+    },
+    "place_prop_motion": {
+      "label": "Add Prop Motion at Playhead",
+      "category": "props",
+      "invoke": false,
+      "modal": false
+    },
+    "portrait_auto_trace": {
+      "label": "Auto Trace & Mark Mouth",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
+    },
+    "portrait_build": {
+      "label": "Build Portrait Rig",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "portrait_canvas": {
+      "label": "Open Artwork Canvas",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "portrait_generate": {
+      "label": "Generate Artwork",
+      "category": "portrait_studio",
+      "invoke": false,
+      "modal": true
+    },
+    "portrait_import": {
+      "label": "Load Portrait Image",
+      "category": "portrait_studio",
+      "invoke": true,
+      "modal": true
+    },
+    "portrait_mark": {
+      "label": "Mark Portrait",
+      "category": "portrait_studio",
+      "invoke": true,
+      "modal": true
+    },
+    "pose_capture_sample": {
+      "label": "Try Sample Wave",
+      "category": "pose_capture",
+      "invoke": false,
+      "modal": false
+    },
+    "pose_capture_video": {
+      "label": "Animate from Local Video",
+      "category": "pose_capture",
+      "invoke": true,
+      "modal": true
+    },
+    "practice_cutout": {
+      "label": "Add Practice Character",
+      "category": "cutout",
+      "invoke": false,
+      "modal": false
+    },
+    "queue_exr_edit": {
+      "label": "Queue Edit’s Blender Shots",
+      "category": "finishing",
+      "invoke": false,
+      "modal": false
+    },
+    "queue_exr_shot": {
+      "label": "Queue Current Shot",
+      "category": "finishing",
+      "invoke": false,
+      "modal": false
+    },
+    "rack_focus": {
+      "label": "Key Rack Focus",
+      "category": "grip",
+      "invoke": false,
+      "modal": false
+    },
+    "recover_voice_session": {
+      "label": "Recover Session From Disk",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_build_photo": {
+      "label": "Convert Photo to 2.5D",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_build_scene": {
+      "label": "Build Layered Scene",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_clear": {
+      "label": "Remove Layer Assignment",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_display": {
+      "label": "View Reference",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_export": {
+      "label": "Export Selected Layer PNG",
+      "category": "reference_canvas",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_import": {
+      "label": "Import Reference Image",
+      "category": "reference_canvas",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_return": {
+      "label": "Return to 3D Viewport",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "reference_trace": {
+      "label": "Trace a Layer",
+      "category": "reference_canvas",
+      "invoke": true,
+      "modal": true
+    },
+    "reference_whole": {
+      "label": "Use Entire Reference as Layer",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "refresh_outline": {
+      "label": "Refresh Scene Outline",
+      "category": "screenplay",
+      "invoke": false,
+      "modal": false
+    },
+    "refresh_voice_session": {
+      "label": "Rebuild Voice Session",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "release_group": {
+      "label": "Release Selected Followers",
+      "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "relink_voice_wav": {
+      "label": "Relink WAV",
+      "category": "voice",
+      "invoke": true,
+      "modal": true
+    },
+    "remove_render_job": {
+      "label": "Remove Selected Queue Item",
+      "category": "finishing",
+      "invoke": false,
+      "modal": false
+    },
+    "remove_voice_profile": {
+      "label": "Remove Voice Profile",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "remove_wardrobe": {
+      "label": "Unequip Slot",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "render_preview": {
+      "label": "Render Preview MP4",
+      "category": "shot_tools",
+      "invoke": false,
+      "modal": false
+    },
+    "repeat_prop": {
+      "label": "Repeat Prop Across Layer",
+      "category": "props",
+      "invoke": false,
+      "modal": false
+    },
+    "restore_voice_revision": {
+      "label": "Restore Session Revision",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "retry_voice_native_pace": {
+      "label": "Retry at Native Pace",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "revert_voice_lane": {
+      "label": "Revert to Source",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "run_exr_queue": {
+      "label": "Render EXR and Cryptomatte Queue",
+      "category": "finishing",
+      "invoke": false,
+      "modal": false
+    },
+    "run_local_scan": {
+      "label": "Reconstruct and Import Scan",
+      "category": "scan_studio",
+      "invoke": false,
+      "modal": true
+    },
+    "save_voice_contour": {
+      "label": "Save Pitch as Character Contour",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "select_created_face": {
+      "label": "Select Face Mesh",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "set_asset_append": {
+      "label": "Append Collection from Blend",
+      "category": "set_asset_library",
+      "invoke": true,
+      "modal": true
+    },
+    "set_asset_glb": {
+      "label": "Export Built-in Asset as GLB",
+      "category": "set_asset_library",
+      "invoke": true,
+      "modal": true
+    },
+    "set_asset_insert": {
+      "label": "Insert Set Asset",
+      "category": "set_asset_library",
+      "invoke": false,
+      "modal": false
+    },
+    "set_asset_save": {
+      "label": "Save Custom Collection",
+      "category": "set_asset_library",
+      "invoke": true,
+      "modal": true
+    },
+    "set_shot_range": {
+      "label": "Apply Range and FPS",
+      "category": "shot_tools",
+      "invoke": false,
+      "modal": false
+    },
+    "set_voice_take_mastering": {
+      "label": "Apply Loudness Settings to Take",
+      "category": "voice",
+      "invoke": false,
+      "modal": false
+    },
+    "stage_parentheticals": {
+      "label": "Stage Parentheticals in Shot",
+      "category": "stagecraft",
+      "invoke": false,
+      "modal": false
+    },
+    "stem_apply": {
+      "label": "Apply Compiled Plan",
+      "category": "stem_scene",
+      "invoke": false,
+      "modal": false
+    },
+    "stem_compile": {
+      "label": "Compile Direction",
+      "category": "stem_scene",
+      "invoke": false,
+      "modal": false
+    },
+    "stem_example": {
+      "label": "Load Direction Example",
+      "category": "stem_scene",
+      "invoke": false,
+      "modal": false
+    },
+    "stem_export": {
+      "label": "Export Compiled Plan",
+      "category": "stem_scene",
+      "invoke": true,
+      "modal": true
+    },
+    "stress_voice_syllable": {
+      "label": "Set Syllable Stress",
+      "category": "voice",
+      "invoke": true,
+      "modal": true
+    },
+    "studio_apply_motion": {
+      "label": "Apply Saved Motion at Playhead",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_build_character": {
+      "label": "Build 2D / 2.5D Character",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_capture_motion": {
+      "label": "Capture Pose",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_character_camera": {
+      "label": "Frame Character in Camera",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_character_layer": {
+      "label": "Choose or Replace PNG",
+      "category": "character_studio",
+      "invoke": true,
+      "modal": true
+    },
+    "studio_clear_layer": {
+      "label": "Clear Artwork",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_export_motion": {
+      "label": "Export Motion JSON",
+      "category": "character_studio",
+      "invoke": true,
+      "modal": true
+    },
+    "studio_import_motion": {
+      "label": "Import Motion JSON",
+      "category": "character_studio",
+      "invoke": true,
+      "modal": true
+    },
+    "studio_make_relief": {
+      "label": "Create Editable Depth Mesh",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_practice_layers": {
+      "label": "Load Practice Layers",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_save_motion": {
+      "label": "Save Motion Template",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "studio_switch_relief": {
+      "label": "Switch Flat / Relief",
+      "category": "character_studio",
+      "invoke": false,
+      "modal": false
+    },
+    "style_stylized_human": {
+      "label": "Apply Hair and Colors",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "suggest_character": {
+      "label": "Suggest Body Layers and Joints",
+      "category": "reference_canvas",
+      "invoke": false,
+      "modal": false
+    },
+    "swap_blocking_roles": {
+      "label": "Swap Anchor and Target",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "switch_character_ik": {
+      "label": "Match and Switch IK/FK",
+      "category": "character_creator",
+      "invoke": false,
+      "modal": false
+    },
+    "template_apply": {
+      "label": "Apply Template",
+      "category": "template_library",
+      "invoke": false,
+      "modal": false
+    },
+    "template_lesson": {
+      "label": "Open Practice Scene",
+      "category": "template_library",
+      "invoke": false,
+      "modal": false
+    },
+    "template_save_motion": {
+      "label": "Save Motion to Project",
+      "category": "template_library",
+      "invoke": false,
+      "modal": false
+    },
+    "template_smooth_motion": {
+      "label": "Save Smoothed Copy",
+      "category": "template_library",
+      "invoke": false,
+      "modal": false
+    },
+    "track_gaze_bone": {
+      "label": "Track Gaze Bone",
+      "category": "blocking",
+      "invoke": false,
+      "modal": false
+    },
+    "weather_build": {
+      "label": "Build Weather",
+      "category": "weather",
+      "invoke": false,
+      "modal": false
+    },
+    "weather_clear": {
+      "label": "Clear Generated Weather",
+      "category": "weather",
+      "invoke": false,
+      "modal": false
+    },
+    "weather_preset": {
+      "label": "Load Weather Preset",
+      "category": "weather",
+      "invoke": false,
+      "modal": false
+    },
+    "workshop_cue": {
+      "label": "Add Experience Cue at Playhead",
+      "category": "creator_workshop",
+      "invoke": false,
+      "modal": false
+    },
+    "workshop_export": {
+      "label": "Export Creator Plan",
+      "category": "creator_workshop",
+      "invoke": true,
+      "modal": true
+    },
+    "workshop_export_geometry": {
+      "label": "Export Location Geometry",
+      "category": "creator_workshop",
+      "invoke": true,
+      "modal": true
+    },
+    "workshop_hero": {
+      "label": "Create or Update Hero",
+      "category": "creator_workshop",
+      "invoke": false,
+      "modal": false
+    },
+    "workshop_load_hero": {
+      "label": "Load Selected Hero Profile",
+      "category": "creator_workshop",
+      "invoke": false,
+      "modal": false
+    },
+    "workshop_location": {
+      "label": "Build Location",
+      "category": "creator_workshop",
+      "invoke": false,
+      "modal": false
+    },
+    "workshop_preview": {
+      "label": "Stage Power Preview",
+      "category": "creator_workshop",
+      "invoke": false,
+      "modal": false
+    },
+    "world_air_preset": {
+      "label": "Set Atmosphere",
+      "category": "world_conditions",
+      "invoke": false,
+      "modal": false
+    },
+    "world_earth_gravity": {
+      "label": "Set Standard Earth Gravity",
+      "category": "world_conditions",
+      "invoke": false,
+      "modal": false
+    },
+    "world_sightline": {
+      "label": "Check Sightline",
+      "category": "world_conditions",
+      "invoke": false,
+      "modal": false
+    },
+    "open_documentary_workspace": {
+      "label": "Open Documentary Workspace",
+      "category": "documentary",
+      "invoke": false,
+      "modal": false
+    },
+    "documentary_generate": {
+      "label": "Generate Documentary",
+      "category": "documentary",
+      "invoke": false,
+      "modal": true
+    },
+    "documentary_render": {
+      "label": "Render Latest Documentary",
+      "category": "documentary",
+      "invoke": false,
+      "modal": true
+    },
+    "documentary_status": {
+      "label": "Documentary Production Status",
+      "category": "documentary",
+      "invoke": false,
+      "modal": false
+    }
+  }
+}

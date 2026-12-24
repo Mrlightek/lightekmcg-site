@@ -10,6 +10,10 @@ A business can build its website, sell products or book services, manage custome
 
 **Built IT-first:** business teams get usable products; IT gets explicit access boundaries, execution evidence and recovery paths in the same system. See the [operating contract](docs/platform/it-first-operations.md).
 
+**Foundational design standard:** [Human freedom by design](docs/platform/human-centered-design.md). Powerful infrastructure. Simple by design. The intelligence engines carry the technical complexity; people direct outcomes.
+
+Archived development research and source recovery: [December 24 consolidation ledger](research/README.md).
+
 ## Start here
 
 | What you need | Where to go |

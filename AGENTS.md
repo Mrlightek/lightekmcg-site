@@ -4,6 +4,13 @@
 
 On `studio/product-reset` and its experiment branches, read and follow [The Lightek Studio Standard](docs/platform/lightek-studio-standard.md) and [the full reset assignment](docs/platform/studio-product-reset.md) before any Studio changes. Preserve the standalone branch; no merge, auto-merge, promotion, publishing, release or deployment until Marlon Henry explicitly approves the actual experience at the reviewed revision and normal release gates are satisfied. Engineering test success is not product acceptance. Do not bypass any existing security or authority rules below.
 
+## Foundational human-centered design invariant
+
+- Follow [Human freedom by design](docs/platform/human-centered-design.md) for every product and intelligence-engine change. Begin from human intent, keep technical complexity in native engines, use shared authorized operations, and expose outcomes and material decisions plainly.
+- Pair engine improvements with demonstrable human benefit; preserve ordinary workflows behind stable versioned Nevaeh capability contracts. Keep engine internals independently replaceable, and prove compatibility using existing real user journeys. Internal maintenance may preserve UX; do not manufacture cosmetic changes.
+- Follow [Universal IDE visual composition](docs/platform/universal-ide-composition.md) for applicable workspaces; synchronize graphs, behavior blocks, domain sequences, context and actual results through canonical operations. Preserve domain authority, accessible editing and explicit unsupported states. Do not implement separate demo editors or imply a visual block grants authorization.
+- Preserve advanced controls, full evidence, security, ownership, consent, recovery and release gates. Never equate technical tests or placeholder outputs with user acceptance. Report concrete implementation and remaining gaps separately.
+
 ## Payment integration invariant
 
 - Dymond Bank owns all platform payments, including Susu, Commerce, marketplace, memberships, creator support, invoices, subscriptions and payouts. Susu is the existing working integration, not a separate provider setup.

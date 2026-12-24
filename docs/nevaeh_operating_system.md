@@ -2,6 +2,10 @@
 
 Nevaeh now has one authenticated conversational front door at `/dashboard/nevaeh`. The task-focused workspace brings conversation, Studio, agents, learning, and execution evidence together. Normal sign-in lands here; explicit return URLs still win. The dashboard Nevaeh section links to it.
 
+## Foundational interaction standard
+
+[Human freedom by design](platform/human-centered-design.md) governs every intelligence system. Native calculations, planning, composition and verification belong below the interface. Nevaeh selects installed capabilities, asks for necessary missing inputs, leads with the plain-language result and preserves full structured evidence; authority and execution remain in the existing contracts. The first native reply improvements are not a claim of complete engine or workspace coverage.
+
 ## Connected behavior
 
 - Spoken input, optional spoken replies, a live voice visualizer, thought cards, source references, action receipts, personas, memory controls, mobile sheets and reduced motion.

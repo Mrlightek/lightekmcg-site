@@ -169,7 +169,7 @@ jobs:
         run: |
           python3 test/operations/studio_layered_renderer_test.py
           python3 test/operations/studio_performance_audio_test.py
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Verify PWA and Dashboard controls without Genesis

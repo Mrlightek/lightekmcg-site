@@ -14,6 +14,8 @@ These are capability and experience targets, not a statement that each is comple
 
 ## Interaction rules
 
+The ecosystem-wide [Human freedom by design standard](human-centered-design.md) applies to every workspace. Human intent leads; intelligence engines carry the technical complexity; ordinary work must not require specialist implementation knowledge.
+
 - Keep site/account context through breadcrumbs, forms, redirects, room links and Studio handoffs.
 - Give people task-based starting actions. Separate ordinary work from infrastructure configuration and advanced engine options.
 - Keep forms and drafts intact when validation fails or background data changes.

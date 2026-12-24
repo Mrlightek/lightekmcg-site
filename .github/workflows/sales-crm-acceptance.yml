@@ -128,7 +128,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-dejavu-core
           bundle exec ruby test/standalone/marketing_copilot_checks.rb --name '/MarketingCopilotChecks/'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install browser runtime
@@ -158,7 +158,7 @@ jobs:
         run: ruby test/standalone/social_prospecting_checks.rb --name '/test_prospecting_/'
       - name: Verify native CMS audit evidence, permissions, fixes and recovery
         run: ruby test/standalone/website_audit_checks.rb --name '/test_site_|test_audit_/'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Install browser tooling

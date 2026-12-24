@@ -359,7 +359,7 @@ module Studio
               metadata: private_source ? { "private_social_source"=>true } : {})
             asset.file.attach(artifact.file.blob)
             asset.save!
-            StudioAssetIngestJob.perform_later(asset.id)
+            Studio::Compute::CloudIngest.enqueue!(asset)
           end
         end
         { asset_id: asset.id, status: asset.status }
@@ -740,7 +740,7 @@ module Studio
           raise ArgumentError, "This Blender import is already processing" if %w[uploaded processing].include?(asset.status)
           asset.update!(status: "uploaded", error_message: nil)
         end
-        StudioAssetIngestJob.perform_later(asset.id)
+        Studio::Compute::CloudIngest.enqueue!(asset)
         { asset_id: asset.id, status: asset.status }
       end
 
@@ -826,7 +826,7 @@ module Studio
           end
           asset.update!(status: "uploaded", error_message: nil)
         end
-        (asset.metadata["demo_key"] ? StudioBlenderDemoImportJob : StudioAssetIngestJob).perform_later(asset.id)
+        asset.metadata["demo_key"] ? StudioBlenderDemoImportJob.perform_later(asset.id) : Studio::Compute::CloudIngest.enqueue!(asset)
         { asset_id: asset.id, status: asset.status }
       end
 
@@ -916,7 +916,7 @@ module Studio
             asset.save!
           end
         end
-        StudioAssetIngestJob.perform_later(asset.id) unless asset.status=="ready"
+        Studio::Compute::CloudIngest.enqueue!(asset) unless asset.status=="ready"
         { asset_id: asset.id, status: asset.status }
       end
 

@@ -3,6 +3,7 @@
 module Api
   module Studio
     class PipelineController < ApplicationController
+      include StudioBlobStreaming
       TOKEN_PURPOSE = "studio-pipeline-watcher"
       TOKEN_DURATION = 24.hours
       skip_before_action :require_authentication, only: :ingest
@@ -80,7 +81,7 @@ module Api
           raise ActiveRecord::RecordNotFound
         end
         raise ActiveRecord::RecordNotFound unless attachment.attached?
-        redirect_to rails_storage_proxy_path(attachment.blob, disposition: disposition)
+        stream_blob(attachment.blob, disposition: disposition)
       end
 
       def watcher_token
@@ -104,7 +105,7 @@ module Api
         operation = @access.renders.where(status: "completed").find(params[:id])
         attachment = operation.artifacts.find_by!(kind: "video").file
         raise ActiveRecord::RecordNotFound unless attachment.attached?
-        redirect_to rails_storage_proxy_path(attachment.blob, disposition: params[:download] == "1" ? "attachment" : "inline")
+        stream_blob(attachment.blob, disposition: params[:download] == "1" ? "attachment" : "inline")
       end
 
       private

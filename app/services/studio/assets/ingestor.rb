@@ -3,17 +3,22 @@ require "timeout"
 require "tmpdir"
 require "fileutils"
 require "stringio"
+require "digest"
 module Studio
   module Assets
     class Ingestor
-      def self.call(asset, source_path: nil, source_root: nil, posed_viewport: false)
-        new(asset, source_path: source_path, source_root: source_root, posed_viewport: posed_viewport).call
+      def self.call(asset, source_path: nil, source_root: nil, posed_viewport: false, cloud_admitted: false)
+        new(asset, source_path: source_path, source_root: source_root, posed_viewport: posed_viewport, cloud_admitted: cloud_admitted).call
       end
-      def initialize(asset, source_path: nil, source_root: nil, posed_viewport: false)
+      def initialize(asset, source_path: nil, source_root: nil, posed_viewport: false, cloud_admitted: false)
         @asset, @source_path, @source_root = asset, source_path, source_root
         @posed_viewport = posed_viewport
+        @cloud_admitted = cloud_admitted
       end
       def call
+        if @asset.file.attached? && @asset.file.blob.service_name == "studio_minio"
+          raise Studio::Compute::CloudIngest::Blocked, "Private media requires admitted cloud worker" unless @cloud_admitted && Studio::Compute::CloudIngest.route?(@asset)
+        end
         return BundleImport.call(@asset) if !@source_path && @asset.kind=="blend" && @asset.file.filename.extension.to_s.downcase=="zip"
         @asset.update!(status: "processing", error_message: nil)
         with_source do |source|
@@ -39,14 +44,14 @@ module Studio
               @asset.metadata = @asset.metadata.merge("duration" => data.dig("format", "duration").to_f,
                 "width" => stream["width"], "height" => stream["height"], "has_audio" => streams.any? { |s|s["codec_type"]=="audio" })
               if image_proxy
-                @asset.proxy.attach(io: StringIO.new(File.binread(image_proxy)), filename: "photo.jpg", content_type: "image/jpeg", identify: false)
+                attach_generated(@asset.proxy, image_proxy, "photo.jpg", "image/jpeg")
               else
                 @asset.proxy.attach(@asset.file.blob)
               end
               if @asset.kind != "audio"
                 preview=File.join(root, "preview.png")
                 run!([ ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-y", "-protocol_whitelist", "file,pipe", "-i", input, "-frames:v", "1", "-vf", "scale=480:-2", preview ], root: root)
-                @asset.thumbnail.attach(io: File.open(preview), filename: "preview.png", content_type: "image/png")
+                attach_generated(@asset.thumbnail, preview, "preview.png", "image/png")
               end
             end
             @asset.save!
@@ -55,10 +60,28 @@ module Studio
         @asset.update!(status: "ready")
         @asset
       rescue StandardError => error
-        @asset.update!(status: "failed", error_message: error.message.to_s.first(1000))
+        @asset.update!(status: "failed", error_message: Studio::Compute::CloudIngest.route?(@asset) ? "Cloud media processing failed; check operator diagnostics." : error.message.to_s.first(1000))
         raise
       end
       private
+      def attach_generated(attachment, path, filename, content_type)
+        if Studio::Compute::CloudIngest.route?(@asset)
+          expected = Digest::SHA256.file(path).hexdigest
+          blob = File.open(path, "rb") do |io|
+            ActiveStorage::Blob.create_and_upload!(io: io, filename: filename,
+              content_type: content_type, identify: false, service_name: "studio_minio")
+          end
+          digest = Digest::SHA256.new
+          blob.download { |chunk| digest.update(chunk) }
+          raise "Derivative integrity check failed" unless digest.hexdigest == expected
+          attachment.attach(blob)
+          @asset.metadata = @asset.metadata.merge("cloud_derivative_sha256" =>
+            @asset.metadata.fetch("cloud_derivative_sha256", {}).merge(filename => expected))
+        else
+          attachment.attach(io: StringIO.new(File.binread(path)), filename: filename, content_type: content_type, identify: false)
+        end
+      end
+
       def with_source
         if @source_path
           yield Struct.new(:path).new(@source_path)
@@ -112,7 +135,13 @@ module Studio
       def run!(command, timeout: 90, root: nil)
         if Rails.env.production? && root
           mapped=command.map { |argument|argument.sub(/\A((?:heic:)?)#{Regexp.escape(root)}\//, '\1/work/') }
-          command=Studio::MediaProcess.container(mapped, root: root, image: Studio::NativeBlender::Runtime.image(:media))
+          cloud = Studio::Compute::CloudIngest.route?(@asset)
+          image = cloud ? Studio::Compute::CloudIngest.image : Studio::NativeBlender::Runtime.image(:media)
+          command=Studio::MediaProcess.container(mapped, root: root, image: image, pull: !cloud)
+          if cloud
+            index = command.index("--memory")
+            command.insert(index + 2, "--memory-swap", command[index + 1])
+          end
         end
         Studio::MediaProcess.run!(command, timeout: timeout)
       end

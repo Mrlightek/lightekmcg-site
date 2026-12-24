@@ -50,7 +50,7 @@ Recommends: lightek-cloud-brand
 Description: Lightek Business Operating System (native service candidate)
  Rails web and Sidekiq worker services, provisioned separately from secrets.
 EOF
-install -m 0644 "$root/site/lightek-site-web.service" "$root/site/lightek-site-worker.service" "$d/usr/lib/systemd/system/"
+install -m 0644 "$root/site/lightek-site-web.service" "$root/site/lightek-site-worker.service" "$root/site/lightek-site-studio-ingest.service" "$d/usr/lib/systemd/system/"
 install -m 0755 "$root/site/lightek-site" "$d/usr/bin/lightek-site"
 install -m 0755 "$root/site/postinst" "$d/DEBIAN/postinst"
 install -m 0755 "$root/site/preinst" "$d/DEBIAN/preinst"

@@ -290,6 +290,9 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 self.send_json(lom.act(json.loads(self.body(100_000_000))))
             elif path == ["", "api", "music-label"]:
                 self.send_json(lom_music_label.act(json.loads(self.body(35_000_000))))
+            elif path == ["", "api", "library", "illustrated-parts"]:
+                import lom_illustrated_parts
+                self.send_json(lom_illustrated_parts.act(json.loads(self.body(38_000_000))))
             elif path == ["", "api", "library"]:
                 self.send_json(lom_resource_library.act(json.loads(self.body(2_100_000))))
             elif path == ["", "api", "nevaeh"]:

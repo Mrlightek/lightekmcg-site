@@ -23,7 +23,7 @@ def main():
                     page.get_by_role("button",name="Create blank project").click()
                     expect(page.locator('#creative-workspace')).to_be_hidden()
                     expect(page.locator('[data-action=cloud-workspaces]')).to_be_hidden()
-                    page.locator('#character-creator-open').click()
+                    page.evaluate("window.lightekNativeCommand('legacy-procedural-workshop')")
                     modal=page.get_by_role("dialog",name="Character Creator")
                     expect(modal.locator('[data-install]')).to_be_enabled(timeout=120000)
                     modal.get_by_role('button',name='Masculine starter').click()

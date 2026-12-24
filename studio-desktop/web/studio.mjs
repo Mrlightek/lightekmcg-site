@@ -1,3 +1,4 @@
+import {openIllustratedPartsWorkshop} from './illustrated-parts-workshop.mjs';
 import {openModularCharacterWorkshop} from './modular-character-workshop.mjs';
 import {editHairLock} from './hair-dynamics.mjs';
 import {dialoguePlan,exrPlan,requireLine} from './output-inputs.mjs';
@@ -2114,7 +2115,7 @@ async function startStudio() {
       (r.character?.acting?'<p>'+escapeHTML(String(r.character.acting))+'</p>':'')+
       '<label>Actor<select data-speaker="'+escapeHTML(r.speaker)+'" aria-label="Cast '+escapeHTML(roleTitle(r.speaker))+'">'+optionsFor(r)+'</select></label>'+
       (r.actor?button('Edit '+r.actor.name+' rig','data-actor="'+escapeHTML(r.actor.id)+'"')+
-        (r.actor?button(r.actor.chibiRig?.meta?.glamRecipe?.components?'Rebuild character variant':r.actor.chibiRig?.meta?.artistry?'Edit original artwork':'Edit character composition','data-plan="cast-design-'+i+'"'):''):
+        (r.actor?button(r.actor.chibiRig?.meta?.illustratedBaseline?'Create illustrated variant':r.actor.chibiRig?.meta?.glamRecipe?.components?'Edit prior procedural recipe':r.actor.chibiRig?.meta?.artistry?'Edit original artwork':'Edit character composition','data-plan="cast-design-'+i+'"'):''):
         button('Create '+roleTitle(r.speaker),'data-plan="cast-create-'+i+'"')+
         button('Import artwork or rig','data-plan="cast-import-'+i+'"'))+'</article>').join('');
     $('panel').innerHTML='<div class="production-step"><p>Next step · Scene '+(outlineIndex+1)+'</p>'+primary+'</div>'+
@@ -3279,7 +3280,8 @@ async function startStudio() {
       '<button type="submit" class="accent" '+(chibiBusy?'disabled':'')+'>'+(chibiMode==='edit'?'Apply appearance':'Create and rig character')+'</button></form>':'';
     const intro=heading('Character Creator',
       button('Create character','data-action="character-modular-new" class="accent"')+
-      (r?.meta?.glamRecipe?.components?button('Rebuild as character variant','data-action="character-modular-variant"'):
+      (r?.meta?.illustratedBaseline||r?.meta?.neutralVisiblePlates?button('Create variant from approved layers','data-action="character-illustrated-variant"'):
+       r?.meta?.glamRecipe?.components?button('Edit prior procedural recipe','data-action="character-modular-variant"'):
        r?.meta?.glamRecipe?button('Edit prior glamour recipe','data-action="character-glam-variant"'):
        r?.meta?.characterComposition?button('Edit existing composition','data-action="character-human-edit"'):
        r?.meta?.artistry?button('Edit existing artwork','data-action="character-artistry-edit"'):
@@ -3288,7 +3290,7 @@ async function startStudio() {
       button('Import & rig finished illustration','data-action="character-chibi-trace"')+
       button('Photo reference / approved illustration','data-action="character-photo-chibi"')+
       button('Import layered rig','data-action="character-chibi-import"')+
-      '<p>Design body, face, hair, clothes and shoes separately, or keep approved illustration pixels intact.</p>');
+      '<p>Assemble approved illustration-derived parts. The original likeness remains unchanged unless you explicitly edit a component.</p>');
     if(!r)return intro;
     const bone=r.bones.find(b=>b.name===chibiBone)??r.bones[0];chibiBone=bone.name;
     if(!Object.prototype.hasOwnProperty.call(r.animations,chibiMotion))chibiMotion=Object.keys(r.animations)[0];
@@ -3479,7 +3481,17 @@ async function startStudio() {
   }
 
   async function characterAction(key) {
-    if(key==='character-modular-new'||key==='character-modular-variant'){
+    if(key==='character-modular-new'||key==='character-illustrated-variant'){
+      const current=project,revision=projectRevision,actor=key==='character-illustrated-variant'?selectedActor():null;
+      openIllustratedPartsWorkshop({request:async body=>(await api('library/illustrated-parts',JSON.stringify(body))).json(),
+        initialActor:actor,
+        install:async(result,name)=>{
+          if(current!==project||revision!==projectRevision||exporting||sequenceLoading)throw Error('Workspace changed. Reopen the character creator.');
+          await addChibi(result,name);
+        }});
+      return;
+    }
+    if(key==='character-modular-variant'||key==='character-legacy-procedural'){
       const current=project,revision=projectRevision,actor=key==='character-modular-variant'?selectedActor():null;
       const libraryRequest=async body=>(await api('library',JSON.stringify(body))).json();
       const kinds={body:'anatomy',face:'component',hair:'hairstyle',clothes:'wardrobe',shoes:'component'};
@@ -6221,6 +6233,7 @@ async function startStudio() {
       if(!role)throw Error('Select a cast role.');
       if(command.startsWith('cast-design-')){
         if(!role.actor)throw Error('Assign a character first.');
+        if(role.actor.chibiRig?.meta?.illustratedBaseline||role.actor.chibiRig?.meta?.neutralVisiblePlates){actorId=role.actor.id;productionRole=role.speaker;switchTab('Rig');await characterAction('character-illustrated-variant');return;}
         if(role.actor.chibiRig?.meta?.glamRecipe?.components){actorId=role.actor.id;productionRole=role.speaker;switchTab('Rig');await characterAction('character-modular-variant');return;}
         openHumanComposer({role,actor:role.actor,template:roleFoundation(role)});
         return;
@@ -7475,6 +7488,7 @@ async function startStudio() {
   ]);
   nativeCommands.set('character-modular-new',()=>characterAction('character-modular-new'));
   nativeCommands.set('legacy-glamour-workshop',()=>characterAction('character-glam-new'));
+  nativeCommands.set('legacy-procedural-workshop',()=>characterAction('character-legacy-procedural'));
   window.lightekNativeCommand=async command=>{
     if(document.querySelector('.modular-character[open],.artistry-workshop')||$('lom-browser')?.hasAttribute('open')||motionWorkshop?.isOpen()||effectsWorkshop?.isOpen())return;
     if(humanWorkshop?.isOpen()){

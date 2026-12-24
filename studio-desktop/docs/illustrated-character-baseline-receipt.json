@@ -1,0 +1,63 @@
+{
+  "benchmark": {
+    "schema": "ls.illustrated-parts-wdd/1",
+    "sourceVisiblePixels": 557086,
+    "changedSourcePixels": 0,
+    "individualParts": 33,
+    "originalBones": 27,
+    "expressionVariants": 16,
+    "shoeParts": [
+      "shoe_l",
+      "shoe_r",
+      "shoe_ankle_l",
+      "shoe_ankle_r"
+    ],
+    "unchangedPartsDuringWardrobeVariant": 25,
+    "variantFaceRegionExact": true,
+    "actualMotion": true,
+    "actorAndProjectValidated": true,
+    "privateBenchmark": true,
+    "hiddenAnatomy": "Not reconstructed; source-specific visible material and seam masks only."
+  },
+  "catalog": {
+    "authenticatedHTTP": true,
+    "atomicDuplicateRejection": true,
+    "idempotentImport": true,
+    "componentRecords": 33,
+    "variantSurvivedRestart": true,
+    "baselineSurvivedRestart": true,
+    "crossFamilyRejected": true,
+    "actualProjectReopened": true
+  },
+  "motion": {
+    "provider": "LS scene compositor plus FFmpeg",
+    "width": 1920,
+    "height": 1080,
+    "frames": 72,
+    "uniqueStageFrames": 72,
+    "rate": "24/1",
+    "silent": true
+  },
+  "publicFixture": {
+    "schema": "ls.illustrated-parts-wdd/1",
+    "sourceVisiblePixels": 196221,
+    "changedSourcePixels": 0,
+    "individualParts": 13,
+    "originalBones": 13,
+    "expressionVariants": 16,
+    "shoeParts": [],
+    "unchangedPartsDuringWardrobeVariant": 12,
+    "variantFaceRegionExact": false,
+    "actualMotion": true,
+    "actorAndProjectValidated": true,
+    "privateBenchmark": false,
+    "hiddenAnatomy": "Not reconstructed; source-specific visible material and seam masks only."
+  },
+  "browserUI": {
+    "status": "blocked",
+    "reason": "Playwright Chromium not installed in execution environment"
+  },
+  "intelMacOS11": {
+    "status": "not tested"
+  }
+}

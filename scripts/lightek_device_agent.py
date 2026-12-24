@@ -240,6 +240,8 @@ def report():
             continue
         credentials = {"identifier": identifier, "action_id": action["id"], "nonce": action["nonce"]}
         code = action.get("code")
+        if code == "deploy_apt_patch" and os.environ.get("LIGHTEK_APT_PATCH_MODE") == "separate_worker":
+            continue  # Only the opt-in root worker may claim this action.
         platforms = {"deploy_apt_patch": ("linux",), "deploy_windows_patch": ("win32",),
                      "deploy_macos_patch": ("darwin",), "cutover_backup_restore": ("linux", "darwin")}
         if code in platforms and sys.platform not in platforms[code]:

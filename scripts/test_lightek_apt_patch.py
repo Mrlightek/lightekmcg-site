@@ -54,3 +54,17 @@ class AptPatchBrokerTest(unittest.TestCase):
         self.assertEqual(result, {"status": "installed", "target": self.target})
         self.assertEqual(installed.call_count, 2)
         self.assertEqual(sum("--install" in call.args for call in run.call_args_list), 1)
+
+    def test_pin_revoked_after_download_blocks_installation(self):
+        with (patch.object(broker, "authorized_target", side_effect=[self.target, None]),
+              patch.object(os, "geteuid", return_value=0),
+              patch.object(broker, "installed_version", return_value="1.0"),
+              patch.object(broker, "run") as run):
+            def command(*args, **kwargs):
+                if "download" in args:
+                    (broker.Path(kwargs["cwd"]) / "test-package.deb").touch()
+                outputs = {"-s": "Inst test-package\nConf test-package\n", "Package": "test-package", "Version": "2.0"}
+                return subprocess.CompletedProcess(args, 0, outputs.get(args[-1], outputs.get(args[1], "")), "")
+            run.side_effect = command
+            self.assertEqual(broker.deployment(self.target), {"status": "unavailable"})
+            self.assertFalse(any("--install" in call.args for call in run.call_args_list))

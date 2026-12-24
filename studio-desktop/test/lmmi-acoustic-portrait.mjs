@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {renderPortrait} from '../web/lmmi-portrait.mjs';
+const model=JSON.parse(readFileSync(process.argv[2],'utf8'));
+const cue={text:'ah',accent:'trinidadEnglish',emotion:'neutral',pace:160,f0Hz:154,breathinessNorm:.12,spectralTiltDbOct:-12,vocalWeightNorm:.5,hnrDb:17,jitterPct:.3,shimmerDb:.2};
+const cadence={contourSt:[0,0]};
+assert.throws(()=>renderPortrait(cue,cadence,null,{acousticModel:model}),/Reviewed pooled/);
+const {dry,mixed}=renderPortrait(cue,cadence,null,{acousticModel:model,allowFixture:true});
+assert.match(dry.provider,/research only/);
+assert.equal(dry.rate,24000);
+assert.equal(dry.phones.at(-1)[1]*2,Buffer.from(dry.pcm,'base64').length);
+assert.equal(mixed.phones.at(-1)[1]*2,Buffer.from(mixed.pcm,'base64').length);
+assert.notEqual(dry.pcm,renderPortrait(cue,cadence,null).dry.pcm);
+assert.throws(()=>renderPortrait({...cue,text:'hello'},cadence,null,{acousticModel:model,allowFixture:true}),/missing phones/);
+writeFileSync(process.argv[3],JSON.stringify({dry,mixed}));

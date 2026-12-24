@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {documentaryPack,documentaryEpisode,buildDocumentaryReels,recordPlanReview,planReviewCurrent,documentaryWorkflow} from '../web/documentary-production.mjs';
+import {documentaryPack,documentaryEpisode,buildDocumentaryReels,recordPlanReview,planReviewCurrent,documentaryWorkflow,verifyDocumentaryCut,verifyDocumentaryDraft} from '../web/documentary-production.mjs';
 import {sequenceFrames,readSequence} from '../web/sequence.mjs';
 let n=0;const id=()=> 'doc-'+(++n);
 const claim={statement:'A seed sprouted.',url:'https://example.org/local',evidence:'A seed sprouted.',source_text:'A seed sprouted.'};
@@ -32,3 +32,24 @@ assert.equal(documentaryWorkflow(pack,true)[1].state,'locally reviewed');
 pack.title='Different cut';assert.equal(await planReviewCurrent(pack),false);
 assert.equal(documentaryWorkflow(pack,true)[8].state,'pending');
 console.log('Native documentary workflow: 20 assertions passed.');
+
+// Native editable draft delivery from the archived documentary workflow.
+const {mkdtempSync,writeFileSync,readFileSync,rmSync}=await import('node:fs');
+const {tmpdir}=await import('node:os');
+const {join}=await import('node:path');
+const {createHash}=await import('node:crypto');
+const dir=mkdtempSync(join(tmpdir(),'lightek-doc-draft-'));
+try {
+  let cutText=JSON.stringify(speculativeEp),srt=verifyDocumentaryCut(speculative,speculativeEp);
+  const cutPath=join(dir,'draft.ltkcut'),srtPath=join(dir,'draft.srt');
+  writeFileSync(cutPath,cutText);writeFileSync(srtPath,srt);
+  cutText=readFileSync(cutPath,'utf8');srt=readFileSync(srtPath,'utf8');
+  const receipt=await verifyDocumentaryDraft(speculative,cutText,srt);
+  assert.equal(receipt.frames,2907);assert.equal(receipt.media,'unverified');
+  assert.equal(receipt.cutSha256,createHash('sha256').update(readFileSync(cutPath)).digest('hex'));
+  assert.equal(receipt.srtSha256,createHash('sha256').update(readFileSync(srtPath)).digest('hex'));
+  await assert.rejects(verifyDocumentaryDraft(speculative,cutText,srt+'tampered'));
+  const tampered=JSON.parse(cutText);tampered.clips[0].scene.captions[0].text='Wrong';
+  await assert.rejects(verifyDocumentaryDraft(speculative,JSON.stringify(tampered),srt));
+  console.log('Native cut and subtitle receipt:',JSON.stringify(receipt));
+}finally{rmSync(dir,{recursive:true,force:true});}

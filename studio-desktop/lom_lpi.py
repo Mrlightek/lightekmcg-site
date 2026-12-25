@@ -595,7 +595,7 @@ def review(out, p):
     )
 
 
-def evidence(checks):
+def evidence(checks, target=None):
     from datetime import datetime, timezone
     import uuid
 
@@ -617,15 +617,15 @@ def evidence(checks):
                 revision=1,
                 schema_version="1.0.0",
                 kind="probe",
-                platform=platform.system(),
-                arch=platform.machine(),
-                osVersion=platform.mac_ver()[0] or platform.release(),
+                platform=target["system"] if target else platform.system(),
+                arch=target["architecture"] if target else platform.machine(),
+                osVersion=target["osVersion"] if target else platform.mac_ver()[0] or platform.release(),
                 componentVersion=observed.get("componentVersion"),
                 observedAt=when,
                 source=name,
                 artifactHash=digest(check),
                 outcome=outcome,
-                ext=dict(observation=observed, registry=SHA),
+                ext=dict(observation=observed, registry=SHA, **({"executionTarget":target} if target else {})),
             )
         )
     return rows
@@ -667,7 +667,7 @@ def latest(db):
         "SELECT body FROM lpi_record WHERE type='lpi.Evidence' ORDER BY recorded_at DESC"
     ):
         r = json.loads(row[0])
-        if r["source"] in seen or r["kind"] != "probe":
+        if r["source"] in seen or r["kind"] != "probe" or r.get("ext",{}).get("executionTarget"):
             continue
         if (r["platform"], r["arch"], r["osVersion"]) != (
             platform.system(),

@@ -1,0 +1,99 @@
+name: Passenger incident read-only 46eec612
+on:
+  push:
+    branches: [ops/passenger-diagnostic-46eec612]
+    paths: ['.github/workflows/passenger-incident-46eec612.yml']
+permissions: {}
+jobs:
+  diagnostic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Read-only SSH diagnostic; no deployment or raw log output
+        env:
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          SSH_HOST: ${{ secrets.PRODUCTION_HOST }}
+          SSH_PORT: ${{ secrets.PRODUCTION_SSH_PORT }}
+          SSH_USER: ${{ secrets.PRODUCTION_USER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          test -n "$SSH_KEY" && test -n "$SSH_HOST" && test -n "$SSH_USER"
+          port=$SSH_PORT
+          test -n "$port" || port=22
+          [[ "$port" =~ ^[0-9]{1,5}$ && "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_.-]+$ ]]
+          printf '%s\n' "$SSH_KEY" > "$work/key"
+          unset SSH_KEY
+          chmod 600 "$work/key"
+          # Same first-contact host-key mechanism as the existing deployment workflow.
+          ssh-keyscan -T 10 -p "$port" -H "$SSH_HOST" > "$work/known_hosts" 2>/dev/null
+          test -s "$work/known_hosts"
+          set +e
+          timeout 75s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
+          import re, pathlib, subprocess
+          error_id = "46eec612"
+          root = "/var/www/lightekmcg-site"
+          try:
+              rev = subprocess.run(["git", "-c", "safe.directory=" + root, "-C", root, "rev-parse", "HEAD"],
+                                   capture_output=True, text=True, timeout=5).stdout.strip()
+              if re.fullmatch(r"[a-f0-9]{40}", rev):
+                  print("DEPLOYED_REVISION=" + rev)
+          except Exception:
+              pass
+          try:
+              state = subprocess.run(["systemctl", "is-active", "apache2"], capture_output=True,
+                                     text=True, timeout=5).stdout.strip()
+              if state in {"active", "inactive", "failed", "activating", "deactivating"}:
+                  print("APACHE_STATE=" + state)
+          except Exception:
+              pass
+          window = None
+          for name in ("/var/log/apache2/error.log", "/var/log/apache2/error.log.1", "/var/log/passenger.log"):
+              try:
+                  with open(name, "rb") as log:
+                      log.seek(0, 2)
+                      log.seek(max(0, log.tell() - 32 * 1024 * 1024))
+                      lines = log.read().decode("utf-8", "replace").splitlines()
+              except OSError:
+                  continue
+              hits = [i for i, line in enumerate(lines) if error_id in line]
+              if hits:
+                  i = hits[-1]
+                  window = "\n".join(lines[max(0, i-35):i+120])
+                  break
+          if window is None:
+              print("PASSENGER_ERROR_ID_FOUND=no")
+              raise SystemExit(2)
+          print("PASSENGER_ERROR_ID_FOUND=yes")
+          classes = (
+              "Zeitwerk::NameError", "Bundler::GemNotFound", "Bundler::VersionConflict",
+              "ActiveRecord::ConnectionNotEstablished", "ActiveRecord::NoDatabaseError",
+              "ActiveRecord::PendingMigrationError", "ActiveRecord::AdapterNotSpecified",
+              "PG::ConnectionBad", "Redis::CannotConnectError", "OpenSSL::Cipher::CipherError",
+              "NoMethodError", "NameError", "LoadError", "SyntaxError", "KeyError",
+              "ArgumentError", "RuntimeError", "Errno::EACCES", "Errno::ENOENT",
+              "Missing secret_key_base", "Missing encryption key")
+          for cls in classes:
+              if cls in window:
+                  print("ERROR_CLASS=" + cls)
+          if "discount_csv.rb" in window and "DiscountCsv" in window:
+              print("DISCOUNT_CSV_AUTOLOAD_MISMATCH=yes")
+          # Only approved source path characters and line numbers; never print raw log lines.
+          frames = re.findall(r"(/(?:app|config|lib)/[A-Za-z0-9_./-]+\.rb):([0-9]{1,7})", window)
+          for path, line in list(dict.fromkeys(frames))[:20]:
+              if ".." not in path:
+                  print("SOURCE_FRAME=" + path + ":" + line)
+          print("DIAGNOSTIC_COMPLETE=yes")
+          PY
+          rc=$?
+          set -e
+          if [ "$rc" -ne 0 ]; then
+            if grep -qi 'permission denied' "$work/ssh.err"; then echo "SSH_OR_SUDO_ACCESS_DENIED"; fi
+            if grep -qi 'timed out\|connection refused\|no route to host' "$work/ssh.err"; then echo "SSH_NETWORK_UNAVAILABLE"; fi
+            if grep -qi 'host key verification failed' "$work/ssh.err"; then echo "SSH_HOST_KEY_VERIFICATION_FAILED"; fi
+            echo "Diagnostic exit status: $rc (no raw logs or credentials retained)"
+            exit "$rc"
+          fi

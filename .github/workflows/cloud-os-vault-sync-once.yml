@@ -1,0 +1,125 @@
+name: Gatekeeper production Vault to private Cloud OS
+on:
+  push:
+    branches: [ops/passenger-diagnostic-46eec612]
+    paths: ['.github/workflows/cloud-os-vault-sync-once.yml']
+permissions: {}
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify scoped token then sync existing Vault CI pair using sealed boxes
+        env:
+          GH_TOKEN: ${{ secrets.LIGHTEK_GATEKEEPER_SYNC_TOKEN }}
+          SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
+          SSH_HOST: ${{ secrets.PRODUCTION_HOST }}
+          SSH_PORT: ${{ secrets.PRODUCTION_SSH_PORT }}
+          SSH_USER: ${{ secrets.PRODUCTION_USER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          repo=Mrlightek/lightek-cloud-os-build
+          test -n "$GH_TOKEN"
+          gh api "repos/$repo" --jq '[.id == 1511556844, .full_name == "Mrlightek/lightek-cloud-os-build", .private == true, .archived == false] | all' | grep -qx true
+          gh api "repos/$repo/actions/secrets/public-key" --jq '(.key_id|length)>0' | grep -qx true
+          echo 'TOKEN_PRIVATE_REPOSITORY_VERIFIED=true'
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          [[ -n "$SSH_KEY" && -n "$SSH_HOST" && -n "$SSH_USER" ]]
+          port=${SSH_PORT:-22}
+          [[ "$port" =~ ^[0-9]{1,5}$ && "$SSH_HOST" =~ ^[A-Za-z0-9.-]+$ && "$SSH_USER" =~ ^[A-Za-z0-9_.-]+$ ]]
+          printf '%s\n' "$SSH_KEY" > "$work/key"
+          unset SSH_KEY
+          ssh-keyscan -T 10 -p "$port" -H "$SSH_HOST" > "$work/known_hosts" 2>/dev/null
+          test -s "$work/known_hosts"
+          cat > "$work/runner.rb" <<'RUBY'
+          require "json"
+          require "openssl"
+          require "net/http"
+          token = payload = secret = nil
+          begin
+            token = STDIN.read.strip
+            raise "Token missing" if token.empty?
+            raise "Vault not ready" unless LightekVault::Readiness.call[:ready] == true
+            base = "/repos/Mrlightek/lightek-cloud-os-build"
+            request = lambda do |method, path, body = nil|
+              raise "Unexpected repository path" unless path == base || path.start_with?(base + "/actions/secrets")
+              uri = URI("https://api.github.com" + path)
+              req = Net::HTTP.const_get(method.capitalize).new(uri)
+              req["Authorization"] = "Bearer #{token}"
+              req["Accept"] = "application/vnd.github+json"
+              req["X-GitHub-Api-Version"] = "2022-11-28"
+              req["User-Agent"] = "Lightek-Gatekeeper-CloudOS"
+              req["Content-Type"] = "application/json"
+              req.body = JSON.generate(body) if body
+              res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 10, read_timeout: 25) { |http| http.request(req) }
+              unless res.is_a?(Net::HTTPSuccess)
+                puts "GITHUB_HTTP_STATUS=#{res.code}"
+                raise "GitHub authorization or request failed"
+              end
+              res.body.to_s.empty? ? {} : JSON.parse(res.body)
+            end
+            repo = request.call("get", base)
+            raise "Repository mismatch" unless repo["id"].to_s == "1511556844" && repo["full_name"] == "Mrlightek/lightek-cloud-os-build" && repo["private"] == true && repo["archived"] == false
+            names = lambda do
+              found = []
+              20.times do |i|
+                page = request.call("get", "#{base}/actions/secrets?per_page=100&page=#{i+1}").fetch("secrets")
+                found.concat(page.map { |s| s.fetch("name") })
+                break if page.size < 100
+                raise "Pagination limit" if i == 19
+              end
+              found
+            end
+            required = %w[LIGHTEK_CI_APP_ID LIGHTEK_CI_APP_PRIVATE_KEY]
+            existing = names.call & required
+            raise "Incomplete secret pair; refuse to overwrite" if existing.any? && existing.size != required.size
+            secret = LightekVault::Secret.active.find_by!(slug: "github-ci-app", provider: "github")
+            purpose = "image_build_setup"
+            consumer = "Gatekeeper::Hosting::BuildSetup"
+            actor = "github-actions:gatekeeper-cloud-os-vault-sync"
+            payload = LightekVault::Service.checkout!(slug: secret.slug, consumer: consumer, purpose: purpose, requested_by: actor)
+            app_id = payload.fetch("app_id")
+            pem = payload.fetch("private_key")
+            raise "Invalid CI App pair" unless app_id.match?(/\A[1-9]\d{0,19}\z/) && OpenSSL::PKey::RSA.new(pem).private?
+            if existing.empty?
+              key = request.call("get", "#{base}/actions/secrets/public-key")
+              # Both entries are secrets; the pinned workflow accepts secret App ID.
+              {required[0] => app_id, required[1] => pem}.each do |name, value|
+                encrypted = Gatekeeper::Hosting::GithubSecretBox.encrypt(value, key.fetch("key"))
+                request.call("put", "#{base}/actions/secrets/#{name}", {encrypted_value: encrypted, key_id: key.fetch("key_id")})
+                encrypted.clear
+              end
+              raise "Pair not confirmed" unless (names.call & required).size == 2
+              status = "synchronized"
+            else
+              status = "already_configured"
+            end
+            LightekVault::Service.audit!(secret: secret, action: "cloud_os_ci_sync", consumer: consumer, purpose: purpose, requested_by: actor, allowed: true, reason: status, metadata: {"repository"=>"Mrlightek/lightek-cloud-os-build", "repository_id"=>"1511556844"})
+            puts "VAULT_CI_SYNC_STATUS=#{status}"
+            puts "DESTINATION_CI_PAIR_PRESENT=true"
+          rescue => error
+            puts "VAULT_CI_SYNC_ERROR=#{error.class.name}"
+            exit 1
+          ensure
+            token&.clear unless token&.frozen?
+            payload&.each_value { |v| v.clear if v.is_a?(String) && !v.frozen? }
+          end
+          RUBY
+          command=$(python3 - "$work/runner.rb" <<'PY'
+          import shlex,sys
+          source=open(sys.argv[1]).read()
+          inner="set -a; source /etc/lightek/lightekmcg-site.env; set +a; export RBENV_ROOT=/home/lightek/.rbenv; export PATH=/home/lightek/.rbenv/versions/3.3.6/bin:/home/lightek/.rbenv/bin:/usr/local/bin:/usr/bin:/bin; cd /var/www/lightekmcg-site; RAILS_ENV=production bundle exec rails runner "+shlex.quote(source)
+          print("sudo -n -u lightek -H env -u GEM_HOME -u GEM_PATH bash -lc "+shlex.quote(inner))
+          PY
+          )
+          set +e
+          printf '%s' "$GH_TOKEN" | timeout 240s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" "$command" 2>/dev/null | grep -E '^(VAULT_CI_SYNC_STATUS=(synchronized|already_configured)|DESTINATION_CI_PAIR_PRESENT=true|VAULT_CI_SYNC_ERROR=[A-Za-z0-9_:]+|GITHUB_HTTP_STATUS=[0-9]{3})$'
+          codes=("${PIPESTATUS[@]}")
+          set -e
+          unset GH_TOKEN
+          printf 'TRANSFER_EXIT_CODES=%s,%s,%s\n' "${codes[0]}" "${codes[1]}" "${codes[2]}"
+          [[ "${codes[0]}" == 0 && "${codes[1]}" == 0 && "${codes[2]}" == 0 ]]

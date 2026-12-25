@@ -1,3 +1,4 @@
+# Regression control only: no executable change.
 require "uri"
 module Gatekeeper
   module Hosting

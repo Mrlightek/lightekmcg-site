@@ -83,6 +83,11 @@ class CloudOSTransportTests(unittest.TestCase):
                 vm.import_render(self.archive(**kwargs),self.folder,self.config,"still")
             self.assertFalse((self.folder/"receipt.json").exists())
 
+    def test_wrong_input_receipt_rejected(self):
+        with self.assertRaises(ValueError):
+            vm.import_render(self.archive(),self.folder,self.config,"still",expected_input="a"*64)
+        self.assertFalse((self.folder/"receipt.json").exists())
+
     def test_clip_requires_real_mp4_artifact(self):
         with self.assertRaises(ValueError):
             vm.import_render(self.archive(),self.folder,self.config,"clip")

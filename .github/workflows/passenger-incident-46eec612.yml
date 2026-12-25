@@ -32,119 +32,42 @@ jobs:
           ssh-keyscan -T 10 -p "$port" -H "$SSH_HOST" > "$work/known_hosts" 2>/dev/null
           test -s "$work/known_hosts"
           set +e
-          timeout 75s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
-          import re, pathlib, subprocess, glob, html, os, time
-          root = "/var/www/lightekmcg-site"
-          def run(args, timeout=15, cwd=None):
+          timeout 150s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
+          import os, subprocess, re, concurrent.futures
+          root="/var/www/lightekmcg-site"
+          paths={"root":"/","var":"/var","app":root,"postgres":"/var/lib/postgresql","docker":"/var/lib/docker",
+                 "apt-cache":"/var/cache/apt/archives","journal":"/var/log/journal","logs":"/var/log",
+                 "tmp":"/tmp","var-tmp":"/var/tmp","coredumps":"/var/lib/systemd/coredump",
+                 "lightek-data":"/var/lib/lightek","app-storage":root+"/storage","app-tmp":root+"/tmp",
+                 "app-logs":root+"/log","app-bundle":root+"/vendor/bundle","user-cache":"/home/lightek/.cache",
+                 "root-cache":"/root/.cache","opt":"/opt","backups":"/var/backups"}
+          def stat(label,p):
               try:
-                  return subprocess.run(args,capture_output=True,text=True,timeout=timeout,cwd=cwd)
-              except Exception:
-                  return None
-          def output(result):
-              return (result.stdout+"\n"+result.stderr) if result else ""
-          rev = run(["git","-c","safe.directory="+root,"-C",root,"rev-parse","HEAD"])
-          if rev and re.fullmatch(r"[a-f0-9]{40}", rev.stdout.strip()): print("DEPLOYED_REVISION="+rev.stdout.strip())
-          # Probe only the Lightek vhost, without authentication or cookies.
-          response = output(run(["curl","-sS","--max-time","12","--resolve","lightekmcg.com:443:127.0.0.1",
-                                "-w","\nHTTP_STATUS:%{http_code}","https://lightekmcg.com/dashboard/vault"],15))
-          status = re.search(r"HTTP_STATUS:(\d{3})",response)
-          if status: print("LOCAL_VAULT_HTTP="+status.group(1))
-          plain=html.unescape(re.sub(r"<[^>]+>"," ",response))
-          ids=re.findall(r"Error ID:\s*([a-fA-F0-9]{8})\b",plain)
-          if ids: print("FRESH_PASSENGER_ERROR_ID="+ids[-1].lower())
-          targets=set(x.lower() for x in ids)|{"46eec612","07cea93a"}
-          def tail(path, limit=16*1024*1024):
+                  sv=os.statvfs(p)
+                  print("FS "+label+" total_mib="+str(sv.f_blocks*sv.f_frsize//1048576)+
+                        " available_mib="+str(sv.f_bavail*sv.f_frsize//1048576)+
+                        " free_inodes="+str(sv.f_favail)+" device="+str(os.stat(p).st_dev),flush=True)
+              except OSError: pass
+          for key,p in paths.items(): stat(key,p)
+          def usage(item):
+              label,p=item
+              if not os.path.isdir(p): return
               try:
-                  with open(path,"rb") as log:
-                      log.seek(0,2)
-                      log.seek(max(0,log.tell()-limit))
-                      return log.read().decode("utf-8","replace")
-              except OSError:
-                  return ""
-          config_files=glob.glob("/etc/apache2/sites-enabled/*")+glob.glob("/etc/apache2/conf-enabled/*")+glob.glob("/etc/apache2/mods-enabled/*.conf")+["/etc/apache2/apache2.conf"]
-          paths=set(glob.glob("/var/log/apache2/*error*")+glob.glob("/var/log/passenger*.log")+glob.glob("/var/log/passenger/*.log")+[root+"/log/production.log"])
-          ruby=None
-          for p in config_files:
-              cfg=tail(p,1024*1024)
-              for value in re.findall(r"^\s*(?:PassengerLogFile|ErrorLog)\s+([^\s#]+)",cfg,re.M):
-                  value=value.strip('"').replace("\${APACHE_LOG_DIR}","/var/log/apache2")
-                  if value.startswith("/") and not value.startswith("/dev/"): paths.add(value)
-              if "lightekmcg" in p or "lightekmcg.com" in cfg:
-                  found=re.findall(r"^\s*PassengerRuby\s+(/[A-Za-z0-9_./-]+)",cfg,re.M)
-                  if found: ruby=found[-1]
-          dump=output(run(["apache2ctl","-t","-D","DUMP_RUN_CFG"]))
-          for p in re.findall(r'Main ErrorLog:\s*"([^"]+)"',dump):
-              if p.startswith("/"): paths.add(p)
-          logs=[p for p in sorted(paths) if not p.endswith(".gz") and os.path.isfile(p)]
-          reports=[]
-          for directory in ["/tmp","/var/tmp",root+"/tmp"]:
-              for p in glob.glob(directory+"/passenger-error-*"):
-                  try:
-                      if os.path.isfile(p) and time.time()-os.stat(p).st_mtime < 86400: reports.append(p)
-                  except OSError: pass
-          reports=sorted(reports,key=lambda p:os.stat(p).st_mtime,reverse=True)[:30]
-          print("LOG_LOCATIONS_CHECKED="+str(len(logs)))
-          print("RECENT_PASSENGER_REPORTS="+str(len(reports)))
-          texts=[("passenger-report",tail(p)) for p in reports]+[("configured-log",tail(p)) for p in logs]
-          texts.append(("apache-journal",output(run(["journalctl","-u","apache2","--since","20 minutes ago","-n","4000","--no-pager"],15))))
-          candidates=[]
-          for kind,raw in texts:
-              if not raw: continue
-              if kind=="passenger-report":
-                  if any(t in raw.lower() for t in targets) or root in raw:
-                      clean=html.unescape(re.sub(r"<[^>]+>"," ",raw))
-                      candidates.append((kind,clean[:500000]))
-                  continue
-              lines=raw.splitlines()
-              hits=[i for i,l in enumerate(lines) if any(t in l.lower() for t in targets)]
-              if hits:
-                  i=hits[-1]; candidates.append(("matched-id-"+kind,"\n".join(lines[max(0,i-60):i+150])))
-              else:
-                  hits=[i for i,l in enumerate(lines) if root in l and re.search(r"spawn|startup|could not start|exception",l,re.I)]
-                  if hits:
-                      i=hits[-1]; candidates.append(("app-spawn-"+kind,"\n".join(lines[max(0,i-30):i+140])))
-          classes=("Zeitwerk::NameError","Bundler::GemNotFound","Bundler::VersionConflict","Bundler::RubyVersionMismatch",
-                   "ActiveRecord::ConnectionNotEstablished","ActiveRecord::NoDatabaseError","ActiveRecord::PendingMigrationError",
-                   "PG::ConnectionBad","Redis::CannotConnectError","OpenSSL::Cipher::CipherError","NoMethodError","NameError",
-                   "LoadError","SyntaxError","KeyError","ArgumentError","RuntimeError","Errno::EACCES","Errno::ENOENT","Errno::ENOMEM",
-                   "Passenger::SpawnException","Passenger::UnknownError","SystemExit")
-          signals={"missing_secret_key_base":"secret_key_base","missing_rails_master_key":"RAILS_MASTER_KEY",
-                   "permission_denied":"Permission denied","missing_file":"No such file or directory","missing_gem":"Could not find gem",
-                   "missing_require":"cannot load such file","ruby_version":"Your Ruby version is","no_disk_space":"No space left on device",
-                   "memory":"Cannot allocate memory","spawn_failed":"Cannot spawn process","interpreter_failed":"Cannot execute",
-                   "syntax":"syntax error","bundler":"Bundler","gem_not_found":"GemNotFound","boot_failed":"could not be started",
-                   "database_connection":"connection to server","dotenv":"dotenv","missing_gems":"Could not find the following gems"}
-          for n,(kind,window) in enumerate(candidates[:8]):
-              print("MATCH="+kind)
-              for cls in classes:
-                  if cls in window: print("ERROR_CLASS="+cls)
-              for label,phrase in signals.items():
-                  if phrase.lower() in window.lower(): print("SIGNAL="+label)
-              if "discount_csv.rb" in window and "DiscountCsv" in window: print("DISCOUNT_CSV_AUTOLOAD_MISMATCH=yes")
-              frames=re.findall(r"(/(?:app|config|lib)/[A-Za-z0-9_./-]+\.rb):([0-9]{1,7})",window)
-              for p,line in list(dict.fromkeys(frames))[:12]:
-                  if ".." not in p: print("SOURCE_FRAME="+p+":"+line)
-              # Extract only a gem identifier/version, not the full exception message.
-              for gem,ver in re.findall(r"Could not find gem ['\"]?([a-zA-Z0-9_-]{1,70})['\"]?(?: \(([0-9.]{1,30})\))?",window)[:5]:
-                  print("MISSING_GEM="+gem+(" "+ver if ver else ""))
-          env="/etc/lightek/lightekmcg-site.env"
-          print("ENV_FILE_EXISTS="+("yes" if os.path.isfile(env) else "no"))
-          test=run(["sudo","-n","-u","lightek","test","-r",env])
-          print("APP_USER_ENV_READABLE="+("yes" if test and test.returncode==0 else "no"))
-          if ruby:
-              print("CONFIGURED_RUBY_EXECUTABLE="+("yes" if os.access(ruby,os.X_OK) else "no"))
-              result=run([ruby,"-v"])
-              v=re.search(r"ruby (\d+\.\d+\.\d+)",output(result))
-              if v: print("CONFIGURED_RUBY_VERSION="+v.group(1))
-              bundle=run(["sudo","-n","-u","lightek","-H","env","BUNDLE_FROZEN=true",
-                          "PATH="+os.path.dirname(ruby)+":/usr/local/bin:/usr/bin:/bin",ruby,"-S","bundle","check"],35,root)
-              print("BUNDLE_CHECK="+("pass" if bundle and bundle.returncode==0 else "fail"))
-              if bundle:
-                  for label,phrase in signals.items():
-                      if phrase.lower() in output(bundle).lower(): print("BUNDLE_SIGNAL="+label)
-          else: print("CONFIGURED_RUBY_NOT_FOUND")
-          print("DIAGNOSTIC_COMPLETE="+("yes" if candidates else "no"))
-          raise SystemExit(0 if candidates else 2)
+                  r=subprocess.run(["nice","-n","15","du","-x","-s","-B1",p],capture_output=True,text=True,timeout=35)
+                  if r.returncode==0 and re.match(r"^\d+\s",r.stdout):
+                      print("USAGE "+label+" mib="+str(int(r.stdout.split()[0])//1048576),flush=True)
+                  else: print("USAGE "+label+" unavailable",flush=True)
+              except Exception: print("USAGE "+label+" unavailable",flush=True)
+          # Avoid a full root traversal; inspect only known service/cache directories.
+          targets={k:v for k,v in paths.items() if k not in ("root","var","app")}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as executor:
+              list(executor.map(usage,targets.items()))
+          for service in ["apache2","postgresql","docker"]:
+              try:
+                  s=subprocess.run(["systemctl","is-active",service],capture_output=True,text=True,timeout=5).stdout.strip()
+                  if s in {"active","inactive","failed","activating","deactivating","unknown"}: print("SERVICE "+service+"="+s)
+              except Exception: pass
+          print("STORAGE_DIAGNOSTIC_COMPLETE=yes")
           PY
           rc=$?
           set -e

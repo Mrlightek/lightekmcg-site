@@ -1,4 +1,4 @@
-name: Passenger incident cache-only recovery 46eec612
+name: Gatekeeper Cloud OS Vault metadata only
 on:
   push:
     branches: [ops/passenger-diagnostic-46eec612]
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
-      - name: Reclaim only unused Docker build cache and verify targeted Passenger recovery
+      - name: Inspect only existing Vault credential metadata and policy; never checkout key material
         env:
           SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
           SSH_HOST: ${{ secrets.PRODUCTION_HOST }}
@@ -33,50 +33,38 @@ jobs:
           test -s "$work/known_hosts"
           set +e
           timeout 290s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
-          import os, re, subprocess, time
-          def run(args,timeout=30):
-              try: return subprocess.run(args,capture_output=True,text=True,timeout=timeout)
-              except Exception: return None
-          def capacity(label):
-              s=os.statvfs("/")
-              av=s.f_bavail*s.f_frsize//1048576
-              print(label+" available_mib="+str(av)+" free_including_reserved_mib="+str(s.f_bfree*s.f_frsize//1048576),flush=True)
-              return av
-          before=capacity("BEFORE")
-          # Docker builder prune (without --all) removes only dangling build cache.
-          # Never run system/image/container/volume prune or remove any running service.
-          if before<2048:
-              result=run(["docker","builder","prune","--filter","until=168h","--force"],100)
-              print("AGED_UNUSED_BUILD_CACHE_PRUNE="+("pass" if result and result.returncode==0 else "fail"),flush=True)
-          after=capacity("AFTER_AGED_CACHE")
-          if after<1024:
-              result=run(["docker","builder","prune","--force"],100)
-              print("UNUSED_DANGLING_BUILD_CACHE_PRUNE="+("pass" if result and result.returncode==0 else "fail"),flush=True)
-          after=capacity("AFTER_CACHE")
-          # Only read status of existing DB containers. No create/remove/start/restart.
-          r=run(["docker","ps","-a","--format","{{.Image}}|{{.Status}}"])
-          if r and r.returncode==0:
-              for l in r.stdout.splitlines():
-                  if "postgres" not in l.lower(): continue
-                  state=l.split("|",1)[-1]
-                  category="running" if state.startswith("Up ") else "exited" if state.startswith("Exited ") else "other"
-                  print("EXISTING_POSTGRES_CONTAINER="+category,flush=True)
-          def health():
-              r=run(["curl","-sS","--max-time","25","--resolve","lightekmcg.com:443:127.0.0.1",
-                     "-o","/dev/null","-w","%{http_code}","https://lightekmcg.com/dashboard/vault"],30)
-              status=r.stdout.strip() if r and re.fullmatch(r"\d{3}",r.stdout.strip()) else "000"
-              print("LOCAL_VAULT_HTTP="+status,flush=True)
-              return status
-          if after>=512:
-              status=health()
-              if status in {"500","502","503","000"}:
-                  # Documented targeted Passenger application restart; no Apache or database restart.
-                  result=run(["passenger-config","restart-app","/var/www/lightekmcg-site","--ignore-app-not-running"],30)
-                  print("TARGETED_PASSENGER_RESTART="+("pass" if result and result.returncode==0 else "fail"),flush=True)
-                  time.sleep(4)
-                  health()
-          else: print("INSUFFICIENT_SPACE_FOR_RESTART",flush=True)
-          print("CACHE_RECOVERY_COMPLETE=yes",flush=True)
+          import subprocess, re, os
+          if os.statvfs("/").f_bavail*os.statvfs("/").f_frsize < 512*1048576:
+              print("VAULT_METADATA_BLOCKED_LOW_DISK")
+              raise SystemExit(2)
+          ruby = r'''
+          begin
+            puts "VAULT_READY=#{LightekVault::Readiness.call[:ready] == true}"
+            records = LightekVault::Secret.active.where("LOWER(provider) = ?", "github").to_a.select(&:usable?)
+            puts "ACTIVE_GITHUB_RECORDS=#{records.count}"
+            %w[github-ci-app github-actions gatekeeper-github-connection].each do |slug|
+              record = records.find { |row| row.slug == slug }
+              permitted = record && LightekVault::Policy.authorize(secret: record, consumer: "Gatekeeper::Hosting::BuildSetup", purpose: "image_build_setup").allowed
+              puts "KNOWN_RECORD=#{slug} present=#{!record.nil?} policy_allowed=#{!!permitted}"
+            end
+            eligible = User.where(role: "super_admin").to_a.select { |actor| Gatekeeper::Hosting::Access.super_admin?(actor) }
+            puts "ACTIVE_SUPER_ADMIN_COUNT=#{eligible.count}"
+          rescue => error
+            puts "METADATA_EXCEPTION=#{error.class.name}"
+            exit 3
+          end
+          '''
+          cmd="set -a; source /etc/lightek/lightekmcg-site.env; set +a; export RBENV_ROOT=/home/lightek/.rbenv; export PATH=/home/lightek/.rbenv/versions/3.3.6/bin:/home/lightek/.rbenv/bin:/usr/local/bin:/usr/bin:/bin; cd /var/www/lightekmcg-site; RAILS_ENV=production bundle exec rails runner -"
+          try:
+              r=subprocess.run(["sudo","-n","-u","lightek","-H","env","-u","GEM_HOME","-u","GEM_PATH","bash","-lc",cmd],input=ruby,text=True,capture_output=True,timeout=70)
+          except Exception:
+              print("VAULT_METADATA_TIMEOUT")
+              raise SystemExit(3)
+          for l in r.stdout.splitlines():
+              if re.fullmatch(r"(VAULT_READY=(true|false)|ACTIVE_GITHUB_RECORDS=\d+|ACTIVE_SUPER_ADMIN_COUNT=\d+|KNOWN_RECORD=(github-ci-app|github-actions|gatekeeper-github-connection) present=(true|false) policy_allowed=(true|false)|METADATA_EXCEPTION=[A-Za-z0-9_:]+)",l):
+                  print(l,flush=True)
+          print("VAULT_METADATA_EXIT="+str(r.returncode))
+          raise SystemExit(r.returncode)
           PY
           rc=$?
           set -e

@@ -266,7 +266,14 @@ class ApplicationController < ActionController::Base
 end
 class Dashboard; end
 require File.join(ROOT, "app/services/nevaeh_os/receipts")
-require File.join(ROOT, "app/services/nevaeh_os/conversation")
+# Load the real native conversational routes in this non-Zeitwerk harness.
+%w[gatekeeper/cloud_fleet gatekeeper/cloud_actions gatekeeper/cloud_placement
+ nevaeh_os/studio_analysis nevaeh_os/brain_operations nevaeh_os/brain
+ nevaeh_os/brain_language nevaeh_os/brain_evidence nevaeh_os/brain_scenario
+ nevaeh_os/brain_mission nevaeh_os/brain_conversation nevaeh_os/announcement_rewrite
+ nevaeh_os/studio_delivery nevaeh_os/commitment_advice nevaeh_os/conversation].each do |file|
+  require File.join(ROOT, "app/services", file)
+end
 require File.join(ROOT, "app/controllers/dashboard/nevaeh_os_controller")
 class NevaehOsHttpTest < ActionController::TestCase
   tests Dashboard::NevaehOsController

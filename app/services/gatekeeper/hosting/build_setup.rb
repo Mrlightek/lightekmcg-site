@@ -1,3 +1,4 @@
+# QA control: trigger Gatekeeper acceptance without changing runtime behavior.
 require "uri"
 module Gatekeeper
   module Hosting

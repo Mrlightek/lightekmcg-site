@@ -12,3 +12,16 @@ The new overlap pipeline preserves the v1 actor format with optional validated `
 - Verify on Intel Big Sur under the existing 5,120 MiB cap, with external AI stopped. Inspect pronounced motion at close-up for skin, hairline and joint seams. Test imported actor/guide in Look & Cast and the real scene export. Treat artistic quality separately from technical acceptance.
 
 Current limitation: a single rendered front view cannot prove hidden anatomy, rear surfaces, individual finger articulation or large-angle deformation. The new patches mitigate bounded local seams; they do not guarantee a seam-free posed whole-body image. A local illustration provider must separately meet the founder's quality benchmark.
+
+
+## Independent source illustration and volume handoff
+
+The Chibi Creator's Painted illustration path and Nevaeh's `prepareLocalPhotoIllustration({frame,guide,recipe,options})` invoke the same local photo-measured painter. It requires reviewed outlines and creates independent raster plates, rather than using the benchmark as an input. The outfit controls select the existing modular wardrobe recipes. When the face is replaced with source-measured artwork, the modular component recipe remains in photo illustration metadata so serialization still permits the authored component count, but generic glamour regeneration cannot silently replace the measured face.
+
+The 3D review invokes `prepareLocalCharacterVolume({actor,id,name,options})`, which validates the semantic actor before calling the existing volume provider. This is a distinct operation: a 3D study made from a benchmark actor does not demonstrate independent reference-to-illustration generation.
+
+- `node studio-desktop/test/photo-illustration-outcome.mjs <output-directory> [private-photo.png private-reviewed-guide.json [private-recipe.json]]` exercises the shared painter, editable motion, blink, project round-trip and four actual rendered stage frames. Without a photo it also exercises the modular wardrobe regression.
+- `node studio-desktop/test/character-wish-volume.mjs <private-semantic.ltkactor> <output-directory>` exercises the shared volume handoff, weights, expressions and posed shared-ring geometry. Inspect actual front, side, rear and motion renders: zero linked joint gap alone cannot certify material coverage or likeness.
+- `python3 studio-desktop/test/character-photo-live.py --photo <private-photo.png> --output <private-evidence-directory>` probes the real local image provider. Missing engine/model is a blocker, not a cloud fallback or artistic pass.
+
+Keep the source, reference guide, likeness-bearing assets and evidence private. A production release still requires a benchmark visual review and a verified Intel Big Sur runtime.

@@ -103,8 +103,9 @@ export async function wishVolumeProject(actor,id,name=actor.name,options={}){
 export async function volumeStudy({studio,name,file,image,color,depth,cutout}){
   if(cutout?.modelGuide?.schema==='character-wish-rig/1'){
     const id=studio.id();
+    const {prepareLocalCharacterVolume}=await import('./nevaeh.mjs');
     const doc=await selectHairStudy(
-      profile=>wishVolumeProject(cutout,id,name,{hairProfile:profile}),
+      profile=>prepareLocalCharacterVolume({actor:cutout,id,name,options:{hairProfile:profile}}),
       candidate=>reviewHairGroom(cutout,candidate,(canvas,scene)=>studio.thumbnail(canvas,0,scene))
     );
     await loadStageTextures(doc.stage3d);
@@ -211,3 +212,4 @@ export async function loftCutout(actor,depth){
   }
   return {nodes,parts,materials,clips:[],skins:[{bind,joints:nodes.map((_,i)=>i)}],fit:{center:[0,0,0],size:1,bottom:-.5}};
 }
+

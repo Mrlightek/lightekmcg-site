@@ -131,3 +131,21 @@ export async function prepareLocalCharacterRig({source,id,name,guide}={}){
  const [{createCharacter},{separateWishArtwork}]=await Promise.all([import('./characters.mjs'),import('./semantic-artwork.mjs')]);
  return separateWishArtwork(source,createCharacter(id,name,source),guide??null);
 }
+
+
+// The workshop and the local planner share the same measured illustration
+// provider. An explicitly reviewed guide is required; no hosted fallback.
+export async function prepareLocalPhotoIllustration({frame,guide,recipe,options}={}){
+ const {compilePhotoIllustration}=await import('./photo-illustration.mjs');
+ return compilePhotoIllustration(frame,guide,recipe,options);
+}
+
+// A semantic actor is a prerequisite, not a generated result. This keeps
+// inferred volume distinct from independently generated source artwork.
+export async function prepareLocalCharacterVolume({actor,id,name,options}={}){
+ const {validateActor}=await import('./project.mjs');
+ if(actor?.modelGuide?.schema!=='character-wish-rig/1')throw Error('Prepare a reviewed semantic character rig before reconstructing volume.');
+ validateActor(actor);
+ const {wishVolumeProject}=await import('./cast-volume.mjs');
+ return wishVolumeProject(actor,id,name??actor.name,options);
+}

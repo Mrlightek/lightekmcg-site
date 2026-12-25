@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-import {wishVolumeProject} from '../web/cast-volume.mjs';
+import {prepareLocalCharacterVolume} from '../web/nevaeh.mjs';
 import {validateRig,poseRigForObject,solveRigPose,resolveFacialGaze} from '../web/stage3d-assets.mjs';
 import {readProject} from '../web/project.mjs';
 import {syncJoinedSurface,validateJoinedSurfaces,setVertexWeight,setGazeAxis} from '../web/rig-authoring.mjs';
@@ -12,6 +12,7 @@ globalThis.document={createElement:tag=>{assert.equal(tag,'canvas');return creat
 globalThis.Image=Image;
 const [input,output,hairProfile='sculpted',fixtureMode]=process.argv.slice(2);
 const actor=JSON.parse(readFileSync(input)).character;
+await assert.rejects(prepareLocalCharacterVolume({actor:{},id:'unmeasured'}),/reviewed semantic character rig/);
 if(fixtureMode==='public-ears'){
  // Synthetic bilateral visible-ear measurements on the public illustration
  // exercise the same assembly provider, never the user's private material.
@@ -28,7 +29,7 @@ if(fixtureMode==='public-ears'){
  }
 }
 
-const doc=await wishVolumeProject(actor,'wish-volume',actor.name,{hairProfile}),{reconstruction}=doc,rig=doc.stage3d.objects[0].rig;
+const doc=await prepareLocalCharacterVolume({actor,id:'wish-volume',name:actor.name,options:{hairProfile}}),{reconstruction}=doc,rig=doc.stage3d.objects[0].rig;
 assert.ok(actor.modelGuide.visible.every(role=>rig.parts.some(p=>p.name===role)), "Every measured region remains editable");
 if(reconstruction.facialAnatomy?.mouthConstruction)assert.ok(["mouth_interior","teeth_upper","teeth_lower","tongue"].every(role=>rig.parts.some(p=>p.name===role)));
 assert.equal(reconstruction.approval,'pending');
@@ -400,3 +401,4 @@ if(reconstruction.hairGroom){
 }
 writeFileSync(output+'/receipt.json',JSON.stringify({reconstruction,triangles,multiInfluenceVertices:multi,morphTargets:morphs,animatedParts:changed,expressionParts:altered,seamVertices,maxPosedGap,linkedEdit:'position/weight/morph/normal pass',accessoryEvidence,complexionEvidence,opticEvidence,detailEvidence,earEvidence,hairEvidence,surfaces:stats},null,2));
 console.log('PASS',JSON.stringify({triangles,multi,morphs,changed,altered,seamVertices,maxPosedGap,parts:rig.parts.length}));
+

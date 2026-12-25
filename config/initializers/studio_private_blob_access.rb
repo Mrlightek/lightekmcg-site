@@ -9,8 +9,8 @@ Rails.application.config.to_prepare do
       head :not_found if @blob&.service_name == "studio_minio"
     end
   end
-  [ActiveStorage::Blobs::RedirectController, ActiveStorage::Blobs::ProxyController,
-   ActiveStorage::Representations::RedirectController, ActiveStorage::Representations::ProxyController].each do |controller|
+  [ ActiveStorage::Blobs::RedirectController, ActiveStorage::Blobs::ProxyController,
+   ActiveStorage::Representations::RedirectController, ActiveStorage::Representations::ProxyController ].each do |controller|
     next if controller.method_defined?(:deny_private_studio_blob)
     controller.include(guard)
     controller.before_action :deny_private_studio_blob

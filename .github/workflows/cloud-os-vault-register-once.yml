@@ -37,6 +37,7 @@ jobs:
           cat > "$work/runner.rb" <<'RUBY'
           require "json"
           require "openssl"
+          pair = existing = nil
           begin
             raise "Vault not ready" unless LightekVault::Readiness.call[:ready] == true
             pair = JSON.parse(STDIN.read)
@@ -81,4 +82,5 @@ jobs:
           codes=("${PIPESTATUS[@]}")
           set -e
           unset APP_ID APP_KEY
+          printf "TRANSFER_EXIT_CODES=%s,%s,%s\n" "${codes[0]}" "${codes[1]}" "${codes[2]}"
           [[ "${codes[0]}" == 0 && "${codes[1]}" == 0 && "${codes[2]}" == 0 ]]

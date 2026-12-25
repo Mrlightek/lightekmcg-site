@@ -46,6 +46,7 @@
       <form id="film-provider-form">
         <label>Local forwarded port<input id="film-provider-port" type="number" min="1024" max="65535" value="2222" required></label>
         <label>Studio revision in guest<input id="film-provider-revision" type="text" pattern="[0-9a-f]{40}" required autocomplete="off" spellcheck="false"></label>
+        <label><input id="film-provider-auto-repair" type="checkbox"> Gatekeeper verified-checkpoint auto-repair</label>
         <label>Dedicated SSH key path<input id="film-provider-key" type="text" required autocomplete="off" spellcheck="false"></label>
         <label>Verified known-hosts file path<input id="film-provider-hosts" type="text" required autocomplete="off" spellcheck="false"></label>
         <p>Verify the guest SSH fingerprint from its UTM console first. Enter file paths, never key contents.</p>

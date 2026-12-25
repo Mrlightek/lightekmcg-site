@@ -11,12 +11,18 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ("film/native_worker.py", "film/native_ops.py", "film/native_contracts.py",
-             "film/verify_runtime.py", "film/engine_registry.json", "film_scene.py", "film_binding.py")
+             "film/verify_runtime.py", "film/engine_registry.json", "film_scene.py", "film_binding.py",
+             "film/direction.py", "film/production3d.py", "film/episode_cast.py", "film/episode_finish.py",
+             "dialogue/voice_engine.py", "nevaeh_director.py")
 OUTPUTS = frozenset(("preview.png", "master.exr", "master.mp4", "timeline.otio",
-                     "materials.mtlx", "atmosphere.vdb", "receipt.json"))
+                     "materials.mtlx", "atmosphere.vdb", "receipt.json", "production.ready",
+                     "master.tiff","master.zip","master.wav","mix.wav","review.json","captions.vtt",
+                     "portrait.ltkstudio","portrait.png","episode.ltkcut","take.ltkstudio","detail.obj",
+                     "metrics.json","master.mov","master.webm","master.mkv"))
 MAX_REQUEST = 256 * 1024 * 1024
 MAX_OUTPUT = 2 * 1024**3
 
@@ -27,8 +33,8 @@ import fcntl, hashlib, json, os, platform, resource, signal, subprocess, sys, ta
 from pathlib import Path
 root = Path('/opt/lightek/studio-desktop')
 prefix = Path('/opt/lightek/film-runtime')
-outputs = ('preview.png','master.exr','master.mp4','timeline.otio','materials.mtlx','atmosphere.vdb','receipt.json')
-contracts = ('film/native_worker.py','film/native_ops.py','film/native_contracts.py','film/verify_runtime.py','film/engine_registry.json','film_scene.py','film_binding.py')
+outputs = ('preview.png','master.exr','master.mp4','timeline.otio','materials.mtlx','atmosphere.vdb','receipt.json','production.ready','master.tiff','master.zip','master.wav','mix.wav','review.json','captions.vtt','portrait.ltkstudio','portrait.png','episode.ltkcut','take.ltkstudio','detail.obj','metrics.json','master.mov','master.webm','master.mkv')
+contracts = ('film/native_worker.py','film/native_ops.py','film/native_contracts.py','film/verify_runtime.py','film/engine_registry.json','film_scene.py','film_binding.py','film/direction.py','film/production3d.py','film/episode_cast.py','film/episode_finish.py','dialogue/voice_engine.py','nevaeh_director.py')
 line = sys.stdin.buffer.readline(256*1024*1024+1)
 if len(line)>256*1024*1024 or not line.endswith(b'\n'): raise ValueError('Invalid request size')
 req = json.loads(line)
@@ -64,6 +70,33 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
     elif op=='native':
         cmd=[py,str(root/'film/native_ops.py')]
         inp=json.dumps(req['input']).encode()
+    elif op=='episodeCheck':
+        renderer=req['renderer']
+        if renderer not in ('cycles','cycles-host'): raise ValueError('Unknown episode renderer')
+        cmd=[py,'-c','import sys; from film.production_admission import verify_episode_runtime; verify_episode_runtime(sys.argv[1])',renderer]
+    elif op=='direction':
+        task=req['task']
+        from film.engine_registry import TOOLS
+        production=task.get('production3D') is True
+        if production:
+            if task!={'mode':'clip','production3D':True}: raise ValueError('Unsupported production task')
+            if any('brief' in cue for scene in req['input']['scenes'] for cue in scene['dialogue']):
+                raise ValueError('Author spoken lines before dispatch; local Ollama is not guaranteed in the guest')
+        else:
+            if set(task)!={'engine','target','look','mode'} or task['engine'] not in (*TOOLS,None):
+                raise ValueError('Unsupported direction task')
+            if task['look'] not in (None,'auto','intimate','establishing') or task['mode'] not in ('still','clip'):
+                raise ValueError('Unsupported direction settings')
+            if not isinstance(task['target'],str) or not 0<len(task['target'])<=100:
+                raise ValueError('Invalid direction target')
+            from film.direction import resolve_source
+            resolve_source(req['input'],TOOLS[task['engine']]['probe'] if task['engine'] else 'direct',task['target'])
+            if not task['engine'] and not task['look']: raise ValueError('Missing direction operation')
+            if task['mode']=='clip' and req['input']['duration']>15: raise ValueError('Clip exceeds duration limit')
+        (d/'output').mkdir()
+        (d/'output'/'input.json').write_text(json.dumps(req['input']))
+        (d/'output'/'job.json').write_text(json.dumps(dict(task=task)))
+        cmd=[py,str(root/'film/direction.py'),str(d/'output')]
     elif op=='render':
         spec=req['render']
         allowed=((896,504,64,'still'),(480,270,16,'clip'),(640,360,32,'clip'))
@@ -78,14 +111,14 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         resource.setrlimit(resource.RLIMIT_FSIZE,(2*1024**3,2*1024**3))
     with (d/'stdout').open('w+b') as out:
         p=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE if inp is not None else subprocess.DEVNULL,
-                           stdout=out,stderr=sys.stderr,start_new_session=True,preexec_fn=limits)
+                           stdout=sys.stderr if op in ('direction','episodeCheck') else out,stderr=sys.stderr,start_new_session=True,preexec_fn=limits)
         def disconnect():
             sys.stdin.buffer.read(1)
             if p.poll() is None:
                 try: os.killpg(p.pid,signal.SIGKILL)
                 except ProcessLookupError: pass
         threading.Thread(target=disconnect,daemon=True).start()
-        try: p.communicate(input=inp,timeout={'inventory':30,'native':120,'verify':1900,'render':3500}[op])
+        try: p.communicate(input=inp,timeout={'inventory':30,'native':120,'verify':1900,'render':3500,'episodeCheck':120,'direction':85000 if req.get('task',{}).get('production3D') else 3500}[op])
         except BaseException:
             if p.poll() is None: os.killpg(p.pid,signal.SIGKILL)
             p.wait()
@@ -99,10 +132,11 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
                 raise ValueError('Invalid 14-engine verification receipt')
             if p.returncode not in (0,1): raise RuntimeError('Probe runner failed')
         elif p.returncode: raise RuntimeError('Native worker exited '+str(p.returncode))
-        elif op!='render':
+        elif op=='episodeCheck': result={'verified':True,'renderer':req['renderer']}
+        elif op not in ('render','direction'):
             if out.tell()>100*1024**2: raise ValueError('Native response too large')
             out.seek(0); result=json.load(out)
-    if op!='render':
+    if op not in ('render','direction'):
         print(json.dumps(dict(target=target,result=result)),flush=True)
     else:
         folder=d/'output'; files={}
@@ -111,8 +145,17 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
             if f.is_file() and not f.is_symlink():
                 with f.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
                 files[n]=dict(size=f.stat().st_size,sha256=digest)
-        required={'receipt.json','preview.png','master.exr','timeline.otio','materials.mtlx'}
-        if spec['mode']=='clip': required.add('master.mp4')
+        if op=='render':
+            required={'receipt.json','preview.png','master.exr','timeline.otio','materials.mtlx'}
+            if spec['mode']=='clip': required.add('master.mp4')
+        elif production:
+            required={'production.ready','episode.ltkcut','master.mp4','master.exr','preview.png','materials.mtlx','timeline.otio'}
+        else:
+            required={'receipt.json'}
+            if task['look']: required.add('take.ltkstudio')
+            if task['look'] or TOOLS[task['engine']]['probe'] in ('lighting','host','standalone'):
+                required.update(('preview.png','master.exr','materials.mtlx','timeline.otio'))
+                if task['mode']=='clip': required.add('master.mp4')
         if not required.issubset(files) or sum(x['size'] for x in files.values())>2*1024**3:
             raise ValueError('Incomplete or oversized production artifacts')
         manifest=d/'vm-manifest.json'
@@ -130,21 +173,67 @@ def configuration():
         if "LIGHTEK_FILM_VM_CONFIG" in os.environ:
             raise ValueError("Configured Cloud OS connection file is missing")
         return None
-    config = json.loads(path.read_text())
-    if set(config) != {"port", "identityFile", "knownHostsFile", "sourceRevision"}:
+    return validate_config(json.loads(path.read_text()))
+
+
+def validate_config(config):
+    if not isinstance(config,dict) or set(config) != {"port", "identityFile", "knownHostsFile", "sourceRevision"}:
         raise ValueError("Invalid Cloud OS connection fields")
     if type(config["port"]) is not int or not 1024 <= config["port"] <= 65535:
         raise ValueError("Invalid Cloud OS forwarded port")
-    if not re.fullmatch("[0-9a-f]{40}", config["sourceRevision"]):
+    if not isinstance(config["sourceRevision"],str) or not re.fullmatch("[0-9a-f]{40}", config["sourceRevision"]):
         raise ValueError("Pin the guest Studio source revision")
+    config=dict(config)
     for name in ("identityFile", "knownHostsFile"):
-        file = Path(config[name]).expanduser().resolve()
-        if not file.is_file() or not file.is_absolute() or any(c in str(file) for c in "\n\r%"):
+        if not isinstance(config[name],str):raise ValueError("Invalid Cloud OS SSH file")
+        file = Path(config[name]).expanduser()
+        if not file.is_absolute():raise ValueError("Use an absolute Cloud OS SSH file path")
+        file = file.resolve()
+        if not file.is_file() or any(c in str(file) for c in "\n\r%") or file.stat().st_uid != os.getuid():
             raise ValueError("Cloud OS SSH file missing or invalid: "+name)
+        if name == "knownHostsFile" and file.stat().st_mode & 0o022:
+            raise ValueError("Cloud OS known-hosts file must not be writable by others")
         if name == "identityFile" and file.stat().st_mode & 0o077:
             raise ValueError("Cloud OS SSH key must be private")
         config[name] = str(file)
     return config
+
+
+def selection():
+    config=configuration()
+    if config is None:
+        return {"provider":"local","configured":False,"managed":False}
+    return {"provider":"cloud-os-utm","configured":True,"managed":"LIGHTEK_FILM_VM_CONFIG" in os.environ,
+            "port":config["port"],"sourceRevision":config["sourceRevision"]}
+
+
+def configure_selection(config):
+    """Explicit human operation; validate actual guest connectivity before switching."""
+    if "LIGHTEK_FILM_VM_CONFIG" in os.environ:
+        raise ValueError("Provider is controlled by LIGHTEK_FILM_VM_CONFIG")
+    path=Path.home()/".lightek-studio"/"film-vm.json"
+    if config is None:
+        path.unlink(missing_ok=True)
+        return selection()
+    candidate=validate_config(config)
+    reply=call(candidate,"inventory")
+    path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    fd,tmp=tempfile.mkstemp(prefix=".film-vm-",dir=path.parent)
+    try:
+        with os.fdopen(fd,"w") as f:
+            json.dump(candidate,f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp,path)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+    return {**selection(),"executionTarget":reply["target"],"engines":reply["result"]}
+
+
+def direction_supported(task):
+    if task=={"mode":"clip","production3D":True}:
+        return True
+    return set(task)=={"engine","target","look","mode"}
 
 
 def fingerprints():
@@ -175,17 +264,27 @@ def exchange(config, operation, stream, **payload):
     if len(request) > MAX_REQUEST:
         raise ValueError("Cloud OS request exceeds limit")
     p = subprocess.Popen(ssh_command(config), stdin=subprocess.PIPE, stdout=stream)
+    errors=[]
+    def write_request():
+        try:
+            p.stdin.write(request)
+            p.stdin.flush()
+        except (OSError,ValueError) as exc: errors.append(exc)
+    writer=threading.Thread(target=write_request,daemon=True)
+    writer.start()
     try:
-        p.stdin.write(request)
-        p.stdin.flush()
-        # Do not close stdin before the guest exits: EOF cancels the native process.
-        rc = p.wait(timeout={"inventory":45,"native":140,"verify":1950,"render":3550}[operation])
+        # Keep stdin open until guest exit; EOF cancels the native process.
+        rc = p.wait(timeout={"inventory":45,"native":140,"verify":1950,"render":3550,
+                             "episodeCheck":140,"direction":85500 if payload.get("task",{}).get("production3D") else 3550}[operation])
         if rc:
-            raise RuntimeError("Cloud OS native operation failed (SSH/worker exit %s)" % rc)
+            raise ValueError("Cloud OS native operation failed (SSH/worker exit %s). Inspect the worker log." % rc)
+        writer.join(timeout=5)
+        if errors or writer.is_alive():raise ValueError("Incomplete Cloud OS request transfer")
     finally:
         if p.poll() is None:
             p.kill()
             p.wait()
+        writer.join(timeout=5)
         p.stdin.close()
 
 
@@ -200,10 +299,19 @@ def call(config, operation, **payload):
     return reply
 
 
-def import_render(archive, folder, config, mode):
-    required = {"receipt.json", "preview.png", "master.exr", "timeline.otio", "materials.mtlx"}
-    if mode == "clip":
-        required.add("master.mp4")
+def import_render(archive, folder, config, mode, task=None):
+    completion="production.ready" if task and task.get("production3D") else "receipt.json"
+    required={completion}
+    if task is None or task.get("production3D"):
+        required.update(("preview.png","master.exr","timeline.otio","materials.mtlx"))
+        if mode=="clip": required.add("master.mp4")
+        if completion=="production.ready":required.add("episode.ltkcut")
+    else:
+        from film.engine_registry import TOOLS
+        if task.get("look"):required.add("take.ltkstudio")
+        if task.get("look") or TOOLS[task["engine"]]["probe"] in ("lighting","host","standalone"):
+            required.update(("preview.png","master.exr","timeline.otio","materials.mtlx"))
+            if mode=="clip":required.add("master.mp4")
     with tempfile.TemporaryDirectory(dir=folder, prefix=".vm-stage-") as temp:
         staged = Path(temp)
         with tarfile.open(fileobj=archive, mode="r:") as tar:
@@ -211,6 +319,7 @@ def import_render(archive, folder, config, mode):
             names = {item.name for item in members}
             if (len(names) != len(members) or not required.union({"vm-manifest.json"}).issubset(names)
                 or not names.issubset(OUTPUTS.union({"vm-manifest.json"}))
+                or ({"production.ready","receipt.json"}-{completion}) & names
                 or any(not item.isfile() for item in members)
                 or sum(item.size for item in members) > MAX_OUTPUT):
                 raise ValueError("Invalid Cloud OS artifact archive")
@@ -228,38 +337,47 @@ def import_render(archive, folder, config, mode):
                         dest.write(chunk)
                 if manifest["files"][item.name] != {"size":item.size,"sha256":digest.hexdigest()}:
                     raise ValueError("Cloud OS artifact checksum mismatch: "+item.name)
-        receipt = json.loads((staged/"receipt.json").read_text())
+        receipt = json.loads((staged/completion).read_text())
         receipt["executionTarget"] = manifest["target"]
         receipt["transferredArtifacts"] = manifest["files"]
-        (staged/"receipt.json").write_text(json.dumps(receipt,indent=2))
-        for name in names-{"receipt.json","vm-manifest.json"}:
+        (staged/completion).write_text(json.dumps(receipt,indent=2))
+        if (folder/"cancelled").exists():raise ValueError("Film job cancelled")
+        for name in names-{completion,"vm-manifest.json"}:
             (staged/name).replace(folder/name)
         # Completion is observable only after all other artifacts are published.
-        (staged/"receipt.json").replace(folder/"receipt.json")
+        (staged/completion).replace(folder/completion)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--width", type=int, required=True)
-    parser.add_argument("--height", type=int, required=True)
-    parser.add_argument("--spp", type=int, required=True)
-    parser.add_argument("--mode", choices=("still","clip"), required=True)
+    parser.add_argument("--width", type=int)
+    parser.add_argument("--height", type=int)
+    parser.add_argument("--spp", type=int)
+    parser.add_argument("--mode", choices=("still","clip"))
+    parser.add_argument("--direction",action="store_true")
     args = parser.parse_args()
     config = configuration()
     if config is None:
         raise ValueError("Cloud OS connection disabled")
     meta=json.loads((args.out/"job.json").read_text())
-    if meta.get("provider")!="cloud-os-utm" or meta.get("sourceRevision")!=config["sourceRevision"]:
+    if (meta.get("provider") not in ("cloud-os-utm","nevaeh") or meta.get("sourceRevision")!=config["sourceRevision"]
+        or (meta.get("provider")=="nevaeh")!=args.direction):
         raise ValueError("Cloud OS provider changed after job was pinned")
     with tempfile.TemporaryFile(dir=args.out) as archive:
-        exchange(config, "render", archive, input=json.loads(args.input.read_text()),
-                 render=dict(width=args.width,height=args.height,spp=args.spp,mode=args.mode))
+        if args.direction:
+            task=meta["task"]
+            if not direction_supported(task):raise ValueError("Unsupported Cloud OS direction task")
+            exchange(config,"direction",archive,input=json.loads(args.input.read_text()),task=task)
+        else:
+            task=None
+            exchange(config, "render", archive, input=json.loads(args.input.read_text()),
+                     render=dict(width=args.width,height=args.height,spp=args.spp,mode=args.mode))
         if archive.tell()>MAX_OUTPUT+1024*1024:
             raise ValueError("Oversized Cloud OS artifact archive")
         archive.seek(0)
-        import_render(archive,args.out,config,args.mode)
+        import_render(archive,args.out,config,task["mode"] if task else args.mode,task)
 
 
 if __name__ == "__main__":

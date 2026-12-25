@@ -21,6 +21,9 @@ jobs:
           repo=Mrlightek/lightek-cloud-os-build
           [[ -n "$GH_TOKEN" ]] || { echo 'SYNC_TOKEN_PRESENT=false'; exit 1; }
           echo 'SYNC_TOKEN_PRESENT=true'
+          # Verify authentication and destination access without logging identity or token values.
+          if gh api user --jq '.login == "Mrlightek"' 2>/dev/null | grep -qx true; then echo 'TOKEN_OWNER_VERIFIED=true'; else echo 'TOKEN_OWNER_VERIFIED=false'; fi
+          if gh api repos/Mrlightek/lightekmcg-site --jq '.full_name == "Mrlightek/lightekmcg-site"' 2>/dev/null | grep -qx true; then echo 'SOURCE_REPO_VISIBLE=true'; else echo 'SOURCE_REPO_VISIBLE=false'; fi
           gh api "repos/$repo" --jq '[.id == 1511556844, .full_name == "Mrlightek/lightek-cloud-os-build", .private == true, .archived == false] | all' | grep -qx true
           echo 'PRIVATE_DESTINATION_VERIFIED=true'
           names=$(gh api --paginate "repos/$repo/actions/secrets?per_page=100" --jq '.secrets[].name')

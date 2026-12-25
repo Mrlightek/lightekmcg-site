@@ -40,15 +40,16 @@ jobs:
           ruby = r'''
           begin
             puts "VAULT_READY=#{LightekVault::Readiness.call[:ready] == true}"
-            records = LightekVault::Secret.active.where("LOWER(provider) = ?", "github").to_a.select(&:usable?)
-            puts "ACTIVE_GITHUB_RECORDS=#{records.count}"
-            %w[github-ci-app github-actions gatekeeper-github-connection].each do |slug|
-              record = records.find { |row| row.slug == slug }
-              permitted = record && LightekVault::Policy.authorize(secret: record, consumer: "Gatekeeper::Hosting::BuildSetup", purpose: "image_build_setup").allowed
-              puts "KNOWN_RECORD=#{slug} present=#{!record.nil?} policy_allowed=#{!!permitted}"
+            records = LightekVault::Secret.all.to_a
+            puts "VAULT_TOTAL_RECORDS=#{records.count}"
+            puts "GITHUB_PROVIDER_TOTAL=#{records.count { |r| r.provider.to_s.downcase == "github" }}"
+            %w[github-ci-app github-actions gatekeeper-github-connection gatekeeper-image-build-settings].each do |slug|
+              r=records.find { |row| row.slug == slug }
+              puts "KNOWN_RECORD=#{slug} present=#{!r.nil?} usable=#{!!(r && r.usable?)} github_provider=#{!!(r && r.provider.to_s.downcase == "github")}"
             end
-            eligible = User.where(role: "super_admin").to_a.select { |actor| Gatekeeper::Hosting::Access.super_admin?(actor) }
-            puts "ACTIVE_SUPER_ADMIN_COUNT=#{eligible.count}"
+            %w[GITHUB_ACTIONS_TOKEN LIGHTEK_CI_APP_ID LIGHTEK_CI_APP_PRIVATE_KEY LIGHTEK_GITHUB_SECRET_SLUG].each do |key|
+              puts "ENV_PRESENT=#{key}:#{ENV[key].present?}"
+            end
           rescue => error
             puts "METADATA_EXCEPTION=#{error.class.name}"
             exit 3
@@ -61,7 +62,7 @@ jobs:
               print("VAULT_METADATA_TIMEOUT")
               raise SystemExit(3)
           for l in r.stdout.splitlines():
-              if re.fullmatch(r"(VAULT_READY=(true|false)|ACTIVE_GITHUB_RECORDS=\d+|ACTIVE_SUPER_ADMIN_COUNT=\d+|KNOWN_RECORD=(github-ci-app|github-actions|gatekeeper-github-connection) present=(true|false) policy_allowed=(true|false)|METADATA_EXCEPTION=[A-Za-z0-9_:]+)",l):
+              if re.fullmatch(r"(VAULT_READY=(true|false)|VAULT_TOTAL_RECORDS=\d+|GITHUB_PROVIDER_TOTAL=\d+|KNOWN_RECORD=(github-ci-app|github-actions|gatekeeper-github-connection|gatekeeper-image-build-settings) present=(true|false) usable=(true|false) github_provider=(true|false)|ENV_PRESENT=(GITHUB_ACTIONS_TOKEN|LIGHTEK_CI_APP_ID|LIGHTEK_CI_APP_PRIVATE_KEY|LIGHTEK_GITHUB_SECRET_SLUG):(true|false)|METADATA_EXCEPTION=[A-Za-z0-9_:]+)",l):
                   print(l,flush=True)
           print("VAULT_METADATA_EXIT="+str(r.returncode))
           raise SystemExit(r.returncode)

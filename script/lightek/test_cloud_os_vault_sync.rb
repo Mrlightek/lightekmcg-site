@@ -28,7 +28,7 @@ module LightekVault
     class << self
       attr_accessor :records, :checkouts, :audits
       def checkout!(slug:, consumer:, purpose:, requested_by:)
-        checkouts << [slug, consumer, purpose, requested_by]
+        checkouts << [ slug, consumer, purpose, requested_by ]
         raise AccessDenied, "denied" unless records.key?(slug)
         records.fetch(slug).transform_values { |v| String.new(v) }
       end
@@ -56,15 +56,15 @@ class CloudOsVaultSyncContractTest < Minitest::Test
                     "private" => true, "visibility" => "private", "archived" => false }
     end
     def call(method, path, body: nil, missing: false)
-      @requests << [method, path, body&.dup]
+      @requests << [ method, path, body&.dup ]
       raise "unexpected target" unless path == BASE || path.start_with?(BASE + "/")
-      case [method, path]
-      when [:get, BASE] then identity
-      when [:get, BASE + "/actions/secrets?per_page=100&page=1"] then { "secrets" => names.map { |name| { "name" => name } } }
-      when [:get, BASE + "/actions/variables/LIGHTEK_CI_APP_ID"] then variable
-      when [:get, BASE + "/actions/secrets/public-key"] then { "key" => @public_key, "key_id" => "test-key-id" }
-      when [:post, BASE + "/actions/variables"] then @variable = { "value" => body.fetch(:value).dup }
-      when [:put, BASE + "/actions/secrets/LIGHTEK_CI_APP_PRIVATE_KEY"]
+      case [ method, path ]
+      when [ :get, BASE ] then identity
+      when [ :get, BASE + "/actions/secrets?per_page=100&page=1" ] then { "secrets" => names.map { |name| { "name" => name } } }
+      when [ :get, BASE + "/actions/variables/LIGHTEK_CI_APP_ID" ] then variable
+      when [ :get, BASE + "/actions/secrets/public-key" ] then { "key" => @public_key, "key_id" => "test-key-id" }
+      when [ :post, BASE + "/actions/variables" ] then @variable = { "value" => body.fetch(:value).dup }
+      when [ :put, BASE + "/actions/secrets/LIGHTEK_CI_APP_PRIVATE_KEY" ]
         raise "wrong key id" unless body.fetch(:key_id) == "test-key-id"
         @sealed = body.fetch(:encrypted_value).dup
         @names << "LIGHTEK_CI_APP_PRIVATE_KEY"
@@ -81,9 +81,9 @@ class CloudOsVaultSyncContractTest < Minitest::Test
     Fiddle::Function.new(@sodium["sodium_init"], [], Fiddle::TYPE_INT).call
     @public = "\0".b * 32
     @private = "\0".b * 32
-    Fiddle::Function.new(@sodium["crypto_box_keypair"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT).call(@public, @private)
+    Fiddle::Function.new(@sodium["crypto_box_keypair"], [ Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP ], Fiddle::TYPE_INT).call(@public, @private)
     @api = FakeClient.new(Base64.strict_encode64(@public))
-    VAULT.records = { "management" => {"token" => "not-a-real-token"}, "existing-ci" => {"app_id" => "123456", "private_key" => @pem} }
+    VAULT.records = { "management" => { "token" => "not-a-real-token" }, "existing-ci" => { "app_id" => "123456", "private_key" => @pem } }
     VAULT.checkouts = []
     VAULT.audits = []
   end
@@ -98,7 +98,7 @@ class CloudOsVaultSyncContractTest < Minitest::Test
     end
   end
   def writes
-    @api.requests.select { |method, _, _| [:put, :post].include?(method) }
+    @api.requests.select { |method, _, _| [ :put, :post ].include?(method) }
   end
   def test_recipient_sealed_encryption_and_idempotent_retry
     result = sync
@@ -106,11 +106,11 @@ class CloudOsVaultSyncContractTest < Minitest::Test
     assert_equal 2, writes.size
     refute_includes result.to_s, @pem
     refute_includes VAULT.audits.to_s, @pem
-    assert_equal ["management", "existing-ci"], VAULT.checkouts.map(&:first)
+    assert_equal [ "management", "existing-ci" ], VAULT.checkouts.map(&:first)
     assert VAULT.checkouts.all? { |_, consumer, purpose| consumer == Service::CONSUMER && purpose == Service::PURPOSE }
     ciphertext = Base64.strict_decode64(@api.sealed)
     recovered = "\0".b * @pem.bytesize
-    decrypt = Fiddle::Function.new(@sodium["crypto_box_seal_open"], [Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP], Fiddle::TYPE_INT)
+    decrypt = Fiddle::Function.new(@sodium["crypto_box_seal_open"], [ Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP, Fiddle::TYPE_LONG_LONG, Fiddle::TYPE_VOIDP, Fiddle::TYPE_VOIDP ], Fiddle::TYPE_INT)
     assert_equal 0, decrypt.call(recovered, ciphertext, ciphertext.bytesize, @public, @private)
     assert_equal @pem, recovered
     assert_equal true, @api.closed
@@ -124,7 +124,7 @@ class CloudOsVaultSyncContractTest < Minitest::Test
     @api.identity["private"] = false
     assert_raises(Service::CloudOsSyncError) { sync }
     assert_empty writes
-    assert_equal ["management"], VAULT.checkouts.map(&:first)
+    assert_equal [ "management" ], VAULT.checkouts.map(&:first)
     @api.identity["private"] = true
     @api.identity["id"] = 1
     assert_raises(Service::CloudOsSyncError) { sync }
@@ -144,7 +144,7 @@ class CloudOsVaultSyncContractTest < Minitest::Test
     assert_raises(Service::CloudOsSyncError) { sync }
     assert_empty writes
     @api.names.clear
-    @api.instance_variable_set(:@variable, {"value" => "98765"})
+    @api.instance_variable_set(:@variable, { "value" => "98765" })
     assert_raises(Service::CloudOsSyncError) { sync }
     assert_empty writes
   end

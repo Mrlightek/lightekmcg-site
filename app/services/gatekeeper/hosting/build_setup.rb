@@ -169,7 +169,7 @@ module Gatekeeper
         { "repository" => GithubClient::CLOUD_OS_REPOSITORY, "status" => status, "credentials_present" => true }
       ensure
         client&.close
-        [credentials, payload].compact.each do |values|
+        [ credentials, payload ].compact.each do |values|
           values.each_value { |value| value.clear if value.is_a?(String) && !value.frozen? }
         end
         encrypted&.clear unless encrypted&.frozen?

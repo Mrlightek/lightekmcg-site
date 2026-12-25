@@ -10,7 +10,7 @@ module Gatekeeper
       CLOUD_OS_REPOSITORY = "Mrlightek/lightek-cloud-os-build".freeze
 
       def initialize(payload, repository: ImageBuilds::REPOSITORY)
-        raise Error, "Unapproved GitHub build repository" unless [ImageBuilds::REPOSITORY, CLOUD_OS_REPOSITORY].include?(repository)
+        raise Error, "Unapproved GitHub build repository" unless [ ImageBuilds::REPOSITORY, CLOUD_OS_REPOSITORY ].include?(repository)
         @payload = payload
         @repository = repository
       end

@@ -42,6 +42,9 @@ def episode_scratch(prepared,renderer):
 
 
 def admit(folder,required,memory_mib=2048):
+    from film import vm_transport
+    config=vm_transport.configuration()
+    if config is not None:return vm_transport.call(config,"admit",required=int(required),memory=memory_mib)["result"]
     from lom_lpi import hardware
     hw=hardware(Path(folder))
     free=shutil.disk_usage(folder).free
@@ -97,3 +100,4 @@ def check_episode_runtime(renderer):
         except (OSError,subprocess.SubprocessError) as exc:
             detail=getattr(exc,'stderr',None) or str(exc)
             raise ValueError('Repair episode runtime: '+(detail.strip().splitlines() or [type(exc).__name__])[-1]) from exc
+

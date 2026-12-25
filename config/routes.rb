@@ -1033,3 +1033,5 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
        to: "api/nevaeh#execute"
 
 end
+
+# QA control: trigger the identical route-dependent regression matrix without changing route behavior.

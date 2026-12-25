@@ -1,3 +1,4 @@
+# Regression control only: unchanged routing behavior from develop.
 Rails.application.routes.draw do
   resources :it_service_assignments, only: [ :index ] do
     post :respond, on: :member

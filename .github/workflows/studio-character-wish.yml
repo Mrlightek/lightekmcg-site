@@ -14,6 +14,11 @@ on:
       - 'studio-desktop/test/character-wish*'
       - 'studio-desktop/test/character-photo*'
       - '.github/workflows/studio-character-wish.yml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-character-wish.yml'
   workflow_dispatch:
 
 permissions:
@@ -60,7 +65,7 @@ jobs:
             ${{ runner.temp }}/character-rig/performance.mp4
   photo:
     runs-on: ubuntu-24.04
-    timeout-minutes: 150
+    timeout-minutes: 210
     defaults:
       run:
         working-directory: studio-desktop
@@ -79,6 +84,7 @@ jobs:
           python -m pip install pillow scikit-image
           npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
           bash film/install-lii.sh --download-sd15
+          python -m film.lii_setup --probe-only --size 512x768 --steps 24
       - name: Render an actual photo-conditioned candidate from a public test photograph
         run: |
           python -c 'from skimage import data; from PIL import Image; import os; Image.fromarray(data.astronaut()).save(os.environ["RUNNER_TEMP"]+"/public-astronaut.png")'
@@ -93,3 +99,5 @@ jobs:
             ${{ runner.temp }}/photo-wish/conditioning.png
             ${{ runner.temp }}/photo-wish/matte.png
             ${{ runner.temp }}/photo-wish/photo-receipt.json
+            ${{ runner.temp }}/photo-wish/rig-rest.png
+            ${{ runner.temp }}/photo-wish/character.ltkactor

@@ -46,6 +46,11 @@ on:
       - 'studio-desktop/test/character-wish-volume*'
       - 'studio-desktop/test/wish-accessories.mjs'
       - '.github/workflows/studio-character-volume.yml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/**'
+      - '.github/workflows/studio-character-volume.yml'
   workflow_dispatch:
 
 permissions:
@@ -53,7 +58,7 @@ permissions:
 jobs:
   volume:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: studio-desktop
@@ -71,7 +76,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg espeak-ng fonts-dejavu-core libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri
-          python -m pip install numpy pillow playwright
+          python -m pip install -r film/requirements.txt pillow playwright
           python -m playwright install --with-deps chromium
           npm install --no-save --no-package-lock --ignore-scripts @napi-rs/canvas
       - name: Generate the public semantic fixture, then render inferred native volume
@@ -82,6 +87,7 @@ jobs:
           node test/hair-dynamics.mjs
           python test/character-wish.py --output "$RUNNER_TEMP/character-rig"
           python test/character-wish-volume.py --actor "$RUNNER_TEMP/character-rig/character.ltkactor" --output "$RUNNER_TEMP/character-volume"
+          python test/character-native-review.py --source "$RUNNER_TEMP/character-volume/volume.ltkstudio" --output "$RUNNER_TEMP/native-character-review"
           node test/character-wish-volume.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-joined-ears" curl-ridge public-ears
           python test/wish-facial-detail.py --source "$RUNNER_TEMP/character-joined-ears/gaze-performance.ltkstudio" --output "$RUNNER_TEMP/character-facial-detail" --geometry-only
           node test/hair-profile.mjs "$RUNNER_TEMP/character-rig/character.ltkactor" "$RUNNER_TEMP/character-hair-profile"
@@ -96,6 +102,13 @@ jobs:
           name: character-volume-live-evidence
           path: |
             ${{ runner.temp }}/character-facial-detail/detail-receipt.json
+            ${{ runner.temp }}/native-character-review/image-io-verification.json
+            ${{ runner.temp }}/native-character-review/native-review-receipt.json
+            ${{ runner.temp }}/native-character-review/preview.png
+            ${{ runner.temp }}/native-character-review/master.exr
+            ${{ runner.temp }}/native-character-review/materials.mtlx
+            ${{ runner.temp }}/native-character-review/timeline.otio
+            ${{ runner.temp }}/native-character-review/worker.log
             ${{ runner.temp }}/character-volume/receipt.json
             ${{ runner.temp }}/character-volume/volume.ltkstudio
             ${{ runner.temp }}/character-volume/articulation.ltkstudio

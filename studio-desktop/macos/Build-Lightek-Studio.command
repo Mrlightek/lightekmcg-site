@@ -174,6 +174,13 @@ if "$ltk_lii"; then
   echo "Model terms: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5"
   if "$ltk_strict"; then
     python3 -B -m film.lii_setup --strict
+    # A release build must prove the real full-body generation settings,
+    # not merely the small installation preview. Big Sur uses its native gate.
+    if [[ "$(uname -m)" == x86_64 && "$(sw_vers -productVersion | cut -d. -f1)" == 11 ]]; then
+      python3 -B -m film.lii_setup --startup-probe --size 512x768 --steps 24
+    else
+      python3 -B -m film.lii_setup --probe-only --size 512x768 --steps 24
+    fi
   elif ! python3 -B -m film.lii_setup; then
     echo "LII is unverified. Studio will still open. Rebuild to retry." >&2
   fi

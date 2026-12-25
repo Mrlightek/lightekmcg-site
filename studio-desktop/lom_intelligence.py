@@ -211,7 +211,7 @@ def film_health(ctx):
     host = ctx['results']['lsi.filmHost']
     report = ctx['results']['lti.filmRecovery']
     if host.get("provider")=="cloud-os-utm":
-        return dict(host=host,lastBuild=report,automaticRepair=False,nextStep="verifyGuest" if host.get("connection")=="connected" else "diagnoseGuestConnection")
+        return dict(host=host,lastBuild=report,automaticRepair=host.get("autoRepair",False) and host.get("connection")=="connected",nextStep="verifyGuest" if host.get("connection")=="connected" else "diagnoseGuestConnection")
     return dict(host=host, lastBuild=report, automaticRepair=host['compatible'] and bool(report['plan']),
                 nextStep='repair' if host['compatible'] and report['plan'] else 'diagnose')
 
@@ -594,3 +594,4 @@ def action(engine, request):
             db.execute('INSERT OR IGNORE INTO lom_intelligence_evidence VALUES(?,?,?)',
                        (observation['job'],run,encode(observation['technical'])))
         return dict(run=run, selector=key, version=spec['digest'], result=result)
+

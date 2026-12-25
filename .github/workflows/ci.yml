@@ -159,7 +159,14 @@ jobs:
           bundler-cache: true
 
       - name: Lint code for consistent style
-        run: bin/rubocop -f github
+        run: bin/rubocop -f simple -f github
+
+      - name: Capture safe bracket-spacing corrections if lint fails
+        if: failure() && github.head_ref == 'studio/cloud-os-film-provider'
+        run: |
+          bin/rubocop -a --only Layout/SpaceInsideArrayLiteralBrackets -f simple
+          git diff --check
+          git diff --no-ext-diff -- .
 
   test:
     runs-on: ubuntu-24.04

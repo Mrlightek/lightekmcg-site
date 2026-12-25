@@ -89,6 +89,11 @@ def direct(engine,row,doc,task):
     meta=dict(job=ident,project=row["id"],revision=row["revision"],commit=row["head"],
               provider="nevaeh",mode=task["mode"],task=task)
     try:
+        config=vm_transport.configuration()
+        if config is not None:
+            if not vm_transport.direction_supported(task):
+                raise ValueError("This Nevaeh job is not yet supported by the Cloud OS provider.")
+            meta.update(executionTarget="cloud-os-utm",sourceRevision=config["sourceRevision"])
         (folder/"input.json").write_text(lom.canonical(doc))
         (folder/"job.json").write_text(json.dumps(meta))
         launch(folder,[],direction=True,engine=engine)
@@ -109,13 +114,16 @@ def launch(folder,args,stage=False,engine=None,direction=False):
             config=vm_transport.configuration()
             if config is None:lease=acquire_runtime()
             log=(folder/"worker.log").open("wb")
-            expected=metadata(folder).get("provider")=="cloud-os-utm"
-            if not stage and not direction and expected!=(config is not None):
+            meta=metadata(folder)
+            expected=meta.get("provider")=="cloud-os-utm" or meta.get("executionTarget")=="cloud-os-utm"
+            if not stage and expected!=(config is not None):
                 raise ValueError("Film provider changed before launch; submit again.")
             if config is not None:
-                if stage or direction:
-                    raise ValueError("Cloud OS does not yet support stage-preview or Nevaeh direction jobs. Disable the VM provider explicitly to use local execution.")
-                cmd=[sys.executable,"-m","film.vm_transport"]+args
+                if stage:
+                    raise ValueError("Stage preview is not a Cloud OS native render. Select the local provider explicitly.")
+                if direction:
+                    cmd=[sys.executable,"-m","film.vm_transport","--direction","--input",str(folder/"input.json"),"--out",str(folder)]
+                else:cmd=[sys.executable,"-m","film.vm_transport"]+args
             else:
                 worker=command()
                 cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
@@ -169,6 +177,14 @@ def action(engine,request):
 def _action(engine,request):
     import lom
     name=request["action"]
+    if name=="filmVmStatus":
+        return vm_transport.selection()
+    if name=="filmVmConfigure":
+        if set(request)!={"action","config"}:raise ValueError("Invalid provider settings request.")
+        with acquire_production():
+            if not VERIFY_LOCK.acquire(blocking=False):raise ValueError("Film verification is already running.")
+            try:return vm_transport.configure_selection(request["config"])
+            finally:VERIFY_LOCK.release()
     if name=="filmPhotoTemplateIntake":
         return run_native({"operation":"photoTemplateIntake","photo":request.get("photo"),"guide":request.get("guide")})
     if name=="filmInventory":

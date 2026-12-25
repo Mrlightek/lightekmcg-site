@@ -12,12 +12,18 @@ import sys
 import tarfile
 import tempfile
 import threading
+from film import vm_guest_extensions as guest_ext
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTRACTS = ("film/native_worker.py", "film/native_ops.py", "film/native_contracts.py",
              "film/verify_runtime.py", "film/engine_registry.json", "film_scene.py", "film_binding.py",
              "film/direction.py", "film/production3d.py", "film/episode_cast.py", "film/episode_finish.py",
-             "dialogue/voice_engine.py", "nevaeh_director.py")
+             "dialogue/voice_engine.py", "nevaeh_director.py", "film/portrait_human.py", "film/portrait_finish.py",
+             "film/lpi_review.py","film/lpi_inputs.py","film/lpi_probes.py","lom_lpi.py","film/maintenance.py","film/checkpoints.py","film/production_admission.py")
+# Host-side dispatch differs from the already-built guest. Pin the exact original worker bytes.
+GUEST_PINNED={"film/direction.py":"7b108e4605b851ff1c0624f3b2572ed1706375419feab64327fe39c93c979292",
+              "lom_lpi.py":"7d1e7bc33569eebb13a614bdd5ae278f7c90d64f505b12337d8bfc7d81d0e277",
+              "film/production_admission.py":"32043d63edb8d4ffc06e7b367c7a1e4672a45414f378580ecaf76068015152c6"}
 OUTPUTS = frozenset(("preview.png", "master.exr", "master.mp4", "timeline.otio",
                      "materials.mtlx", "atmosphere.vdb", "receipt.json", "production.ready",
                      "master.tiff","master.zip","master.wav","mix.wav","review.json","captions.vtt",
@@ -28,13 +34,13 @@ MAX_OUTPUT = 2 * 1024**3
 
 # Fixed program, transmitted to the already installed guest Python. No requested
 # command, filesystem path, environment variable or shell expression is executed.
-GUEST = r"""
+GUEST = (ROOT/'film/vm_guest_extensions.py').read_text() + '\nREPAIR_SOURCE=' + repr((ROOT/'film/vm_guest_repair.py').read_text()) + '\n' + r"""
 import fcntl, hashlib, json, os, platform, resource, signal, subprocess, sys, tarfile, tempfile, threading
 from pathlib import Path
 root = Path('/opt/lightek/studio-desktop')
 prefix = Path('/opt/lightek/film-runtime')
 outputs = ('preview.png','master.exr','master.mp4','timeline.otio','materials.mtlx','atmosphere.vdb','receipt.json','production.ready','master.tiff','master.zip','master.wav','mix.wav','review.json','captions.vtt','portrait.ltkstudio','portrait.png','episode.ltkcut','take.ltkstudio','detail.obj','metrics.json','master.mov','master.webm','master.mkv')
-contracts = ('film/native_worker.py','film/native_ops.py','film/native_contracts.py','film/verify_runtime.py','film/engine_registry.json','film_scene.py','film_binding.py','film/direction.py','film/production3d.py','film/episode_cast.py','film/episode_finish.py','dialogue/voice_engine.py','nevaeh_director.py')
+contracts = ('film/native_worker.py','film/native_ops.py','film/native_contracts.py','film/verify_runtime.py','film/engine_registry.json','film_scene.py','film_binding.py','film/direction.py','film/production3d.py','film/episode_cast.py','film/episode_finish.py','dialogue/voice_engine.py','nevaeh_director.py','film/portrait_human.py','film/portrait_finish.py','film/lpi_review.py','film/lpi_inputs.py','film/lpi_probes.py','lom_lpi.py','film/maintenance.py','film/checkpoints.py','film/production_admission.py')
 line = sys.stdin.buffer.readline(256*1024*1024+1)
 if len(line)>256*1024*1024 or not line.endswith(b'\n'): raise ValueError('Invalid request size')
 req = json.loads(line)
@@ -54,18 +60,30 @@ env = dict(os.environ, LIGHTEK_FILM_PYTHON=str(prefix/'bin/python'),
            LIGHTEK_OPENVDB_PYTHON='/usr/bin/python3.12', OMP_NUM_THREADS='2', OPENBLAS_NUM_THREADS='2',
            PATH=str(prefix/'bin')+':/usr/bin:/bin')
 llvm = subprocess.check_output(['/sbin/ldconfig','-p'],text=True)
-env['DRJIT_LIBLLVM_PATH'] = next(line.split('=>')[-1].strip() for line in llvm.splitlines() if 'libLLVM-18.so' in line)
-if not Path(env['DRJIT_LIBLLVM_PATH']).is_file(): raise ValueError('LLVM runtime missing')
+llvm_path=next((line.split('=>')[-1].strip() for line in llvm.splitlines() if 'libLLVM-18.so' in line),None)
+if llvm_path and Path(llvm_path).is_file():env['DRJIT_LIBLLVM_PATH']=llvm_path
 # A private lock serializes guest jobs independently of host job locks.
 os.umask(0o077)
 lock = os.open(str(Path.home()/'.lightek-film-vm.lock'),os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
 fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+if Path('/run/lightek-film-repair').exists():raise ValueError('Gatekeeper repair is in progress or requires recovery')
 # Pin the input and prevent orphaned render/probe processes on disconnect.
 with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
     d=Path(temp)
     op=req['operation']; py=str(prefix/'bin/python')
     inp=None
-    if op=='inventory': cmd=[py,str(root/'film/native_worker.py'),'--inventory']
+    job_folder=None
+    kind=None
+    if op in ('portraitCheckpoint','portraitFrames'):
+        meta=pin(req['job'])
+        if meta['sourceRevision']!=rev:raise ValueError('Guest source revision mismatch')
+        store=store_root()
+        result=portrait_checkpoint(store,meta['job'],meta) if op=='portraitCheckpoint' else frame_check(store,meta['job'],meta,req['hashes'])
+        print(json.dumps(dict(target=target,result=result)),flush=True)
+        sys.exit(0)
+    if op in ('repair','checkpoint'):
+        cmd=['/usr/bin/sudo','-n','/usr/bin/python3.12','-c',REPAIR_SOURCE,op,rev]
+    elif op=='inventory': cmd=[py,str(root/'film/native_worker.py'),'--inventory']
     elif op=='verify': cmd=[str(root/'film-cloud-verify'),str(d/'verification.json')]
     elif op=='native':
         cmd=[py,str(root/'film/native_ops.py')]
@@ -74,16 +92,44 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         renderer=req['renderer']
         if renderer not in ('cycles','cycles-host'): raise ValueError('Unknown episode renderer')
         cmd=[py,'-c','import sys; from film.production_admission import verify_episode_runtime; verify_episode_runtime(sys.argv[1])',renderer]
+    elif op=='recipeCheck':
+        options=validate_recipe_options(req['options'])
+        if type(req.get('voice')) is not bool:raise ValueError('Invalid recipe voice flag')
+        code='''import sys,json,shutil
+from film.lpi_inputs import verify_runtime_inputs
+from film.openvdb_runtime import inventory
+q=json.loads(sys.argv[1])
+if q['volume']:
+    if inventory()['status']!='available':raise ValueError('System OpenVDB provider unavailable')
+    q['volume']=False
+for x in ('ffmpeg','ffprobe'):
+    if not shutil.which(x):raise ValueError('Missing '+x)
+if sys.argv[2]=='1' and not shutil.which('node'):raise ValueError('Missing guest Node dialogue provider')
+verify_runtime_inputs(**q)
+'''
+        cmd=[py,'-c',code,json.dumps(options),'1' if req['voice'] else '0']
+    elif op=='hardware':
+        cmd=[py,'-c','import json; from pathlib import Path; from lom_lpi import hardware; print(json.dumps(hardware(Path.home())))']
+    elif op=='admit':
+        if type(req.get('required')) is not int or not 0<req['required']<64*1024**3 or type(req.get('memory')) is not int or not 256<=req['memory']<=16384:
+            raise ValueError('Invalid resource admission')
+        cmd=[py,'-c','import json,sys; from pathlib import Path; from film.production_admission import admit; print(json.dumps(admit(Path.home(),int(sys.argv[1]),int(sys.argv[2]))))',str(req['required']),str(req['memory'])]
+    elif op=='supplemental':
+        cmd=[py,'-c','import json,sys; from film.lpi_probes import verify; print(json.dumps(verify(sys.executable)))']
+    elif op=='artistryCheck':
+        cmd=[py,'-m','film.artistry_fit']
+        inp=json.dumps(req['input']).encode()
     elif op=='direction':
         task=req['task']
+        kind=direction_kind(task)
         from film.engine_registry import TOOLS
-        production=task.get('production3D') is True
-        if production:
+        production=kind in ('episode','portrait','refine')
+        if kind=='episode':
             if task!={'mode':'clip','production3D':True}: raise ValueError('Unsupported production task')
             if any('brief' in cue for scene in req['input']['scenes'] for cue in scene['dialogue']):
                 raise ValueError('Author spoken lines before dispatch; local Ollama is not guaranteed in the guest')
-        else:
-            if set(task)!={'engine','target','look','mode'} or task['engine'] not in (*TOOLS,None):
+        elif kind=='operation':
+            if task['engine'] not in (*TOOLS,None):
                 raise ValueError('Unsupported direction task')
             if task['look'] not in (None,'auto','intimate','establishing') or task['mode'] not in ('still','clip'):
                 raise ValueError('Unsupported direction settings')
@@ -93,10 +139,21 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
             resolve_source(req['input'],TOOLS[task['engine']]['probe'] if task['engine'] else 'direct',task['target'])
             if not task['engine'] and not task['look']: raise ValueError('Missing direction operation')
             if task['mode']=='clip' and req['input']['duration']>15: raise ValueError('Clip exceeds duration limit')
-        (d/'output').mkdir()
-        (d/'output'/'input.json').write_text(json.dumps(req['input']))
-        (d/'output'/'job.json').write_text(json.dumps(dict(task=task)))
-        cmd=[py,str(root/'film/direction.py'),str(d/'output')]
+        if kind in ('portrait','refine','identity'):
+            meta=pin(req['job'])
+            if meta['sourceRevision']!=rev:raise ValueError('Guest source revision mismatch')
+            store=store_root()
+            if kind=='refine':
+                checkpoint=portrait_checkpoint(store,req['input'].get('job'),meta)
+                if checkpoint['mode'] not in task or checkpoint['job']!=req['input']['job']:
+                    raise ValueError('Portrait checkpoint changed; resolve the pinned source again')
+            job_folder=create_job(store,meta,req['input'],task)
+        else:
+            job_folder=d/'output'
+            job_folder.mkdir()
+            (job_folder/'input.json').write_text(json.dumps(req['input']))
+            (job_folder/'job.json').write_text(json.dumps(dict(task=task)))
+        cmd=[py,str(root/'film/direction.py'),str(job_folder)]
     elif op=='render':
         spec=req['render']
         allowed=((896,504,64,'still'),(480,270,16,'clip'),(640,360,32,'clip'))
@@ -111,16 +168,16 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         resource.setrlimit(resource.RLIMIT_FSIZE,(2*1024**3,2*1024**3))
     with (d/'stdout').open('w+b') as out:
         p=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE if inp is not None else subprocess.DEVNULL,
-                           stdout=sys.stderr if op in ('direction','episodeCheck') else out,stderr=sys.stderr,start_new_session=True,preexec_fn=limits)
+                           stdout=sys.stderr if op in ('direction','episodeCheck','recipeCheck') else out,stderr=sys.stderr,start_new_session=True,preexec_fn=limits)
         def disconnect():
             sys.stdin.buffer.read(1)
-            if p.poll() is None:
+            if p.poll() is None and op not in ('repair','checkpoint'):
                 try: os.killpg(p.pid,signal.SIGKILL)
                 except ProcessLookupError: pass
         threading.Thread(target=disconnect,daemon=True).start()
-        try: p.communicate(input=inp,timeout={'inventory':30,'native':120,'verify':1900,'render':3500,'episodeCheck':120,'direction':85000 if req.get('task',{}).get('production3D') else 3500}[op])
+        try: p.communicate(input=inp,timeout={'inventory':30,'native':120,'verify':1900,'render':3500,'episodeCheck':120,'direction':85000 if kind!='operation' else 3500,'recipeCheck':120,'hardware':30,'admit':30,'supplemental':1000,'artistryCheck':90,'checkpoint':2500,'repair':4200}[op])
         except BaseException:
-            if p.poll() is None: os.killpg(p.pid,signal.SIGKILL)
+            if p.poll() is None and op not in ('repair','checkpoint'): os.killpg(p.pid,signal.SIGKILL)
             p.wait()
             raise
         if op=='verify':
@@ -133,13 +190,14 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
             if p.returncode not in (0,1): raise RuntimeError('Probe runner failed')
         elif p.returncode: raise RuntimeError('Native worker exited '+str(p.returncode))
         elif op=='episodeCheck': result={'verified':True,'renderer':req['renderer']}
+        elif op=='recipeCheck': result={'verified':True,'options':req['options']}
         elif op not in ('render','direction'):
             if out.tell()>100*1024**2: raise ValueError('Native response too large')
             out.seek(0); result=json.load(out)
     if op not in ('render','direction'):
         print(json.dumps(dict(target=target,result=result)),flush=True)
     else:
-        folder=d/'output'; files={}
+        folder=job_folder if op=='direction' else d/'output'; files={}
         for n in outputs:
             f=folder/n
             if f.is_file() and not f.is_symlink() and f.stat().st_size>0:
@@ -148,8 +206,17 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         if op=='render':
             required={'receipt.json','preview.png','master.exr','timeline.otio','materials.mtlx'}
             if spec['mode']=='clip': required.add('master.mp4')
-        elif production:
+        elif kind=='episode':
             required={'production.ready','episode.ltkcut','master.mp4','master.exr','preview.png','materials.mtlx','timeline.otio'}
+        elif kind in ('portrait','refine'):
+            required={'production.ready','portrait.ltkstudio','take.ltkstudio','portrait.png','preview.png','master.mp4','mix.wav'}
+        elif kind=='identity':required={'receipt.json','portrait.ltkstudio','preview.png'}
+        elif kind=='uhd':required={'receipt.json','master.mp4','preview.png','master.exr','materials.mtlx'}
+        elif kind=='recipe':
+            receipt=json.loads((folder/'receipt.json').read_text())
+            output=receipt['recipeReview']['output'].get('file')
+            if not output or output not in outputs:raise ValueError('Unrecognized recipe delivery artifact')
+            required={'receipt.json','review.json',output}
         else:
             required={'receipt.json'}
             if task['look']: required.add('take.ltkstudio')
@@ -183,7 +250,7 @@ def configuration():
 
 
 def validate_config(config):
-    if not isinstance(config,dict) or set(config) != {"port", "identityFile", "knownHostsFile", "sourceRevision"}:
+    if not isinstance(config,dict) or set(config)-{"autoRepair"} != {"port", "identityFile", "knownHostsFile", "sourceRevision"} or type(config.get("autoRepair",False)) is not bool:
         raise ValueError("Invalid Cloud OS connection fields")
     if type(config["port"]) is not int or not 1024 <= config["port"] <= 65535:
         raise ValueError("Invalid Cloud OS forwarded port")
@@ -210,7 +277,7 @@ def selection():
     if config is None:
         return {"provider":"local","configured":False,"managed":False}
     return {"provider":"cloud-os-utm","configured":True,"managed":"LIGHTEK_FILM_VM_CONFIG" in os.environ,
-            "port":config["port"],"sourceRevision":config["sourceRevision"]}
+            "port":config["port"],"sourceRevision":config["sourceRevision"],"autoRepair":config.get("autoRepair",False)}
 
 
 def configure_selection(config):
@@ -237,13 +304,27 @@ def configure_selection(config):
 
 
 def direction_supported(task):
-    if task=={"mode":"clip","production3D":True}:
-        return True
-    return set(task)=={"engine","target","look","mode"}
+    try:guest_ext.direction_kind(task);return True
+    except (ValueError,KeyError,TypeError):return False
+
+
+def job_pin(meta):
+    return guest_ext.pin({k:meta[k] for k in ("job","project","revision","commit","sourceRevision")})
+
+
+def job_config(meta):
+    config=configuration()
+    if not config or config["sourceRevision"]!=meta.get("sourceRevision") or connection_id(config)!=meta.get("connectionId"):
+        raise ValueError("Reconnect the same verified guest before accessing this job")
+    return config
+
+
+def connection_id(config):
+    return hashlib.sha256((str(config["port"])+":"+config["sourceRevision"]).encode()+Path(config["knownHostsFile"]).read_bytes()).hexdigest()
 
 
 def fingerprints():
-    return {n: hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in CONTRACTS}
+    return {n: GUEST_PINNED[n] if n in GUEST_PINNED else hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in CONTRACTS}
 
 
 def ssh_command(config):
@@ -253,7 +334,7 @@ def ssh_command(config):
             "UserKnownHostsFile="+shlex.quote(config["knownHostsFile"]), "-o", "GlobalKnownHostsFile=/dev/null",
             "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no",
             "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3",
-            "lightek-admin@127.0.0.1", "/opt/lightek/film-runtime/bin/python -c "+shlex.quote(GUEST)]
+            "lightek-admin@127.0.0.1", "/usr/bin/python3.12 -c "+shlex.quote(GUEST)]
 
 
 def target_check(target, config):
@@ -281,7 +362,8 @@ def exchange(config, operation, stream, **payload):
     try:
         # Keep stdin open until guest exit; EOF cancels the native process.
         rc = p.wait(timeout={"inventory":45,"native":140,"verify":1950,"render":3550,
-                             "episodeCheck":140,"direction":85500 if payload.get("task",{}).get("production3D") else 3550}[operation])
+                             "episodeCheck":140,"direction":85500 if payload.get("task") and guest_ext.direction_kind(payload["task"])!="operation" else 3550,
+                             "recipeCheck":140,"hardware":45,"admit":45,"supplemental":1050,"artistryCheck":110,"portraitCheckpoint":60,"portraitFrames":300,"checkpoint":2600,"repair":4300}[operation])
         if rc:
             raise ValueError("Cloud OS native operation failed (SSH/worker exit %s). Inspect the worker log." % rc)
         writer.join(timeout=5)
@@ -302,16 +384,23 @@ def call(config, operation, **payload):
         out.seek(0)
         reply = json.load(out)
     target_check(reply["target"], config)
+    reply["target"]["connectionId"]=connection_id(config)
     return reply
 
 
 def import_render(archive, folder, config, mode, task=None, expected_input=None):
-    completion="production.ready" if task and task.get("production3D") else "receipt.json"
+    kind=guest_ext.direction_kind(task) if task else None
+    completion="production.ready" if kind in ("episode","portrait","refine") else "receipt.json"
     required={completion}
-    if task is None or task.get("production3D"):
+    if task is None or kind=="episode":
         required.update(("preview.png","master.exr","timeline.otio","materials.mtlx"))
         if mode=="clip": required.add("master.mp4")
         if completion=="production.ready":required.add("episode.ltkcut")
+    elif kind in ("portrait","refine"):
+        required.update(("portrait.ltkstudio","take.ltkstudio","portrait.png","preview.png","master.mp4","mix.wav"))
+    elif kind=="identity":required.update(("portrait.ltkstudio","preview.png"))
+    elif kind=="uhd":required.update(("master.mp4","preview.png","master.exr","materials.mtlx"))
+    elif kind=="recipe":required.add("review.json")
     else:
         from film.engine_registry import TOOLS
         if task.get("look"):required.add("take.ltkstudio")
@@ -351,10 +440,15 @@ def import_render(archive, folder, config, mode, task=None, expected_input=None)
                 if manifest["files"][item.name] != {"size":item.size,"sha256":digest.hexdigest()}:
                     raise ValueError("Cloud OS artifact checksum mismatch: "+item.name)
         receipt = json.loads((staged/completion).read_text())
-        if task and not task.get("production3D") and task.get("engine") and receipt.get("engine")!=task["engine"]:
+        if kind=="recipe":
+            report=receipt.get("recipeReview",{})
+            output=report.get("output",{}).get("file")
+            if report.get("recipe")!=task["lpiRecipe"] or report.get("registry")!=task["registry"] or output not in names:
+                raise ValueError("Recipe output or registry mismatch")
+        if kind=="operation" and task.get("engine") and receipt.get("engine")!=task["engine"]:
             raise ValueError("Cloud OS returned a different Nevaeh engine operation.")
         if expected_input is not None:receipt["inputSHA256"]=expected_input
-        receipt["executionTarget"] = manifest["target"]
+        receipt["executionTarget"] = {**manifest["target"],"connectionId":connection_id(config)}
         receipt["transferredArtifacts"] = manifest["files"]
         (staged/completion).write_text(json.dumps(receipt,indent=2))
         if (folder/"cancelled").exists():raise ValueError("Film job cancelled")
@@ -378,7 +472,7 @@ def main():
     if config is None:
         raise ValueError("Cloud OS connection disabled")
     meta=json.loads((args.out/"job.json").read_text())
-    if (meta.get("provider") not in ("cloud-os-utm","nevaeh") or meta.get("sourceRevision")!=config["sourceRevision"]
+    if (meta.get("provider") not in ("cloud-os-utm","nevaeh") or meta.get("sourceRevision")!=config["sourceRevision"] or meta.get("connectionId")!=connection_id(config)
         or (meta.get("provider")=="nevaeh")!=args.direction):
         raise ValueError("Cloud OS provider changed after job was pinned")
     source=json.loads(args.input.read_text())
@@ -387,7 +481,8 @@ def main():
         if args.direction:
             task=meta["task"]
             if not direction_supported(task):raise ValueError("Unsupported Cloud OS direction task")
-            exchange(config,"direction",archive,input=source,task=task)
+            exchange(config,"direction",archive,input=source,task=task,
+                     job=job_pin(meta))
         else:
             task=None
             exchange(config, "render", archive, input=source,
@@ -400,3 +495,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -89,5 +89,48 @@ class CloudOSTransportTests(unittest.TestCase):
         self.assertFalse((self.folder/"receipt.json").exists())
 
 
+    def test_configure_checks_guest_before_persisting(self):
+        env={"HOME":str(self.folder)}
+        target=self.folder/".lightek-studio"/"film-vm.json"
+        with patch.dict(os.environ,env,clear=True):
+            with patch.object(vm,"call",side_effect=ValueError("Guest not available")):
+                with self.assertRaises(ValueError):vm.configure_selection(self.config)
+            self.assertFalse(target.exists())
+            with patch.object(vm,"call",return_value={"target":self.target,"result":{}}) as call:
+                result=vm.configure_selection(self.config)
+                call.assert_called_once()
+                self.assertTrue(result["configured"])
+                self.assertEqual(result["executionTarget"],self.target)
+                self.assertEqual(target.stat().st_mode&0o777,0o600)
+                self.assertEqual(vm.configuration(),self.config)
+            self.assertFalse(vm.configure_selection(None)["configured"])
+            self.assertFalse(target.exists())
+
+    def test_managed_provider_cannot_be_changed(self):
+        with patch.dict(os.environ,{"LIGHTEK_FILM_VM_CONFIG":str(self.path)}):
+            self.assertTrue(vm.selection()["managed"])
+            with self.assertRaises(ValueError):vm.configure_selection(None)
+
+    def test_private_ssh_material_permissions(self):
+        for name in ("identityFile","knownHostsFile"):
+            path=Path(self.config[name])
+            path.chmod(0o666)
+            with self.assertRaises(ValueError):vm.validate_config(self.config)
+            path.chmod(0o600)
+        with self.assertRaises(ValueError):vm.validate_config(dict(self.config,identityFile="relative"))
+
+    def test_direction_supported_is_explicit(self):
+        self.assertTrue(vm.direction_supported(dict(engine="Bullet",target="auto",look=None,mode="still")))
+        self.assertTrue(vm.direction_supported(dict(production3D=True,mode="clip")))
+        for task in (dict(mode="clip",portrait=True),dict(mode="clip",refine=True),dict(mode="still",lpiRecipe=True)):
+            self.assertFalse(vm.direction_supported(task))
+
+    def test_production_does_not_publish_render_receipt_directly(self):
+        with self.assertRaises(ValueError):
+            vm.import_render(self.archive(),self.folder,self.config,"clip",dict(mode="clip",production3D=True))
+        self.assertFalse((self.folder/"receipt.json").exists())
+        self.assertFalse((self.folder/"production.ready").exists())
+
+
 if __name__=="__main__":
     unittest.main()

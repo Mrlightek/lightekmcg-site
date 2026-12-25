@@ -93,7 +93,11 @@ def direct(engine,row,doc,task):
         if config is not None:
             if not vm_transport.direction_supported(task):
                 raise ValueError("This Nevaeh job is not yet supported by the Cloud OS provider.")
-            meta.update(executionTarget="cloud-os-utm",sourceRevision=config["sourceRevision"])
+            meta.update(executionTarget="cloud-os-utm",sourceRevision=config["sourceRevision"],connectionId=vm_transport.connection_id(config))
+            if task.get("production3D"):
+                from film.vm_dialogue import resolve
+                doc,draft=resolve(doc)
+                if draft:meta["dialogueDraft"]=draft
         (folder/"input.json").write_text(lom.canonical(doc))
         (folder/"job.json").write_text(json.dumps(meta))
         launch(folder,[],direction=True,engine=engine)
@@ -139,7 +143,7 @@ def launch(folder,args,stage=False,engine=None,direction=False):
     def finish():
         try:
             task=metadata(folder).get("task",{}) if direction else {}
-            rc=p.wait(timeout=86400 if task.get("production3D") or task.get("portrait") else 3600)
+            rc=p.wait(timeout=86400 if task.get("production3D") or task.get("portrait") or meta.get("executionTarget")=="cloud-os-utm" and direction and vm_transport.guest_ext.direction_kind(task)!="operation" else 3600)
             if rc==0 and direction and engine and (folder/"production.ready").is_file():
                 from film.episode import publish_3d
                 publish_3d(engine,folder,metadata(folder))
@@ -203,11 +207,22 @@ def _action(engine,request):
                 checks=receipt["engines"]
                 if set(checks)!=set(ENGINES):
                     raise ValueError("Cloud OS engine verification set mismatch.")
+                repair=None
+                if config.get("autoRepair"):
+                    operation="checkpoint" if all(c["verified"] is True for c in checks.values()) else "repair"
+                    try:
+                        repair=vm_transport.call(config,operation)["result"]
+                        if operation=="repair" and repair.get("status")=="repaired":
+                            receipt=repair["receipt"];checks=receipt["engines"]
+                            if set(checks)!=set(ENGINES) or not all(c["verified"] is True for c in checks.values()):
+                                raise ValueError("Guest repair receipt failed revalidation")
+                    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                        repair={"status":"blocked","detail":str(exc)}
                 import lom_lpi
                 rows=lom_lpi.evidence(checks,target=target)
                 with engine.connect(True) as db:
                     lom_lpi.persist(db,rows)
-                return {"engines":checks,"repairPlan":[],"evidence":rows,"executionTarget":target,"guestReceipt":receipt}
+                return {"engines":checks,"repairPlan":[],"evidence":rows,"executionTarget":target,"guestReceipt":receipt,"guestRepair":repair}
             finally:
                 VERIFY_LOCK.release()
         if request.get("verify") is True:
@@ -374,7 +389,7 @@ def _action(engine,request):
         if stage:meta.update(provider="stage",time=t)
         else:
             config=vm_transport.configuration()
-            if config is not None:meta.update(provider="cloud-os-utm",sourceRevision=config["sourceRevision"])
+            if config is not None:meta.update(provider="cloud-os-utm",sourceRevision=config["sourceRevision"],connectionId=vm_transport.connection_id(config))
         try:
             (folder/"input.json").write_text(lom.canonical(doc))
             (folder/"job.json").write_text(json.dumps(meta))
@@ -385,3 +400,4 @@ def _action(engine,request):
             raise
         return {**meta,"status":"rendering"}
     raise ValueError("Unknown film operation.")
+

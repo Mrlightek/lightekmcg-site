@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         folder=d/'output'; files={}
         for n in outputs:
             f=folder/n
-            if f.is_file() and not f.is_symlink():
+            if f.is_file() and not f.is_symlink() and f.stat().st_size>0:
                 with f.open('rb') as stream: digest=hashlib.file_digest(stream,'sha256').hexdigest()
                 files[n]=dict(size=f.stat().st_size,sha256=digest)
         if op=='render':
@@ -153,13 +153,19 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         else:
             required={'receipt.json'}
             if task['look']: required.add('take.ltkstudio')
+            elif task['engine']:
+                required.update({'image_io':('preview.png',),'exr':('preview.png','master.exr'),
+                                 'color':('preview.png',),'denoise':('preview.png',),'material':('materials.mtlx',),
+                                 'timeline':('timeline.otio',),'physics':('take.ltkstudio',),
+                                 'subdivision':('detail.obj',),'volume':('atmosphere.vdb',)}.get(TOOLS[task['engine']]['probe'],()))
             if task['look'] or TOOLS[task['engine']]['probe'] in ('lighting','host','standalone'):
                 required.update(('preview.png','master.exr','materials.mtlx','timeline.otio'))
                 if task['mode']=='clip': required.add('master.mp4')
         if not required.issubset(files) or sum(x['size'] for x in files.values())>2*1024**3:
             raise ValueError('Incomplete or oversized production artifacts')
         manifest=d/'vm-manifest.json'
-        manifest.write_text(json.dumps(dict(target=target,files=files)))
+        source_hash=hashlib.sha256(json.dumps(req["input"],sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
+        manifest.write_text(json.dumps(dict(target=target,files=files,inputSHA256=source_hash)))
         with tarfile.open(fileobj=sys.stdout.buffer,mode='w|') as archive:
             archive.add(manifest,arcname='vm-manifest.json',recursive=False)
             for n in files: archive.add(folder/n,arcname=n,recursive=False)
@@ -299,7 +305,7 @@ def call(config, operation, **payload):
     return reply
 
 
-def import_render(archive, folder, config, mode, task=None):
+def import_render(archive, folder, config, mode, task=None, expected_input=None):
     completion="production.ready" if task and task.get("production3D") else "receipt.json"
     required={completion}
     if task is None or task.get("production3D"):
@@ -309,6 +315,11 @@ def import_render(archive, folder, config, mode, task=None):
     else:
         from film.engine_registry import TOOLS
         if task.get("look"):required.add("take.ltkstudio")
+        elif task.get("engine"):
+            required.update({"image_io":("preview.png",),"exr":("preview.png","master.exr"),
+                             "color":("preview.png",),"denoise":("preview.png",),"material":("materials.mtlx",),
+                             "timeline":("timeline.otio",),"physics":("take.ltkstudio",),
+                             "subdivision":("detail.obj",),"volume":("atmosphere.vdb",)}.get(TOOLS[task["engine"]]["probe"],()))
         if task.get("look") or TOOLS[task["engine"]]["probe"] in ("lighting","host","standalone"):
             required.update(("preview.png","master.exr","timeline.otio","materials.mtlx"))
             if mode=="clip":required.add("master.mp4")
@@ -320,11 +331,13 @@ def import_render(archive, folder, config, mode, task=None):
             if (len(names) != len(members) or not required.union({"vm-manifest.json"}).issubset(names)
                 or not names.issubset(OUTPUTS.union({"vm-manifest.json"}))
                 or ({"production.ready","receipt.json"}-{completion}) & names
-                or any(not item.isfile() for item in members)
+                or any(not item.isfile() or item.size<=0 for item in members)
                 or sum(item.size for item in members) > MAX_OUTPUT):
                 raise ValueError("Invalid Cloud OS artifact archive")
             manifest = json.load(tar.extractfile("vm-manifest.json"))
             target_check(manifest["target"], config)
+            if expected_input is not None and manifest.get("inputSHA256")!=expected_input:
+                raise ValueError("Cloud OS returned artifacts for a different input.")
             if set(manifest["files"]) != names-{"vm-manifest.json"}:
                 raise ValueError("Cloud OS artifact manifest mismatch")
             for item in members:
@@ -338,6 +351,9 @@ def import_render(archive, folder, config, mode, task=None):
                 if manifest["files"][item.name] != {"size":item.size,"sha256":digest.hexdigest()}:
                     raise ValueError("Cloud OS artifact checksum mismatch: "+item.name)
         receipt = json.loads((staged/completion).read_text())
+        if task and not task.get("production3D") and task.get("engine") and receipt.get("engine")!=task["engine"]:
+            raise ValueError("Cloud OS returned a different Nevaeh engine operation.")
+        if expected_input is not None:receipt["inputSHA256"]=expected_input
         receipt["executionTarget"] = manifest["target"]
         receipt["transferredArtifacts"] = manifest["files"]
         (staged/completion).write_text(json.dumps(receipt,indent=2))
@@ -365,19 +381,21 @@ def main():
     if (meta.get("provider") not in ("cloud-os-utm","nevaeh") or meta.get("sourceRevision")!=config["sourceRevision"]
         or (meta.get("provider")=="nevaeh")!=args.direction):
         raise ValueError("Cloud OS provider changed after job was pinned")
+    source=json.loads(args.input.read_text())
+    source_hash=hashlib.sha256(json.dumps(source,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
     with tempfile.TemporaryFile(dir=args.out) as archive:
         if args.direction:
             task=meta["task"]
             if not direction_supported(task):raise ValueError("Unsupported Cloud OS direction task")
-            exchange(config,"direction",archive,input=json.loads(args.input.read_text()),task=task)
+            exchange(config,"direction",archive,input=source,task=task)
         else:
             task=None
-            exchange(config, "render", archive, input=json.loads(args.input.read_text()),
+            exchange(config, "render", archive, input=source,
                      render=dict(width=args.width,height=args.height,spp=args.spp,mode=args.mode))
         if archive.tell()>MAX_OUTPUT+1024*1024:
             raise ValueError("Oversized Cloud OS artifact archive")
         archive.seek(0)
-        import_render(archive,args.out,config,task["mode"] if task else args.mode,task)
+        import_render(archive,args.out,config,task["mode"] if task else args.mode,task,source_hash)
 
 
 if __name__ == "__main__":

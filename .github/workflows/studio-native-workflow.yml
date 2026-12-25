@@ -94,7 +94,8 @@ jobs:
       - name: Install native media tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg imagemagick blender espeak-ng python3-venv
+          sudo apt-get install -y ffmpeg imagemagick blender espeak-ng python3-venv python3-numpy
+          blender --background --factory-startup --python-exit-code 1 --python-expr 'import numpy; print("Blender NumPy " + numpy.__version__)'
           mkdir -p "$RUNNER_TEMP/rhubarb"
           curl --fail --location --retry 2 https://github.com/DanielSWolf/rhubarb-lip-sync/releases/download/v1.14.0/Rhubarb-Lip-Sync-1.14.0-Linux.zip -o "$RUNNER_TEMP/rhubarb.zip"
           echo "a9a9074862cff47b2d59b8bf399a678a3b0b74f9452ad6ad94cb292913dd8667  $RUNNER_TEMP/rhubarb.zip" | sha256sum --check

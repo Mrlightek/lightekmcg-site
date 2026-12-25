@@ -7,9 +7,9 @@ permissions: {}
 jobs:
   diagnostic:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 7
     steps:
-      - name: Reclaim reproducible APT cache and audit capacity; no application data deletion
+      - name: Reclaim only unused Docker build cache and verify targeted Passenger recovery
         env:
           SSH_KEY: ${{ secrets.PRODUCTION_SSH_KEY }}
           SSH_HOST: ${{ secrets.PRODUCTION_HOST }}
@@ -32,62 +32,50 @@ jobs:
           ssh-keyscan -T 10 -p "$port" -H "$SSH_HOST" > "$work/known_hosts" 2>/dev/null
           test -s "$work/known_hosts"
           set +e
-          timeout 240s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
-          import os, subprocess, re, concurrent.futures, hashlib, time
-          def run(args,timeout=25):
+          timeout 290s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
+          import os, re, subprocess, time
+          def run(args,timeout=30):
               try: return subprocess.run(args,capture_output=True,text=True,timeout=timeout)
               except Exception: return None
           def capacity(label):
               s=os.statvfs("/")
-              available=s.f_bavail*s.f_frsize//1048576
-              free=s.f_bfree*s.f_frsize//1048576
-              print(label+" available_mib="+str(available)+" free_including_reserved_mib="+str(free),flush=True)
-              return available
+              av=s.f_bavail*s.f_frsize//1048576
+              print(label+" available_mib="+str(av)+" free_including_reserved_mib="+str(s.f_bfree*s.f_frsize//1048576),flush=True)
+              return av
           before=capacity("BEFORE")
-          if before<512:
-              # Removes only downloadable package archives; no installed packages, no user data.
-              result=run(["apt-get","clean"],30)
-              print("APT_CACHE_CLEAN="+("pass" if result and result.returncode==0 else "fail"),flush=True)
-          after=capacity("AFTER_APT_CLEAN")
-          # No Docker deletion or log vacuum. Measure unused build cache separately.
-          r=run(["docker","system","df","--format","{{.Type}}|{{.Size}}|{{.Reclaimable}}"],25)
+          # Docker builder prune (without --all) removes only dangling build cache.
+          # Never run system/image/container/volume prune or remove any running service.
+          if before<2048:
+              result=run(["docker","builder","prune","--filter","until=168h","--force"],100)
+              print("AGED_UNUSED_BUILD_CACHE_PRUNE="+("pass" if result and result.returncode==0 else "fail"),flush=True)
+          after=capacity("AFTER_AGED_CACHE")
+          if after<1024:
+              result=run(["docker","builder","prune","--force"],100)
+              print("UNUSED_DANGLING_BUILD_CACHE_PRUNE="+("pass" if result and result.returncode==0 else "fail"),flush=True)
+          after=capacity("AFTER_CACHE")
+          # Only read status of existing DB containers. No create/remove/start/restart.
+          r=run(["docker","ps","-a","--format","{{.Image}}|{{.Status}}"])
           if r and r.returncode==0:
               for l in r.stdout.splitlines():
-                  if re.fullmatch(r"(Images|Containers|Local Volumes|Build Cache)\|[0-9. ]+[kMGT]?B\|[0-9. ]+[kMGT]?B(?: \([0-9]+%\))?",l):
-                      print("DOCKER_USAGE="+l,flush=True)
-          # Identify only fixed categories or non-reversible hashes; no user filenames in CI.
-          fixed=["/tmp","/var/tmp","/var/www/lightekmcg-site","/var/lib","/home/lightek","/root","/var/cache"]
-          def usage(p):
-              r=run(["nice","-n","15","du","-x","-s","-B1",p],25)
-              return int(r.stdout.split()[0]) if r and r.returncode==0 and re.match(r"^\d+\s",r.stdout) else 0
-          def categorize(name):
-              low=name.lower()
-              for tag in ("blender","cycles","studio","lightek","film","cache","build","docker","pip","npm","apt","postgres","git","backup","download"):
-                  if tag in low: return tag
-              return "other"
-          for parent in fixed:
-              try: entries=list(os.scandir(parent))
-              except OSError: continue
-              # Inspect largest entries using bounded parallel metadata/du; never mutate.
-              entries=[e for e in entries if not e.is_symlink()]
-              if len(entries)>300: entries=sorted(entries,key=lambda e:e.stat(follow_symlinks=False).st_size,reverse=True)[:300]
-              def measure(e):
-                  try:
-                      n=usage(e.path) if e.is_dir(follow_symlinks=False) else e.stat(follow_symlinks=False).st_size
-                      age=int((time.time()-e.stat(follow_symlinks=False).st_mtime)/86400)
-                      return n,e,age
-                  except OSError: return 0,e,0
-              with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
-                  sizes=list(pool.map(measure,entries))
-              for size,e,age in sorted(sizes,key=lambda s:s[0],reverse=True)[:5]:
-                  if size<64*1048576: continue
-                  alias=hashlib.sha256(e.path.encode()).hexdigest()[:10]
-                  print("LARGE_ENTRY parent="+parent+" category="+categorize(e.name)+" id="+alias+
-                        " mib="+str(size//1048576)+" age_days="+str(age),flush=True)
-          # Read-only local health check; no restart if it still fails.
-          r=run(["curl","-sS","--max-time","12","--resolve","lightekmcg.com:443:127.0.0.1",
-                 "-o","/dev/null","-w","%{http_code}","https://lightekmcg.com/dashboard/vault"],15)
-          if r and re.fullmatch(r"\d{3}",r.stdout): print("LOCAL_VAULT_HTTP="+r.stdout,flush=True)
+                  if "postgres" not in l.lower(): continue
+                  state=l.split("|",1)[-1]
+                  category="running" if state.startswith("Up ") else "exited" if state.startswith("Exited ") else "other"
+                  print("EXISTING_POSTGRES_CONTAINER="+category,flush=True)
+          def health():
+              r=run(["curl","-sS","--max-time","25","--resolve","lightekmcg.com:443:127.0.0.1",
+                     "-o","/dev/null","-w","%{http_code}","https://lightekmcg.com/dashboard/vault"],30)
+              status=r.stdout.strip() if r and re.fullmatch(r"\d{3}",r.stdout.strip()) else "000"
+              print("LOCAL_VAULT_HTTP="+status,flush=True)
+              return status
+          if after>=512:
+              status=health()
+              if status in {"500","502","503","000"}:
+                  # Documented targeted Passenger application restart; no Apache or database restart.
+                  result=run(["passenger-config","restart-app","/var/www/lightekmcg-site","--ignore-app-not-running"],30)
+                  print("TARGETED_PASSENGER_RESTART="+("pass" if result and result.returncode==0 else "fail"),flush=True)
+                  time.sleep(4)
+                  health()
+          else: print("INSUFFICIENT_SPACE_FOR_RESTART",flush=True)
           print("CACHE_RECOVERY_COMPLETE=yes",flush=True)
           PY
           rc=$?

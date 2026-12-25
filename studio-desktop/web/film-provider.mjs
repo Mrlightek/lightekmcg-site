@@ -42,6 +42,7 @@ if(container) {
     if(vm) {
       find('film-provider-port').value=result.port;
       find('film-provider-revision').value=result.sourceRevision;
+      find('film-provider-auto-repair').checked=!!result.autoRepair;
     }
     say(vm?'VM configured. Run verification to establish engine readiness.':'Local runtime selected.');
     if(result.executionTarget) {
@@ -82,7 +83,8 @@ if(container) {
       port:Number(find('film-provider-port').value),
       identityFile:find('film-provider-key').value.trim(),
       knownHostsFile:find('film-provider-hosts').value.trim(),
-      sourceRevision:find('film-provider-revision').value.trim()
+      sourceRevision:find('film-provider-revision').value.trim(),
+      autoRepair:find('film-provider-auto-repair').checked
     };
     operation('Testing SSH identity and native guest inventory…',async()=>{
       renderSelection(await send({action:'filmVmConfigure',config}));
@@ -106,7 +108,7 @@ if(container) {
     const passed=Object.values(engines).filter(r=>r.verified===true).length;
     renderEngines(engines,true);
     say((result.executionTarget?'Cloud OS · '+result.executionTarget.sourceRevision.slice(0,12):'Local runtime')+
-      ' · '+passed+'/'+Object.keys(engines).length+' verified. Evidence saved in LPI.',
+      ' · '+passed+'/'+Object.keys(engines).length+' verified. Evidence saved in LPI.'+(result.guestRepair?' Gatekeeper: '+result.guestRepair.status+(result.guestRepair.detail?' · '+result.guestRepair.detail:'')+'.':''),
       passed!==14||Object.keys(engines).length!==14);
   }));
 }

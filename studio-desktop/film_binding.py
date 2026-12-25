@@ -2,7 +2,9 @@
 from copy import deepcopy
 import math
 import re
-from film_scene import num,vec,req,preset
+import base64
+import hashlib
+from film_scene import num,vec,req,preset,validate as validate_scene
 from film.ocular_rig import facial_controls,validate_ocular_rig
 
 def validate_surface_links(rig):
@@ -167,12 +169,35 @@ def material_bindings(scene, objects):
     return result
 
 
-def bind_stage(doc,shot_id=None):
+def character_review_scene():
+    """Neutral studio lighting for checking actual skin, hair, eyes and cloth.
+
+    A small constant HDR environment is real radiance, not a generated preview.
+    No unrelated scene assets, character geometry or materials are imported.
+    """
+    ambient=b"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 8\n"+bytes([128,128,128,129])*32
+    asset=dict(id="neutral",name="Neutral ambient",source="LS procedural neutral radiance",license="Lightek-owned",
+               sha256=hashlib.sha256(ambient).hexdigest(),data="data:application/x-radiance;base64,"+base64.b64encode(ambient).decode("ascii"))
+    return dict(schema="lightek.film-scene/1",shot="master",stageBinding=True,filmAssets=[asset],
+        filmMaterials=[dict(id="ground",name="Neutral matte floor",color=[.23,.23,.23],roughness=.82,metalness=0)],
+        filmObjects=[dict(id="floor",name="Review floor",shape="rectangle",material="ground",position=[0,0,0],size=[16,16,1],rotation=[-90,0,0])],
+        filmLights=[
+            dict(id="key",name="Soft key",position=[-2.4,3.1,3.8],target=[0,1.0,0],color=[1,.96,.92],power=6,size=3),
+            dict(id="fill",name="Neutral fill",position=[2.3,2.0,3],target=[0,1.0,0],color=[.96,.98,1],power=3,size=2.5),
+            dict(id="rim",name="Hair rim",position=[.8,3.3,-2.4],target=[0,1.15,0],color=[1,.98,.95],power=5,size=2)],
+        filmCamera=dict(id="camera",start=[0,1,5.2],end=[0,1,5.2],target=[0,1,0],fstop=8),
+        filmEnvironment=dict(id="ambient",asset="neutral",strength=.25,rotation=0),filmGrade=dict(id="grade",exposure=0))
+
+def bind_stage(doc,shot_id=None,profile=None,renderer=None):
     """Native camera/light defaults; geometry remains in the single stage3d tree."""
     d=deepcopy(doc);req(d.get("format")=="lightek.studio" and d.get("stage3d",{}).get("objects"),"Create a 3D stage first.")
+    req(profile in (None,"character-review"),"Unknown film binding profile.")
+    req(renderer in (None,"mitsuba","cycles","cycles-host"),"Unsupported local render provider.")
     existing=d.get("filmScene")
     if existing and existing.get("stageBinding"):
         s=existing
+    elif profile=="character-review":
+        s=character_review_scene();d["filmScene"]=s
     else:
         s=preset()["filmScene"]
         s["filmAssets"]=[a for a in s["filmAssets"] if a["id"] in ("stone","rough","normal","sky")]
@@ -184,6 +209,8 @@ def bind_stage(doc,shot_id=None):
     req(sh is not None,"Unknown camera shot.");s["shot"]=sh["id"]
     sh.setdefault("camera3d",{"azimuth":25,"elevation":15,"distance":7,"targetX":0,"targetY":1,"targetZ":0})
     # Native renderer computes camera from the same shot at render time.
+    if renderer is not None:s["renderer"]=renderer
+    if profile is not None or renderer is not None:validate_scene(s,d["shots"],d["duration"])
     validate(d);return d
 
 def performance(doc,p):
@@ -277,3 +304,4 @@ def contact(doc,p):
     o["filmContact"]={"request":result["request"],"receipt":result["receipt"],"clip":o["clip"]}
     validate(d)
     return d
+

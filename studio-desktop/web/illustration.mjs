@@ -147,8 +147,8 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  q('[data-id]').onchange=()=>{refresh();if(actor)actor.modelGuide.look=q('[data-id]').value==='alternate'?'alternate':'original';};
  async function run(fn){
    if(busy)return;
-   busy=true;host.querySelectorAll('button,select,input').forEach(b=>b.disabled=true);
-   try{await fn();}catch(e){status(e.message,e);}finally{busy=false;host.querySelectorAll('button,select,input').forEach(b=>b.disabled=b.hasAttribute("data-matte-disabled"));}
+   busy=true;const enabled=[...host.querySelectorAll('button,select,input')].filter(b=>!b.disabled);enabled.forEach(b=>b.disabled=true);
+   try{await fn();}catch(e){status(e.message,e);}finally{busy=false;enabled.forEach(b=>b.disabled=false);local.refreshControls();}
  }
  function drawGuides(){
    if(!source)return;
@@ -253,6 +253,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    previewToken++;
    actor.name=name();await commit(actor);actor=null;source=null;view.width=1;q('[data-proof]').hidden=true;
  });
- return {busy:()=>busy,reset:()=>{if(busy)return false;actor=null;source=null;guide=null;previewToken++;view.width=1;q('[data-proof]').hidden=true;local.reset();return true;}};
+ return {busy:()=>busy,fullBody:()=>local.fullBody(),reset:()=>{if(busy)return false;actor=null;source=null;guide=null;previewToken++;view.width=1;q('[data-proof]').hidden=true;local.reset();return true;}};
 
 }
+

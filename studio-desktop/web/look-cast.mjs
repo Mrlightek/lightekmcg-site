@@ -1,3 +1,4 @@
+import {prepareNativeCharacterReview,verifiedNativeCharacterReview} from './nevaeh.mjs';
 import {illustrationPanel} from './illustration.mjs';
 import {orderedLayers} from './artwork.mjs';
 import {drawWishArtwork,wishArtSources} from './semantic-artwork.mjs';
@@ -43,6 +44,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   const visual=copy(edit&&project.visualProfile||resetGrade());
   const studies=new Map(),pics=new Map(),proposals=new Set(),sessionReferences=new WeakMap();
   let selected=all()[0],templates=[],loaded=false,screen='Original',motion='Idle',audio=null,frame=0,last=0;
+  let reviewJob=null,reviewBusy=false;
   const label=(t,error=null)=>{
     q('[data-message]').textContent=t;
     const banner=q('[data-canvas-status]');if(!banner)return;
@@ -82,7 +84,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       <input hidden type="file" data-field="preset" accept=".json"></div></details>
     </div>
     <div data-pane="My cast">
-      <div class="lc-bar">${btn('library','Character library')}${btn('import','Import character')}${btn('variation','Create variation')}${btn('copy','Independent copy')}
+      <div class="lc-bar">${btn('library','Character library')}${btn('import','Import character')}${btn('variation','Create variation')}${btn('copy','Independent copy')}${btn('adapt','Build 3D rig')}
       <input type="file" hidden data-field="file" accept=".ltkactor,.ltkcharacter,image/png,image/jpeg,image/webp"></div>
       <div class="lc-grid">${select('role','Role',roles)}${slider('height','Height · metres',1,2.5,.01)}${slider('headAngle','Head tilt',-35,35)}${slider('shoulderWidth','Shoulders',.24,.75,.01)}</div>
       <div class="lc-bar"><img src="${portraitExample}" width="58" height="77" style="border-radius:8px" alt="Shelly">${btn('shelly','Cast Shelly')}<small>Lightek quality reference · 15 editable layers</small></div>
@@ -96,7 +98,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       </div><div data-subject>
       <label>Character name<input data-field="name" maxlength="48" placeholder="Name"></label>
       <label>Character description<textarea rows="2" maxlength="240" data-field="description" placeholder="Silver curls, green eyes, teal jacket…"></textarea></label>
-      <div class="lc-bar">${btn('ref','Load Reference')}${btn('model','Import GLB / OBJ')}
+      <div class="lc-bar">${btn('ref','Load Reference')}${btn('generateFullBody','Full-body illustration')}${btn('model','Import GLB / OBJ')}
       <input type="file" hidden data-field="refFile" accept="image/png,image/jpeg,image/webp">
       <input type="file" hidden data-field="modelFile" accept=".glb,.obj"></div>
       </div><details data-illustrate></details>
@@ -135,6 +137,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       ${select('hair3','Hair',['wrap','coils'])}${select('garment','Wardrobe',['indigo','terracotta'])}
       ${slider('age','Maturity',0,1,.01)}${btn('concept','Build 3D concept')}</div></details>
       <div class="lc-bar">${btn('adapt','Adapt to 3D')}${btn('link','Save editable 3D study')}${btn('accept','Accept likeness')}${btn('revise','Needs revision')}</div>
+      <details data-native-review open><summary>Cinematic character review</summary><label>Local renderer<select data-renderer><option value="mitsuba">Mitsuba CPU</option><option value="cycles">Cycles Standalone CPU</option></select></label><div class="lc-bar">${btn('nativeReview','Save & render character review')}<button type="button" data-task="cancelNativeReview" disabled>Cancel render</button></div><small data-native-status role="status">Uses the saved editable rig, materials and native film renderer, not the viewport.</small></details>
       <small>Each study keeps its own mesh, source, performance and lighting. Review the face and wardrobe before approval.</small>
     </div>`;
   const canvas=q('canvas'),ctx=canvas.getContext('2d'),panel=root.closest('section');
@@ -568,7 +571,13 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const a=selected;
     const r=await send({action:'castRevision',project:pin.project,commit:pin.commit});
     if((r.document.artistryFit?.source||r.document.conceptSource)!==pin.source)throw Error('The linked study changed. Review the new revision separately.');
-    studies.set(a.id,{document:r.document,image:await image(pin.preview),linked:true});
+    const study={document:r.document,image:await image(pin.preview),preview:pin.preview,linked:true};
+    if(pin.nativeReview?.commit===pin.commit){
+      try{const proof=await send({action:'filmJob',job:pin.nativeReview.job});
+        if(verifiedNativeCharacterReview(proof,{project:pin.project,commit:pin.commit}))study.nativeReceipt=proof.receipt;
+      }catch{} // A saved picture is not proof of an available native receipt.
+    }
+    studies.set(a.id,study);
   }
   async function link(){
     const a=selected,r=current();
@@ -576,6 +585,51 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const {project:p}=await send({action:'import',document:r.document});
     a.castStudy={schema:'cast-study/1',project:p.id,commit:p.head,source:r.document.artistryFit?.source||r.document.conceptSource,preview:r.preview,review:'pending'};
     r.linked=true;touch();paint();label('Saved '+p.title+' in Projects. Save this draft to keep the link.');
+  }
+  async function nativeReview(){
+    if(reviewBusy)throw Error('A character review is already running.');
+    actorRequired();const a=selected;
+    if(!current()&&a.castStudy)await openStudy();
+    const study=current();if(!study)throw Error('Adapt this character to 3D first.');
+    const nativeState=window.lightekAppState;
+    if(nativeState&&!nativeState.capabilities?.includes('filmRender'))throw Error('Native film rendering is not verified. Open Nevaeh Film Engine Maintenance.');
+    const renderer=q('[data-renderer]').value,status=q('[data-native-status]');
+    const button=q('[data-task=nativeReview]'),cancel=q('[data-task=cancelNativeReview]');
+    reviewBusy=true;reviewJob=null;button.disabled=true;cancel.disabled=true;
+    const matches=()=>root.isConnected&&selected===a&&current()===study;
+    try{
+      if(!study.linked)await link();
+      if(!matches())throw Error('The selected study changed. Reopen it before rendering.');
+      status.textContent='Binding the saved character to the native film stage…';
+      const bound=await prepareNativeCharacterReview({send,study:a.castStudy,renderer});
+      // Keep the existing project and advance its pinned revision. A new
+      // lighting/render revision is pending review; the rig remains intact.
+      if(a.castStudy.commit!==bound.project.head){
+        a.castStudy={...a.castStudy,commit:bound.project.head,review:'pending'};
+        delete a.castStudy.nativeReview;delete study.nativeReceipt;
+        study.document=bound.document;touch();
+      }
+      if(!matches())throw Error('Saved film stage. Reopen the selected character to render.');
+      const expected={project:bound.project.id,commit:bound.project.head};
+      reviewJob=await send({action:'filmStart',project:expected.project,revision:bound.project.revision,mode:'still',quality:'review'});
+      cancel.disabled=reviewJob.status!=='rendering';
+      while(reviewJob.status==='rendering'){
+        status.textContent='Rendering the saved character locally on CPU…';
+        await new Promise(resolve=>setTimeout(resolve,900));
+        reviewJob=await send({action:'filmJob',job:reviewJob.job});
+      }
+      if(!verifiedNativeCharacterReview(reviewJob,expected))throw Error(reviewJob.error||('Native review '+reviewJob.status+'; no verified character frame.'));
+      const file=await send({action:'filmArtifact',job:reviewJob.job,file:'preview.png'});
+      if(file.mime!=='image/png'||typeof file.data!=='string'||!file.data||file.data.length>2_999_970)throw Error('Native preview PNG could not be attached to the character.');
+      const preview='data:image/png;base64,'+file.data,im=await image(preview);
+      if(im.width!==reviewJob.receipt.width||im.height!==reviewJob.receipt.height)throw Error('Native preview dimensions do not match the render receipt.');
+      if(a.castStudy.commit!==expected.commit)throw Error('Study revised during rendering. The native job receipt is retained separately.');
+      a.castStudy.preview=preview;a.castStudy.nativeReview={job:reviewJob.job,commit:expected.commit};a.castStudy.review='pending';
+      Object.assign(study,{document:bound.document,image:im,preview,nativeReceipt:reviewJob.receipt,mesh:null});touch();
+      status.textContent=reviewJob.receipt.renderer+' · '+reviewJob.receipt.width+' × '+reviewJob.receipt.height+' · inspect against the source before accepting likeness.';
+      if(matches()){screen='Compare';paint();label(status.textContent);}
+    }catch(e){status.textContent=e.message;throw e;}
+    finally{reviewBusy=false;button.disabled=false;cancel.disabled=true;}
   }
   function draw(a,c,x,w,h,t,paired=false){
     if(!a)return;
@@ -650,7 +704,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const original=!r||screen==='Original'||screen==='Pair';
     field('wipe').hidden=!wipe;field('orbit').hidden=!r||screen!=='Study';
     q('[data-name]').textContent=selected?.name||'Example scene';
-    q('[data-badge]').textContent=original?(selected?.chibiRig?'RIG PREVIEW':selected?'ARTWORK':'SCENE'):(split?'SOURCE   /   3D':r.mesh||!r.document.filmScene?'3D VIEWPORT':'CYCLES');
+    q('[data-badge]').textContent=original?(selected?.chibiRig?'RIG PREVIEW':selected?'ARTWORK':'SCENE'):(split?'SOURCE   /   3D':r.mesh||!r.nativeReceipt?'3D VIEWPORT / SAVED PREVIEW':'NATIVE FILM REVIEW');
     ctx.save();background(ctx,w,h,visual.light);
     const medium=val('medium'),direction=!q('[data-pane=Direction]').hidden&&screen==='Original';
     const monitor=direction&&['3D','Live Action','Hybrid'].includes(medium);
@@ -781,7 +835,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   }
   async function activate(cmd){
     if(cmd==='Create'){newCharacter();return;}
-    if(cmd==='generatePreview'){inspector('Generate');q('[data-generate]').focus();return;}
+    if(cmd==='generatePreview'||cmd==='generateFullBody'){inspector('Generate');if(referenceImage||cmd==='generateFullBody')illustration.fullBody();q('[data-generate]').focus();return;}
     if(modes.includes(cmd)){show(cmd);return;}
     if(cmd==='benchmark'){actorRequired();if(!exampleImage.src)exampleImage.src=portraitExample;await exampleImage.decode();screen='Benchmark';paint();return;}
     if(cmd==='shelly'){
@@ -792,6 +846,8 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
       if(cmd!=='Original')await openStudy();screen=cmd;paint();return;
     }
     if(cmd==='ref'){field('refFile').click();return;}
+    if(cmd==='nativeReview')return nativeReview();
+    if(cmd==='cancelNativeReview'){if(reviewBusy&&reviewJob?.status==='rendering')await send({action:'filmCancel',job:reviewJob.job});return;}
     if(cmd==='measure'){
       if(q('[data-pane=Create]').hidden)show('Create');
       marks=marks?null:[];q('[data-guide]').textContent=marks?guide[0]:'';
@@ -859,6 +915,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     if(cmd==='link')return link();
     if(cmd==='accept'||cmd==='revise'){
       if(!current()?.linked)throw Error('Save the editable 3D study first.');
+      if(cmd==='accept'&&!current()?.nativeReceipt&&current().document.reconstruction?.schema==='wish-character-volume/1')throw Error('Render the native character review before accepting likeness.');
       selected.castStudy.review=cmd==='accept'?'accepted':'revise';touch();paint();
     }
   }
@@ -867,7 +924,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     e.stopPropagation();
     const task=b.dataset.task;
     if(['shelly','assets','previewHuman','native','volume','make','update','adapt','concept','speak','link','Compare','Study','Split'].includes(task)){
-      job(task==='adapt'?'Fitting the mesh and rendering a Cycles study…':'Preparing '+task+'…',()=>activate(task));
+      job(task==='adapt'?'Building the editable 3D study…':'Preparing '+task+'…',()=>activate(task));
     }else activate(task).catch(e=>label(e.message,e));
   });
   root.addEventListener('input',e=>{
@@ -898,7 +955,7 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
     const r=await volumeStudy({studio,name,file,image:file?null:await image(art),color:field('volumeColor').value,depth:+field('volumeDepth').value});
     const actor=createCharacter(studio.id(),name,file||referenceImage?r.preview:art);
     add(actor);studies.set(actor.id,r);screen='Study';show('Identity');
-    label('3D viewport · orbit to inspect, then save the editable study.');
+    label('3D viewport · orbit to inspect, then use Cinematic character review for the native rendered frame.');
   }
   field('modelFile').onchange=()=>job('Opening model…',async()=>{
     const f=field('modelFile').files[0];field('modelFile').value='';if(f)await generateModel(f);
@@ -1037,3 +1094,4 @@ export function mountCasting({root,form,studio,project,send,run,val,status,cast,
   return {refresh,enter:()=>enter().catch(e=>label(e.message,e)),stop,sync,add,reference,show:tab=>tab==='Create'?newCharacter():show(tab),save:()=>({visual:copy(visual),base:baseCast})};
 }
 function performanceNow(){return window.performance.now();}
+

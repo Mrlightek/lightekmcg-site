@@ -81,6 +81,13 @@ def verify_episode_runtime(renderer):
 def check_episode_runtime(renderer):
     """Same interpreter and lease the production worker will use."""
     import film_jobs
+    from film import vm_transport
+    config=vm_transport.configuration()
+    if config is not None:
+        result=vm_transport.call(config,"episodeCheck",renderer=renderer)["result"]
+        if result!={"verified":True,"renderer":renderer}:
+            raise ValueError("Cloud OS episode runtime admission failed.")
+        return
     from film.managed import acquire_runtime
     with acquire_runtime():
         try:

@@ -46,6 +46,18 @@ def main():
             artifact=engine.action(dict(action="filmArtifact",job=job["job"],file="preview.png"))
             if not artifact.get("data"):raise ValueError("Missing actual review frame.")
             receipt["nativeReview"]=job["receipt"]
+            planned=engine.action(dict(action="intelligenceRun",project=project["id"],
+                                       revision=project["revision"],selector="film.exportTimeline",arguments={}))["result"]
+            deadline=time.monotonic()+300
+            while planned["status"]=="rendering" and time.monotonic()<deadline:
+                time.sleep(1)
+                planned=engine.action(dict(action="filmJob",job=planned["job"]))
+            if (planned["status"]!="completed" or planned.get("receipt",{}).get("executionTarget")!=target
+                or planned["receipt"].get("engine")!="OpenTimelineIO"):
+                raise ValueError("Nevaeh native timeline operation did not complete on the VM.")
+            artifact=engine.action(dict(action="filmArtifact",job=planned["job"],file="timeline.otio"))
+            if not artifact.get("data"):raise ValueError("Missing real Nevaeh timeline artifact.")
+            receipt["nevaehTimeline"]=planned["receipt"]
         with args.receipt.open("x") as file:json.dump(receipt,file,indent=2)
         print("Verified 14/14 engines through Studio LOM. Evidence:",args.receipt)
 

@@ -102,6 +102,90 @@ module Gatekeeper
         payload&.each_value { |value| value.clear if value.is_a?(String) && !value.frozen? }
       end
 
+      # Separate, narrowly scoped operation. Do not use checkout(), which extends
+      # policies for the older image-build setup; existing Vault policy governs this.
+      CLOUD_OS_REPOSITORY_ID = "1511556844".freeze
+      class CloudOsSyncError < StandardError; end
+
+      def self.sync_cloud_os!(actor:, connection_slug:, dependency_slug:)
+        raise CloudOsSyncError, "Super administrator required" unless Access.super_admin?(actor)
+        if connection_slug.to_s.empty? || dependency_slug.to_s.empty? || connection_slug == dependency_slug
+          raise CloudOsSyncError, "Select separate existing GitHub management and CI App credentials."
+        end
+        dependency = LightekVault::Secret.active.find_by!(slug: dependency_slug, provider: "github")
+        connection = LightekVault::Secret.active.find_by!(slug: connection_slug, provider: "github")
+        credentials = LightekVault::Service.checkout!(slug: connection.slug, consumer: CONSUMER, purpose: PURPOSE, requested_by: actor.email_address)
+        client = GithubClient.new(credentials, repository: GithubClient::CLOUD_OS_REPOSITORY)
+        base = "/repos/#{GithubClient::CLOUD_OS_REPOSITORY}"
+        repo = client.call(:get, base)
+        unless repo["id"].to_s == CLOUD_OS_REPOSITORY_ID && repo["full_name"] == GithubClient::CLOUD_OS_REPOSITORY &&
+            repo["private"] == true && repo["visibility"] == "private" && repo["archived"] == false
+          raise CloudOsSyncError, "Private Cloud OS repository identity could not be verified. No credentials were transferred."
+        end
+        # Only list secret names; never retrieve, display, or replace stored secrets.
+        names = cloud_os_secret_names(client, base)
+        variable = client.call(:get, "#{base}/actions/variables/LIGHTEK_CI_APP_ID", missing: true)
+        has_key = names.include?("LIGHTEK_CI_APP_PRIVATE_KEY")
+        has_id = names.include?("LIGHTEK_CI_APP_ID")
+        if has_key && (has_id || variable)
+          status = "already_configured"
+        else
+          # An opaque partial pair might refer to a different app. Never silently
+          # bind its missing counterpart; a visible ID variable supports safe retry.
+          if has_id || has_key
+            raise CloudOsSyncError, "An incomplete existing CI secret pair needs administrator review; nothing was overwritten."
+          end
+          payload = LightekVault::Service.checkout!(slug: dependency.slug, consumer: CONSUMER, purpose: PURPOSE, requested_by: actor.email_address)
+          app_id = payload.fetch("app_id", "").to_s
+          private_key = payload.fetch("private_key", "")
+          unless app_id.match?(/\A[1-9]\d{0,19}\z/) && private_key.is_a?(String) && !private_key.empty?
+            raise CloudOsSyncError, "The selected Vault record must contain app_id and private_key."
+          end
+          begin
+            raise CloudOsSyncError, "The CI private key must be an RSA private key." unless OpenSSL::PKey::RSA.new(private_key).private?
+          rescue OpenSSL::PKey::PKeyError
+            raise CloudOsSyncError, "The CI private key is not a valid RSA PEM."
+          end
+          if variable && variable["value"].to_s != app_id
+            raise CloudOsSyncError, "The target's App ID differs from the selected Vault record. Nothing was overwritten."
+          end
+          public_key = client.call(:get, "#{base}/actions/secrets/public-key")
+          encrypted = GithubSecretBox.encrypt(private_key, public_key.fetch("key"))
+          unless variable
+            client.call(:post, "#{base}/actions/variables", body: { name: "LIGHTEK_CI_APP_ID", value: app_id })
+          end
+          client.call(:put, "#{base}/actions/secrets/LIGHTEK_CI_APP_PRIVATE_KEY",
+            body: { encrypted_value: encrypted, key_id: public_key.fetch("key_id") })
+          names = cloud_os_secret_names(client, base)
+          variable = client.call(:get, "#{base}/actions/variables/LIGHTEK_CI_APP_ID", missing: true)
+          unless names.include?("LIGHTEK_CI_APP_PRIVATE_KEY") && variable && variable["value"].to_s == app_id
+            raise CloudOsSyncError, "GitHub did not confirm both required CI entries."
+          end
+          status = "synchronized"
+        end
+        LightekVault::Service.audit!(secret: dependency, action: "cloud_os_ci_sync", consumer: CONSUMER, purpose: PURPOSE,
+          requested_by: actor.email_address, allowed: true, reason: status,
+          metadata: { "repository" => GithubClient::CLOUD_OS_REPOSITORY, "repository_id" => CLOUD_OS_REPOSITORY_ID })
+        { "repository" => GithubClient::CLOUD_OS_REPOSITORY, "status" => status, "credentials_present" => true }
+      ensure
+        client&.close
+        [ credentials, payload ].compact.each do |values|
+          values.each_value { |value| value.clear if value.is_a?(String) && !value.frozen? }
+        end
+        encrypted&.clear unless encrypted&.frozen?
+      end
+
+      def self.cloud_os_secret_names(client, base)
+        names = []
+        20.times do |index|
+          rows = client.call(:get, "#{base}/actions/secrets?per_page=100&page=#{index + 1}").fetch("secrets")
+          names.concat(rows.map { |row| row.fetch("name") })
+          return names if rows.size < 100
+        end
+        raise CloudOsSyncError, "Too many secret entries to verify safely."
+      end
+      private_class_method :cloud_os_secret_names
+
       def self.registry_slug
         ENV["LIGHTEK_FLEET_REGISTRY_SECRET_SLUG"].presence || (REGISTRY_SLUG if LightekVault::Secret.active.exists?(slug: REGISTRY_SLUG))
       end

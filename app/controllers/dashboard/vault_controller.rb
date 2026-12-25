@@ -46,6 +46,19 @@ class Dashboard::VaultController < DymondDash::ApplicationController
     value&.clear
   end
 
+  def sync_cloud_os
+    result = Gatekeeper::Hosting::BuildSetup.sync_cloud_os!(actor: current_user,
+      connection_slug: params.require(:connection_slug), dependency_slug: params.require(:dependency_slug))
+    message = result.fetch("status") == "already_configured" ? "Cloud OS CI credentials already configured." : "Cloud OS CI credentials synchronized securely."
+    redirect_to dashboard_vault_path, notice: message
+  rescue Gatekeeper::Hosting::BuildSetup::CloudOsSyncError => error
+    redirect_to dashboard_vault_path, alert: error.message
+  rescue Gatekeeper::Hosting::GithubClient::Error, LightekVault::Service::AccessDenied, ActiveRecord::RecordNotFound, ActionController::ParameterMissing
+    redirect_to dashboard_vault_path, alert: "Cloud OS sync denied or unavailable. Check the two active Vault records, their policies and the GitHub management credential permissions. No private key is displayed."
+  rescue StandardError
+    redirect_to dashboard_vault_path, alert: "Cloud OS sync could not be verified. Review Vault audit records and GitHub secret metadata before retrying."
+  end
+
   def disable
     LightekVault::Service.disable!(slug: params.require(:slug), requested_by: current_user.email_address)
     redirect_to dashboard_vault_path, notice: "Secret disabled."

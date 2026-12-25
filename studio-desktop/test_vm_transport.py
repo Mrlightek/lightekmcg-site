@@ -74,7 +74,7 @@ class CloudOSTransportTests(unittest.TestCase):
     def test_checked_publication(self):
         vm.import_render(self.archive(),self.folder,self.config,"still")
         receipt=json.loads((self.folder/"receipt.json").read_text())
-        self.assertEqual(receipt["executionTarget"],self.target)
+        self.assertEqual(receipt["executionTarget"],{**self.target,"connectionId":vm.connection_id(self.config)})
         self.assertEqual((self.folder/"preview.png").read_bytes(),b"transport-test-fixture")
 
     def test_reject_bad_archive_without_completion(self):
@@ -127,8 +127,50 @@ class CloudOSTransportTests(unittest.TestCase):
     def test_direction_supported_is_explicit(self):
         self.assertTrue(vm.direction_supported(dict(engine="Bullet",target="auto",look=None,mode="still")))
         self.assertTrue(vm.direction_supported(dict(production3D=True,mode="clip")))
-        for task in (dict(mode="clip",portrait=True),dict(mode="clip",refine=True),dict(mode="still",lpiRecipe=True)):
+        self.assertTrue(vm.direction_supported(dict(mode="clip",portrait=True)))
+        self.assertTrue(vm.direction_supported(dict(mode="clip",portrait=True,refine=True,lpi=True)))
+        self.assertTrue(vm.direction_supported(dict(mode="still",lpiRecipe="lpi.recipe.test",lpi=True,registry="a"*64,master=False)))
+        for task in (dict(mode="clip",refine=True),dict(mode="still",lpiRecipe=True)):
             self.assertFalse(vm.direction_supported(task))
+
+    def test_guest_checkpoint_is_revision_bound(self):
+        guest=vm.guest_ext
+        meta=dict(job="1"*32,project="project",revision=2,commit="a"*32,sourceRevision="b"*40)
+        store=guest.store_root(self.folder)
+        folder=guest.create_job(store,meta,{"portraitBrief":{}},{"mode":"clip","portrait":True})
+        for name in ("portrait.ltkstudio","mix.wav"):(folder/name).write_bytes(b"fixture")
+        self.assertEqual(guest.portrait_checkpoint(store,meta["job"],meta),{"job":meta["job"],"mode":"resumePrepared"})
+        with self.assertRaises(ValueError):guest.portrait_checkpoint(store,meta["job"],dict(meta,revision=3))
+        with self.assertRaises(ValueError):guest.read_job(store,"../escape",meta)
+
+    def test_guest_frame_corruption(self):
+        guest=vm.guest_ext
+        meta=dict(job="2"*32,project="project",revision=1,commit="a"*32,sourceRevision="b"*40)
+        folder=guest.create_job(guest.store_root(self.folder),meta,{},{"mode":"clip","portrait":True})
+        hashes=[hashlib.sha256(b"frame").hexdigest()]
+        (folder/"production.ready").write_text(json.dumps({"lpi":{"frameHashes":hashes}}))
+        (folder/"resolved").mkdir()
+        frame=folder/"resolved"/"frame-0000.png"
+        frame.write_bytes(b"frame")
+        self.assertEqual(guest.frame_check(folder.parent,folder.name,meta,hashes)["corruptFrames"],[])
+        frame.write_bytes(b"corrupt")
+        self.assertEqual(guest.frame_check(folder.parent,folder.name,meta,hashes)["corruptFrames"],[0])
+
+    def test_dialogue_uses_local_provider_and_preserves_source(self):
+        from film.vm_dialogue import resolve
+        source={"scenes":[{"heading":"INT. ROOM","actions":[],"dialogue":[{"speaker":s,"brief":"a test","text":"draft"} for s in ("A","B","A")]}]}
+        with patch("nevaeh_director.draft_exchange",return_value=["one","two","three"]) as draft:
+            result,trace=resolve(source)
+            draft.assert_called_once()
+        self.assertEqual([c["text"] for c in result["scenes"][0]["dialogue"]],["one","two","three"])
+        self.assertEqual(source["scenes"][0]["dialogue"][0]["text"],"draft")
+        self.assertEqual(len(trace["exchanges"]),1)
+        with patch("nevaeh_director.draft_exchange",side_effect=ValueError("offline")):
+            with self.assertRaises(ValueError):resolve(source)
+
+    def test_auto_repair_requires_boolean(self):
+        self.assertTrue(vm.validate_config(dict(self.config,autoRepair=True))["autoRepair"])
+        with self.assertRaises(ValueError):vm.validate_config(dict(self.config,autoRepair="true"))
 
     def test_production_does_not_publish_render_receipt_directly(self):
         with self.assertRaises(ValueError):
@@ -139,3 +181,4 @@ class CloudOSTransportTests(unittest.TestCase):
 
 if __name__=="__main__":
     unittest.main()
+

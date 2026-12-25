@@ -14,7 +14,8 @@ The existing Studio LOM project, resource catalog, typed native operations, and 
   "port": 2222,
   "identityFile": "/absolute/path/to/dedicated-private-key",
   "knownHostsFile": "/absolute/path/to/verified-known-hosts",
-  "sourceRevision": "<40-character Studio revision from guest>"
+  "sourceRevision": "<40-character Studio revision from guest>",
+  "autoRepair": false
 }
 ```
 
@@ -25,9 +26,10 @@ The private key must have mode 0600 (or stricter). Remove or rename the default 
 - `filmInventory`: real guest inventory, `verify: true` executes the installed film-cloud-verify script. All 14 registry names must match. Reports carry guest platform, source revision and contract fingerprints. LPI stores actual guest evidence, not evidence that the Mac runtime is installed.
 - `run_native`: same typed and validated native operations (geometry, physics, rig/pose, image/asset processing and other existing operations). Results return to the calling LOM operation rather than to a new database.
 - `filmStart`: existing revision-pinned native still and clip jobs, using the same documented limits. Guest scratch isolated, one guest job at a time; cancellation/disconnection kills the process group. Results are hash-checked and staged, then the receipt is published last. No partial job can claim completion merely because SSH connected.
-- The existing Nevaeh `film.*` typed scene operations and `nevaeh.directFilm` dispatch the pinned original `film/direction.py` worker. `nevaeh.produce3D` checks the actual guest episode prerequisites, uses its existing production3d provider, returns the original editable episode and master, and publishes through the host LOM reader/receipt gate. Supply authored spoken lines: autonomous dialogue drafting requires an independently installed local Ollama and is not dispatched to the guest. The guest has not been exercised on Mac hardware yet.
+- The existing Nevaeh `film.*` typed scene operations and `nevaeh.directFilm` dispatch the pinned original `film/direction.py` worker. `nevaeh.produce3D` checks the actual guest episode prerequisites, uses its existing production3d provider, returns the original editable episode and master, and publishes through the host LOM reader/receipt gate. Autonomous dialogue briefs are resolved through the existing host-loopback Nevaeh Ollama provider before dispatch; drafted lines and their provenance stay editable in the pinned job. An unavailable or invalid local model fails closed. The guest has not been exercised on Mac hardware yet.
 - `lmmi.nativeTools` reads selected-provider inventory; `lmmi.verifyNativeTools` invokes the same independent probes; Nevaeh health distinguishes guest-connectivity and native verification from Mac repair. Existing LOM intelligence runs record the selected execution evidence.
-- Stage preview, portrait/refinement jobs, LPI recipe/master orchestration and guest automated repair are **not** migrated by this patch. These paths fail closed when unsupported rather than falling back. Mac-specific repair plans must not be applied to the guest.
+- Portrait/identity, refine/resume, recipe and UHD jobs dispatch the existing guest executor. Portrait checkpoints and raw frames are private and revision-bound; refinements preserve the original job. LPI takes its recipe prerequisites, resource admission and fresh evidence from the selected guest, and rejects cross-guest cache reuse. Missing supplemental providers remain blockers (14 engine probes alone do not establish recipe readiness).
+- Optional Gatekeeper auto-repair saves a root-owned, hash-sealed native runtime checkpoint only after all 14 probes pass. On later verification, it can restore affected prefix components and rollback unless all 14 pass again. System-managed Blender/OpenVDB/LLVM and bootstrap failures require separately verified system-package recovery; no automatic system reinstall. No checkpoint or elevation means no repair. Stage preview remains local-only.
 - This patch requires the guest's pinned worker and operation contract files to match the host. Any incompatible revision fails closed. Do not restart the existing QCOW2 build to install this host-side module.
 
 ## Z-to-A acceptance (not yet passed)

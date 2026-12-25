@@ -132,7 +132,7 @@ module Gatekeeper
       return deny("Invalid phase") unless %w[enqueue execute].include?(context["phase"])
       return deny("Invalid attempt identity") unless context["attempt_id"].to_s.match?(/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/)
       return deny("Asset, site or source changed") unless subject.site && subject.file.attached? &&
-        [subject.id, subject.site_id, subject.owner_id, subject.file.blob.id].map(&:to_s) ==
+        [ subject.id, subject.site_id, subject.owner_id, subject.file.blob.id ].map(&:to_s) ==
           context.values_at("asset_id", "site_id", "owner_id", "blob_id").map(&:to_s)
       blob = subject.file.blob
       return deny("Source upload ownership mismatch") unless blob.metadata["lightek_user_id"].to_s == subject.owner_id.to_s &&

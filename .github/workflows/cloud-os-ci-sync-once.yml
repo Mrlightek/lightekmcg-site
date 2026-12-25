@@ -1,0 +1,36 @@
+name: Gatekeeper scoped Cloud OS CI credential sync
+on:
+  push:
+    branches: [ops/passenger-diagnostic-46eec612]
+    paths: ['.github/workflows/cloud-os-ci-sync-once.yml']
+permissions: {}
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Verify private destination and existing credential pair
+        env:
+          GH_TOKEN: ${{ secrets.LIGHTEK_GATEKEEPER_SYNC_TOKEN }}
+          SOURCE_APP_ID: ${{ secrets.LIGHTEK_CI_APP_ID || vars.LIGHTEK_CI_APP_ID }}
+          SOURCE_APP_KEY: ${{ secrets.LIGHTEK_CI_APP_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          repo=Mrlightek/lightek-cloud-os-build
+          [[ -n "$GH_TOKEN" ]] || { echo 'SYNC_TOKEN_PRESENT=false'; exit 1; }
+          echo 'SYNC_TOKEN_PRESENT=true'
+          gh api "repos/$repo" --jq '[.id == 1511556844, .full_name == "Mrlightek/lightek-cloud-os-build", .private == true, .archived == false] | all' | grep -qx true
+          echo 'PRIVATE_DESTINATION_VERIFIED=true'
+          names=$(gh api --paginate "repos/$repo/actions/secrets?per_page=100" --jq '.secrets[].name')
+          for name in LIGHTEK_CI_APP_ID LIGHTEK_CI_APP_PRIVATE_KEY; do
+            if grep -Fxq "$name" <<<"$names"; then echo "DESTINATION_$name=true"; else echo "DESTINATION_$name=false"; fi
+          done
+          if [[ -n "$SOURCE_APP_ID" ]]; then echo 'SOURCE_APP_ID_PRESENT=true'; else echo 'SOURCE_APP_ID_PRESENT=false'; fi
+          if [[ -n "$SOURCE_APP_KEY" ]]; then echo 'SOURCE_APP_KEY_PRESENT=true'; else echo 'SOURCE_APP_KEY_PRESENT=false'; fi
+          if [[ -n "$SOURCE_APP_ID" && -n "$SOURCE_APP_KEY" ]]; then
+            [[ "$SOURCE_APP_ID" =~ ^[1-9][0-9]{0,19}$ ]] || { echo 'SOURCE_APP_ID_VALID=false'; exit 1; }
+            printf '%s' "$SOURCE_APP_KEY" | openssl pkey -check -noout >/dev/null 2>&1 || { echo 'SOURCE_APP_KEY_VALID=false'; exit 1; }
+            echo 'SOURCE_PAIR_VALID=true'
+          fi

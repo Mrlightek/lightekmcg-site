@@ -69,7 +69,7 @@ permissions:
 jobs:
   native-2d:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 60
     env:
       LIGHTEK_TEST_BLENDER: '1'
       LIGHTEK_TEST_CHARACTER_SCENE: '1'

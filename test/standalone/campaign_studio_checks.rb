@@ -5,7 +5,7 @@ ActiveRecord::Schema.define do
   add_column :lightek_marketing_campaigns, :media_url, :string
   create_table(:lightek_agency_site_memberships) { |t| t.references :site; t.references :user; t.references :granted_by; t.string :role }
 end
-%w[app/models/lightek_marketing/campaign app/models/lightek_agency/site_membership app/services/lightek_settings/website_identity app/services/lightek_agency/access app/services/lightek_marketing/studio_production].each { |name| require File.join(ROOT, name) }
+%w[app/models/lightek_marketing/campaign app/models/lightek_agency/site_membership app/services/lightek_settings/website_identity app/services/lightek_agency/access app/services/lightek_sales/access app/services/lightek_marketing/studio_production].each { |name| require File.join(ROOT, name) }
 require File.join(ROOT, "app/controllers/dashboard/commerce_base_controller")
 require File.join(ROOT, "app/controllers/dashboard/marketing_campaigns_controller")
 require File.join(ROOT, "app/services/studio/editors/document")

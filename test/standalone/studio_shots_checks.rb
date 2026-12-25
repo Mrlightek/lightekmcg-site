@@ -157,9 +157,13 @@ class StudioShotsTest < StudioProductionTest
 
   def test_shots_generation_keeps_the_saved_shot_identity_in_its_asset
     row=shot;save_board([ row ])
-    runtime=Object.new
-    runtime.define_singleton_method(:inventory) { { recipes: [ { id: "image", ready: true, kind: "image" } ], models: [ "local" ] } }
-    runtime.define_singleton_method(:graph) { |*_args, **_kwargs| [ {}, { "1"=>{ "class_type"=>"Fixture", "inputs"=>{} } } ] }
+    recipe=JSON.parse(File.read(File.join(ROOT, "config/studio_ai/workflows/image.json")))
+    runtime=Studio::Ai::Runtime.new(site: @site)
+    runtime.define_singleton_method(:recipes) { [ recipe ] }
+    runtime.define_singleton_method(:inventory) do |telemetry: false|
+      raise ArgumentError, "Provider telemetry is required" unless telemetry
+      { recipes: [ { id: "image", ready: true, kind: "image" } ], models: [ "local" ], device: { type: "cpu" } }
+    end
     Studio::Ai::Runtime.stub(:new, runtime) do
       result=action("ai_generate", scene_id: @scene.id, shot_id: row[:id], prompt: row[:prompt], seed: 42, recipe: "image", model: "local", request_key: SecureRandom.uuid)
       assert_equal row[:id], result[:shot_id]

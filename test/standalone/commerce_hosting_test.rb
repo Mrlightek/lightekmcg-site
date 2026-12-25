@@ -40,6 +40,7 @@ ActiveRecord::Schema.define do
     t.string :name; t.string :kind; t.integer :container_port, default: 3000; t.boolean :enabled, default: true
     t.string :build_status, default: "ready"; t.string :image; t.string :credential_slug
     t.boolean :rails_database, default: true; t.boolean :rails_worker, default: false
+    t.boolean :install_studio, default: true, null: false
   end
   create_table(:gatekeeper_application_launches) { |t| t.references :gatekeeper_node }
   create_table(:dymond_bank_subscription_plans) do |t|
@@ -1898,6 +1899,17 @@ class CommerceHostingTest < Minitest::Test
     HostingPackage.create!(product: listing, compute_provider: ComputeProvider.create!(slug: "linode", health_status: "healthy"),
       gatekeeper_application_template: GatekeeperApplicationTemplate.create!(name: "Lightek", kind: "native_rails"),
       region: "us-east", provider_plan: "standard", monthly_cost_ceiling_cents: cost, minimum_margin_cents: 500)
+  end
+
+  def test_workspace_template_excludes_studio_without_changing_native_template
+    native = GatekeeperApplicationTemplate.ensure_native!
+    workspace = GatekeeperApplicationTemplate.ensure_workspace!
+
+    assert native.reload.install_studio?
+    refute workspace.reload.install_studio?
+    refute_equal native.id, workspace.id
+    assert_equal workspace.id, GatekeeperApplicationTemplate.ensure_workspace!.id
+    refute GatekeeperApplicationTemplate.ensure_workspace!.reload.install_studio?
   end
 
   def test_workspace_tiers_create_separate_hidden_offers_with_runtime_entitlements

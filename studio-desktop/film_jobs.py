@@ -14,6 +14,7 @@ import sys
 import threading
 import uuid
 import film_scene
+from film import vm_transport
 from film.managed import acquire_runtime, acquire_production
 
 ROOT=Path(__file__).resolve().parent
@@ -36,6 +37,9 @@ def command():
 def run_native(data):
     from film.native_contracts import prepare
     prepare(data)
+    config=vm_transport.configuration()
+    if config is not None:
+        return vm_transport.call(config,"native",input=data)["result"]
     with acquire_runtime():
         return _run_native(data)
 
@@ -102,13 +106,22 @@ def launch(folder,args,stage=False,engine=None,direction=False):
         lease=None
         log=None
         try:
-            lease=acquire_runtime()
+            config=vm_transport.configuration()
+            if config is None:lease=acquire_runtime()
             log=(folder/"worker.log").open("wb")
-            worker=command()
-            cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
-            if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
+            expected=metadata(folder).get("provider")=="cloud-os-utm"
+            if not stage and not direction and expected!=(config is not None):
+                raise ValueError("Film provider changed before launch; submit again.")
+            if config is not None:
+                if stage or direction:
+                    raise ValueError("Cloud OS does not yet support stage-preview or Nevaeh direction jobs. Disable the VM provider explicitly to use local execution.")
+                cmd=[sys.executable,"-m","film.vm_transport"]+args
+            else:
+                worker=command()
+                cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
+                if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
             p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True,
-                               pass_fds=(lease.fileno(),production.fileno()))
+                               pass_fds=tuple(x.fileno() for x in (lease,production) if x is not None))
         except BaseException:
             if lease:lease.close()
             if log:log.close()
@@ -139,12 +152,15 @@ def launch(folder,args,stage=False,engine=None,direction=False):
         except Exception as exc:
             (folder/"failure.json").write_text(json.dumps({"error":str(exc)[:1000]}))
         finally:
-            lease.close();log.close();production.close()
+            if lease:lease.close()
+            log.close();production.close()
             with LOCK:RUNNING.pop(folder.name,None)
     threading.Thread(target=finish,daemon=True).start()
 
 def action(engine,request):
     if request.get("action") == "filmInventory":
+        if vm_transport.configuration() is not None:
+            return _action(engine,request)
         with acquire_runtime():
             return _action(engine,request)
     return _action(engine,request)
@@ -156,6 +172,28 @@ def _action(engine,request):
     if name=="filmPhotoTemplateIntake":
         return run_native({"operation":"photoTemplateIntake","photo":request.get("photo"),"guide":request.get("guide")})
     if name=="filmInventory":
+        config=vm_transport.configuration()
+        if config is not None:
+            verify=request.get("verify") is True
+            if not VERIFY_LOCK.acquire(blocking=False):
+                raise ValueError("Film verification is already running.")
+            try:
+                reply=vm_transport.call(config,"verify" if verify else "inventory")
+                target=reply["target"]
+                if not verify:
+                    return {"engines":reply["result"],"executionTarget":target}
+                from film.engine_registry import ENGINES
+                receipt=reply["result"]
+                checks=receipt["engines"]
+                if set(checks)!=set(ENGINES):
+                    raise ValueError("Cloud OS engine verification set mismatch.")
+                import lom_lpi
+                rows=lom_lpi.evidence(checks,target=target)
+                with engine.connect(True) as db:
+                    lom_lpi.persist(db,rows)
+                return {"engines":checks,"repairPlan":[],"evidence":rows,"executionTarget":target,"guestReceipt":receipt}
+            finally:
+                VERIFY_LOCK.release()
         if request.get("verify") is True:
             from film.verify_runtime import verify
             if not VERIFY_LOCK.acquire(blocking=False):
@@ -318,6 +356,9 @@ def _action(engine,request):
         ident=uuid.uuid4().hex;folder=base(engine)/ident;folder.mkdir(parents=True,mode=0o700)
         meta={"job":ident,"project":project["id"],"revision":project["revision"],"commit":project["head"],"mode":mode}
         if stage:meta.update(provider="stage",time=t)
+        else:
+            config=vm_transport.configuration()
+            if config is not None:meta.update(provider="cloud-os-utm",sourceRevision=config["sourceRevision"])
         try:
             (folder/"input.json").write_text(lom.canonical(doc))
             (folder/"job.json").write_text(json.dumps(meta))

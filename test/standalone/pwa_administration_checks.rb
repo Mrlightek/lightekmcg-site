@@ -6,6 +6,21 @@ require File.join(ROOT, "app/services/lightek_pwa/bootstrap")
 require File.join(ROOT, "app/models/concerns/lightek_pwa_site")
 DymondSite::Site.include(LightekPwaSite)
 ActiveRecord::Schema.define do
+  add_column :users, :access_suspended_at, :datetime unless column_exists?(:users, :access_suspended_at)
+  # Real visibility query for the executive-work navigation, not a role stub.
+  create_table(:lightek_people_employments) do |t|
+    t.references :employer; t.references :worker
+    t.boolean :active, default: true
+    t.date :starts_on; t.date :ends_on
+  end
+  create_table(:nevaeh_executive_cases) do |t|
+    t.references :owner; t.references :assignee; t.references :reviewer
+    t.integer :delivery_message_id
+    t.string :kind; t.string :title; t.text :details; t.string :status, default: "open"
+    t.datetime :due_at; t.datetime :reminded_at
+    t.string :reference; t.text :review_note
+    t.timestamps
+  end
   create_table(:profile_sections) { |t| t.integer :profile_id; t.string :key; t.integer :position, default: 0; t.boolean :enabled, default: true; t.json :settings, default: {} }
   create_table(:lightek_agency_site_memberships) do |t|
     t.integer :site_id; t.integer :user_id; t.integer :granted_by_id; t.string :role
@@ -13,6 +28,8 @@ ActiveRecord::Schema.define do
 end
 require File.join(ROOT, "app/models/lightek_agency/site_membership")
 require File.join(ROOT, "app/models/profile_section")
+require File.join(ROOT, "app/models/lightek_people/employment")
+require File.join(ROOT, "app/models/nevaeh_executive_case")
 class Profile
   has_many :profile_sections
   def cover_image_url = nil

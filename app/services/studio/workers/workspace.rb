@@ -541,7 +541,7 @@ module Studio
         if design
           archived = @payload["archived"] == true
           scope = scope.where(site_id: @access.site_id, kind: %w[image blend])
-            .where("metadata ->> 'character_design_archived_at' IS #{archived ? 'NOT NULL' : 'NULL'}")
+            .where("studio_assets.metadata ->> 'character_design_archived_at' IS #{archived ? 'NOT NULL' : 'NULL'}")
             .includes(:file_attachment, :native_attachment, :bundle_attachment, :proxy_attachment, :thumbnail_attachment, :character_photo_attachment)
         end
         records=scope.limit(101).to_a
@@ -591,7 +591,7 @@ module Studio
 
       def listed_assets
         StudioAsset.for_actor(@access)
-          .where("COALESCE(CAST(metadata ->> 'private_social_source' AS TEXT), 'false') NOT IN ('true', '1')")
+          .where("COALESCE(CAST(studio_assets.metadata ->> 'private_social_source' AS TEXT), 'false') NOT IN ('true', '1')")
       end
       private :listed_assets
 

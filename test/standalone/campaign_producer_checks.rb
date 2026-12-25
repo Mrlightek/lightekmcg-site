@@ -182,6 +182,14 @@ module Gatekeeper
 end
 %w[nevaeh_os_action nevaeh_os_agent nevaeh_agent_worker nevaeh_agent_run nevaeh_capability].each { |file| require File.join(ROOT, "app/models/#{file}") }
 %w[agents executor dispatch worker receipts page_context page_workers workforce conversation guide].each { |file| require File.join(ROOT, "app/services/nevaeh_os/#{file}") }
+# Load the actual native conversation recognizers in the isolated Rails root.
+require "minitest/mock"
+Rails.stub(:root, Pathname.new(ROOT)) do
+  %w[studio_analysis brain_operations brain brain_language brain_evidence brain_scenario brain_mission brain_conversation].each do |file|
+    require File.join(ROOT, "app/services/nevaeh_os/#{file}")
+  end
+  %w[cloud_actions cloud_placement cloud_fleet].each { |file| require File.join(ROOT, "app/services/gatekeeper/#{file}") }
+end
 %w[20261116010000_create_nevaeh_worker_reports 20261116020000_add_structured_worker_results 20261116030000_reserve_nevaeh_task_uuids].each { |file| require File.join(ROOT, "db/migrate/#{file}") }
 CreateNevaehWorkerReports.new.migrate(:up)
 AddStructuredWorkerResults.new.migrate(:up)

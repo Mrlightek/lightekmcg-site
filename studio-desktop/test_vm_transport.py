@@ -1,0 +1,93 @@
+"""Transport contract tests; fixtures are not engine acceptance evidence."""
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import tarfile
+import tempfile
+import unittest
+from unittest.mock import patch
+from film import vm_transport as vm
+
+
+class CloudOSTransportTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.folder = Path(self.temp.name)
+        self.config = dict(port=2222, identityFile=str(self.folder/"key"),
+                           knownHostsFile=str(self.folder/"hosts"), sourceRevision="a"*40)
+        for key in ("identityFile", "knownHostsFile"):
+            Path(self.config[key]).touch(mode=0o600)
+        self.path = self.folder/"config.json"
+        self.path.write_text(json.dumps(self.config))
+        self.target = dict(provider="cloud-os-utm", sourceRevision="a"*40,
+                           system="Linux", architecture="x86_64", contracts=vm.fingerprints())
+
+    def test_config_disabled_and_explicit_missing(self):
+        with patch.dict(os.environ, {"HOME":str(self.folder)}, clear=True):
+            self.assertIsNone(vm.configuration())
+        with patch.dict(os.environ, {"LIGHTEK_FILM_VM_CONFIG":str(self.folder/"missing")}, clear=True):
+            with self.assertRaises(ValueError):
+                vm.configuration()
+
+    def test_strict_local_ssh(self):
+        with patch.dict(os.environ, {"LIGHTEK_FILM_VM_CONFIG":str(self.path)}):
+            config=vm.configuration()
+        command=vm.ssh_command(config)
+        self.assertIn("lightek-admin@127.0.0.1",command)
+        self.assertIn("StrictHostKeyChecking=yes",command)
+        self.assertIn("ForwardAgent=no",command)
+        self.assertIn("ClearAllForwardings=yes",command)
+        compile(vm.GUEST,"guest","exec")
+
+    def test_invalid_configuration(self):
+        for bad in (dict(self.config,port=22),dict(self.config,host="remote"),dict(self.config,sourceRevision="main")):
+            self.path.write_text(json.dumps(bad))
+            with patch.dict(os.environ, {"LIGHTEK_FILM_VM_CONFIG":str(self.path)}):
+                with self.assertRaises(ValueError): vm.configuration()
+
+    def test_provenance(self):
+        vm.target_check(self.target,self.config)
+        for target in (dict(self.target,system="Darwin"),dict(self.target,sourceRevision="b"*40),dict(self.target,contracts={})):
+            with self.assertRaises(ValueError): vm.target_check(target,self.config)
+
+    def archive(self, *, wrong_hash=False, extra=None, wrong_target=False, link=False):
+        files={name:b"transport-test-fixture" for name in ("preview.png","master.exr","timeline.otio","materials.mtlx")}
+        files["receipt.json"]=b'{"renderer":"TEST_FIXTURE_NOT_ENGINE_OUTPUT"}'
+        manifest=dict(target=dict(self.target,system="Darwin") if wrong_target else self.target,
+                      files={n:dict(size=len(b),sha256=hashlib.sha256(b).hexdigest()) for n,b in files.items()})
+        if wrong_hash: manifest["files"]["preview.png"]["sha256"]="0"*64
+        files["vm-manifest.json"]=json.dumps(manifest).encode()
+        if extra: files[extra]=b"not allowed"
+        output=io.BytesIO()
+        with tarfile.open(fileobj=output,mode="w") as t:
+            for name,data in files.items():
+                info=tarfile.TarInfo(name);info.size=len(data)
+                if link and name=="preview.png":
+                    info.type=tarfile.SYMTYPE;info.linkname="/etc/passwd";info.size=0
+                t.addfile(info,io.BytesIO(data))
+        output.seek(0)
+        return output
+
+    def test_checked_publication(self):
+        vm.import_render(self.archive(),self.folder,self.config,"still")
+        receipt=json.loads((self.folder/"receipt.json").read_text())
+        self.assertEqual(receipt["executionTarget"],self.target)
+        self.assertEqual((self.folder/"preview.png").read_bytes(),b"transport-test-fixture")
+
+    def test_reject_bad_archive_without_completion(self):
+        for kwargs in (dict(wrong_hash=True),dict(extra="../escape"),dict(wrong_target=True),dict(link=True)):
+            with self.assertRaises(ValueError):
+                vm.import_render(self.archive(**kwargs),self.folder,self.config,"still")
+            self.assertFalse((self.folder/"receipt.json").exists())
+
+    def test_clip_requires_real_mp4_artifact(self):
+        with self.assertRaises(ValueError):
+            vm.import_render(self.archive(),self.folder,self.config,"clip")
+        self.assertFalse((self.folder/"receipt.json").exists())
+
+
+if __name__=="__main__":
+    unittest.main()

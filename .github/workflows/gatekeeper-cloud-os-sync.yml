@@ -1,0 +1,40 @@
+name: Gatekeeper Cloud OS Vault sync contract
+on:
+  push:
+    branches: [gatekeeper/cloud-os-vault-sync]
+    paths:
+      - 'app/services/gatekeeper/hosting/**'
+      - 'app/controllers/dashboard/vault_controller.rb'
+      - 'app/views/dashboard/vault/**'
+      - 'config/routes.rb'
+      - 'script/lightek/test_cloud_os_vault_sync.rb'
+      - '.github/workflows/gatekeeper-cloud-os-sync.yml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'app/services/gatekeeper/hosting/**'
+      - 'app/controllers/dashboard/vault_controller.rb'
+      - 'app/views/dashboard/vault/**'
+      - 'config/routes.rb'
+      - 'script/lightek/test_cloud_os_vault_sync.rb'
+      - '.github/workflows/gatekeeper-cloud-os-sync.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install public Ruby test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ruby ruby-minitest ruby-jwt libsodium23
+      - name: Syntax and sealed-box sync test
+        run: |
+          /usr/bin/ruby -c app/services/gatekeeper/hosting/github_client.rb
+          /usr/bin/ruby -c app/services/gatekeeper/hosting/build_setup.rb
+          /usr/bin/ruby -c app/controllers/dashboard/vault_controller.rb
+          /usr/bin/ruby -c config/routes.rb
+          /usr/bin/ruby script/lightek/test_cloud_os_vault_sync.rb

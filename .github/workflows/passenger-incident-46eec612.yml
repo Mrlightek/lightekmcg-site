@@ -33,59 +33,80 @@ jobs:
           test -s "$work/known_hosts"
           set +e
           timeout 75s ssh -i "$work/key" -p "$port" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$work/known_hosts" -o ConnectTimeout=12 "$SSH_USER@$SSH_HOST" 'sudo -n python3 -' 2>"$work/ssh.err" <<'PY'
-          import re, pathlib, subprocess
-          error_id = "46eec612"
+          import re, pathlib, subprocess, glob, html, os
           root = "/var/www/lightekmcg-site"
-          try:
-              rev = subprocess.run(["git", "-c", "safe.directory=" + root, "-C", root, "rev-parse", "HEAD"],
-                                   capture_output=True, text=True, timeout=5).stdout.strip()
-              if re.fullmatch(r"[a-f0-9]{40}", rev):
-                  print("DEPLOYED_REVISION=" + rev)
-          except Exception:
-              pass
-          try:
-              state = subprocess.run(["systemctl", "is-active", "apache2"], capture_output=True,
-                                     text=True, timeout=5).stdout.strip()
-              if state in {"active", "inactive", "failed", "activating", "deactivating"}:
-                  print("APACHE_STATE=" + state)
-          except Exception:
-              pass
-          window = None
-          for name in ("/var/log/apache2/error.log", "/var/log/apache2/error.log.1", "/var/log/passenger.log"):
+          def run(args, timeout=10):
               try:
-                  with open(name, "rb") as log:
+                  return subprocess.run(args, capture_output=True, text=True, timeout=timeout).stdout
+              except Exception:
+                  return ""
+          rev = run(["git", "-c", "safe.directory=" + root, "-C", root, "rev-parse", "HEAD"]).strip()
+          if re.fullmatch(r"[a-f0-9]{40}", rev): print("DEPLOYED_REVISION=" + rev)
+          state = run(["systemctl", "is-active", "apache2"]).strip()
+          if state in {"active", "inactive", "failed", "activating", "deactivating"}: print("APACHE_STATE=" + state)
+          # Generate a fresh harmless local request on the known Lightek virtual host.
+          response = run(["curl", "-sS", "--max-time", "12", "--resolve", "lightekmcg.com:443:127.0.0.1",
+                          "-w", "\nHTTP_STATUS:%{http_code}", "https://lightekmcg.com/dashboard/vault"], 15)
+          status = re.search(r"HTTP_STATUS:(\d{3})\s*$", response)
+          if status: print("LOCAL_VAULT_HTTP=" + status.group(1))
+          plain = html.unescape(re.sub(r"<[^>]+>", " ", response))
+          ids = re.findall(r"Error ID:\s*([a-fA-F0-9]{8})\b", plain)
+          if ids: print("FRESH_PASSENGER_ERROR_ID=" + ids[-1].lower())
+          targets = set(x.lower() for x in ids) | {"46eec612"}
+          def tail(path):
+              try:
+                  with open(path, "rb") as log:
                       log.seek(0, 2)
-                      log.seek(max(0, log.tell() - 32 * 1024 * 1024))
-                      lines = log.read().decode("utf-8", "replace").splitlines()
+                      log.seek(max(0, log.tell() - 16 * 1024 * 1024))
+                      return log.read().decode("utf-8", "replace")
               except OSError:
-                  continue
-              hits = [i for i, line in enumerate(lines) if error_id in line]
+                  return ""
+          sources = sorted(set(glob.glob("/var/log/apache2/*error*") + glob.glob("/var/log/passenger*.log") +
+                               glob.glob("/var/log/passenger/*.log") + [root + "/log/production.log"]))
+          sources = [p for p in sources if not p.endswith(".gz") and os.path.isfile(p)]
+          texts = [(p, tail(p)) for p in sources]
+          texts.append(("apache2-journal", run(["journalctl", "-u", "apache2", "--since", "10 minutes ago", "-n", "3000", "--no-pager"], 15)))
+          window = None
+          kind = None
+          for path, raw in texts:
+              lines = raw.splitlines()
+              hits = [i for i,line in enumerate(lines) if any(t in line.lower() for t in targets)]
               if hits:
                   i = hits[-1]
-                  window = "\n".join(lines[max(0, i-35):i+120])
+                  window = "\n".join(lines[max(0, i-50):i+160])
+                  kind = "matched-error-id"
                   break
           if window is None:
+              # Do not attribute unrelated customer/application logs to this incident.
+              # Only accept a recent Passenger spawn failure explicitly tied to this application root.
+              for path, raw in texts:
+                  lines = raw.splitlines()
+                  hits = [i for i,line in enumerate(lines) if root in line and
+                          re.search(r"spawn|startup|could not start|exception",line,re.I)]
+                  if hits:
+                      i = hits[-1]
+                      window = "\n".join(lines[max(0, i-20):i+100])
+                      kind = "application-root-spawn-candidate"
+                      break
+          if window is None:
               print("PASSENGER_ERROR_ID_FOUND=no")
+              print("DIAGNOSTIC_COMPLETE=no")
               raise SystemExit(2)
-          print("PASSENGER_ERROR_ID_FOUND=yes")
-          classes = (
-              "Zeitwerk::NameError", "Bundler::GemNotFound", "Bundler::VersionConflict",
-              "ActiveRecord::ConnectionNotEstablished", "ActiveRecord::NoDatabaseError",
-              "ActiveRecord::PendingMigrationError", "ActiveRecord::AdapterNotSpecified",
-              "PG::ConnectionBad", "Redis::CannotConnectError", "OpenSSL::Cipher::CipherError",
-              "NoMethodError", "NameError", "LoadError", "SyntaxError", "KeyError",
-              "ArgumentError", "RuntimeError", "Errno::EACCES", "Errno::ENOENT",
-              "Missing secret_key_base", "Missing encryption key")
+          print("DIAGNOSTIC_MATCH=" + kind)
+          classes = ("Zeitwerk::NameError", "Bundler::GemNotFound", "Bundler::VersionConflict",
+                     "ActiveRecord::ConnectionNotEstablished", "ActiveRecord::NoDatabaseError",
+                     "ActiveRecord::PendingMigrationError", "ActiveRecord::AdapterNotSpecified",
+                     "PG::ConnectionBad", "Redis::CannotConnectError", "OpenSSL::Cipher::CipherError",
+                     "NoMethodError", "NameError", "LoadError", "SyntaxError", "KeyError",
+                     "ArgumentError", "RuntimeError", "Errno::EACCES", "Errno::ENOENT",
+                     "Missing secret_key_base", "Missing encryption key")
           for cls in classes:
-              if cls in window:
-                  print("ERROR_CLASS=" + cls)
+              if cls in window: print("ERROR_CLASS=" + cls)
           if "discount_csv.rb" in window and "DiscountCsv" in window:
               print("DISCOUNT_CSV_AUTOLOAD_MISMATCH=yes")
-          # Only approved source path characters and line numbers; never print raw log lines.
           frames = re.findall(r"(/(?:app|config|lib)/[A-Za-z0-9_./-]+\.rb):([0-9]{1,7})", window)
-          for path, line in list(dict.fromkeys(frames))[:20]:
-              if ".." not in path:
-                  print("SOURCE_FRAME=" + path + ":" + line)
+          for path, line in list(dict.fromkeys(frames))[:25]:
+              if ".." not in path: print("SOURCE_FRAME=" + path + ":" + line)
           print("DIAGNOSTIC_COMPLETE=yes")
           PY
           rc=$?

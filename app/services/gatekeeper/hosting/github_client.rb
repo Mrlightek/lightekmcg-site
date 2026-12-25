@@ -7,8 +7,12 @@ module Gatekeeper
   module Hosting
     class GithubClient
       class Error < StandardError; end
-      def initialize(payload)
+      CLOUD_OS_REPOSITORY = "Mrlightek/lightek-cloud-os-build".freeze
+
+      def initialize(payload, repository: ImageBuilds::REPOSITORY)
+        raise Error, "Unapproved GitHub build repository" unless [ ImageBuilds::REPOSITORY, CLOUD_OS_REPOSITORY ].include?(repository)
         @payload = payload
+        @repository = repository
       end
 
       def token
@@ -36,10 +40,13 @@ module Gatekeeper
       def installation_token
         id, pem = @payload.values_at("app_id", "private_key")
         raise Error, "Select a GitHub Vault credential containing token/value, or app_id and private_key." if id.blank? || pem.blank?
-        jwt = JWT.encode({iat: Time.now.to_i - 30, exp: Time.now.to_i + 540, iss: id.to_s}, OpenSSL::PKey::RSA.new(pem), "RS256")
-        installation = call(:get, "/repos/#{ImageBuilds::REPOSITORY}/installation", bearer: jwt)
-        result = call(:post, "/app/installations/#{installation.fetch('id')}/access_tokens", bearer: jwt,
-          body: {repositories: [ImageBuilds::REPOSITORY.split('/').last]})
+        jwt = JWT.encode({ iat: Time.now.to_i - 30, exp: Time.now.to_i + 540, iss: id.to_s }, OpenSSL::PKey::RSA.new(pem), "RS256")
+        installation = call(:get, "/repos/#{@repository}/installation", bearer: jwt)
+        scope = { repositories: [ @repository.split("/").last ] }
+        if @repository == CLOUD_OS_REPOSITORY
+          scope[:permissions] = { metadata: "read", secrets: "write", variables: "write" }
+        end
+        result = call(:post, "/app/installations/#{installation.fetch('id')}/access_tokens", bearer: jwt, body: scope)
         result.fetch("token")
       rescue OpenSSL::PKey::PKeyError, OpenSSL::PKey::RSAError
         raise Error, "The selected GitHub App private key could not be read. Verify its PEM formatting in Vault."

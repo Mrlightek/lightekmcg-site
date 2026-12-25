@@ -8,6 +8,19 @@
       <%= form_with url: repair_access_dashboard_vault_path, method: :post do |form| %><div class="dd-form-actions"><div class="dd-field"><%= label_tag :master_key, "Original master key (only if restoring)" %><%= password_field_tag :master_key, nil, autocomplete: "new-password" %></div><%= form.submit "Repair & verify access" %></div><% end %>
     <% end %>
   </section>
+  <section class="dd-panel">
+    <header class="dd-panel-header"><div><h2>Cloud OS build credentials</h2><p>Synchronize the existing CI App into the verified private <code>Mrlightek/lightek-cloud-os-build</code> repository. No credentials are shown or placed in the VM.</p></div></header>
+    <% github_records = @secrets.select { |secret| secret.provider == "github" && secret.usable? } %>
+    <% if @vault_readiness[:ready] && github_records.size >= 2 %>
+      <%= form_with url: sync_cloud_os_dashboard_vault_path, method: :post do |form| %>
+        <div class="dd-form-grid">
+          <div class="dd-field"><%= label_tag :connection_slug, "GitHub management connection" %><%= select_tag :connection_slug, options_for_select(github_records.map { |secret| [secret.name, secret.slug] }), include_blank: "Choose credential", required: true %><small>Existing management connection with repository Secrets and Variables write permission.</small></div>
+          <div class="dd-field"><%= label_tag :dependency_slug, "GitHub CI App" %><%= select_tag :dependency_slug, options_for_select(github_records.map { |secret| [secret.name, secret.slug] }, github_records.find { |secret| secret.slug == "github-ci-app" }&.slug), include_blank: "Choose CI App", required: true %><small>Existing read-only private dependency App credentials.</small></div>
+        </div>
+        <div class="dd-form-actions"><%= form.submit "Sync private build credentials" %></div>
+      <% end %>
+    <% else %><p class="dd-note">Vault must be ready and contain separate active GitHub management and CI App credentials.</p><% end %>
+  </section>
   <div class="dd-workspace-grid">
     <section class="dd-panel">
       <header class="dd-panel-header"><div><h2>Store a credential</h2><p>Use a template or configure a service credential. Secret values are never redisplayed.</p></div></header>

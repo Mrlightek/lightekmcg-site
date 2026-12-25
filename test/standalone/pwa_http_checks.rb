@@ -78,7 +78,8 @@ Rails.application.routes.append do
   get "/test/csrf", to: "pwa_test_csrf#show"
 end
 Rails.application.reload_routes!
-Rails.application.env_config["action_dispatch.show_exceptions"] = :none if ENV["PWA_HTTP_DEBUG"]
+# Preserve mapped HTTP responses, but surface unexpected exceptions in the isolated test harness.
+Rails.application.env_config["action_dispatch.show_exceptions"] = ENV["PWA_HTTP_DEBUG"] ? :none : :rescuable
 
 require File.join(ROOT, "app/services/studio/assets/upload")
 class PwaHttpIntegrationTest < LightekCommunityIntegrationTest

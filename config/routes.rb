@@ -788,6 +788,7 @@ resources :dashboard_application_launches, path: "/dashboard/applications/instal
   end
 end
 post "/dashboard/vault/repair-access", to: "dashboard/vault#repair_access", as: :repair_access_dashboard_vault
+  post "/dashboard/vault/sync-cloud-os", to: "dashboard/vault#sync_cloud_os", as: :sync_cloud_os_dashboard_vault
 get "/dashboard/infrastructure/catalog", to: "dashboard/infrastructure_catalog#index", as: :dashboard_infrastructure_catalog
 resources :dashboard_servers, path: "/dashboard/servers", controller: "dashboard/server_instances", only: %i[index show destroy] do
   collection { get :hosting }

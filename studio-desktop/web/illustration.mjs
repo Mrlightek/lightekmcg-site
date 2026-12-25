@@ -13,8 +13,9 @@ export function illustrationBrief(direction,identity='photo'){
 }
 
 import {createCharacter} from './characters.mjs';
+import {prepareLocalCharacterRig} from './nevaeh.mjs';
 import {artworkRoles,bodyArtworkRoles,orderedLayers} from './artwork.mjs';
-import {inspectWishSource,separateWishArtwork,decodeWishArtwork,drawWishArtwork} from './semantic-artwork.mjs';
+import {inspectWishSource,decodeWishArtwork,drawWishArtwork,validWishGuide} from './semantic-artwork.mjs';
 
 // The source is an upright illustration. Estimate horizontal cut positions from
 // opaque runs, then split each row exactly once so the rest pose has no seams.
@@ -124,7 +125,7 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
  <small>Optional external rendering uses OPENAI_API_KEY and may incur charges. Only the selected reference, Shelly artwork and brief are sent to OpenAI. Importing artwork stays local.</small>
  <button type="button" data-send>Review & send to OpenAI</button></details>
  <div data-proof hidden><canvas style="width:100%;max-height:360px;object-fit:contain;background:#112235" aria-label="Character layer preview"></canvas>
- <div data-wish-guide hidden><small>Review individual boundaries and joints. Drag a cyan vertex or gold pivot, or choose another feature. Proposed regions are not detected landmarks.</small><div class="lc-bar"><label>Region <select data-region></select></label><button data-add-region type="button">Add region</button><button data-delete-region type="button">Remove region</button><button data-add-vertex type="button">Add vertex</button></div><label><input type="checkbox" data-reviewed-guide> I reviewed the visible region boundaries</label><div class="lc-bar"><button type="button" data-motion-proof>Preview animation</button><button type="button" data-guide-view>Show guides</button></div><small data-rig-report></small></div>
+ <div data-wish-guide hidden><small>Review individual boundaries and joints. Drag a cyan vertex or gold pivot, or choose another feature. Proposed regions are not detected landmarks.</small><div class="lc-bar"><label>Region <select data-region></select></label><button data-add-region type="button">Add region</button><button type="button" data-import-guide>Import guide</button><input type="file" data-guide-file hidden accept="application/json,.json"><button data-delete-region type="button">Remove region</button><button data-add-vertex type="button">Add vertex</button></div><label><input type="checkbox" data-reviewed-guide> I reviewed the visible region boundaries</label><div class="lc-bar"><button type="button" data-motion-proof>Preview animation</button><button type="button" data-guide-view>Show guides</button></div><small data-rig-report></small></div>
  <div data-legacy-guide><small>Cut positions · percent of figure height</small>
  <div class="lc-grid">${[['neck','Head',19,40],['waist','Waist',41,56],['wrist','Wrists',57,69],['ankle','Ankles',84,97]].map(([key,title,min,max])=>`<label>${title}<input data-cut="${key}" type="range" min="${min}" max="${max}" step=".1"></label>`).join('')}</div>
  </div><div class="lc-bar"><button type="button" data-fit>Rebuild layers</button><button type="button" data-keep>Add illustrated actor</button></div></div>
@@ -179,10 +180,10 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    if(wished()){
      if(!guide){guide=(await inspectWishSource(source.src)).guide;refreshRegions();}
      guide.review=q('[data-reviewed-guide]').checked?'reviewed':'pending';
-     actor=await separateWishArtwork(source.src,createCharacter(studio.id(),name()||'Character',source.src),guide);
+     actor=await prepareLocalCharacterRig({source:source.src,id:studio.id(),name:name()||'Character',guide});
      actor.layerMode=flat()?'flat':'depth';
      const g=actor.modelGuide;
-     q('[data-rig-report]').textContent=g.visible.length+' visible editable parts · '+g.controlOnly.length+' hidden joint controls · '+g.inferredUnderpaint.length+' inferred local underpaints. Missing face: '+(g.missingFace.join(', ')||'none')+'. Hidden surfaces and artistic quality require review.';
+     q('[data-rig-report]').textContent=g.visible.length+' visible editable parts · '+g.controlOnly.length+' hidden joint controls · '+g.inferredUnderpaint.length+' inferred local detail underpaints · '+(g.overlapUnderpaint?.length??0)+' bounded occlusion patches. Missing face: '+(g.missingFace.join(', ')||'none')+'. Hidden surfaces and artistic quality require review.';
    }else{
      actor=await separateIllustration(source.src,name()||'Character',studio.id(),{...options,flat:flat(),alternate:q('[data-id]').value==='alternate'});
      for(const f of inputs)f.value=actor.modelGuide.cuts[f.dataset.cut]*100;
@@ -222,6 +223,18 @@ export function illustrationPanel(host,{studio,photo,name,direction,commit,label
    if(!f||f.size>12000000||!['image/png','image/webp'].includes(f.type))throw Error('Choose a transparent PNG or WebP under 12 MB.');
    const url=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Cannot load artwork.'));r.readAsDataURL(f);});
    await build(url);
+ });
+ q('[data-import-guide]').onclick=()=>q('[data-guide-file]').click();
+ q('[data-guide-file]').onchange=e=>run(async()=>{
+   const file=e.target.files[0];e.target.value='';
+   if(!source||!wished())throw Error('Import a transparent full-body character before applying a region guide.');
+   if(!file||file.size>256000)throw Error('Choose a character-wish-guide JSON file under 256 KB.');
+   const proposed=JSON.parse(await file.text());
+   if(!validWishGuide(proposed))throw Error('Invalid character-wish-guide/1 file.');
+   guide={...proposed,source:'artist-adjusted',review:'pending'};
+   q('[data-reviewed-guide]').checked=false;refreshRegions();
+   await build();
+   status('Imported local guide · inspect and review its boundaries before casting.');
  });
  q('[data-fit]').onclick=()=>run(()=>build());
  q('[data-send]').onclick=()=>run(async()=>{

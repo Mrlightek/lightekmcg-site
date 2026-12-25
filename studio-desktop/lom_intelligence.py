@@ -182,12 +182,25 @@ def tool_chain(ctx,tools):
 
 @capability('lsi.filmHost', 'Check local architecture, OS and free space against the film profile.')
 def film_host(ctx):
+    import film_jobs
+    from film import vm_transport
+    selected=vm_transport.selection()
+    if selected["configured"]:
+        try:
+            reply=film_jobs.action(ctx["engine"],dict(action="filmInventory"))
+            return dict(**selected,compatible=False,connection="connected",executionTarget=reply["executionTarget"])
+        except (OSError,ValueError):
+            return dict(**selected,compatible=False,connection="unavailable")
     from film.engine_registry import machine
     return machine()
 
 
 @capability('lti.filmRecovery', 'Read the latest maintenance checks and calculate the dependency repair order.')
 def film_recovery(ctx):
+    from film import vm_transport
+    selected=vm_transport.selection()
+    if selected["configured"]:
+        return dict(status="guestVerificationRequired",total=14,plan=[],provider=selected["provider"])
     from film.engine_registry import diagnostics
     return diagnostics()
 
@@ -197,6 +210,8 @@ def film_recovery(ctx):
 def film_health(ctx):
     host = ctx['results']['lsi.filmHost']
     report = ctx['results']['lti.filmRecovery']
+    if host.get("provider")=="cloud-os-utm":
+        return dict(host=host,lastBuild=report,automaticRepair=False,nextStep="verifyGuest" if host.get("connection")=="connected" else "diagnoseGuestConnection")
     return dict(host=host, lastBuild=report, automaticRepair=host['compatible'] and bool(report['plan']),
                 nextStep='repair' if host['compatible'] and report['plan'] else 'diagnose')
 
@@ -208,6 +223,12 @@ def native_tools(ctx):
         return film_jobs.action(ctx['engine'],dict(action='filmInventory'))
     except (ValueError,OSError,subprocess.TimeoutExpired):
         return dict(status='unavailable',reason='Check the Studio film runtime')
+
+
+@capability('lmmi.verifyNativeTools', 'Execute the fourteen native film probes on the selected provider and store observed evidence.')
+def verify_native_tools(ctx):
+    import film_jobs
+    return film_jobs.action(ctx['engine'],dict(action='filmInventory',verify=True))
 
 
 @capability('lmmi.filmTool', 'Check a native tool or evaluate a geometry, pose or physics exercise.',

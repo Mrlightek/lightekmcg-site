@@ -185,7 +185,7 @@ end
 # Load the actual native conversation recognizers in the isolated Rails root.
 require "minitest/mock"
 Rails.stub(:root, Pathname.new(ROOT)) do
-  %w[studio_analysis brain_operations brain brain_language brain_evidence brain_scenario brain_mission brain_conversation].each do |file|
+  %w[studio_analysis brain_operations brain brain_language brain_evidence brain_scenario brain_mission brain_conversation announcement_rewrite studio_delivery commitment_advice].each do |file|
     require File.join(ROOT, "app/services/nevaeh_os/#{file}")
   end
   %w[cloud_actions cloud_placement cloud_fleet].each { |file| require File.join(ROOT, "app/services/gatekeeper/#{file}") }

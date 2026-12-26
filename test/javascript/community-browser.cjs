@@ -6,7 +6,11 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve('public');
-const shell=JSON.parse(fs.readFileSync(path.join(root,'lightek/sw.js'),'utf8').match(/const SHELL = (\[[\s\S]*?\n\])/)[1]);
+const vm = require('node:vm');
+// Evaluate the checked-in worker's actual manifest, including composed product entries.
+// Event registration is inert; the isolated context has no filesystem or network API.
+const shell=vm.runInNewContext(fs.readFileSync(path.join(root,'lightek/sw.js'),'utf8')+'\n;SHELL', {self:{addEventListener(){}}}, {timeout:1000});
+assert.ok(Array.isArray(shell) && shell.length > 0, 'Worker must publish a nonempty offline shell manifest');
 for(const asset of shell)assert.ok(fs.existsSync(path.join(root,new URL(asset,'https://pwa.test').pathname)),`Offline shell dependency must exist: ${asset}`);
 const identity = { id: 1, authenticated: true, profile: {id:1,name:'Marlon',display_handle:'@marlon',profile_type:'person',sections:[{key:'posts'},{key:'communities'},{key:'about'}]} };
 let communities = [{id:1,slug:'lightek-creators',name:'Lightek Creators',description:'Our network',visibility:'public',sections:['conversations','members','about'],member_count:2,joined:true,can_manage:true,owner:identity.profile}];

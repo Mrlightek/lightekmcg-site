@@ -13,3 +13,5 @@ gem "pg", "~> 1.6"
 
 gem "calyx", "~> 0.22.0", require: false
 gem "liquid", "~> 5.14.0", require: false
+
+gem "rubyzip", "~> 3.4"

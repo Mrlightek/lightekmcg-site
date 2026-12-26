@@ -1,0 +1,27 @@
+name: Shared Swift intelligence package
+on:
+  push:
+    branches: [intelligence/swift-package]
+    paths:
+      - 'Package.swift'
+      - 'swift-intelligence/**'
+      - '.github/workflows/swift-intelligence.yml'
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'Package.swift'
+      - 'swift-intelligence/**'
+      - '.github/workflows/swift-intelligence.yml'
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: swift --version && swift test
+      - name: Compile iOS simulator library
+        run: xcodebuild -scheme LightekIntelligence -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

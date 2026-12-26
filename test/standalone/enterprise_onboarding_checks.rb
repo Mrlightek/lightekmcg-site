@@ -59,6 +59,10 @@ require ROOT.join("app/controllers/account_setups_controller")
 require ROOT.join("app/controllers/identity_onboarding_controller")
 require ROOT.join("app/controllers/dashboard/agencies_controller")
 require ROOT.join("app/controllers/dashboard/account_settings_controller")
+# The standalone Rails root does not autoload application services.
+# Use the installed production service and its real federation configuration.
+require ROOT.join("app/services/lightek_team/installation")
+require ROOT.join("app/services/it_services/beta_device")
 require ROOT.join("app/controllers/dashboard/client_home_controller")
 require ROOT.join("app/models/lightek_agency/site_membership")
 require ROOT.join("app/services/lightek_agency/access")
@@ -85,6 +89,7 @@ class EnterpriseOnboardingChecks < EnterpriseHttpChecks
     super
     https!
     @old_host = ENV["LIGHTEK_DEPLOYED_SITE_HOST"]
+    @old_app_host = ENV.delete("APP_HOST")
     @old_release = ENV["LIGHTEK_RELEASE"]
     ENV.delete("LIGHTEK_DEPLOYED_SITE_HOST")
     AccountSetupSetting.delete_all
@@ -96,6 +101,7 @@ class EnterpriseOnboardingChecks < EnterpriseHttpChecks
   def teardown
     @controllers.each { |c| c.allow_forgery_protection = false; c.forgery_protection_origin_check = false }
     @old_host ? ENV["LIGHTEK_DEPLOYED_SITE_HOST"] = @old_host : ENV.delete("LIGHTEK_DEPLOYED_SITE_HOST")
+    @old_app_host ? ENV["APP_HOST"] = @old_app_host : ENV.delete("APP_HOST")
     @old_release ? ENV["LIGHTEK_RELEASE"] = @old_release : ENV.delete("LIGHTEK_RELEASE")
     super
   end
@@ -310,6 +316,7 @@ class EnterpriseOnboardingChecks < EnterpriseHttpChecks
     assert_response :success
     assert_includes response.body, "Your workspace"
     assert_includes response.body, "No websites have been assigned"
+    refute_includes response.body, "Phone &amp; mobile data"
     refute_includes response.body, "Private agency site"
     capture_page("client-home.html")
     get dashboard_settings_home_path

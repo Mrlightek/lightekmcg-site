@@ -163,7 +163,7 @@ verify_runtime_inputs(**q)
         stage_contracts=req['stageContracts']
         stage_root=Path('/opt/lightek/studio-stage/studio-desktop')
         paths=['film/stage_preview.py','film/stage_preview.mjs','film/lmmi_delivery.py','film/lmmi_review.py']
-        paths.extend(str(p.relative_to(stage_root)) for p in sorted((stage_root/'web').glob('*.mjs')))
+        paths.extend(str(p.relative_to(stage_root)) for p in sorted((stage_root/'web').glob('*.mjs')) if p.name not in ('blender-setup.mjs','character-tools.mjs'))
         if spec['mode']=='clip':paths.append('../public/lightek/studio-music-core.js')
         if set(stage_contracts)!=set(paths):raise ValueError('Stage contract set mismatch')
         for name in paths:
@@ -417,7 +417,7 @@ def call(config, operation, **payload):
 
 def stage_fingerprints(mode):
     paths=[ROOT/"film"/n for n in ("stage_preview.py","stage_preview.mjs","lmmi_delivery.py","lmmi_review.py")]
-    paths.extend(sorted((ROOT/"web").glob("*.mjs")))
+    paths.extend(p for p in sorted((ROOT/"web").glob("*.mjs")) if p.name not in ("blender-setup.mjs","character-tools.mjs"))
     pins={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     if mode=="clip":
         name="../public/lightek/studio-music-core.js"

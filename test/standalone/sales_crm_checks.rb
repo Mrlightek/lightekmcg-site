@@ -12,11 +12,18 @@ require "fileutils"
 # Every exporter can run first under Minitest's randomized order.
 FileUtils.mkdir_p(ENV["SALES_PREVIEW_DIR"]) if ENV["SALES_PREVIEW_DIR"]
 ROOT = Pathname.new(File.expand_path("../..", __dir__))
+# Active Storage initializes Active Record during Rails boot. Choose the
+# same isolated database before boot and for the explicit test connection.
+SALES_TEST_DATABASE_URL = ENV.fetch("SALES_DATABASE_URL", "sqlite3::memory:")
+ENV["DATABASE_URL"] = SALES_TEST_DATABASE_URL
 class SalesHarness < Rails::Application
   config.root = Dir.mktmpdir("sales-http-")
   config.eager_load = false
   config.active_storage.service = :test
-  config.active_storage.service_configurations = { "test" => { "service" => "Disk", "root" => config.root.join("storage").to_s } }
+  config.active_storage.service_configurations = {
+    "test" => { "service" => "Disk", "root" => config.root.join("storage", "test").to_s },
+    "local" => { "service" => "Disk", "root" => config.root.join("storage", "local").to_s }
+  }
   config.secret_key_base = "sales-test-only-" * 8
   config.hosts.clear
   config.cache_store = :memory_store
@@ -27,7 +34,7 @@ class SalesHarness < Rails::Application
 end
 SalesHarness.initialize!
 Minitest.after_run { FileUtils.rm_rf(SalesHarness.config.root) }
-ActiveRecord::Base.establish_connection(ENV.fetch("SALES_DATABASE_URL", "sqlite3::memory:"))
+ActiveRecord::Base.establish_connection(SALES_TEST_DATABASE_URL)
 ActiveRecord::Migration.verbose = false
 class ApplicationRecord < ActiveRecord::Base
   self.abstract_class = true

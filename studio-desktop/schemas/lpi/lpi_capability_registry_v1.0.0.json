@@ -190,7 +190,9 @@
     "characterDesign"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.opensubdiv",
+    "lpi.lib.materialx"
    ],
    "reuses": [
     "lom:StyleProfile"
@@ -220,7 +222,8 @@
     "mesh"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.opensubdiv"
    ],
    "reuses": [
     "lom:Mesh"
@@ -397,7 +400,8 @@
     "mesh"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.numpy"
    ],
    "reuses": [
     "lom:FaceAnatomy",
@@ -551,8 +555,7 @@
     "uvMesh"
    ],
    "providers": [
-    "lpi.lib.xatlas",
-    "lpi.lib.blender"
+    "lpi.lib.xatlas"
    ],
    "reuses": [],
    "actionClass": "derive",
@@ -639,7 +642,8 @@
     "hair"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.numpy"
    ],
    "reuses": [
     "lom:HairGroom",
@@ -672,7 +676,8 @@
     "rig"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.ozz",
+    "lpi.lib.openmesh"
    ],
    "reuses": [
     "lom:Skeleton",
@@ -861,8 +866,7 @@
     "animation"
    ],
    "providers": [
-    "lpi.lib.ozz",
-    "lpi.lib.blender"
+    "lpi.lib.ozz"
    ],
    "reuses": [
     "lmmi:Motion",
@@ -922,7 +926,8 @@
     "animation"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.ozz",
+    "lpi.lib.bullet"
    ],
    "reuses": [
     "lom:SecondaryMotion",
@@ -956,7 +961,7 @@
     "animation"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.ozz"
    ],
    "reuses": [
     "shot:mesh_retarget_pass"
@@ -1017,7 +1022,7 @@
     "cache"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.bullet"
    ],
    "reuses": [
     "lom:GarmentSim"
@@ -1047,7 +1052,8 @@
     "scene"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.materialx"
    ],
    "reuses": [
     "lom:World"
@@ -1077,7 +1083,8 @@
     "scene"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.materialx"
    ],
    "reuses": [
     "shot:cad"
@@ -1109,7 +1116,6 @@
     "mesh"
    ],
    "providers": [
-    "lpi.lib.blender",
     "lpi.lib.openmesh"
    ],
    "reuses": [
@@ -1143,7 +1149,8 @@
     "garment"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openmesh",
+    "lpi.lib.opensubdiv"
    ],
    "reuses": [
     "lom:FabricMaterial",
@@ -1207,7 +1214,7 @@
     "camera"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.numpy"
    ],
    "reuses": [
     "shot:apply_camera_preset"
@@ -1239,7 +1246,6 @@
     "cameraTrack"
    ],
    "providers": [
-    "lpi.lib.blender",
     "lpi.lib.opencv"
    ],
    "reuses": [],
@@ -1325,7 +1331,7 @@
     "cache"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.bullet"
    ],
    "reuses": [
     "lmmi:Emitter"
@@ -1355,8 +1361,7 @@
     "cache"
    ],
    "providers": [
-    "lpi.lib.bullet",
-    "lpi.lib.blender"
+    "lpi.lib.bullet"
    ],
    "reuses": [],
    "actionClass": "derive",
@@ -1384,7 +1389,6 @@
     "cache"
    ],
    "providers": [
-    "lpi.lib.blender",
     "lpi.lib.openvdb"
    ],
    "reuses": [],
@@ -1569,7 +1573,7 @@
     "preview"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.openimageio"
    ],
    "reuses": [
     "lom:RenderSettings"
@@ -1659,8 +1663,7 @@
     "masks"
    ],
    "providers": [
-    "lpi.lib.opencv",
-    "lpi.lib.blender"
+    "lpi.lib.opencv"
    ],
    "reuses": [
     "shot:extract_photo_layers"
@@ -1721,7 +1724,8 @@
     "depth"
    ],
    "providers": [
-    "lpi.lib.blender"
+    "lpi.lib.numpy",
+    "lpi.lib.openimageio"
    ],
    "reuses": [],
    "actionClass": "derive",
@@ -2122,7 +2126,6 @@
     "timeline"
    ],
    "providers": [
-    "lpi.lib.blender",
     "lpi.lib.opentimelineio"
    ],
    "reuses": [

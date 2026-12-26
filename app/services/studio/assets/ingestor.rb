@@ -54,8 +54,8 @@ module Studio
               end
               if @cloud_admitted && @asset.kind == "audio"
                 sample = File.join(root, "audio_sample.pcm")
-                run!([ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
-                  "-i", input, "-map", "0:a:0", "-t", "1", "-ac", "1", "-ar", "8000", "-f", "s16le", sample], timeout: 30, root: root)
+                run!([ ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
+                  "-i", input, "-map", "0:a:0", "-t", "1", "-ac", "1", "-ar", "8000", "-f", "s16le", sample ], timeout: 30, root: root)
                 raise "Audio decode produced no samples" unless File.size(sample).positive? && File.size(sample).even?
                 @cloud_evidence["decoded_audio_sample"] = { "bytes" => File.size(sample), "sha256" => Digest::SHA256.file(sample).hexdigest }
               end
@@ -83,8 +83,8 @@ module Studio
       def attach_generated(attachment, path, filename, content_type, kind)
         if Studio::Compute::CloudIngest.route?(@asset)
           raise "Empty derivative" unless File.size(path).positive?
-          run!([ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
-            "-i", path, "-frames:v", "1", "-f", "null", "-"], timeout: 30, root: File.dirname(path))
+          run!([ ENV.fetch("LIGHTEK_FFMPEG", "ffmpeg"), "-v", "error", "-xerror", "-protocol_whitelist", "file,pipe",
+            "-i", path, "-frames:v", "1", "-f", "null", "-" ], timeout: 30, root: File.dirname(path))
           expected = Digest::SHA256.file(path).hexdigest
           blob = File.open(path, "rb") do |io|
             ActiveStorage::Blob.create_and_upload!(io: io, filename: filename,

@@ -427,7 +427,12 @@ module LightekPwa
             else
               tables.each { |table| connection.execute("DELETE FROM " + connection.quote_table_name(table)) }
             end
-            data.fetch("tables").each do |table, records|
+            # The destination database role cannot disable PostgreSQL FK triggers.
+            # Insert independent reference tables before sites, pages and media dependents.
+            reference_tables, dependent_tables = data.fetch("tables").partition do |table, _|
+              %w[active_storage_blobs dymond_site_site_templates dymond_theme_themes].include?(table)
+            end
+            (reference_tables + dependent_tables).each do |table, records|
               klass = row_model(table)
               records.each { |row| klass.insert_all!([ row ]) }
               connection.reset_pk_sequence!(table) if connection.respond_to?(:reset_pk_sequence!)

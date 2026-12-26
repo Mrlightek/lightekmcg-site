@@ -39,6 +39,7 @@ class Setup(unittest.TestCase):
 ltk_arch=x86_64
 ltk_app=/tmp/example
 ltk_verify=false
+ltk_lii=false
 ltk_repair=()
 python3() { echo "$@"; return "$status"; }
 """ + block + 'echo "metal=$ltk_verify"'
@@ -92,12 +93,12 @@ python3() { echo "$@"; return "$status"; }
     def test_discovery(self):
         with tempfile.TemporaryDirectory() as folder, patch.dict(os.environ,{},clear=True):
             p = Path(folder)
-            for name in ("bin/python","bin/ltk-film-geometry","lib/libLLVM-18.dylib","cycles/cycles",managed.HOST):
+            for name in ("bin/python","bin/ltk-film-geometry","lib/libLLVM-18.dylib","cycles/cycles",Path("cycles/ltk-cycles-core")):
                 (p/name).parent.mkdir(exist_ok=True,parents=True)
                 (p/name).touch()
             with patch.object(managed,"CURRENT",p):
                 self.assertEqual(film_jobs.command()[0],str(p/"bin/python"))
-                self.assertEqual(os.environ["LIGHTEK_CYCLES_HOST"],str(p/managed.HOST))
+                self.assertEqual(os.environ["LIGHTEK_CYCLES_CORE"],str(p/Path("cycles/ltk-cycles-core")))
                 self.assertIn("LLVM-18",os.environ["DRJIT_LIBLLVM_PATH"])
                 os.environ["LIGHTEK_FILM_PYTHON"]="/custom/python"
                 self.assertEqual(film_jobs.command()[0],"/custom/python")
@@ -109,7 +110,7 @@ python3() { echo "$@"; return "$status"; }
             job = root/"607fee525d568516-bg8hop8f"
             prefix = job/"runtime"
             for path in ("runtime/bin/python", "runtime/include/fmt/format.h",
-                         "cycles-sdk/include/OpenImageIO/paramlist.h", "cycles-build/build/CMakeCache.txt",
+                         "cycles-sdk/include/OpenImageIO/paramlist.h", "cycles-sdk/bin/cmake", "cycles-build/build/CMakeCache.txt",
                          "cycles-build/build/kernel.cpp.o"):
                 f = job/path
                 f.parent.mkdir(parents=True, exist_ok=True)
@@ -129,16 +130,18 @@ python3() { echo "$@"; return "$status"; }
             build = stack.enter_context(patch.object(install_intel,"install",side_effect=AssertionError))
             sdk = stack.enter_context(patch.object(install_intel,"environment",side_effect=AssertionError))
             run = stack.enter_context(patch.object(install_intel,"run"))
+            renderer = stack.enter_context(patch.object(install_intel,"build_renderer"))
             results = {name:dict(verified=name!="Cycles Standalone") for name in engines}
             probe = stack.enter_context(patch.object(install_intel,"verify",side_effect=[
-                {"OpenTimelineIO":dict(verified=False)}, {"OpenTimelineIO":dict(verified=True)}, results]))
+                engines, {"OpenTimelineIO":dict(verified=False)}, {"OpenTimelineIO":dict(verified=True)}, results]))
             args = type("Options",(),dict(repair=False,strict=True))()
             with self.assertRaisesRegex(SystemExit,"Strict film setup failed"):
                 install_intel.main(args)
             self.assertFalse(current.is_symlink())
-            self.assertEqual(run.call_count,3)
+            self.assertEqual(run.call_count,2)
+            renderer.assert_called_once()
             self.assertIn(install_intel.HERE/"otio-intel-retry.lock",run.call_args_list[0].args)
-            self.assertEqual(run.call_args.kwargs["env"]["LIGHTEK_CYCLES_BUILD_DIR"],str(job/"cycles-build"))
+            self.assertEqual(renderer.call_args.args[1]["LIGHTEK_CYCLES_BUILD_DIR"],str(job/"cycles-build"))
             self.assertEqual((job/"cycles-sdk/include/fmt/format.h").read_text(),"retained")
             self.assertEqual((job/"cycles-build/build/kernel.cpp.o").read_text(),"retained")
             self.assertEqual(json.loads(report.read_text())["engines"],results)
@@ -148,11 +151,11 @@ python3() { echo "$@"; return "$status"; }
             probe.side_effect = [results, results]
             install_intel.main(args)
             self.assertEqual(current.resolve(),prefix.resolve())
-            self.assertEqual(run.call_count,1)
-            self.assertEqual(run.call_args.args[0],"bash")
+            self.assertEqual(run.call_count,0)
             install_intel.main(args)
-            self.assertEqual(run.call_count,1)
-            self.assertEqual(probe.call_count,5)
+            self.assertEqual(run.call_count,0)
+            renderer.assert_called_once()
+            self.assertEqual(probe.call_count,6)
             build.assert_not_called()
             sdk.assert_not_called()
 

@@ -26,7 +26,14 @@ ActiveRecord::Schema.define do
   create_table(:templates) { |t|t.string :key;t.string :name;t.string :description;t.boolean :preset;t.json :settings, default: {} }
   create_table(:pages) { |t|t.integer :site_id;t.string :title;t.string :slug;t.boolean :published;t.integer :position }
   create_table(:sections) { |t|t.integer :page_id;t.string :kind;t.json :data;t.integer :position }
-  create_table(:website_template_inquiries) { |t|t.integer :site_id;t.string :template_key;t.string :section_key;t.json :fields;t.timestamps }
+  create_table(:website_template_inquiries) do |t|
+    t.integer :site_id
+    t.bigint :sales_partner_id
+    t.string :template_key
+    t.string :section_key
+    t.json :fields
+    t.timestamps
+  end
 end
 module DymondSite
   class Site < ActiveRecord::Base
@@ -50,6 +57,7 @@ end
 class ApplicationRecord < ActiveRecord::Base
   self.abstract_class=true
 end
+require_relative "../../app/models/lightek_sales/partner"
 require_relative "../../app/models/website_template_inquiry"
 class StarterLibraryChecks < Minitest::Test
   def setup

@@ -104,21 +104,23 @@ def exercise(name, root):
         r = run(root, dict(resolution=16,seed=1,variation=.25))
         return r["roundTrip"] and r["activeVoxels"] > 0
 
-    def probe_host():
-        from film.cycles_runtime import host
-        code = """import bpy
-s=bpy.context.scene
-s.render.engine='CYCLES'
-s.cycles.device='CPU'
-s.cycles.samples=1
-s.cycles.use_denoising=False
-s.render.resolution_x=s.render.resolution_y=32
-s.render.resolution_percentage=100
-s.render.filepath=%r
-bpy.ops.render.render(write_still=True)""" % png
-        subprocess.run([host(), "-b","--factory-startup","--python-exit-code","1","--python-expr",code], check=True)
-        import OpenImageIO as io
-        return io.ImageBuf(png).get_pixels(io.UINT8)[:,:,:3].std() > 0
+    def probe_core():
+        from film.cycles_runtime import core_binary
+        import OpenEXR
+        xml=root/"core.xml"
+        # Independent native Session API executable: render two scene colors,
+        # decode EXR and require the pixel response, not merely a version string.
+        frames=[]
+        for i,color in enumerate(("0.15 0.25 0.35","0.65 0.1 0.05")):
+            xml.write_text(f'<cycles><camera camera_type="perspective"/><background><background name="bg" color="{color}" strength="1"/><connect from="bg background" to="output surface"/></background></cycles>')
+            dest=root/f"core-{i}.exr"
+            subprocess.run([core_binary(),str(xml),str(dest),"16","16","4","1"],check=True)
+            channels=OpenEXR.File(str(dest)).channels()
+            key=next(k for k in channels if k in ("RGB","RGBA") or k.endswith((".RGB",".RGBA")))
+            pixels=channels[key].pixels[:,:,:3]
+            if pixels.shape!=(16,16,3) or not np.isfinite(pixels).all():return False
+            frames.append(pixels)
+        return frames[0].mean()>0 and np.abs(frames[0]-frames[1]).mean()>.05
 
     def probe_standalone():
         from film.cycles_standalone import binary, write_light
@@ -166,8 +168,8 @@ def observation(name,folder):
             break
         except metadata.PackageNotFoundError:pass
     files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in folder.iterdir() if p.is_file()}
-    if item['probe'] in ('blend','subdivision','host','standalone'):
-        key={'blend':'GEOMETRY','subdivision':'GEOMETRY','host':'HOST','standalone':'BINARY'}[item['probe']]
+    if item['probe'] in ('blend','subdivision','core','standalone'):
+        key={'blend':'GEOMETRY','subdivision':'GEOMETRY','core':'CORE','standalone':'BINARY'}[item['probe']]
         env='LIGHTEK_FILM_GEOMETRY' if key=='GEOMETRY' else 'LIGHTEK_CYCLES_'+key
         binary=Path(os.getenv(env,''))
         if binary.is_file():

@@ -3,6 +3,7 @@
 require "active_record"
 require "active_support/all"
 require "action_controller/railtie"
+require "active_storage/engine"
 require "action_dispatch/testing/integration"
 require "minitest/autorun"
 require "tmpdir"
@@ -11,9 +12,18 @@ require "fileutils"
 # Every exporter can run first under Minitest's randomized order.
 FileUtils.mkdir_p(ENV["SALES_PREVIEW_DIR"]) if ENV["SALES_PREVIEW_DIR"]
 ROOT = Pathname.new(File.expand_path("../..", __dir__))
+# Active Storage initializes Active Record during Rails boot. Choose the
+# same isolated database before boot and for the explicit test connection.
+SALES_TEST_DATABASE_URL = ENV.fetch("SALES_DATABASE_URL", "sqlite3::memory:")
+ENV["DATABASE_URL"] = SALES_TEST_DATABASE_URL
 class SalesHarness < Rails::Application
   config.root = Dir.mktmpdir("sales-http-")
   config.eager_load = false
+  config.active_storage.service = :test
+  config.active_storage.service_configurations = {
+    "test" => { "service" => "Disk", "root" => config.root.join("storage", "test").to_s },
+    "local" => { "service" => "Disk", "root" => config.root.join("storage", "local").to_s }
+  }
   config.secret_key_base = "sales-test-only-" * 8
   config.hosts.clear
   config.cache_store = :memory_store
@@ -23,14 +33,22 @@ class SalesHarness < Rails::Application
   config.autoload_paths = []
 end
 SalesHarness.initialize!
-ActiveRecord::Base.establish_connection(ENV.fetch("SALES_DATABASE_URL", "sqlite3::memory:"))
+Minitest.after_run { FileUtils.rm_rf(SalesHarness.config.root) }
+ActiveRecord::Base.establish_connection(SALES_TEST_DATABASE_URL)
 ActiveRecord::Migration.verbose = false
 class ApplicationRecord < ActiveRecord::Base
   self.abstract_class = true
 end
 ActiveRecord::Schema.define do
+  create_table(:active_storage_blobs) { |t| t.string :key, null: false; t.string :filename, null: false; t.string :content_type; t.text :metadata; t.string :service_name, null: false; t.bigint :byte_size, null: false; t.string :checksum; t.datetime :created_at, null: false }
+  create_table(:active_storage_attachments) { |t| t.string :name, null: false; t.string :record_type, null: false; t.bigint :record_id, null: false; t.bigint :blob_id, null: false; t.datetime :created_at, null: false }
   create_table(:users, force: :cascade) { |t| t.string :email_address; t.string :role }
-  create_table(:dymond_site_sites, force: :cascade) { |t| t.string :name; t.string :host; t.references :tenant, polymorphic: true }
+  create_table(:dymond_site_sites, force: :cascade) do |t|
+    t.string :name
+    t.string :host
+    t.references :tenant, polymorphic: true
+    t.json :manifest, default: {}, null: false
+  end
   create_table(:lightek_marketing_contacts, force: :cascade) do |t|
     t.references :site; t.string :email; t.datetime :subscribed_at; t.datetime :unsubscribed_at; t.timestamps
   end

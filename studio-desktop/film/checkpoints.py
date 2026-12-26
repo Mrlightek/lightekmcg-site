@@ -29,11 +29,6 @@ def save(prefix, replace=False):
         new = Path(tmp)/"new"
         previous = Path(tmp)/"old"
         clone(prefix,new)
-        # Keep a private restore source even if the verified host lives in Applications.
-        outside = Path("/Applications/Blender.app")
-        if (not (new/"Blender.app").exists() and outside.is_dir() and
-                os.environ.get("LIGHTEK_CYCLES_HOST") == str(outside/"Contents/MacOS/Blender")):
-            subprocess.run(["/usr/bin/ditto",outside,new/"Blender.app"],check=True)
         if target.exists():
             target.rename(previous)
         try:

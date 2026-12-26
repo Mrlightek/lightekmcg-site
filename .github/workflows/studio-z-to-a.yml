@@ -39,6 +39,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
           python -m pip install numpy==2.3.5 Pillow==13.0.0
+      - name: Verify local VM transport safety and typed Nevaeh dispatch
+        run: python -m unittest -v test_vm_transport
       - name: Execute outcome acceptance tests
         run: python test/run_z_to_a.py
 
@@ -70,5 +72,6 @@ jobs:
         run: |
           python test/media-authoring-outcome.py
           python test/lpi-ui.py
+          python test/film-provider-ui.py
           python test/lpi-encoders.py
           python test/lpi-review-outcome.py

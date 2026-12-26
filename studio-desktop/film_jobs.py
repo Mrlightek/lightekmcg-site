@@ -14,6 +14,7 @@ import sys
 import threading
 import uuid
 import film_scene
+from film import vm_transport
 from film.managed import acquire_runtime, acquire_production
 
 ROOT=Path(__file__).resolve().parent
@@ -36,6 +37,9 @@ def command():
 def run_native(data):
     from film.native_contracts import prepare
     prepare(data)
+    config=vm_transport.configuration()
+    if config is not None:
+        return vm_transport.call(config,"native",input=data)["result"]
     with acquire_runtime():
         return _run_native(data)
 
@@ -85,6 +89,15 @@ def direct(engine,row,doc,task):
     meta=dict(job=ident,project=row["id"],revision=row["revision"],commit=row["head"],
               provider="nevaeh",mode=task["mode"],task=task)
     try:
+        config=vm_transport.configuration()
+        if config is not None:
+            if not vm_transport.direction_supported(task):
+                raise ValueError("This Nevaeh job is not yet supported by the Cloud OS provider.")
+            meta.update(executionTarget="cloud-os-utm",sourceRevision=config["sourceRevision"],connectionId=vm_transport.connection_id(config))
+            if task.get("production3D"):
+                from film.vm_dialogue import resolve
+                doc,draft=resolve(doc)
+                if draft:meta["dialogueDraft"]=draft
         (folder/"input.json").write_text(lom.canonical(doc))
         (folder/"job.json").write_text(json.dumps(meta))
         launch(folder,[],direction=True,engine=engine)
@@ -102,13 +115,25 @@ def launch(folder,args,stage=False,engine=None,direction=False):
         lease=None
         log=None
         try:
-            lease=acquire_runtime()
+            config=vm_transport.configuration()
+            if config is None:lease=acquire_runtime()
             log=(folder/"worker.log").open("wb")
-            worker=command()
-            cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
-            if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
+            meta=metadata(folder)
+            expected=meta.get("provider")=="cloud-os-utm" or meta.get("executionTarget")=="cloud-os-utm"
+            if expected!=(config is not None):
+                raise ValueError("Film provider changed before launch; submit again.")
+            if config is not None:
+                if stage:
+                    cmd=[sys.executable,"-m","film.vm_transport","--stage","--input",str(folder/"input.json"),"--out",str(folder)]
+                elif direction:
+                    cmd=[sys.executable,"-m","film.vm_transport","--direction","--input",str(folder/"input.json"),"--out",str(folder)]
+                else:cmd=[sys.executable,"-m","film.vm_transport"]+args
+            else:
+                worker=command()
+                cmd=[worker[0],str(ROOT/"film"/"stage_preview.py"),str(folder)] if stage else worker+args
+                if direction:cmd=[worker[0],str(ROOT/"film"/"direction.py"),str(folder)]
             p=subprocess.Popen(cmd,stdout=log,stderr=log,cwd=ROOT,start_new_session=True,
-                               pass_fds=(lease.fileno(),production.fileno()))
+                               pass_fds=tuple(x.fileno() for x in (lease,production) if x is not None))
         except BaseException:
             if lease:lease.close()
             if log:log.close()
@@ -118,7 +143,7 @@ def launch(folder,args,stage=False,engine=None,direction=False):
     def finish():
         try:
             task=metadata(folder).get("task",{}) if direction else {}
-            rc=p.wait(timeout=86400 if task.get("production3D") or task.get("portrait") else 3600)
+            rc=p.wait(timeout=86400 if task.get("production3D") or task.get("portrait") or meta.get("executionTarget")=="cloud-os-utm" and direction and vm_transport.guest_ext.direction_kind(task)!="operation" else 3600)
             if rc==0 and direction and engine and (folder/"production.ready").is_file():
                 from film.episode import publish_3d
                 publish_3d(engine,folder,metadata(folder))
@@ -139,12 +164,15 @@ def launch(folder,args,stage=False,engine=None,direction=False):
         except Exception as exc:
             (folder/"failure.json").write_text(json.dumps({"error":str(exc)[:1000]}))
         finally:
-            lease.close();log.close();production.close()
+            if lease:lease.close()
+            log.close();production.close()
             with LOCK:RUNNING.pop(folder.name,None)
     threading.Thread(target=finish,daemon=True).start()
 
 def action(engine,request):
     if request.get("action") == "filmInventory":
+        if vm_transport.configuration() is not None:
+            return _action(engine,request)
         with acquire_runtime():
             return _action(engine,request)
     return _action(engine,request)
@@ -153,9 +181,50 @@ def action(engine,request):
 def _action(engine,request):
     import lom
     name=request["action"]
+    if name=="filmVmStatus":
+        return vm_transport.selection()
+    if name=="filmVmConfigure":
+        if set(request)!={"action","config"}:raise ValueError("Invalid provider settings request.")
+        with acquire_production():
+            if not VERIFY_LOCK.acquire(blocking=False):raise ValueError("Film verification is already running.")
+            try:return vm_transport.configure_selection(request["config"])
+            finally:VERIFY_LOCK.release()
     if name=="filmPhotoTemplateIntake":
         return run_native({"operation":"photoTemplateIntake","photo":request.get("photo"),"guide":request.get("guide")})
     if name=="filmInventory":
+        config=vm_transport.configuration()
+        if config is not None:
+            verify=request.get("verify") is True
+            if not VERIFY_LOCK.acquire(blocking=False):
+                raise ValueError("Film verification is already running.")
+            try:
+                reply=vm_transport.call(config,"verify" if verify else "inventory")
+                target=reply["target"]
+                if not verify:
+                    return {"engines":reply["result"],"executionTarget":target}
+                from film.engine_registry import ENGINES
+                receipt=reply["result"]
+                checks=receipt["engines"]
+                if set(checks)!=set(ENGINES):
+                    raise ValueError("Cloud OS engine verification set mismatch.")
+                repair=None
+                if config.get("autoRepair"):
+                    operation="checkpoint" if all(c["verified"] is True for c in checks.values()) else "repair"
+                    try:
+                        repair=vm_transport.call(config,operation)["result"]
+                        if operation=="repair" and repair.get("status")=="repaired":
+                            receipt=repair["receipt"];checks=receipt["engines"]
+                            if set(checks)!=set(ENGINES) or not all(c["verified"] is True for c in checks.values()):
+                                raise ValueError("Guest repair receipt failed revalidation")
+                    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+                        repair={"status":"blocked","detail":str(exc)}
+                import lom_lpi
+                rows=lom_lpi.evidence(checks,target=target)
+                with engine.connect(True) as db:
+                    lom_lpi.persist(db,rows)
+                return {"engines":checks,"repairPlan":[],"evidence":rows,"executionTarget":target,"guestReceipt":receipt,"guestRepair":repair}
+            finally:
+                VERIFY_LOCK.release()
         if request.get("verify") is True:
             from film.verify_runtime import verify
             if not VERIFY_LOCK.acquire(blocking=False):
@@ -319,6 +388,10 @@ def _action(engine,request):
         meta={"job":ident,"project":project["id"],"revision":project["revision"],"commit":project["head"],"mode":mode}
         if stage:meta.update(provider="stage",time=t)
         try:
+            config=vm_transport.configuration()
+            if config is not None:
+                meta.update(executionTarget="cloud-os-utm",sourceRevision=config["sourceRevision"],connectionId=vm_transport.connection_id(config))
+                if not stage:meta["provider"]="cloud-os-utm"
             (folder/"input.json").write_text(lom.canonical(doc))
             (folder/"job.json").write_text(json.dumps(meta))
             launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode],stage,engine)
@@ -328,3 +401,4 @@ def _action(engine,request):
             raise
         return {**meta,"status":"rendering"}
     raise ValueError("Unknown film operation.")
+

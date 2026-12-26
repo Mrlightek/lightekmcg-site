@@ -37,14 +37,14 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         dialog.get_by_text("Vary portrait brief", exact=True).click()
         renderer=dialog.get_by_label("Renderer",exact=True)
         assert renderer.input_value()=="Standalone Cycles"
-        renderer.select_option("Optional hosted Cycles")
+        renderer.select_option("Native Cycles core")
         dialog.get_by_label("Original 2.5D character").set_input_files(
             ROOT / "examples/Granny-Artistry.ltkcharacter"
         )
         dialog.get_by_text("Save new portrait brief", exact=True).click()
         dialog.get_by_role("heading", name="Granny · Portrait brief").wait_for()
         dialog.get_by_text("Vary portrait brief",exact=True).click()
-        assert dialog.get_by_label("Renderer",exact=True).input_value()=="Optional hosted Cycles"
+        assert dialog.get_by_label("Renderer",exact=True).input_value()=="Native Cycles core"
         dialog.get_by_text("Back to objects",exact=True).click()
         dialog.get_by_text("Production intelligence", exact=True).click()
         select = dialog.get_by_label("Production recipe")

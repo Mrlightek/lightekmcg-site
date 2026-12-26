@@ -15,7 +15,7 @@ class StudioAsset < ApplicationRecord
   has_many_attached :pipeline_sidecars
   scope :shared_studio_library, -> { where(animation_role: nil).where.not(kind: "resource") }
   scope :animation_assets, -> { where.not(animation_role: nil) }
-  scope :animation_starters, -> { where(status: "ready").where("metadata ->> 'starter_cast' IS NOT NULL") }
+  scope :animation_starters, -> { where(status: "ready").where("studio_assets.metadata ->> 'starter_cast' IS NOT NULL") }
 
   validates :animation_role, inclusion: { in: %w[character prop background audio viseme] }, allow_nil: true
   validates :dimension_mode, inclusion: { in: %w[2d 2_5d 3d] }, allow_nil: true
@@ -61,8 +61,8 @@ class StudioAsset < ApplicationRecord
   validates :status, inclusion: { in: %w[uploaded processing ready failed] }
   validates :request_key, presence: true, uniqueness: { scope: :owner_id }
   def self.for_actor(access)
-    library = shared_studio_library.where("COALESCE(metadata ->> 'network_ad_exchange', '') <> 'reserved'")
-      .where("COALESCE(metadata ->> 'broadcast_program_exchange', '') <> 'reserved'")
+    library = shared_studio_library.where("COALESCE(studio_assets.metadata ->> 'network_ad_exchange', '') <> 'reserved'")
+      .where("COALESCE(studio_assets.metadata ->> 'broadcast_program_exchange', '') <> 'reserved'")
     if access.user.role == "super_admin"
       # Private Cloud Studio assets remain bound to the selected tenant even
       # for platform administrators. Preserve existing legacy library behavior.

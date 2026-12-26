@@ -15,7 +15,7 @@ import time
 # Isolated native launches do not include the script folder on sys.path.
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from build_geometry import download
-from managed import ROOT, CURRENT, HOST, configure
+from managed import ROOT, CURRENT, configure
 from verify_runtime import ENGINES, verify
 from film import checkpoints, maintenance
 from film.managed import acquire_runtime
@@ -43,26 +43,6 @@ def package_tool():
 def environment(prefix, lock):
     run(package_tool(), "create","--no-rc","--yes","--root-prefix",CACHE/"packages",
         "--prefix",prefix,"--file",HERE/lock)
-
-
-def hosted(prefix, force=False):
-    if not force and (Path("/Applications")/HOST).is_file():
-        return
-    name = "blender-3.6.23-macos-x64.dmg"
-    dmg = download("https://download.blender.org/release/Blender3.6/"+name,CACHE/name,
-                   "910bd19e4d0f87be301df380a4fb03a08b9dcdb2b164dd0cabfb889a8dac03c2")
-    with tempfile.TemporaryDirectory() as mount:
-        run("hdiutil","attach","-readonly","-nobrowse","-mountpoint",mount,dmg)
-        try:
-            app = next(Path(mount).glob("*.app"))
-            run("codesign","--verify","--strict",app)
-            target = prefix/"Blender.app"
-            if force and target.is_dir():
-                shutil.rmtree(target)
-            run("ditto",app,target)
-            os.environ["LIGHTEK_CYCLES_HOST"] = str(prefix/HOST)
-        finally:
-            run("hdiutil","detach",mount)
 
 
 def prepare_link_libraries(libs):
@@ -233,7 +213,7 @@ def standalone(prefix, reuse=False):
     recovery = resume_renderer(["bash", HERE/"install-cycles.sh", "-DCMAKE_INSTALL_RPATH="+search,
                     "-DCMAKE_BUILD_RPATH="+search, "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"],
                    env, prefix.parent)
-    if not os.access(prefix/"cycles/cycles", os.X_OK):
+    if not all(os.access(prefix/"cycles"/name, os.X_OK) for name in ("cycles","ltk-cycles-core")):
         raise RuntimeError("Cycles install did not produce an executable. Check cycles-build.log.")
     return recovery
 
@@ -270,7 +250,7 @@ def runtime_key():
     digest = hashlib.sha256()
     for name in ("intel.lock", "wheels-intel.lock", "cycles-intel.lock", "build_geometry.py",
                  "install-cycles.sh", "cpp/film_geometry.cpp", "cpp/CMakeLists.txt",
-                 "cpp/cycles/openvdb-xml.patch"):
+                 "cpp/cycles/openvdb-xml.patch", "cpp/cycles/ltk_cycles_core.cpp"):
         digest.update((HERE/name).read_bytes())
     return digest.hexdigest()[:16]
 
@@ -292,8 +272,10 @@ def resume_candidate(key, active):
             if set(results) != set(ENGINES):
                 continue
             failed = {n for n in ENGINES if results[n]["verified"] is not True}
+            if record.get("recipe") != key:
+                failed.update(("Cycles","Cycles Standalone"))
             if prefix.resolve() == active:
-                return active, set()
+                return active, failed
             if failed:
                 choices.append((report.stat().st_mtime_ns, prefix, failed))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -338,7 +320,7 @@ def renderer(prefix, retry):
     return standalone(prefix, reuse=(sdk/"conda-meta").is_dir() or (sdk/"include/OpenImageIO/paramlist.h").is_file())
 
 
-BUILDERS = {"geometry":geometry, "host":hosted, "standalone":renderer}
+BUILDERS = {"geometry":geometry, "standalone":renderer}
 
 
 def locked_lines(recipe):
@@ -504,7 +486,7 @@ def main(args):
     if sys.platform != "darwin" or platform.machine() != REGISTRY["profile"]["machine"]:
         raise SystemExit("This dependency profile requires an Intel Mac.")
     for key in ("PYTHONHOME","PYTHONPATH","VIRTUAL_ENV","LIGHTEK_FILM_PYTHON",
-                "LIGHTEK_OPENVDB_PYTHON","LIGHTEK_FILM_GEOMETRY","LIGHTEK_CYCLES_BINARY","LIGHTEK_CYCLES_HOST","DRJIT_LIBLLVM_PATH"):
+                "LIGHTEK_OPENVDB_PYTHON","LIGHTEK_FILM_GEOMETRY","LIGHTEK_CYCLES_BINARY","LIGHTEK_CYCLES_CORE","DRJIT_LIBLLVM_PATH"):
         os.environ.pop(key,None)
     os.environ.update(PYTHONDONTWRITEBYTECODE="1", PYTHONNOUSERSITE="1", MACOSX_DEPLOYMENT_TARGET="11.0", OPENBLAS_NUM_THREADS="1")
     key = runtime_key()
@@ -535,6 +517,7 @@ def main(args):
     # A missing managed renderer must fail its own probe, never fall back
     # to an unrelated legacy install in ~/.lightek-studio/film-runtime.
     os.environ["LIGHTEK_CYCLES_BINARY"] = str(prefix/"cycles/cycles")
+    os.environ["LIGHTEK_CYCLES_CORE"] = str(prefix/"cycles/ltk-cycles-core")
     steps = []
     checks = None
     selected = (engine,) if engine else ENGINES

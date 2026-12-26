@@ -147,6 +147,12 @@ def hardware(folder):
     )
 
 
+def selected_hardware(folder):
+    from film import vm_transport
+    config=vm_transport.configuration()
+    return vm_transport.call(config,"hardware")["result"] if config else hardware(folder)
+
+
 def stage_providers(cap,recipe,doc):
     """Resolve the registry's abstract Cycles stage to the actual chosen provider."""
     keys=cap["providers"]
@@ -154,7 +160,7 @@ def stage_providers(cap,recipe,doc):
         from film.lpi_inputs import review_renderer,portrait_renderer
         ops={s["capability"][8:] for s in recipe["stages"]}
         chosen=portrait_renderer(doc) if {"face.lipsync_timing","identity.correspond"}<=ops else review_renderer(doc)
-        return ["lpi.lib.cycles" if chosen=="cycles-host" else "lpi.lib.cycles_standalone"]
+        return ["lpi.lib.cycles" if chosen in ("cycles-host","cycles-core") else "lpi.lib.cycles_standalone"]
     return keys
 
 
@@ -269,7 +275,7 @@ def source_plan(doc, recipe):
             except (ValueError,TypeError,KeyError) as exc:
                 blockers.append(str(exc))
     elif {"resource.admit", "render.cycles_host"} <= operations:
-        if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
+        if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles-core", "cycles"):
             blockers.append("Bind a Cycles character stage for UHD review.")
         if type(seconds) not in (int,float) or not 0 < seconds <= 15:
             blockers.append("UHD review supports shots up to 15 seconds")
@@ -301,7 +307,7 @@ def plan(ctx, recipe="auto"):
     if recipe not in REC:
         raise ValueError("Unknown LPI recipe")
     r = REC[recipe]
-    hw = hardware(ctx["engine"].path.parent)
+    hw = selected_hardware(ctx["engine"].path.parent)
     stages = order(graph(r))
     needs = {c for s in r["stages"] for c in stage_providers(CAP[s["capability"]],r,doc)}
     za_graph = nevaeh_lpi.backward_graph(r, CAP, QA)
@@ -396,6 +402,13 @@ def check_recipe_runtime(doc,ops,profile,audio_only=False,master=False,portrait=
     options=dict(modules=modules,renderer=renderer,volume="volume.store" in ops,portrait=portrait,
                  denoise=bool(renderer and "render.denoise" in ops and (master or portrait or doc.get("portraitBrief"))),
                  sparse_stage=bool(renderer and atmosphere.get("density",0)>0 and atmosphere.get("field")))
+    from film import vm_transport
+    config=vm_transport.configuration()
+    if config:
+        result=vm_transport.call(config,"recipeCheck",options=options,voice="voice.synthesize" in ops)["result"]
+        if result != {"verified":True,"options":options}:
+            raise ValueError("Guest recipe dependency receipt mismatch")
+        return
     with acquire_runtime():
         try:
             python=film_jobs.command()[0]
@@ -595,7 +608,7 @@ def review(out, p):
     )
 
 
-def evidence(checks):
+def evidence(checks, target=None):
     from datetime import datetime, timezone
     import uuid
 
@@ -617,15 +630,15 @@ def evidence(checks):
                 revision=1,
                 schema_version="1.0.0",
                 kind="probe",
-                platform=platform.system(),
-                arch=platform.machine(),
-                osVersion=platform.mac_ver()[0] or platform.release(),
+                platform=target["system"] if target else platform.system(),
+                arch=target["architecture"] if target else platform.machine(),
+                osVersion=target["osVersion"] if target else platform.mac_ver()[0] or platform.release(),
                 componentVersion=observed.get("componentVersion"),
                 observedAt=when,
                 source=name,
                 artifactHash=digest(check),
                 outcome=outcome,
-                ext=dict(observation=observed, registry=SHA),
+                ext=dict(observation=observed, registry=SHA, **({"executionTarget":target} if target else {})),
             )
         )
     return rows
@@ -646,6 +659,18 @@ def probes(ctx):
     from film import lpi_probes
     from film.managed import acquire_runtime
 
+    from film import vm_transport
+    config=vm_transport.configuration()
+    if config:
+        result=film_jobs.action(ctx["engine"],dict(action="filmInventory",verify=True))
+        reply=vm_transport.call(config,"supplemental")
+        supplemental=reply["result"]
+        rows=evidence(supplemental,target=reply["target"])
+        with ctx["engine"].connect(True) as db:
+            persist(db,rows)
+        result["supplemental"]=rows
+        result["untested"]=[x["name"] for x in LIB.values() if x["name"] not in set(supplemental)|set(result["engines"])]
+        return result
     with acquire_runtime():
         result = film_jobs.action(ctx["engine"], dict(action="filmInventory", verify=True))
         supplemental = lpi_probes.verify(film_jobs.command()[0])
@@ -661,6 +686,9 @@ def probes(ctx):
 def latest(db):
     from datetime import datetime, timezone, timedelta
 
+    from film import vm_transport
+    config=vm_transport.configuration()
+    scope=(vm_transport.connection_id(config),config["sourceRevision"],vm_transport.fingerprints()) if config else None
     now = datetime.now(timezone.utc)
     seen = {}
     for row in db.execute(
@@ -669,7 +697,13 @@ def latest(db):
         r = json.loads(row[0])
         if r["source"] in seen or r["kind"] != "probe":
             continue
-        if (r["platform"], r["arch"], r["osVersion"]) != (
+        target=r.get("ext",{}).get("executionTarget")
+        if scope:
+            if not target or (target.get("connectionId"),target.get("sourceRevision"),target.get("contracts"))!=scope or (r["platform"],r["arch"])!=("Linux","x86_64"):
+                continue
+        elif target:
+            continue
+        elif (r["platform"], r["arch"], r["osVersion"]) != (
             platform.system(),
             platform.machine(),
             platform.mac_ver()[0] or platform.release(),
@@ -903,14 +937,14 @@ def uhd(ctx):
 
     doc = ctx["doc"]
     scene = doc.get("filmScene", {})
-    if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
+    if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles-core", "cycles"):
         raise ValueError("Bind a Cycles character stage for UHD review.")
     from film.lpi_inputs import cycles_stage_blockers
     blockers=cycles_stage_blockers(doc)
     if blockers:raise ValueError(" · ".join(blockers))
     if not 0 < doc["duration"] <= 15:
         raise ValueError("UHD review supports shots up to 15 seconds")
-    hw = hardware(ctx["engine"].path.parent)
+    hw = selected_hardware(ctx["engine"].path.parent)
     frames = round(24 * doc["duration"])
     if frames < 1 or hw["freeMiB"] < 1024 + frames * 96 or (hw["ceilingMiB"] or 0) < 4096:
         raise ValueError("UHD review needs 4 GiB memory and 96 MiB scratch per frame plus 1 GiB")
@@ -1237,11 +1271,18 @@ def assess(ctx, job):
             or [f["hash"] for f in checkpoint["frames"]] != expected
         ):
             raise ValueError("Job no longer matches its saved checkpoint")
+    from film import vm_transport
+    config=vm_transport.job_config(meta) if meta.get("executionTarget")=="cloud-os-utm" else None
     failures = []
-    for i, h in enumerate(expected):
-        p = folder / "resolved" / ("frame-%04d.png" % i)
-        if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != h:
-            failures.append(i)
+    if config:
+        check=vm_transport.call(config,"portraitFrames",job=vm_transport.job_pin(meta),hashes=expected)["result"]
+        if check["frames"]!=len(expected):raise ValueError("Guest frame count mismatch")
+        failures=check["corruptFrames"]
+    else:
+        for i, h in enumerate(expected):
+            p = folder / "resolved" / ("frame-%04d.png" % i)
+            if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest() != h:
+                failures.append(i)
     for name in ("portrait.png", "master.mp4"):
         if hashlib.sha256((folder / name).read_bytes()).hexdigest() != result["outputs"][name]:
             raise ValueError("Delivery hash mismatch. Rebuild before review.")
@@ -1284,14 +1325,17 @@ def assess(ctx, job):
     if correspondence:
         if doc.get("artistryFit"):
             # NumPy is installed in the managed film interpreter, not necessarily Studio's host.
-            worker = subprocess.run(
-                [film_jobs.command()[0], "-m", "film.artistry_fit"],
-                input=encode(doc), capture_output=True, text=True,
-                cwd=Path(__file__).resolve().parent, timeout=90,
-            )
-            if worker.returncode:
-                raise ValueError("Unable to verify the fitted mesh in the film runtime")
-            contour = json.loads(worker.stdout)
+            if config:
+                contour=vm_transport.call(config,"artistryCheck",input=doc)["result"]
+            else:
+                worker = subprocess.run(
+                    [film_jobs.command()[0], "-m", "film.artistry_fit"],
+                    input=encode(doc), capture_output=True, text=True,
+                    cwd=Path(__file__).resolve().parent, timeout=90,
+                )
+                if worker.returncode:
+                    raise ValueError("Unable to verify the fitted mesh in the film runtime")
+                contour = json.loads(worker.stdout)
             correspondence["contours"]=contour
             correspondence["maxRelativeError"]=max(contour["maxRelativeError"],correspondence["maxRelativeError"])
             metrics["lpi.std.identity_consistency"] = correspondence["maxRelativeError"]
@@ -1322,7 +1366,7 @@ OPERATIONS = {
     "physics.rigid": "physics",
     "light.reference_check": "lighting",
     "volume.store": "volume",
-    "render.cycles_host": "host",
+    "render.cycles_host": "core",
     "render.cycles_standalone": "standalone",
     "render.denoise": "denoise",
     "color.transform": "color",
@@ -1373,9 +1417,10 @@ def cache_identity(ctx, cap, key, target):
         target=target,
         engine=name,
         version=version,
-        platform=platform.system(),
-        arch=platform.machine(),
-        release=platform.release(),
+        platform=evidence["platform"],
+        arch=evidence["arch"],
+        release=evidence["osVersion"],
+        connection=evidence["ext"].get("executionTarget",{}).get("connectionId"),
     )
     return dict(
         inputKey=digest(params), platform=params["platform"], arch=params["arch"], engineVersion=version
@@ -1501,4 +1546,5 @@ def templates(key=None):
     doc["artistrySource"] = (root / item["character"]).read_bytes().decode()
     doc["portraitBrief"]["artistry"] = identity(doc["artistrySource"])
     return dict(document=doc)
+
 

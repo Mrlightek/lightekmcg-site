@@ -1,0 +1,33 @@
+name: Studio social video feed
+on:
+  pull_request:
+    paths:
+      - 'app/controllers/api/studio_social_feed_controller.rb'
+      - 'app/views/api/studio_social_feed/**'
+      - 'app/services/lightek_community/**'
+      - 'app/services/lightek_pwa/**'
+      - 'app/controllers/concerns/authentication.rb'
+      - 'app/controllers/concerns/studio_blob_streaming.rb'
+      - 'public/lightek/studio-feed.*'
+      - 'config/routes.rb'
+      - 'test/standalone/pwa_http_checks.rb'
+      - '.github/workflows/studio-social-feed.yml'
+  workflow_dispatch:
+jobs:
+  authorization-and-range:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3.6'
+      - name: Install existing standalone dependencies
+        env:
+          BUNDLE_GEMFILE: test/standalone/Gemfile
+        run: bundle install
+      - name: Verify feed visibility, followers, blocks, site boundary and video byte ranges
+        env:
+          BUNDLE_GEMFILE: test/standalone/Gemfile
+        run: bundle exec ruby test/standalone/pwa_http_checks.rb -n /test_studio_video_feed_respects_follow_visibility_and_stream_ranges/

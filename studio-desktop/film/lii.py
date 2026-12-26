@@ -1,6 +1,7 @@
 """Local image generation. Only the installer has network operations."""
 
 import base64
+import errno
 import hashlib
 import json
 import os
@@ -161,20 +162,33 @@ def _native_limit(runtime):
         cli = runtime / "sd-cli"
         if config.get("cpuGuard") != native_guard_fingerprint() or digest(cli) != config["engine"]:
             raise ValueError("Native guard missing or changed")
-        # Darwin can reject a limit below the Python launcher's existing
-        # address-space use. The pinned native entry point must set and prove
-        # the cap in its own process, before any model allocation.
-        result = subprocess.run([str(cli), "--lightek-cpu-limit-proof"],
-                                capture_output=True, timeout=15,
-                                env={"PATH": "/usr/bin:/bin"}, check=False)
-        try:
-            observation = json.loads(result.stdout)
-        except (ValueError, TypeError):
-            # Fixed proof-only invocation, never private inference stderr.
-            observation = {"diagnosticTail": result.stderr[-2048:].decode("utf-8", "replace")}
-        if result.returncode == 0 and observation.get("method") == "native-entry-v1" and _valid_limit(observation):
-            return observation
-        details = {"exitCode": result.returncode, "native": observation}
+        attempts = []
+        for mode in ("default", "private"):
+            env = {"PATH": "/usr/bin:/bin"}
+            if mode == "private":
+                env["DYLD_SHARED_REGION"] = "private"
+            result = subprocess.run([str(cli), "--lightek-cpu-limit-proof"],
+                                    capture_output=True, timeout=15, env=env, check=False)
+            try:
+                observation = json.loads(result.stdout)
+            except (ValueError, TypeError):
+                # Proof-only invocation, never private inference stderr.
+                observation = {"diagnosticTail": result.stderr[-2048:].decode("utf-8", "replace")}
+            if not isinstance(observation, dict):
+                observation = {}
+            if (result.returncode == 0 and observation.get("method") == "native-entry-v1"
+                    and _valid_limit(observation)):
+                return dict(observation, launchMode=mode)
+            attempts.append(dict(mode=mode, exitCode=result.returncode, native=observation))
+            # Retry only the Darwin loader-sizing failure. Private cache
+            # mapping is process-local and still needs the same native proof.
+            size = observation.get("virtualSizeBytes")
+            if not (platform.system() == "Darwin" and result.returncode == 86
+                    and observation.get("limitPhase") == "set-address-space"
+                    and observation.get("limitErrno") == errno.EINVAL
+                    and isinstance(size, int) and size > CPU_CAP_BYTES):
+                break
+        details = {"attempts": attempts}
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
         details = {"failureClass": type(exc).__name__}
     print("LII native CPU limit diagnostic: " + json.dumps(details, sort_keys=True), file=sys.stderr, flush=True)
@@ -425,6 +439,7 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                             "TMPDIR": folder,
                             "PATH": "/usr/bin:/bin",
                             "OMP_NUM_THREADS": str(threads),
+                            **({"DYLD_SHARED_REGION": "private"} if native_guarded and limit.get("launchMode") == "private" else {}),
                         },
                         lease=lease if lease is not None else _production_lease,
                         native_guarded=native_guarded,

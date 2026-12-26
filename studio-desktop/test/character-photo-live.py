@@ -49,6 +49,10 @@ def main():
             receipt['artistic']='rejected-framing'
             raise ValueError('Native generation executed but the complete-figure composition gate rejected the output.')
         receipt['rigging']=json.loads(subprocess.check_output(['node',str(ROOT/'test/character-photo-rig.mjs'),str(a.output/'matte.png'),str(a.output)]))
+        if receipt['rigging']['status']!='editable-draft':
+            raise ValueError('Native draft has missing visible body or face plates; the guide requires repair.')
+        if not receipt['rigging']['posedPixels']:
+            raise ValueError('The saved actor did not demonstrate keyed body deformation.')
     except Exception as error:
         receipt['error']=str(error)
         raise

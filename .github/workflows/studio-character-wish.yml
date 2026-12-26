@@ -100,4 +100,5 @@ jobs:
             ${{ runner.temp }}/photo-wish/matte.png
             ${{ runner.temp }}/photo-wish/photo-receipt.json
             ${{ runner.temp }}/photo-wish/rig-rest.png
+            ${{ runner.temp }}/photo-wish/rig-posed.png
             ${{ runner.temp }}/photo-wish/character.ltkactor

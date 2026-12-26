@@ -46,7 +46,17 @@ export async function inspectWishSource(url){
  const ctx=make(w,h);ctx.drawImage(im,0,0);
  const source=ctx.getImageData(0,0,w,h),box=extent(source);
  const exact=await benchmarkMatch(url);
- return {source,box,guide:exact?benchmarkGuide():proposedGuide(box),benchmark:exact};
+ if(exact)return {source,box,guide:benchmarkGuide(),benchmark:true};
+ const guide=proposedGuide(box);
+ // A generic silhouette does not establish that hair covers a shoulder.
+ // Give the proposed arm ownership priority; preserve user-edited and
+ // measured guide ordering by applying this only to a new automatic guide.
+ const hairRoles=new Set(['hair_front','hair_curl']);
+ const hairs=guide.regions.filter(r=>hairRoles.has(r.role));
+ const regions=guide.regions.filter(r=>!hairRoles.has(r.role));
+ const arm=regions.findIndex(r=>r.role==='upper_arm_R');
+ regions.splice(arm,0,...hairs);
+ return {source,box,guide:{...guide,regions},benchmark:false};
 }
 function polygon(ctx,r,w,h){
  ctx.clearRect(0,0,w,h);ctx.beginPath();
@@ -193,7 +203,14 @@ export async function separateWishArtwork(url,base,guide=null){
  }
  for(const id of roles)if(counts[id]||own(bodyArtworkRoles,id))allocate(id);
  const required=wishedFaceRoles.filter(k=>!visible.includes(k));
- const bodyMissing=Object.keys(bodyArtworkRoles).filter(k=>!visible.includes(k)&&!visible.some(v=>cutoutParents[v]===k));
+ // A downstream joint is not evidence of its parent surface: a visible
+ // forearm cannot make an empty upper-arm layer complete. Only a directly
+ // attached covering plate that represents the same articulated surface
+ // may satisfy the visible-plate check. Hidden anatomy is still unobserved.
+ const coverings={hips:'garment_skirt',torso:'garment_bodice',upper_arm_R:'sleeve_upper_R',
+  upper_arm_L:'sleeve_upper_L',forearm_R:'sleeve_lower_R',forearm_L:'sleeve_lower_L',
+  foot_R:'shoe_R',foot_L:'shoe_L'};
+ const bodyMissing=Object.keys(bodyArtworkRoles).filter(k=>!visible.includes(k)&&!visible.includes(coverings[k]));
  const head=byRole.get('head'),upper=byRole.get('upper_lip'),lower=byRole.get('lower_lip');
  const mouth=upper&&lower?[(upper.pivot[0]+lower.pivot[0])/2,(upper.pivot[1]+lower.pivot[1])/2]:[.5,.37];
  let width=upper?Math.max(...upper.polygon.map(p=>p[0]))-Math.min(...upper.polygon.map(p=>p[0])):.1;

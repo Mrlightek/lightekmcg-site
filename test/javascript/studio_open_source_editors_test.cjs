@@ -3,7 +3,11 @@ const {spawn,execFileSync}=require('child_process'),fs=require('fs'),path=requir
 const {chromium}=require('playwright');const repo=path.resolve(__dirname,'../..');
 const proof=process.env.STUDIO_EDITOR_PROOF_DIR||path.join(repo,'tmp/open-source-editors');fs.mkdirSync(proof,{recursive:true});
 const ruby=process.env.STUDIO_TEST_RUBY||'ruby';
-const child=spawn(ruby,['test/standalone/studio_editors_checks.rb'],{cwd:repo,env:{...process.env,MT_NO_PLUGINS:'1',STUDIO_EDITOR_RPC:'1'},stdio:['pipe','pipe','pipe']});
+// CI installs the standalone gems through Bundler. Apply that same bundle
+// to the RPC child while retaining the caller's selected Ruby executable.
+const rubyArgs=process.env.BUNDLE_GEMFILE ? ['-rbundler/setup'] : [];
+rubyArgs.push('test/standalone/studio_editors_checks.rb');
+const child=spawn(ruby,rubyArgs,{cwd:repo,env:{...process.env,MT_NO_PLUGINS:'1',STUDIO_EDITOR_RPC:'1'},stdio:['pipe','pipe','pipe']});
 let readyResolve,pending=null,logs='';const ready=new Promise(resolve=>readyResolve=resolve);let chain=Promise.resolve();
 readline.createInterface({input:child.stdout}).on('line',line=>{let value;try{value=JSON.parse(line);}catch{return;}if(value.ready)return readyResolve(value);if(pending){const callback=pending;pending=null;value.error?callback.reject(Error(JSON.stringify(value))):callback.resolve(value);}});
 child.stderr.on('data',data=>logs+=data.toString());
@@ -54,7 +58,7 @@ function makeMedia(){
     await page.locator('[data-editor-restore]').setInputFiles(path.join(proof,'photo-backup.json'));await page.waitForFunction(()=>document.querySelector('[data-editor-ready="true"]')&&window.LightekEditors?.photo?.AppConfig.layers.length>=2);
     if(!process.env.STUDIO_EDITOR_SKIP_SCREENSHOTS)await page.screenshot({path:path.join(proof,'photo-desktop.png'),fullPage:true});
     await Promise.all([
-      page.waitForURL(url=>url.pathname.includes('/workspace/')&&url.searchParams.has('edit_asset')),
+      page.waitForURL(url=>url.pathname.includes('/workspace/')&&url.searchParams.get('advanced')==='0'&&url.searchParams.has('edit_asset')),
       page.getByRole('button',{name:'Continue to video',exact:true}).click()
     ]);
     await rpc({ingest:true});

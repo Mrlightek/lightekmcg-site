@@ -85,7 +85,6 @@ import {applyEditorialTracks,assembleEpisode,biblePack,buildPackReels,editableCu
 import {deliveryFrames,deliveryRates,rateNumber,renderJob,renderRange} from './render-queue.mjs';
 import {jointRotation,parseGLB,loadStageTextures,textureURL,validateRig} from './stage3d-assets.mjs';
 import {dependencySetup} from './local-setup.mjs';
-import {blenderSetup} from './blender-setup.mjs';
 import {dailyAngles,defaultCameraAttachment,groupBlocking,lensKits} from './stage3d-cinema.mjs';
 import {invalidateMotion,motionPosition,workshopLayout} from './stage3d-motion.mjs';
 import {extendedStageControls,extendedObjectControls,gripControls,typeDefaults,atmosphereDefaults,precipitationDefaults,stormDefaults} from './stage3d-controls.mjs';
@@ -1352,23 +1351,10 @@ async function startStudio() {
   function chunkPanel(heading){
     const config=project.videoRender??{backend:chunkBackend,chunkSeconds};
     const info=chunkSettings;
-    const readiness={ready:'Add-on bridge ready',blender_missing:'Blender missing',
-      standalone:'Standalone mode (local-mac)',addon_missing:'Lightek Studio add-on missing',incompatible_version:'Incompatible Blender or add-on version'};
-    const bridge=info?.bridge;
-    return heading('Chunk render settings',
-      select('Project video backend','chunks-projectBackend',videoBackends,config.backend)+
-      select('Project render quality','chunks-projectQuality',chunkQualities,config.quality??'final')+
-      field('Seconds per chunk','chunks-seconds',config.chunkSeconds,1,6,1)+
-      (info?.guidedBlenderSetup?'<div class="actions">'+button('Blender & Add-on Setup','data-action="blender-setup"')+'</div>':
-        '<label>Blender executable<input id="chunk-blender-path" value="'+escapeHTML(info?.blender??'')+
-        '" placeholder="Auto-discover Blender"></label><div class="actions">'+button('Save Blender Path','data-action="chunks-settings"')+'</div>')+
-      '<div class="actions">'+button('Refresh Worker Status','data-action="chunks-refresh"')+'</div>'+
-      '<p>'+escapeHTML(info?(info.blender?'Blender executable found':'Blender unavailable')+' · '+
-        (info.worker||'AI worker unconfigured')+' · '+(info.ffmpeg?'FFmpeg ready':'FFmpeg required'):'Checking render workers…')+'</p>'+
-      (bridge?'<p>'+escapeHTML((readiness[bridge.state]??bridge.state)+
-        (bridge.state==='ready'?' · Blender '+bridge.blender_version.join('.')+' · Add-on '+bridge.addon_version.join('.'):
-          ' · Standalone mode available ('+bridge.fallback+')'))+'</p>':'')+
-      '<p>One chunk runs at a time. AI jobs use the locally configured command or HTTP worker.</p>');
+    return heading('Saved render chunks',
+      '<p>Previously rendered clips remain available here. Use the native Film workspace for new scene rendering and export.</p>'+
+      '<div class="actions">'+button('Refresh Status','data-action="chunks-refresh"')+'</div>'+
+      '<p>'+escapeHTML(info?(info.ffmpeg?'FFmpeg ready':'FFmpeg required'):'Checking runtime…')+'</p>');
   }
 
   async function refreshChunkSettings(data={}){
@@ -1378,7 +1364,6 @@ async function startStudio() {
 
   async function chunksAction(key,idValue){
     if(key==='refresh'){await refreshChunkSettings();return;}
-    if(key==='settings'){await refreshChunkSettings({blender:$('chunk-blender-path').value.trim()});return;}
     const episodeId=project.videoRender?.episodeId;
     if(!episodeId)return;
     const job=chunkJobs.find(job=>job.id===idValue&&job.episodeId===episodeId);
@@ -2461,7 +2446,7 @@ async function startStudio() {
     const set=project.measuredSet;
     const actions='<div class="actions">'+button('New measured set','data-action="set-build"')+
       button('Open set file','data-action="set-open"')+
-      button('Import Blender dimensions','data-action="set-import"')+
+      button('Import dimension preset','data-action="set-import"')+
       (set?button('Save set file','data-action="set-save"'):'')+'</div>';
     if(!set)return heading('Measured Set & Prop Builder',actions);
     const unit=set.units==='metric'?'m':'ft/in';
@@ -3116,7 +3101,7 @@ async function startStudio() {
     }finally{directorBusy=false;redraw();}
   }
 
-  let characterTools, humanWorkshop,motionWorkshop,effectsWorkshop;
+  let humanWorkshop,motionWorkshop,effectsWorkshop;
   const roleFoundation=role=>/child|boy|girl|\b[6-9]\b|twelve|ten years|young boy|young girl/i.test(String(role?.speaker??'')+' '+String(role?.character?.age??''))?'child':matureRole(role)?'granny':/\b(man|father|uncle|male)\b/i.test(String(role?.character?.age??'')+' '+String(role?.speaker??''))?'man':'adult';
   const matureRole=role=>Boolean(role&&(role.speaker==='GRANNY'||/elder|elderly|senior/i.test(String(role.character?.age??''))));
   async function openAuthoredArtistry({actor=null,role=null,variant=false,template='granny'}={}){
@@ -3244,21 +3229,8 @@ async function startStudio() {
   }
 
   async function openCharacterTools(){
-    stop();
-    characterTools??=await import('./character-tools.mjs').then(({mountCharacterTools})=>mountCharacterTools(
-      $('character-tools'),{api,toData,download,openSetup:()=>action('blender-setup'),getProject:()=>project,
-        stage:async(name,buffer,source)=>{
-          const rig=parseGLB(buffer);
-          const character={...newObject3D('character',id(),name),rig,clip:-1,assetFormat:'GLB',performer:true,
-            color:'#ffffff',width:1.72,height:1.72,depth:1.72};
-          await loadStageTextures({objects:[character]});
-          if(project!==source||exporting||sequenceLoading)
-            throw new Error('Open the original project to add the character.');
-          addObject3D(character);
-          switchTab('3D');
-          status(name+' · ready to pose');
-        }}));
-    characterTools.open();
+    switchTab('Rig');
+    return characterAction('character-modular-new');
   }
 
   let heldPropIndex=0;
@@ -5610,9 +5582,9 @@ async function startStudio() {
       }
       if(key==='film-uncloth'){if(obj)delete obj.filmCloth;mark();redraw();return;}
       if(key==='film-engine'){
-        const provider=prompt('Local renderer: cycles (standalone), mitsuba (native), or cycles-host (optional legacy host)',project.filmScene.renderer??'mitsuba');
+        const provider=prompt('Local renderer: cycles (standalone), mitsuba (native), or cycles-core (native Session API)',project.filmScene.renderer??'mitsuba');
         if(provider===null)return;
-        if(!['mitsuba','cycles-host','cycles'].includes(provider))throw Error('Choose cycles, mitsuba or cycles-host.');
+        if(!['mitsuba','cycles-core','cycles'].includes(provider))throw Error('Choose cycles, mitsuba or cycles-host.');
         project.filmScene.renderer=provider;markProject();redraw();return;
       }
       if(key==='film-haze'){
@@ -5803,7 +5775,7 @@ async function startStudio() {
       const next={...card};delete next.sound;stop();project.motionGraphics={...project.motionGraphics,cards:[next]};mark();redraw();return;
     }
     if(key==='local-dependency-setup')return setup.open();
-    if(key==='blender-setup')return blenderInstaller.open();
+    if(key==='blender-setup')throw Error('Legacy host setup retired. Use native runtime verification.');
     if(key.startsWith('rack-')&&key!=='rack-focus')return voiceRackAction(key);
     if(key.startsWith('utterance-'))return dialogueAction(key);
     if(key.startsWith('rigedit-'))return rigAction(key);
@@ -6333,15 +6305,15 @@ async function startStudio() {
     const file=e.target.files[0];e.target.value='';
     if(!file||exporting)return;
     try{
-      if(file.size>32_768)throw new Error('Choose a Blender dimension preset under 32 KB.');
+      if(file.size>32_768)throw new Error('Choose a dimension preset under 32 KB.');
       const target=project, previous=target.measuredSet, importedId=id();
       const source=JSON.parse(await file.text());
       if(exporting||target!==project||previous!==target.measuredSet)return;
       const set=importDimensionPreset(source,previous,importedId);
-      if(source.kind==='ROOM'&&previous&&!confirm('Replace the measured set with this Blender room preset?'))return;
+      if(source.kind==='ROOM'&&previous&&!confirm('Replace the measured set with this room preset?'))return;
       if(exporting||target!==project||previous!==target.measuredSet)return;
       target.measuredSet=set;propId=source.kind==='ROOM'?null:importedId;tab='Set';
-      stop();mark();redraw();status('Blender dimensions imported');
+      stop();mark();redraw();status('Dimensions imported');
     }catch(error){report(error);}
   });
 
@@ -7064,7 +7036,6 @@ async function startStudio() {
     }
   });
   $('open').addEventListener('click',()=>$('project-file').click());
-  $('import').addEventListener('click',()=>$('blend-file').click());
   $('save').addEventListener('click',async()=>{
     if(resetActive&&(creative.hasPreview()||resetCut)){status('Apply or discard the preview first.',true);return;}
     try{
@@ -7404,19 +7375,6 @@ async function startStudio() {
   $('project-file').addEventListener('change',e=>{
     const file=e.target.files[0];e.target.value='';if(file)openProject(file).catch(report);
   });
-  $('blend-file').addEventListener('change',async e=>{
-    const file=e.target.files[0];e.target.value='';if(!file)return;
-    try{
-      if(exporting)throw new Error('Wait for the current export to finish.');
-      if(!caps.blender)throw new Error('Install Blender to import legacy .blend files.');
-      status('Reading Blender scene locally…');
-      const info=await api('import',file).then(r=>r.json());
-      project.blend=info;
-      const match=info.objects.find(o=>o.name===info.activeCamera&&o.camera);
-      if(match)selectedShot().focal=clamp(match.camera.lens,14,135);
-      mark();tab='Import';redraw();status(`Imported ${info.objects.length} objects · source layout saved with project`);
-    }catch(error){report(error);}
-  });
   queueAction('queue-load').catch(report);
   $('export').addEventListener('click',()=>exportCut().catch(report));
   $('cancel').addEventListener('click',()=>{canceled=true;});
@@ -7445,15 +7403,10 @@ async function startStudio() {
       return action(key);
     };
   }
-  const blenderInstaller=blenderSetup({api,changed:async result=>{
-    caps.blender=result.blender;
-    if(tab==='Chunks')await refreshChunkSettings();
-  }});
   const setup=dependencySetup({api,capabilities:caps,escapeHTML,changed:drawPanel,onError:report});
   if(caps.nativeUSDZ&&!resetActive)setup.firstRun().catch(report);
   const nativeCommands=new Map([
     ['setup',()=>setup.open()],
-    ['blender-setup',()=>blenderInstaller.open()],
     ['metal-performance',async()=>{
       const sample=metalPreview?.performanceReport();
       if(!sample)throw new Error('Enable Metal preview in a 3D scene and play or scrub before saving performance readings.');
@@ -7487,7 +7440,7 @@ async function startStudio() {
     ['sequence',showTab('Sequence')],
     ...['add','import','new'].map(key=>['sequence-'+key,()=>{switchTab('Sequence');return sequenceAction('sequence-'+key);}]),
     ['ident-create',()=>action('ident-create')],['ident-approved',()=>action('ident-approved')],['creator',openCreative],['new',newProject],['new-scene',newDialogueScene],['sample',openSample],['open',()=>$('open').click()],['save',()=>$('save').click()],
-    ['import',()=>$('import').click()],['rig',showTab('Rig')],['set',showTab('Set')],
+    ['import',()=>$('project-file').click()],['rig',showTab('Rig')],['set',showTab('Set')],
     ['camera',showTab('Camera')],['voice',showTab('Voice')],['music',showTab('Music')],
     ['university',()=>action('university')],['university-labs',()=>action('university-labs')],['cloud-workspaces',()=>action('cloud-workspaces')],['captions',showTab('Captions')],['guides',()=>$('guides').click()],['add-line',()=>{switchTab('Voice');return action('add-line');}],
     ['generate',voiceAction('voice')],['align',voiceAction('align')],

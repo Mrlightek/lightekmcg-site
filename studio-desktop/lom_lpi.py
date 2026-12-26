@@ -154,7 +154,7 @@ def stage_providers(cap,recipe,doc):
         from film.lpi_inputs import review_renderer,portrait_renderer
         ops={s["capability"][8:] for s in recipe["stages"]}
         chosen=portrait_renderer(doc) if {"face.lipsync_timing","identity.correspond"}<=ops else review_renderer(doc)
-        return ["lpi.lib.cycles" if chosen=="cycles-host" else "lpi.lib.cycles_standalone"]
+        return ["lpi.lib.cycles" if chosen in ("cycles-host","cycles-core") else "lpi.lib.cycles_standalone"]
     return keys
 
 
@@ -269,7 +269,7 @@ def source_plan(doc, recipe):
             except (ValueError,TypeError,KeyError) as exc:
                 blockers.append(str(exc))
     elif {"resource.admit", "render.cycles_host"} <= operations:
-        if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
+        if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles-core", "cycles"):
             blockers.append("Bind a Cycles character stage for UHD review.")
         if type(seconds) not in (int,float) or not 0 < seconds <= 15:
             blockers.append("UHD review supports shots up to 15 seconds")
@@ -903,7 +903,7 @@ def uhd(ctx):
 
     doc = ctx["doc"]
     scene = doc.get("filmScene", {})
-    if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles"):
+    if not scene.get("stageBinding") or scene.get("renderer") not in ("cycles-host", "cycles-core", "cycles"):
         raise ValueError("Bind a Cycles character stage for UHD review.")
     from film.lpi_inputs import cycles_stage_blockers
     blockers=cycles_stage_blockers(doc)
@@ -1322,7 +1322,7 @@ OPERATIONS = {
     "physics.rigid": "physics",
     "light.reference_check": "lighting",
     "volume.store": "volume",
-    "render.cycles_host": "host",
+    "render.cycles_host": "core",
     "render.cycles_standalone": "standalone",
     "render.denoise": "denoise",
     "color.transform": "color",

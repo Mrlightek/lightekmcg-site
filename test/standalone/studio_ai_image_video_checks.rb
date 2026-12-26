@@ -20,18 +20,13 @@ class StudioAiImageVideoTest < StudioAiTest
     assert_includes action("assets_list", surface: "ai_input", scope_site: true)[:assets].map { |item|item[:id] }, @source.id
     asset=StudioAsset.find(receipt[:asset_id]);assert_equal @source.id, receipt[:input_asset_id]
     assert asset.ai_input.attached?;assert_equal @image, asset.ai_input.download
-    # The standalone host has no mounted Active Storage route helpers.
-    routes=Rails.application.routes.url_helpers
-    routes.define_singleton_method(:rails_blob_path) { |attachment, **|"/fixture-blobs/#{attachment.blob.id}" }
-    begin
-      client=session_for;client.get receipt[:input_url], headers: headers
-      assert_equal 302, client.response.status, client.response.body.first(1500)
-      assert client.response.location.end_with?("/fixture-blobs/#{asset.ai_input.blob.id}")
-      client.get receipt[:input_url].sub("site_id=#{@site.id}", "site_id=#{@other_site.id}"), headers: headers
-      assert_equal 404, client.response.status
-    ensure
-      routes.singleton_class.remove_method(:rails_blob_path)
-    end
+    # Authorized inputs now stream directly through the managed-file boundary.
+    client=session_for;client.get receipt[:input_url], headers: headers
+    assert_equal 200, client.response.status
+    assert_equal "image/png", client.response.media_type
+    assert_equal @image.b, client.response.body.b
+    client.get receipt[:input_url].sub("site_id=#{@site.id}", "site_id=#{@other_site.id}"), headers: headers
+    assert_equal 404, client.response.status
     @source.proxy.attach(io: StringIO.new("changed"), filename: "different.png", content_type: "image/png", identify: false)
     assert_equal @image, asset.reload.ai_input.download
     bytes=Studio::Ai::InputImage.prepare(asset);assert bytes.start_with?("\x89PNG\r\n\x1a\n".b)

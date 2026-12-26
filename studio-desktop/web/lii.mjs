@@ -117,6 +117,8 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    q('[data-local-readiness]').textContent=gate.message;
    q('[data-generate]').disabled=!gate.allowed;
    q('[data-refine]').disabled=!availability('512x512',16).allowed;
+   q('[data-size]').disabled=q('[data-finish]').value==='wdd-full';
+   for(const control of host.querySelectorAll('[data-matte-disabled]'))control.disabled=true;
  }
  window.addEventListener('lightek-app-state',refreshReadiness);
  q('[data-size]').addEventListener('change',requestSelection);
@@ -341,6 +343,7 @@ export function mountLocalImages(host,{studio,photo,direction,run,build,status,d
    status('Local preview ready. Save it or review the cutout.');
  });
  refreshReadiness();
- return {reset:()=>{q('[data-clear]').click();q('[data-prompt]').value='';q('[data-privacy]').textContent='Private photos stay out of project history and the paid editor.';}};
+ return {refreshControls:refreshReadiness,fullBody:()=>{if(q('[data-finish]').value!=='wdd-full'){q('[data-finish]').value='wdd-full';q('[data-finish]').onchange();}q('[data-source]').checked=true;},reset:()=>{q('[data-clear]').click();q('[data-prompt]').value='';q('[data-privacy]').textContent='Private photos stay out of project history and the paid editor.';}};
 
 }
+

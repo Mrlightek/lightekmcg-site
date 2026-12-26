@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageStat
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from film import lii
+from film import lii, lii_setup
 
 def main():
     p=argparse.ArgumentParser()
@@ -25,7 +25,16 @@ def main():
     receipt={'preparation':prep,'generation':'blocked','artistic':'pending','rigging':'not yet executed'}
     try:
         req=dict(prompt=a.prompt,reference=lii.PREFIX+base64.b64encode(conditioned.read_bytes()).decode(),size='512x768',finish='wdd-full',steps=24,redraw=58 if prep.get('pose') else 64,seed=42)
-        result=lii.generate(req)
+        runtime, config=lii_setup.installed_runtime(lii.ROOT)
+        if not lii_setup.tested(runtime, config):
+            raise ValueError('Full-body local model proof is missing. Run the existing 512x768 / 24-step probe first.')
+        proof=json.loads((runtime/'probe.json').read_text())
+        if proof['receipts'][0]['size']!=req['size'] or proof['receipts'][0]['steps']<req['steps']:
+            raise ValueError('The local CPU probe does not cover the requested full-body settings.')
+        measured={}
+        result=lii.generate(req, runtime, _cpu_profile=proof['execution'][0]['cpuProfile'], _measurement=measured)
+        assert 0<measured['peakRSSBytes']<=lii.CPU_CAP_BYTES and measured['addressSpaceCeilingBytes']==lii.CPU_CAP_BYTES
+        receipt['execution']=measured
         data=base64.b64decode(result['art'].split(',',1)[1],validate=True)
         candidate=a.output/'candidate.png';candidate.write_bytes(data)
         with Image.open(candidate) as im:
@@ -39,6 +48,11 @@ def main():
         if framing['result']!='candidate':
             receipt['artistic']='rejected-framing'
             raise ValueError('Native generation executed but the complete-figure composition gate rejected the output.')
+        receipt['rigging']=json.loads(subprocess.check_output(['node',str(ROOT/'test/character-photo-rig.mjs'),str(a.output/'matte.png'),str(a.output)]))
+        if receipt['rigging']['status']!='editable-draft':
+            raise ValueError('Native draft has missing visible body or face plates; the guide requires repair.')
+        if not receipt['rigging']['posedPixels']:
+            raise ValueError('The saved actor did not demonstrate keyed body deformation.')
     except Exception as error:
         receipt['error']=str(error)
         raise

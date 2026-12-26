@@ -4,6 +4,7 @@ require "active_model"
 require "minitest/autorun"
 require "open3"
 require "tmpdir"
+require_relative "../../app/services/studio/compute/guardrails"
 require_relative "../../app/services/studio/editing/timeline"
 class TimelineFinishingTest < Minitest::Test
   Asset=Struct.new(:id, :kind, :status, :metadata)

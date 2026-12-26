@@ -1,6 +1,6 @@
 """Local CPU production renderer, executing a validated immutable LOM revision.
 
-Mitsuba is an explicit alternate renderer until standalone Cycles is integrated.
+Mitsuba and both native Cycles execution paths are explicit renderer choices.
 MaterialX surface parameters, OIIO textures, OpenEXR archival frames,
 OCIO display conversion, OIDN when installed, and OTIO time interchange.
 """
@@ -165,9 +165,9 @@ def encode_clip(out,duration,score=None):
 def render(doc,out,width,height,spp,mode,*,publish=True,step=1):
     if step not in (1,2,3,4,6) or (step!=1 and (publish or mode!='clip')):
         raise ValueError('Held frames require an episode clip.')
-    if doc.get("filmScene",{}).get("renderer")in ("cycles-host","cycles"):
-        from film.cycles_runtime import render as hosted
-        return hosted(doc,out,width,height,spp,mode,publish=publish,step=step)
+    if doc.get("filmScene",{}).get("renderer")in ("cycles-host","cycles-core","cycles"):
+        from film.cycles_runtime import render as native_cycles
+        return native_cycles(doc,out,width,height,spp,mode,publish=publish,step=step)
     np,oiio,exr,ocio,mx,otio,mi=modules()
     import drjit as dr
     mi.set_variant("llvm_ad_rgb")

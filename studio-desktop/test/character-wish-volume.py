@@ -42,6 +42,16 @@ def run(actor, output, motion_frames=4):
             record=engine.action(dict(action='import',document=gaze))['project']
             assert engine.action(dict(action='open',project=record['id']))['document']==gaze
             assert engine.action(dict(action='castRevision',project=record['id'],commit=record['head']))['document']==gaze
+        # Exercise the real production LOM binding on this same editable rig.
+        record = engine.action(dict(action='import', document=docs[0]))['project']
+        review = engine.action(dict(action='filmBindStage',project=record['id'],
+            revision=record['revision'],shot=docs[0]['shots'][0]['id'],profile='character-review',renderer='mitsuba'))
+        assert review['document']['stage3d'] == docs[0]['stage3d']
+        assert review['document']['filmScene']['renderer'] == 'mitsuba'
+        assert engine.action(dict(action='open', project=record['id']))['document'] == review['document']
+        second = bind_stage(review['document'], profile='character-review', renderer='cycles')
+        assert second['stage3d'] == review['document']['stage3d']
+        assert second['filmScene']['filmLights'] == review['document']['filmScene']['filmLights']
     # Native cinema uses a distinct Python skin evaluator. Verify the same
     # canonical border under that evaluator and the actual film binding.
     bound = bind_stage(prepare_cast(deepcopy(docs[1])))
@@ -303,3 +313,4 @@ if __name__ == '__main__':
     if not 4 <= args.motion_frames <= 96:
         parser.error('Choose 4 to 96 motion frames')
     run(args.actor.resolve(), args.output.resolve(), args.motion_frames)
+

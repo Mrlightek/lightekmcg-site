@@ -29,7 +29,13 @@ async function check(software){
   if(fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({body:fs.readFileSync(file),contentType:file.endsWith('.js')?'application/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'image/svg+xml'});
   return route.fulfill({status:404,body:''});
  });
+ const openAdvancedTools=async()=>{
+  await page.getByRole('button',{name:'Advanced tools',exact:true}).click();
+  await page.locator('.studio-start-guide').waitFor();
+ };
  await page.goto('https://studio.test/lightek/index.html#/studio/1');
+ await page.getByRole('link',{name:'Animation & characters',exact:true}).click();
+ await openAdvancedTools();
  await page.locator('.studio-viewport-canvas canvas').waitFor();
  assert.equal(await page.locator('.studio-start-guide').count(),1);
  assert.match(await page.getByLabel('Scene Outliner').innerText(),/Iris · blocking mannequin/);
@@ -58,7 +64,7 @@ async function check(software){
  const draft=page.locator('[data-studio-script]');assert.match(await draft.inputValue(),/SCENE OUTLINE/);assert.match(await draft.inputValue(),/They hoarded the future/);
  await draft.fill('INT. STUDIO — DAY\nIRIS: This is my scene.');
  await page.getByRole('button',{name:'Save workspace',exact:true}).click();await page.getByText('Saved to your account',{exact:true}).waitFor();
- await page.reload();await page.locator('.studio-viewport-canvas canvas').waitFor();await page.locator('[data-a=studioWorkspaceMode][data-mode=script]').first().click();
+ await page.reload();await openAdvancedTools();await page.locator('.studio-viewport-canvas canvas').waitFor();await page.locator('[data-a=studioWorkspaceMode][data-mode=script]').first().click();
  assert.equal(await page.locator('[data-studio-script]').inputValue(),'INT. STUDIO — DAY\nIRIS: This is my scene.');
  await page.getByText('Add a preset or preview the camera',{exact:true}).click();
  await page.getByRole('button',{name:'Apply to this scene / selected element',exact:true}).click();
@@ -70,6 +76,7 @@ async function check(software){
  await page.locator('.studio-work-head').getByRole('link',{name:'Library',exact:true}).click();
  await page.getByRole('button',{name:'Presets & recipes',exact:true}).click({timeout:5000});
  await page.locator('[data-library-key=tpl_live_interview]').getByRole('button',{name:'Add to scene',exact:true}).click();
+ await page.waitForURL('**/lightek/index.html#/studio/1/stage');
  await page.locator('.studio-viewport-canvas canvas').waitFor();
  assert.match(await page.locator('[data-studio-outcome]').innerText(),/6 scene elements added/,'a package containing media must still show its character geometry');
  await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'mobile page must not overflow');

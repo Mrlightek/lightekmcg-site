@@ -39,7 +39,7 @@ def context_for_document(doc):
     b=doc.get('portraitBrief')
     check(type(b)==dict and set(b)-{'realism','artistry','unit','renderer'}=={'name','text','design','context','voice','focal','fictional'}
           and b['fictional'] is True,'Supply a fictional portrait brief.')
-    check(b.get('renderer','cycles') in ('cycles','cycles-host'),'Select standalone or explicitly hosted Cycles.')
+    check(b.get('renderer','cycles') in ('cycles','cycles-core','cycles-host'),'Select standalone or native Cycles core.')
     if 'artistry' in b:
         from film.portrait_landmarks import validate
         validate(b['artistry'])

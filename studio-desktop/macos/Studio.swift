@@ -597,19 +597,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         item.keyEquivalentModifierMask = modifiers
     }
 
-    private func addBlenderTools(_ titles: [String], to menu: NSMenu) {
-        menu.addItem(.separator())
-        let item = NSMenuItem(title: "Blender tools", action: nil, keyEquivalent: "")
-        let submenu = NSMenu(title: "Blender tools")
-        submenu.autoenablesItems = false
-        for title in titles {
-            let tool = submenu.addItem(withTitle: title, action: nil, keyEquivalent: "")
-            tool.isEnabled = false
-        }
-        item.submenu = submenu
-        menu.addItem(item)
-    }
-
     @objc private func runStudioCommand(_ item: NSMenuItem) {
         guard let command = item.representedObject as? String, let script = javaScriptJSON([command]) else { return }
         if (command == "undo" || command == "redo") && NSApp.keyWindow !== window { return }
@@ -746,7 +733,6 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "saveFile")
         configuration.userContentController.add(self, name: "liiProbeSettings")
-        configuration.userContentController.add(self, name: "blenderSetupPicker")
         configuration.userContentController.add(self, name: "portraitFit")
         configuration.userContentController.add(self, name: "voiceRack")
         configuration.userContentController.add(self, name: "musicRecording")
@@ -1192,33 +1178,9 @@ final class StudioApplication: NSObject, NSApplicationDelegate, WKNavigationDele
         }
     }
 
-    private func blenderSetupPicker(_ message: WKScriptMessage) {
-        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
-              let local = origin, url.scheme == local.scheme, url.host == local.host, url.port == local.port,
-              let kind = message.body as? String, kind == "bundle" || kind == "addon" else { return }
-        DispatchQueue.main.async {
-            let panel = NSOpenPanel()
-            panel.title = kind == "bundle" ? "Choose Blender.app" : "Choose the Studio add-on folder"
-            panel.canChooseFiles = kind == "bundle"
-            panel.canChooseDirectories = kind == "addon"
-            panel.allowsMultipleSelection = false
-            if kind == "bundle" { panel.allowedFileTypes = ["app"] }
-            panel.beginSheetModal(for: self.window) { answer in
-                DispatchQueue.main.async {
-                    let path = answer == .OK ? panel.url?.path ?? "" : ""
-                    if let script = self.javaScriptJSON([kind, path]) {
-                        message.webView?.evaluateJavaScript("window.lightekBlenderSetupPick?.(...\(script))",
-                                                            completionHandler: nil)
-                    }
-                }
-            }
-        }
-    }
-
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage) {
         if message.name == "liiProbeSettings" { liiProbeMessage(message); return }
-        if message.name == "blenderSetupPicker" { blenderSetupPicker(message); return }
         if message.name == "lightekCloud" { cloudMessage(message); return }
         if message.name == "metalStage" { metalMessage(message); return }
         if message.name == "portraitFit" { portraitMessage(message); return }

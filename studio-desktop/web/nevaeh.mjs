@@ -118,3 +118,62 @@ export function moveDraftActor(actor,x) {
   actor.x=x;
   if(actor.poses)actor.poses=actor.poses.map(pose=>({...pose,x:Math.min(1,Math.max(0,pose.x+shift))}));
 }
+
+// Shared local character preparation capability. The input is a local raster
+// already produced by LII or supplied by the creator; never contact a hosted
+// image endpoint, and never interpret an unavailable provider as success.
+// The actor is a reviewable draft, not automatically committed to a project.
+export async function prepareLocalCharacterRig({source,id,name,guide}={}){
+ if(typeof source!=='string'||source.length>16_000_100||!/^data:image\/(png|webp);base64,[A-Za-z0-9+/=]+$/.test(source))
+  throw Error('Choose a verified local transparent PNG or WebP before rigging.');
+ if(typeof id!=='string'||!id.length||id.length>100||typeof name!=='string'||!name.trim()||name.length>100)
+  throw Error('Give the character a valid identity and name.');
+ const [{createCharacter},{separateWishArtwork}]=await Promise.all([import('./characters.mjs'),import('./semantic-artwork.mjs')]);
+ return separateWishArtwork(source,createCharacter(id,name,source),guide??null);
+}
+
+
+// The workshop and the local planner share the same measured illustration
+// provider. An explicitly reviewed guide is required; no hosted fallback.
+export async function prepareLocalPhotoIllustration({frame,guide,recipe,options}={}){
+ const {compilePhotoIllustration}=await import('./photo-illustration.mjs');
+ return compilePhotoIllustration(frame,guide,recipe,options);
+}
+
+// A semantic actor is a prerequisite, not a generated result. This keeps
+// inferred volume distinct from independently generated source artwork.
+export async function prepareLocalCharacterVolume({actor,id,name,options}={}){
+ const {validateActor}=await import('./project.mjs');
+ if(actor?.modelGuide?.schema!=='character-wish-rig/1')throw Error('Prepare a reviewed semantic character rig before reconstructing volume.');
+ validateActor(actor);
+ const {wishVolumeProject}=await import('./cast-volume.mjs');
+ return wishVolumeProject(actor,id,name??actor.name,options);
+}
+
+
+// Native character finishing uses the same LOM revision and production jobs
+// as Film Stage. The pin is authoritative; don't render a newer project head
+// behind the creator's back, or label the viewport as a cinema render.
+export async function prepareNativeCharacterReview({send,study,renderer='mitsuba'}={}){
+ if(typeof send!=='function'||!study?.project||!study?.commit||!study?.source||!['mitsuba','cycles'].includes(renderer))
+  throw Error('Choose a saved character study and supported local renderer.');
+ const opened=await send({action:'open',project:study.project});
+ const {project,document}=opened;
+ if(project?.head!==study.commit||(document?.artistryFit?.source||document?.conceptSource)!==study.source)
+  throw Error('The saved study revision changed. Reopen it before rendering.');
+ if(!document.stage3d?.objects?.some(o=>o.kind==='character'&&o.rig?.parts?.length))
+  throw Error('Create an editable 3D character first.');
+ if(document.filmScene?.stageBinding&&(document.filmScene.renderer??'mitsuba')===renderer)return opened;
+ const bound=await send({action:'filmBindStage',project:project.id,revision:project.revision,shot:document.shots[0].id,profile:'character-review',renderer});
+ if(bound.project?.id!==project.id||!bound.project.head||!Number.isInteger(bound.project.revision)||!bound.document?.filmScene?.stageBinding||bound.document.filmScene.renderer!==renderer||
+    (bound.document.artistryFit?.source||bound.document.conceptSource)!==study.source)
+  throw Error('The native film binding did not return the same character revision.');
+ return bound;
+}
+
+export function verifiedNativeCharacterReview(job,{project,commit}){
+ const r=job?.receipt;
+ return job?.status==='completed'&&job.mode==='still'&&job.provider!=='stage'&&job.project===project&&job.commit===commit&&r?.stageBinding===true&&
+  Number.isInteger(r.skinnedCharacters)&&r.skinnedCharacters>0&&typeof r.renderer==='string'&&/^(Mitsuba|Cycles)/.test(r.renderer)&&
+  Number.isInteger(r.frames)&&r.frames>0&&Number.isInteger(r.width)&&r.width>0&&Number.isInteger(r.height)&&r.height>0;
+}

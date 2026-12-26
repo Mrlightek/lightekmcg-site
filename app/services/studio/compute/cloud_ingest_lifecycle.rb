@@ -47,7 +47,7 @@ module Studio
           }
           CloudIngest.authorize!(asset, attempt, phase: "enqueue")
           attempt["events"] << new_event("queued", dispatch: SecureRandom.uuid, expires: QUEUE_TTL, delivery: "reserved")
-          asset.update!(metadata: asset.metadata.merge(KEY => list + [attempt]), status: "uploaded", error_message: nil)
+          asset.update!(metadata: asset.metadata.merge(KEY => list + [ attempt ]), status: "uploaded", error_message: nil)
         end
         attempt
       end

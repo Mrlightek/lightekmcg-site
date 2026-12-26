@@ -246,6 +246,10 @@ def validate_cast_profiles(doc):
                     len(study["preview"])<=3000000 and
                     all(type(study.get(k)) is str and 0<len(study[k])<=128 for k in ("project","commit","source")) and
                     re.fullmatch("[0-9a-f]{64}",study["source"]),"Invalid 3D casting link")
+            if "nativeReview" in study:
+                proof=study["nativeReview"]
+                require(type(proof) is dict and set(proof)=={"job","commit"} and proof["commit"]==study["commit"] and
+                        type(proof["job"]) is str and re.fullmatch("[0-9a-f]{32}",proof["job"]),"Invalid native casting review link")
 
 
 def check_document(doc):

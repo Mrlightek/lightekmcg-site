@@ -36,7 +36,7 @@ assert not lpi.source_plan(stage,product)["blockers"]
 assert review_renderer(stage)=="cycles"
 assert review_renderer(dict(stage,filmScene=dict(stage["filmScene"],renderer="cycles")))=="cycles"
 hosted=dict(stage,filmScene=dict(stage["filmScene"],renderer="cycles-host"))
-assert review_renderer(hosted)=="cycles-host"
+assert review_renderer(hosted)=="cycles-core"
 cap=lpi.CAP["lpi.cap.render.cycles_host"]
 assert lpi.stage_providers(cap,product,stage)==["lpi.lib.cycles_standalone"]
 assert lpi.stage_providers(cap,product,hosted)==["lpi.lib.cycles"]
@@ -54,7 +54,7 @@ blocked("product_3d",unsupported,"Cycles stage")
 ops={"render.cycles_host","light.reference_check"}
 assert {"MaterialX","OpenImageIO","OpenEXR","mitsuba","opentimelineio","PyOpenColorIO"}<=set(runtime_modules(ops,{"container":"png"},False))
 # Simulate a provider test reporting unavailable, and verify the worker would receive the chosen renderer.
-for source,provider in ((stage,"cycles"),(hosted,"cycles-host")):
+for source,provider in ((stage,"cycles"),(hosted,"cycles-core")):
     def fail(cmd,**kwargs):
         assert json.loads(cmd[-1])["renderer"]==provider
         raise subprocess.CalledProcessError(1,cmd,stderr="RuntimeError: selected provider absent")
@@ -70,15 +70,16 @@ portrait=json.loads((ROOT/"examples/Granny-Veranda.ltkstudio").read_text())
 portrait["artistrySource"]=art
 portrait["portraitBrief"]["artistry"]=from_bytes(art.encode())
 assert portrait_renderer(portrait)=="cycles"
-for choice in ("cycles","cycles-host"):
+for choice in ("cycles","cycles-core","cycles-host"):
     portrait["portraitBrief"]["renderer"]=choice
-    assert portrait_renderer(portrait)==choice
+    expected="cycles-core" if choice=="cycles-host" else choice
+    assert portrait_renderer(portrait)==expected
     lom_lbi.context_for_document(portrait)
     with patch.object(lpi,"plan",return_value={"recipe":"lpi.recipe.granny_2_5d_to_3d","hardware":{"freeMiB":7000,"ceilingMiB":4000}}),patch.object(lpi,"check_recipe_runtime",side_effect=ValueError("selected renderer absent")) as runtime,patch.object(lom_lbi,"direct",side_effect=AssertionError("voice synthesis should not start")) as voice,patch.object(film_jobs,"direct",side_effect=AssertionError("worker allocated")) as worker:
         try:lpi.portrait_job({"doc":portrait},False)
         except ValueError as exc:assert "selected renderer absent" in str(exc)
         else:raise AssertionError("Missing portrait renderer accepted")
-        assert runtime.call_args.kwargs["selected_renderer"]==choice
+        assert runtime.call_args.kwargs["selected_renderer"]==expected
         voice.assert_not_called();worker.assert_not_called()
 portrait["portraitBrief"]["renderer"]="external"
 try:lom_lbi.context_for_document(portrait)

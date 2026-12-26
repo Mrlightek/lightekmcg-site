@@ -19,11 +19,9 @@ CONTRACTS = ("film/native_worker.py", "film/native_ops.py", "film/native_contrac
              "film/verify_runtime.py", "film/engine_registry.json", "film_scene.py", "film_binding.py",
              "film/direction.py", "film/production3d.py", "film/episode_cast.py", "film/episode_finish.py",
              "dialogue/voice_engine.py", "nevaeh_director.py", "film/portrait_human.py", "film/portrait_finish.py",
-             "film/lpi_review.py","film/lpi_inputs.py","film/lpi_probes.py","lom_lpi.py","film/maintenance.py","film/checkpoints.py","film/production_admission.py")
-# Host-side dispatch differs from the already-built guest. Pin the exact original worker bytes.
-GUEST_PINNED={"film/direction.py":"7b108e4605b851ff1c0624f3b2572ed1706375419feab64327fe39c93c979292",
-              "lom_lpi.py":"7d1e7bc33569eebb13a614bdd5ae278f7c90d64f505b12337d8bfc7d81d0e277",
-              "film/production_admission.py":"32043d63edb8d4ffc06e7b367c7a1e4672a45414f378580ecaf76068015152c6"}
+             "film/lpi_review.py","film/lpi_inputs.py","film/lpi_probes.py","lom_lpi.py","film/maintenance.py","film/checkpoints.py","film/production_admission.py","film/cycles_runtime.py","film/cycles_standalone.py","film/cpp/cycles/ltk_cycles_core.cpp")
+# The guest film tree is installed from the same reviewed Studio revision.
+GUEST_PINNED={}
 OUTPUTS = frozenset(("preview.png", "master.exr", "master.mp4", "timeline.otio",
                      "materials.mtlx", "atmosphere.vdb", "receipt.json", "production.ready",
                      "master.tiff","master.zip","master.wav","mix.wav","review.json","captions.vtt",
@@ -40,7 +38,7 @@ from pathlib import Path
 root = Path('/opt/lightek/studio-desktop')
 prefix = Path('/opt/lightek/film-runtime')
 outputs = ('preview.png','master.exr','master.mp4','timeline.otio','materials.mtlx','atmosphere.vdb','receipt.json','production.ready','master.tiff','master.zip','master.wav','mix.wav','review.json','captions.vtt','portrait.ltkstudio','portrait.png','episode.ltkcut','take.ltkstudio','detail.obj','metrics.json','master.mov','master.webm','master.mkv')
-contracts = ('film/native_worker.py','film/native_ops.py','film/native_contracts.py','film/verify_runtime.py','film/engine_registry.json','film_scene.py','film_binding.py','film/direction.py','film/production3d.py','film/episode_cast.py','film/episode_finish.py','dialogue/voice_engine.py','nevaeh_director.py','film/portrait_human.py','film/portrait_finish.py','film/lpi_review.py','film/lpi_inputs.py','film/lpi_probes.py','lom_lpi.py','film/maintenance.py','film/checkpoints.py','film/production_admission.py')
+contracts = ('film/native_worker.py','film/native_ops.py','film/native_contracts.py','film/verify_runtime.py','film/engine_registry.json','film_scene.py','film_binding.py','film/direction.py','film/production3d.py','film/episode_cast.py','film/episode_finish.py','dialogue/voice_engine.py','nevaeh_director.py','film/portrait_human.py','film/portrait_finish.py','film/lpi_review.py','film/lpi_inputs.py','film/lpi_probes.py','lom_lpi.py','film/maintenance.py','film/checkpoints.py','film/production_admission.py','film/cycles_runtime.py','film/cycles_standalone.py','film/cpp/cycles/ltk_cycles_core.cpp')
 line = sys.stdin.buffer.readline(256*1024*1024+1)
 if len(line)>256*1024*1024 or not line.endswith(b'\n'): raise ValueError('Invalid request size')
 req = json.loads(line)
@@ -56,7 +54,7 @@ target = dict(provider='cloud-os-utm', sourceRevision=rev, system=platform.syste
 os.chdir(root)
 env = dict(os.environ, LIGHTEK_FILM_PYTHON=str(prefix/'bin/python'),
            LIGHTEK_FILM_GEOMETRY=str(prefix/'bin/ltk-film-geometry'),
-           LIGHTEK_CYCLES_BINARY=str(prefix/'cycles/cycles'), LIGHTEK_CYCLES_HOST='/usr/bin/blender',
+           LIGHTEK_CYCLES_BINARY=str(prefix/'cycles/cycles'), LIGHTEK_CYCLES_CORE=str(prefix/'cycles/ltk-cycles-core'),
            LIGHTEK_OPENVDB_PYTHON='/usr/bin/python3.12', OMP_NUM_THREADS='2', OPENBLAS_NUM_THREADS='2',
            PATH=str(prefix/'bin')+':/usr/bin:/bin')
 llvm = subprocess.check_output(['/sbin/ldconfig','-p'],text=True)
@@ -90,7 +88,7 @@ with tempfile.TemporaryDirectory(prefix='ltk-film-') as temp:
         inp=json.dumps(req['input']).encode()
     elif op=='episodeCheck':
         renderer=req['renderer']
-        if renderer not in ('cycles','cycles-host'): raise ValueError('Unknown episode renderer')
+        if renderer not in ('cycles','cycles-core','cycles-host'): raise ValueError('Unknown episode renderer')
         cmd=[py,'-c','import sys; from film.production_admission import verify_episode_runtime; verify_episode_runtime(sys.argv[1])',renderer]
     elif op=='recipeCheck':
         options=validate_recipe_options(req['options'])
@@ -252,7 +250,7 @@ verify_runtime_inputs(**q)
                                  'color':('preview.png',),'denoise':('preview.png',),'material':('materials.mtlx',),
                                  'timeline':('timeline.otio',),'physics':('take.ltkstudio',),
                                  'subdivision':('detail.obj',),'volume':('atmosphere.vdb',)}.get(TOOLS[task['engine']]['probe'],()))
-            if task['look'] or TOOLS[task['engine']]['probe'] in ('lighting','host','standalone'):
+            if task['look'] or TOOLS[task['engine']]['probe'] in ('lighting','core','standalone'):
                 required.update(('preview.png','master.exr','materials.mtlx','timeline.otio'))
                 if task['mode']=='clip': required.add('master.mp4')
         if not required.issubset(files) or sum(x['size'] for x in files.values())>2*1024**3:
@@ -450,7 +448,7 @@ def import_render(archive, folder, config, mode, task=None, expected_input=None,
                              "color":("preview.png",),"denoise":("preview.png",),"material":("materials.mtlx",),
                              "timeline":("timeline.otio",),"physics":("take.ltkstudio",),
                              "subdivision":("detail.obj",),"volume":("atmosphere.vdb",)}.get(TOOLS[task["engine"]]["probe"],()))
-        if task.get("look") or TOOLS[task["engine"]]["probe"] in ("lighting","host","standalone"):
+        if task.get("look") or TOOLS[task["engine"]]["probe"] in ("lighting","core","standalone"):
             required.update(("preview.png","master.exr","timeline.otio","materials.mtlx"))
             if mode=="clip":required.add("master.mp4")
     with tempfile.TemporaryDirectory(dir=folder, prefix=".vm-stage-") as temp:

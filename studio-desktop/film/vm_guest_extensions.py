@@ -39,7 +39,7 @@ def validate_recipe_options(options):
         raise ValueError("Invalid recipe runtime options")
     if not isinstance(options["modules"],list) or not all(isinstance(m,str) and m in MODULES for m in options["modules"]):
         raise ValueError("Unknown recipe provider")
-    if options["renderer"] not in (None,"cycles","cycles-host") or any(type(options[k]) is not bool for k in ("volume","portrait","denoise","sparse_stage")):
+    if options["renderer"] not in (None,"cycles","cycles-core","cycles-host") or any(type(options[k]) is not bool for k in ("volume","portrait","denoise","sparse_stage")):
         raise ValueError("Invalid recipe runtime flags")
     return options
 

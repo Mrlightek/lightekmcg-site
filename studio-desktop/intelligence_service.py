@@ -15,7 +15,10 @@ from lightek_intelligence import DEFAULT_CONFIG, WorkflowStore, evaluate, truste
 from lightek_intelligence.activity import render_active
 from lightek_intelligence.bridge_telemetry import projected
 from lightek_intelligence.policy import SETTING_LIMITS
-from studio_benchmark import collect
+def collect(*args, **kwargs):
+    # The former benchmark ran an external application. Never discover it.
+    # Native engine verification is handled by film.verify_runtime.
+    raise ValueError("Legacy optimizer benchmark retired; native benchmark evidence is required.")
 
 
 QUIET_SECONDS = 15

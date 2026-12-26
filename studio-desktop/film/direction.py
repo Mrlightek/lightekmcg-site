@@ -25,11 +25,11 @@ TASKS = {
     "subdivision": ("subdivide", "Refine a set object's OBJ into a separate mesh."),
     "blend": ("blendPose", "Evaluate a character's authored clip blend at the shot midpoint."),
     "volume": ("buildVolume", "Build and read back the authored atmosphere field."),
-    "host": ("hostedFrame", "Render a bound character stage with the configured local host."),
+    "core": ("hostedFrame", "Render a bound character stage with the native Cycles Session API."),
     "standalone": ("standaloneFrame", "Render a bound character stage with standalone Cycles."),
 }
 TARGETS = {"image_io","exr","color","denoise","physics","topology","subdivision","blend"}
-PROVIDERS = {"lighting":"mitsuba","host":"cycles-host","standalone":"cycles"}
+PROVIDERS = {"lighting":"mitsuba","core":"cycles-core","standalone":"cycles"}
 LOOKS = {"intimate": (1.22, -.25, [1,.83,.67]), "establishing": (.76,.2,[.8,.9,1])}
 
 
@@ -62,7 +62,7 @@ def resolve_source(doc, probe, target="auto"):
     if probe == "volume":
         req(scene.get("stageBinding") and scene.get("filmAtmosphere", {}).get("field"),
             "Author a bound atmosphere field first.")
-    if probe in ("host", "standalone"):
+    if probe in ("core", "standalone"):
         req(scene.get("stageBinding"), "Bind the character stage first.")
     req(probe in TASKS or probe == "direct", "Unknown film operation.")
     return target

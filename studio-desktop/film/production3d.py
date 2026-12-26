@@ -206,7 +206,7 @@ def produce(plan,out):
     req(cadence in (4,6,8,12,24) and samples in (4,8,16,32,64),'Invalid episode quality settings.')
     step=24//cadence
     selected=plan.get('renderer','cycles')
-    req(selected in ('cycles','cycles-host'),'Invalid episode renderer.')
+    req(selected in ('cycles','cycles-core','cycles-host'),'Invalid episode renderer.')
     cast=list(dict.fromkeys(name for s in plan['scenes'] for name in s['cast']))
     req(len(cast)>0,'Name a performer in the script.')
     timeline=otio.schema.Timeline(name=plan['title'])
@@ -268,7 +268,7 @@ def produce(plan,out):
                 if not (out/name).exists():shutil.copyfile(folder/name,out/name)
         else:
             req(result.get('denoiser')=='OIDN','Missing Cycles denoise result.')
-            used.add('Cycles' if provider=='cycles-host' else 'Cycles Standalone')
+            used.add('Cycles' if provider in ('cycles-host','cycles-core') else 'Cycles Standalone')
         req((folder/'materials.mtlx').stat().st_size>0,'Missing MaterialX graph.')
         used.add('MaterialX')
         for i in range(frames):

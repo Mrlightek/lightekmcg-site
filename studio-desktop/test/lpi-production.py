@@ -48,7 +48,7 @@ def exercise(root,renderer="cycles"):
     assert take["lbi"]["pack"]["id"] == handoff["pack"]["id"]
     assert take["lines"][0]["text"] == doc["portraitBrief"]["text"]
     assert engine.action(dict(action="open", project=p["id"]))["document"] == doc
-    assert all(("standalone" if renderer=="cycles" else "optional local Blender") in receipt[k]["renderer"] for k in ("portrait","performance"))
+    assert all(("standalone" if renderer=="cycles" else "native C++ Session API") in receipt[k]["renderer"] for k in ("portrait","performance"))
     assert receipt["portrait"]["height"] == 3840 and receipt["portrait"]["width"] == 2160
     check_delivery(folder, take, receipt)
     (folder/"acceptance.json").write_text(json.dumps(dict(accepted=True,renderer=renderer,source=job["commit"],

@@ -87,7 +87,7 @@ def main():
                 overrides={"denoise":["oidn"],"physics":["pybullet"],"topology":["openmesh"]}
                 for n in failed:
                     component=TOOLS[n]["component"]
-                    if component in ("volumes","host"):
+                    if component=="volumes":
                         raise ValueError("System provider requires a separately verified package checkpoint: "+n)
                     recipe=dict(COMPONENTS[component])
                     if component in overrides:recipe["wheels"]=overrides[component]

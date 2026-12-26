@@ -1,0 +1,1012 @@
+[
+  {
+    "selector": "brain.catalog",
+    "description": "Discover site engine and authorization contracts.",
+    "parameters": [],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.catalog"
+  },
+  {
+    "selector": "brain.experience",
+    "description": "Recall authorized experience receipts.",
+    "parameters": [],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.experience"
+  },
+  {
+    "selector": "brain.operatingPlan",
+    "description": "Compose LTI, LSI, LMI and LFI under money policy.",
+    "parameters": [
+      "starting_cash",
+      "other_monthly_income",
+      "other_monthly_expenses",
+      "monthly_ad_spend",
+      "monthly_ad_revenue",
+      "monthly_cloud_cost",
+      "cpu_utilization",
+      "memory_utilization",
+      "growth_factor",
+      "optimization_headroom_pct",
+      "voltage_v",
+      "current_a",
+      "active_hours_per_day",
+      "battery_wh",
+      "electricity_usd_kwh",
+      "gross_margin_rate",
+      "months"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "money.brain.operating_plan"
+  },
+  {
+    "selector": "brain.profile",
+    "description": "Read the Nevaeh identity profile.",
+    "parameters": [],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.profile"
+  },
+  {
+    "selector": "discovery.compare",
+    "description": "Test a hypothesis without promoting the result.",
+    "parameters": [
+      "observed",
+      "baseline",
+      "samples"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.discovery.compare"
+  },
+  {
+    "selector": "discovery.decompose",
+    "description": "Break a production question into subproblems.",
+    "parameters": [
+      "problem",
+      "concepts"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.discovery.decompose"
+  },
+  {
+    "selector": "film.bakeGravity",
+    "description": "Bake a set cube into an editable take.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.blendPose",
+    "description": "Evaluate a character's authored clip blend at the shot midpoint.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.buildVolume",
+    "description": "Build and read back the authored atmosphere field.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.denoise",
+    "description": "Filter a scene image in linear space.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.displayGrade",
+    "description": "Apply scene exposure and display conversion to an image.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.exportMaterials",
+    "description": "Validate and export the scene surface graph.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.exportTimeline",
+    "description": "Export the selected shot duration at 24 fps.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.hostedFrame",
+    "description": "Render a bound character stage with the configured local host.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.inspectMesh",
+    "description": "Inspect a set object's OBJ topology.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.lightFrame",
+    "description": "Render the saved lighting on CPU.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.linearMaster",
+    "description": "Write a linear EXR from a scene image.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.prepareImage",
+    "description": "Decode a scene image and export RGB.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.standaloneFrame",
+    "description": "Render a bound character stage with standalone Cycles.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "film.subdivide",
+    "description": "Refine a set object's OBJ into a separate mesh.",
+    "parameters": [
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lbi.buildContextPack",
+    "description": "Resolve the fictional portrait brief for local LMMI direction.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lci.capabilities",
+    "description": "List registered security operations and their existing permission gates.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lci.review",
+    "description": "Match saved LCI records to profiles offline. No changes or approvals.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lci.runApproved",
+    "description": "Run the independently approved offline review. Supply a separate local grant.",
+    "parameters": [
+      "requestId"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lfi.cashFlow",
+    "description": "Local scenario in cents using supplied amounts. No ledger access.",
+    "parameters": [
+      "opening",
+      "receipts",
+      "expenses"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "native",
+    "providerCapability": null
+  },
+  {
+    "selector": "lfi.forecast",
+    "description": "Forecast cash flow with money permission.",
+    "parameters": [
+      "monthly_income",
+      "monthly_expenses",
+      "starting_cash",
+      "months"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "money.brain.lfi.cashflow"
+  },
+  {
+    "selector": "lfi.participation",
+    "description": "Project participation without funding rewards.",
+    "parameters": [
+      "current_progress",
+      "target_objective",
+      "avg_reward_per_unit",
+      "max_units_per_period",
+      "periods_remaining",
+      "opt_out_categories"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "money.participation.goal"
+  },
+  {
+    "selector": "lfi.reserves",
+    "description": "Estimate reserve gaps with money permission.",
+    "parameters": [
+      "cash_balance",
+      "monthly_income",
+      "monthly_essential_expenses"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "money.brain.lfi.reserves"
+  },
+  {
+    "selector": "li.evidence",
+    "description": "Read prior technical observations for this exact project revision.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "li.solve",
+    "description": "Solve a typed problem in your own private LI client.",
+    "parameters": [
+      "client_key",
+      "problem"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.li.solve"
+  },
+  {
+    "selector": "li.workflow",
+    "description": "Read the local LI workflow head and proposal count.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmi.adEconomics",
+    "description": "Compute ad economics with money permission.",
+    "parameters": [
+      "spend_usd",
+      "gross_revenue_usd",
+      "gross_margin_rate"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "money.brain.lmi.ad_economics"
+  },
+  {
+    "selector": "lmi.adEstimate",
+    "description": "Local scenario using supplied impressions and CPM in cents. No account access.",
+    "parameters": [
+      "impressions",
+      "cpmCents"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "native",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmi.brief",
+    "description": "Prepare a draft announcement from supplied facts for review.",
+    "parameters": [
+      "organization",
+      "facts"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lmi.brief"
+  },
+  {
+    "selector": "lmi.channels",
+    "description": "Discover marketing channels from LMI.",
+    "parameters": [],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lmi.channels"
+  },
+  {
+    "selector": "lmi.experiment",
+    "description": "Compare aggregate rates without inferring causation.",
+    "parameters": [
+      "projected",
+      "observed",
+      "control"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lmi.experiment"
+  },
+  {
+    "selector": "lmmi.acoustic",
+    "description": "Read validated acoustic controls for the Studio renderer.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.bakeTexture",
+    "description": "Extract a reusable material from a zero-based reference and layer.",
+    "parameters": [
+      "index",
+      "layer"
+    ],
+    "requires": [
+      "lmmi.referenceLook"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.buildCrown",
+    "description": "Create the editable Crown portrait from the Studio design recipe. No reference pixels are used.",
+    "parameters": [
+      "seed",
+      "key",
+      "rim",
+      "curl"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.filmTool",
+    "description": "Check a native tool or evaluate a geometry, pose or physics exercise.",
+    "parameters": [
+      "tool",
+      "amount"
+    ],
+    "requires": [
+      "lmmi.nativeTools"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.inspect",
+    "description": "Validate the saved multimedia plan and list processor nodes.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.job",
+    "description": "Read the status of a stage job for this saved revision.",
+    "parameters": [
+      "job"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.musical",
+    "description": "Read validated musical controls for the Studio renderer.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.nativeTools",
+    "description": "Probe the installed native film libraries and their actual versions.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.production",
+    "description": "Read validated production controls for the Studio renderer.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.referenceLook",
+    "description": "Compile a saved reference and its region guides into editable still layers. Index starts at zero.",
+    "parameters": [
+      "index"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.render",
+    "description": "Render the saved LMMI stage clip through Studio.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.review",
+    "description": "Review the latest clip for this exact revision. Creative checks need evidence.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.toolChain",
+    "description": "Compile numbered LMMI examples into a local training plan. Numbers start at one.",
+    "parameters": [
+      "tools"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.toolLibrary",
+    "description": "Discover live Kaiso operations, multimedia bindings and the material workflow.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.transferTexture",
+    "description": "Preview material transfer between compatible layers, without changing either look.",
+    "parameters": [
+      "index",
+      "layer",
+      "target",
+      "part",
+      "tint"
+    ],
+    "requires": [
+      "lmmi.bakeTexture"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.visual",
+    "description": "Read validated visual controls for the Studio renderer.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lmmi.vocal",
+    "description": "Read validated vocal controls for the Studio renderer.",
+    "parameters": [],
+    "requires": [
+      "lmmi.inspect"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lom.cast",
+    "description": "Inspect cast and production style selection.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.assess",
+    "description": "Check delivered frames, audio peak and source identity.",
+    "parameters": [
+      "job"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.execute",
+    "description": "Submit an independently bound film operation on the pinned stage.",
+    "parameters": [
+      "operation",
+      "target"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.identityReview",
+    "description": "Fit the original character and render an editable likeness study.",
+    "parameters": [],
+    "requires": [
+      "lbi.buildContextPack"
+    ],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.invalidate",
+    "description": "Trace the affected stages before editing.",
+    "parameters": [
+      "recipe",
+      "stage"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.plan",
+    "description": "Inspect a production recipe on the saved revision.",
+    "parameters": [
+      "recipe"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.portrait",
+    "description": "Create an Artistry-based 4K and 1080p review.",
+    "parameters": [],
+    "requires": [
+      "lbi.buildContextPack"
+    ],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.recommend",
+    "description": "Rank review recipes by provider coverage.",
+    "parameters": [
+      "family"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.renderMaster",
+    "description": "Render a local candidate in the recipe delivery format. No publishing.",
+    "parameters": [
+      "recipe"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.runRecipe",
+    "description": "Render the selected production recipe for local review.",
+    "parameters": [
+      "recipe"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.uhdReview",
+    "description": "Render a 24 fps UHD HEVC 10-bit review from a bound Cycles shot.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lpi.verify",
+    "description": "Run isolated native film probes and store local evidence.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lrsi.compare",
+    "description": "Compare positive elapsed times in milliseconds by median. No promotion.",
+    "parameters": [
+      "baseline",
+      "candidate"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "native",
+    "providerCapability": null
+  },
+  {
+    "selector": "lrsi.evaluateGcd",
+    "description": "Measure LTI against held-out inputs without promotion.",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lrsi.evaluate_gcd"
+  },
+  {
+    "selector": "lsi.acoustics",
+    "description": "Estimate room reverberation.",
+    "parameters": [
+      "length_m",
+      "width_m",
+      "height_m",
+      "avg_absorption_coeff"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lsi.acoustics"
+  },
+  {
+    "selector": "lsi.energy",
+    "description": "Estimate watt-hours from constant power and elapsed seconds.",
+    "parameters": [
+      "watts",
+      "seconds"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "native",
+    "providerCapability": null
+  },
+  {
+    "selector": "lsi.filmHost",
+    "description": "Check local architecture, OS and free space against the film profile.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lsi.kinematics",
+    "description": "Predict the wrist position for a two-segment arm.",
+    "parameters": [
+      "upper_arm_m",
+      "forearm_m",
+      "shoulder_deg",
+      "elbow_deg"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lsi.kinematics"
+  },
+  {
+    "selector": "lsi.lighting",
+    "description": "Estimate illumination from fixture output.",
+    "parameters": [
+      "room_area_m2",
+      "luminaire_lumens",
+      "luminaire_count"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lsi.lighting"
+  },
+  {
+    "selector": "lsi.optics",
+    "description": "Calculate lens focus limits in metres.",
+    "parameters": [
+      "focal_length_mm",
+      "aperture_f_num",
+      "subject_distance_m"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lsi.optics"
+  },
+  {
+    "selector": "lsi.power",
+    "description": "Model power and battery use.",
+    "parameters": [
+      "voltage_v",
+      "current_a",
+      "active_hours_per_day",
+      "battery_wh"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lsi.power"
+  },
+  {
+    "selector": "lti.filmRecovery",
+    "description": "Read the latest maintenance checks and calculate the dependency repair order.",
+    "parameters": [],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "lti.gcd",
+    "description": "Greatest common divisor of two nonnegative integers.",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "requires": [],
+    "scope": "localAnalysis",
+    "implementation": "native",
+    "providerCapability": null
+  },
+  {
+    "selector": "lti.languages",
+    "description": "Discover language support from the LTI engine.",
+    "parameters": [],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lti.languages"
+  },
+  {
+    "selector": "lti.optimizeGcd",
+    "description": "Run the native LTI Euclidean engine.",
+    "parameters": [
+      "a",
+      "b"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.lti.gcd"
+  },
+  {
+    "selector": "nerdGang.coverage",
+    "description": "Estimate gaps from anonymous skill levels 0\u20135. No dispatch.",
+    "parameters": [
+      "skills",
+      "roster"
+    ],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.nerd_gang.coverage"
+  },
+  {
+    "selector": "nerdGang.inventory",
+    "description": "Inventory authorized installations and clients.",
+    "parameters": [],
+    "requires": [],
+    "scope": "authenticatedSite",
+    "implementation": "authenticatedSite",
+    "providerCapability": "nevaeh.brain.nerd_gang.status"
+  },
+  {
+    "selector": "nevaeh.createHuman",
+    "description": "Create a 4K portrait and speaking take from a saved portrait brief.",
+    "parameters": [],
+    "requires": [
+      "lbi.buildContextPack"
+    ],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.directFilm",
+    "description": "Direct an automatic, intimate or establishing take with the scene renderer.",
+    "parameters": [
+      "look",
+      "mode"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.filmHealth",
+    "description": "Explain the latest film checks and local recovery options.",
+    "parameters": [],
+    "requires": [
+      "lsi.filmHost",
+      "lti.filmRecovery"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.filmResult",
+    "description": "Read a Nevaeh job and artifact list for this revision.",
+    "parameters": [
+      "job"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.produce3D",
+    "description": "Direct a 1080p episode with anatomical characters, facial acting, dialogue and editable LOM shots.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.produceEpisode",
+    "description": "Compile a saved screenplay, create an editable episode and render it in Studio.",
+    "parameters": [],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.production",
+    "description": "Combine cast, multimedia validation, render evidence and offline security context.",
+    "parameters": [],
+    "requires": [
+      "lom.cast",
+      "lmmi.inspect",
+      "lmmi.review",
+      "lci.review"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.refinePortrait",
+    "description": "Recover interrupted portrait frames or refine a completed portrait on this revision.",
+    "parameters": [
+      "job"
+    ],
+    "requires": [],
+    "scope": "savedOperation",
+    "implementation": "unbound",
+    "providerCapability": null
+  },
+  {
+    "selector": "nevaeh.scenario",
+    "description": "Estimate closing cash including projected advertising receipts in cents.",
+    "parameters": [
+      "opening",
+      "impressions",
+      "cpmCents",
+      "expenses"
+    ],
+    "requires": [
+      "lmi.adEstimate",
+      "lfi.cashFlow"
+    ],
+    "scope": "localAnalysis",
+    "implementation": "native",
+    "providerCapability": null
+  }
+]

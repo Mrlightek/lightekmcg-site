@@ -1,4 +1,4 @@
-const CACHE = "lightek-shell-v140-gatekeeper-brand"
+const CACHE = "lightek-shell-v141-studio-overdub"
 
 const PRODUCTS = [
   "studio.html", "intelligence.html", "university.html", "workspace.html", "design-system.html",

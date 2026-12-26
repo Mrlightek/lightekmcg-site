@@ -25,6 +25,32 @@ class CloudOSTransportTests(unittest.TestCase):
         self.target = dict(provider="cloud-os-utm", sourceRevision="a"*40,
                            system="Linux", architecture="x86_64", contracts=vm.fingerprints())
 
+    def test_stage_archive_identity_and_completeness(self):
+        meta=dict(job="c"*32,project="project",revision=1,commit="d"*64,time=0,mode="still")
+        (self.folder/"job.json").write_text(json.dumps(meta))
+        def archive(mode, preview=True, time=0, master=False):
+            files={"receipt.json":json.dumps(dict(provider="stage",mode=mode,time=time,
+                    renderer="Studio WebGL stage · EGL",delivery={})).encode()}
+            if preview:files["preview.png"]=b"transport fixture"
+            if master:files["master.mp4"]=b"transport fixture"
+            manifest=dict(target=self.target,inputSHA256="e"*64,
+                          files={n:dict(size=len(b),sha256=hashlib.sha256(b).hexdigest()) for n,b in files.items()},
+                          stageContracts=vm.stage_fingerprints(mode))
+            files["vm-manifest.json"]=json.dumps(manifest).encode()
+            stream=io.BytesIO()
+            with tarfile.open(fileobj=stream,mode="w") as t:
+                for n,b in files.items():
+                    info=tarfile.TarInfo(n);info.size=len(b);t.addfile(info,io.BytesIO(b))
+            stream.seek(0);return stream
+        for wrong,mode in ((archive("still",preview=False),"still"),(archive("still",time=1),"still"),(archive("clip"),"clip")):
+            with self.assertRaises(ValueError):
+                vm.import_render(wrong,self.folder,self.config,mode,expected_input="e"*64,stage=True)
+            self.assertFalse((self.folder/"receipt.json").exists())
+        vm.import_render(archive("still"),self.folder,self.config,"still",expected_input="e"*64,stage=True)
+        receipt=json.loads((self.folder/"receipt.json").read_text())
+        self.assertEqual(receipt["commit"],meta["commit"])
+        self.assertEqual(receipt["executionTarget"]["provider"],"cloud-os-utm")
+
     def test_config_disabled_and_explicit_missing(self):
         with patch.dict(os.environ, {"HOME":str(self.folder)}, clear=True):
             self.assertIsNone(vm.configuration())

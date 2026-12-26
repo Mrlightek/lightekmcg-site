@@ -154,6 +154,27 @@ verify_runtime_inputs(**q)
             (job_folder/'input.json').write_text(json.dumps(req['input']))
             (job_folder/'job.json').write_text(json.dumps(dict(task=task)))
         cmd=[py,str(root/'film/direction.py'),str(job_folder)]
+    elif op=='stage':
+        spec=req['stage']
+        if (set(spec)!={'mode','time'} or spec['mode'] not in ('still','clip')
+            or type(spec['time']) not in (int,float) or not 0<=spec['time']<=req['input']['duration']
+            or spec['mode']=='clip' and req['input']['duration']>15
+            or not req['input'].get('stage3d') or req['input'].get('use3D') is False):
+            raise ValueError('Invalid stage delivery request')
+        # The stage worker and its same-revision web modules run on the guest.
+        stage_contracts=req['stageContracts']
+        paths=['film/stage_preview.py','film/stage_preview.mjs','film/lmmi_delivery.py','film/lmmi_review.py']
+        paths.extend(str(p.relative_to(root)) for p in sorted((root/'web').glob('*.mjs')))
+        if spec['mode']=='clip':paths.append('../public/lightek/studio-music-core.js')
+        if set(stage_contracts)!=set(paths):raise ValueError('Stage contract set mismatch')
+        for name in paths:
+            if hashlib.sha256((root/name).read_bytes()).hexdigest()!=stage_contracts[name]:
+                raise ValueError('Guest stage contract mismatch: '+name)
+        job_folder=d/'output';job_folder.mkdir()
+        (job_folder/'input.json').write_text(json.dumps(req['input']))
+        (job_folder/'job.json').write_text(json.dumps(dict(provider='stage',**spec)))
+        env['LIBGL_ALWAYS_SOFTWARE']='1'
+        cmd=[py,str(root/'film/stage_preview.py'),str(job_folder)]
     elif op=='render':
         spec=req['render']
         allowed=((896,504,64,'still'),(480,270,16,'clip'),(640,360,32,'clip'))
@@ -168,14 +189,14 @@ verify_runtime_inputs(**q)
         resource.setrlimit(resource.RLIMIT_FSIZE,(2*1024**3,2*1024**3))
     with (d/'stdout').open('w+b') as out:
         p=subprocess.Popen(cmd,env=env,stdin=subprocess.PIPE if inp is not None else subprocess.DEVNULL,
-                           stdout=sys.stderr if op in ('direction','episodeCheck','recipeCheck') else out,stderr=sys.stderr,start_new_session=True,preexec_fn=limits)
+                           stdout=sys.stderr if op in ('direction','stage','episodeCheck','recipeCheck') else out,stderr=sys.stderr,start_new_session=True,preexec_fn=limits)
         def disconnect():
             sys.stdin.buffer.read(1)
             if p.poll() is None and op not in ('repair','checkpoint'):
                 try: os.killpg(p.pid,signal.SIGKILL)
                 except ProcessLookupError: pass
         threading.Thread(target=disconnect,daemon=True).start()
-        try: p.communicate(input=inp,timeout={'inventory':30,'native':120,'verify':1900,'render':3500,'episodeCheck':120,'direction':85000 if kind!='operation' else 3500,'recipeCheck':120,'hardware':30,'admit':30,'supplemental':1000,'artistryCheck':90,'checkpoint':2500,'repair':4200}[op])
+        try: p.communicate(input=inp,timeout={'inventory':30,'native':120,'verify':1900,'render':3500,'stage':3500,'episodeCheck':120,'direction':85000 if kind!='operation' else 3500,'recipeCheck':120,'hardware':30,'admit':30,'supplemental':1000,'artistryCheck':90,'checkpoint':2500,'repair':4200}[op])
         except BaseException:
             if p.poll() is None and op not in ('repair','checkpoint'): os.killpg(p.pid,signal.SIGKILL)
             p.wait()
@@ -191,13 +212,13 @@ verify_runtime_inputs(**q)
         elif p.returncode: raise RuntimeError('Native worker exited '+str(p.returncode))
         elif op=='episodeCheck': result={'verified':True,'renderer':req['renderer']}
         elif op=='recipeCheck': result={'verified':True,'options':req['options']}
-        elif op not in ('render','direction'):
+        elif op not in ('render','direction','stage'):
             if out.tell()>100*1024**2: raise ValueError('Native response too large')
             out.seek(0); result=json.load(out)
-    if op not in ('render','direction'):
+    if op not in ('render','direction','stage'):
         print(json.dumps(dict(target=target,result=result)),flush=True)
     else:
-        folder=job_folder if op=='direction' else d/'output'; files={}
+        folder=job_folder if op in ('direction','stage') else d/'output'; files={}
         for n in outputs:
             f=folder/n
             if f.is_file() and not f.is_symlink() and f.stat().st_size>0:
@@ -206,6 +227,11 @@ verify_runtime_inputs(**q)
         if op=='render':
             required={'receipt.json','preview.png','master.exr','timeline.otio','materials.mtlx'}
             if spec['mode']=='clip': required.add('master.mp4')
+        elif op=='stage':
+            receipt=json.loads((folder/'receipt.json').read_text())
+            required={'receipt.json','preview.png'}
+            if spec['mode']=='clip':
+                required.add('master.'+(receipt['delivery'].get('master') or {}).get('container','mp4'))
         elif kind=='episode':
             required={'production.ready','episode.ltkcut','master.mp4','master.exr','preview.png','materials.mtlx','timeline.otio'}
         elif kind in ('portrait','refine'):
@@ -232,7 +258,9 @@ verify_runtime_inputs(**q)
             raise ValueError('Incomplete or oversized production artifacts')
         manifest=d/'vm-manifest.json'
         source_hash=hashlib.sha256(json.dumps(req["input"],sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
-        manifest.write_text(json.dumps(dict(target=target,files=files,inputSHA256=source_hash)))
+        provenance=dict(target=target,files=files,inputSHA256=source_hash)
+        if op=='stage':provenance["stageContracts"]=stage_contracts
+        manifest.write_text(json.dumps(provenance))
         with tarfile.open(fileobj=sys.stdout.buffer,mode='w|') as archive:
             archive.add(manifest,arcname='vm-manifest.json',recursive=False)
             for n in files: archive.add(folder/n,arcname=n,recursive=False)
@@ -361,7 +389,7 @@ def exchange(config, operation, stream, **payload):
     writer.start()
     try:
         # Keep stdin open until guest exit; EOF cancels the native process.
-        rc = p.wait(timeout={"inventory":45,"native":140,"verify":1950,"render":3550,
+        rc = p.wait(timeout={"inventory":45,"native":140,"verify":1950,"render":3550,"stage":3550,
                              "episodeCheck":140,"direction":85500 if payload.get("task") and guest_ext.direction_kind(payload["task"])!="operation" else 3550,
                              "recipeCheck":140,"hardware":45,"admit":45,"supplemental":1050,"artistryCheck":110,"portraitCheckpoint":60,"portraitFrames":300,"checkpoint":2600,"repair":4300}[operation])
         if rc:
@@ -388,11 +416,23 @@ def call(config, operation, **payload):
     return reply
 
 
-def import_render(archive, folder, config, mode, task=None, expected_input=None):
+def stage_fingerprints(mode):
+    paths=[ROOT/"film"/n for n in ("stage_preview.py","stage_preview.mjs","lmmi_delivery.py","lmmi_review.py")]
+    paths.extend(sorted((ROOT/"web").glob("*.mjs")))
+    pins={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
+    if mode=="clip":
+        name="../public/lightek/studio-music-core.js"
+        pins[name]=hashlib.sha256((ROOT/name).read_bytes()).hexdigest()
+    return pins
+
+
+def import_render(archive, folder, config, mode, task=None, expected_input=None, stage=False):
     kind=guest_ext.direction_kind(task) if task else None
     completion="production.ready" if kind in ("episode","portrait","refine") else "receipt.json"
     required={completion}
-    if task is None or kind=="episode":
+    if stage:
+        required.add("preview.png")
+    elif task is None or kind=="episode":
         required.update(("preview.png","master.exr","timeline.otio","materials.mtlx"))
         if mode=="clip": required.add("master.mp4")
         if completion=="production.ready":required.add("episode.ltkcut")
@@ -425,6 +465,8 @@ def import_render(archive, folder, config, mode, task=None, expected_input=None)
                 raise ValueError("Invalid Cloud OS artifact archive")
             manifest = json.load(tar.extractfile("vm-manifest.json"))
             target_check(manifest["target"], config)
+            if stage and manifest.get("stageContracts")!=stage_fingerprints(mode):
+                raise ValueError("Cloud OS stage provenance mismatch")
             if expected_input is not None and manifest.get("inputSHA256")!=expected_input:
                 raise ValueError("Cloud OS returned artifacts for a different input.")
             if set(manifest["files"]) != names-{"vm-manifest.json"}:
@@ -440,6 +482,17 @@ def import_render(archive, folder, config, mode, task=None, expected_input=None)
                 if manifest["files"][item.name] != {"size":item.size,"sha256":digest.hexdigest()}:
                     raise ValueError("Cloud OS artifact checksum mismatch: "+item.name)
         receipt = json.loads((staged/completion).read_text())
+        if stage:
+            meta=json.loads((folder/"job.json").read_text())
+            if (receipt.get("provider")!="stage" or receipt.get("mode")!=mode or receipt.get("time")!=meta["time"]
+                or receipt.get("renderer")!="Studio WebGL stage · EGL"):
+                raise ValueError("Cloud OS returned a different stage delivery")
+            if mode=="clip":
+                extension=(receipt["delivery"].get("master") or {}).get("container","mp4")
+                if extension not in ("mp4","mov","webm","mkv") or "master."+extension not in names:
+                    raise ValueError("Missing Cloud OS stage clip")
+            receipt.update({k:meta[k] for k in ("job","project","revision","commit")})
+            receipt["stageContracts"]=manifest["stageContracts"]
         if kind=="recipe":
             report=receipt.get("recipeReview",{})
             output=report.get("output",{}).get("file")
@@ -467,13 +520,14 @@ def main():
     parser.add_argument("--spp", type=int)
     parser.add_argument("--mode", choices=("still","clip"))
     parser.add_argument("--direction",action="store_true")
+    parser.add_argument("--stage",action="store_true")
     args = parser.parse_args()
     config = configuration()
     if config is None:
         raise ValueError("Cloud OS connection disabled")
     meta=json.loads((args.out/"job.json").read_text())
-    if (meta.get("provider") not in ("cloud-os-utm","nevaeh") or meta.get("sourceRevision")!=config["sourceRevision"] or meta.get("connectionId")!=connection_id(config)
-        or (meta.get("provider")=="nevaeh")!=args.direction):
+    if (meta.get("provider") not in ("cloud-os-utm","nevaeh","stage") or meta.get("sourceRevision")!=config["sourceRevision"] or meta.get("connectionId")!=connection_id(config)
+        or (meta.get("provider")=="nevaeh")!=args.direction or (meta.get("provider")=="stage")!=args.stage):
         raise ValueError("Cloud OS provider changed after job was pinned")
     source=json.loads(args.input.read_text())
     source_hash=hashlib.sha256(json.dumps(source,sort_keys=True,separators=(",",":"),allow_nan=False).encode()).hexdigest()
@@ -483,6 +537,10 @@ def main():
             if not direction_supported(task):raise ValueError("Unsupported Cloud OS direction task")
             exchange(config,"direction",archive,input=source,task=task,
                      job=job_pin(meta))
+        elif args.stage:
+            task=None
+            pins=stage_fingerprints(meta["mode"])
+            exchange(config,"stage",archive,input=source,stage={k:meta[k] for k in ("mode","time")},stageContracts=pins)
         else:
             task=None
             exchange(config, "render", archive, input=source,
@@ -490,7 +548,7 @@ def main():
         if archive.tell()>MAX_OUTPUT+1024*1024:
             raise ValueError("Oversized Cloud OS artifact archive")
         archive.seek(0)
-        import_render(archive,args.out,config,task["mode"] if task else args.mode,task,source_hash)
+        import_render(archive,args.out,config,task["mode"] if task else meta["mode"] if args.stage else args.mode,task,source_hash,stage=args.stage)
 
 
 if __name__ == "__main__":

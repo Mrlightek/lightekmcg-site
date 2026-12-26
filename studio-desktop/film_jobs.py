@@ -120,12 +120,12 @@ def launch(folder,args,stage=False,engine=None,direction=False):
             log=(folder/"worker.log").open("wb")
             meta=metadata(folder)
             expected=meta.get("provider")=="cloud-os-utm" or meta.get("executionTarget")=="cloud-os-utm"
-            if not stage and expected!=(config is not None):
+            if expected!=(config is not None):
                 raise ValueError("Film provider changed before launch; submit again.")
             if config is not None:
                 if stage:
-                    raise ValueError("Stage preview is not a Cloud OS native render. Select the local provider explicitly.")
-                if direction:
+                    cmd=[sys.executable,"-m","film.vm_transport","--stage","--input",str(folder/"input.json"),"--out",str(folder)]
+                elif direction:
                     cmd=[sys.executable,"-m","film.vm_transport","--direction","--input",str(folder/"input.json"),"--out",str(folder)]
                 else:cmd=[sys.executable,"-m","film.vm_transport"]+args
             else:
@@ -387,10 +387,11 @@ def _action(engine,request):
         ident=uuid.uuid4().hex;folder=base(engine)/ident;folder.mkdir(parents=True,mode=0o700)
         meta={"job":ident,"project":project["id"],"revision":project["revision"],"commit":project["head"],"mode":mode}
         if stage:meta.update(provider="stage",time=t)
-        else:
-            config=vm_transport.configuration()
-            if config is not None:meta.update(provider="cloud-os-utm",sourceRevision=config["sourceRevision"],connectionId=vm_transport.connection_id(config))
         try:
+            config=vm_transport.configuration()
+            if config is not None:
+                meta.update(executionTarget="cloud-os-utm",sourceRevision=config["sourceRevision"],connectionId=vm_transport.connection_id(config))
+                if not stage:meta["provider"]="cloud-os-utm"
             (folder/"input.json").write_text(lom.canonical(doc))
             (folder/"job.json").write_text(json.dumps(meta))
             launch(folder,["--input",str(folder/"input.json"),"--out",str(folder),"--width",str(width),"--height",str(height),"--spp",str(spp),"--mode",mode],stage,engine)

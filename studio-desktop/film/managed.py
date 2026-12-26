@@ -4,7 +4,6 @@ import os
 
 ROOT = Path.home()/".lightek-studio"/"film-managed"
 CURRENT = ROOT/"current"
-HOST = Path("Blender.app/Contents/MacOS/Blender")
 
 
 _managed_defaults = {}
@@ -19,7 +18,7 @@ def configure(prefix):
         "LIGHTEK_FILM_PYTHON": prefix/"bin/python",
         "LIGHTEK_FILM_GEOMETRY": prefix/"bin/ltk-film-geometry",
         "LIGHTEK_CYCLES_BINARY": prefix/"cycles/cycles",
-        "LIGHTEK_CYCLES_HOST": prefix/HOST if (prefix/HOST).exists() else Path("/Applications")/HOST,
+        "LIGHTEK_CYCLES_CORE": prefix/"cycles/ltk-cycles-core",
     }
     for lib in sorted((prefix/"lib").glob("libLLVM*.dylib")):
         if "18" in lib.name or lib.name == "libLLVM.dylib":

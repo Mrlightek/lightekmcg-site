@@ -9,11 +9,12 @@ import wave
 from film_scene import decode_asset
 
 def review_renderer(doc):
-    """Native by default; the optional hosted provider requires explicit selection."""
-    return "cycles-host" if (doc.get("filmScene") or {}).get("renderer")=="cycles-host" else "cycles"
+    """Native standalone by default; the Session adapter is an explicit choice."""
+    return "cycles-core" if (doc.get("filmScene") or {}).get("renderer") in ("cycles-host","cycles-core") else "cycles"
 
 def portrait_renderer(doc):
-    return (doc.get("portraitBrief") or {}).get("renderer",review_renderer(doc))
+    selected=(doc.get("portraitBrief") or {}).get("renderer",review_renderer(doc))
+    return "cycles-core" if selected=="cycles-host" else selected
 
 RATE=48000
 LAYER_OPS={"paint.vector_raster","rig.portrait_2_5d","composite.multiplane"}
@@ -218,13 +219,13 @@ def verify_runtime_inputs(modules,renderer=None,volume=False,sparse_stage=False,
             raise RuntimeError(probe.get("reason","Selected Cycles renderer unavailable"))
         # A version response does not prove image output. Exercise the real
         # installed executable in a small isolated job before admission.
-        if renderer=="cycles":
+        if renderer in ("cycles","cycles-core","cycles-host"):
             from pathlib import Path
             from tempfile import TemporaryDirectory
             from film.verify_runtime import exercise
             with TemporaryDirectory() as scratch:
-                if not exercise("Cycles Standalone",Path(scratch)):
-                    raise RuntimeError("Standalone Cycles failed its native radiance probe")
+                if not exercise("Cycles Standalone" if renderer=="cycles" else "Cycles",Path(scratch)):
+                    raise RuntimeError("Selected Cycles renderer failed its native radiance probe")
     if volume:
         try:importlib.import_module("openvdb")
         except ImportError:importlib.import_module("pyopenvdb")

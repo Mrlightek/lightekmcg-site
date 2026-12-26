@@ -48,7 +48,7 @@ python3 engine_packages.py stage-host-assets "$ltk_app/Contents/Resources/"
 # or network dependency is required on the user's first launch.
 python3 -c 'import sys; from lom_illustrated_parts import bundled_pack; bundled_pack(sys.argv[1])' "$ltk_app/Contents/Resources/web/assets/production/illustrated-female-v1"
 python3 scripts/verify-production-audio.py "$ltk_app/Contents/Resources/web/assets"
-cp studio.py character_tools.py character_worker.py venture_incubator.py engine_packages.py intelligence_service.py studio_benchmark.py benchmark_process.py chunk_queue.py chunk_blender.py chunk_blender_fx.py chunk_proxy.py chunk_physics.py local_setup.py blender_setup.py blender_setup_files.py blender_setup_probe.py blend_import.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
+cp studio.py venture_incubator.py engine_packages.py intelligence_service.py benchmark_process.py chunk_queue.py chunk_proxy.py chunk_physics.py local_setup.py nevaeh_director.py portrait_trace.py "$ltk_app/Contents/Resources/"
 mkdir -p "$ltk_app/Contents/Resources/schemas"
 cp -R schemas/audio_voice "$ltk_app/Contents/Resources/schemas/"
 cp schemas/lbi_schema_v1.0.0.json schemas/lci_schema_v1.0.0.json schemas/granny-darling.kaiso schemas/granny-spoken.kaiso schemas/granny-score.kaiso schemas/granny-production.kaiso schemas/lmmi_multimedia.json schemas/lom_realism_schema.json schemas/character_styles.json schemas/production_styles.json "$ltk_app/Contents/Resources/schemas/"
@@ -92,7 +92,6 @@ cp macos/Stage3D.metal macos/AppIcon.icns macos/Gatekeeper-Master.png "$ltk_app/
 python3 scripts/lmmi-opening-master.py "$ltk_opening_master" --stage "$ltk_app/Contents/Resources"
 mkdir -p "$ltk_app/Contents/Resources/dependencies"
 cp ../public/lightek/studio-music-core.js ../docker/studio-media/voice/clone.py "$ltk_app/Contents/Resources/dependencies/"
-cp dependencies/Lightek-Studio-Blender-3.6-v3.4.4.zip ../blender/lightek_workspace_addon/headless.py "$ltk_app/Contents/Resources/dependencies/"
 ltk_pocket_runtime=macos/voice-runtime/onnxruntime-1.23.2-macos11-x86_64.tar.gz
 if [[ -f "$ltk_pocket_runtime" && -f "$ltk_pocket_runtime.sha256" ]]; then
   cp "$ltk_pocket_runtime" "$ltk_pocket_runtime.sha256" "$ltk_app/Contents/Resources/dependencies/"

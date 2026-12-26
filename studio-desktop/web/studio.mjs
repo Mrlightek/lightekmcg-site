@@ -5610,9 +5610,9 @@ async function startStudio() {
       }
       if(key==='film-uncloth'){if(obj)delete obj.filmCloth;mark();redraw();return;}
       if(key==='film-engine'){
-        const provider=prompt('Local renderer: cycles (standalone), mitsuba (native), or cycles-host (optional legacy host)',project.filmScene.renderer??'mitsuba');
+        const provider=prompt('Local renderer: cycles (standalone), mitsuba (native), or cycles-core (native Session API)',project.filmScene.renderer??'mitsuba');
         if(provider===null)return;
-        if(!['mitsuba','cycles-host','cycles'].includes(provider))throw Error('Choose cycles, mitsuba or cycles-host.');
+        if(!['mitsuba','cycles-core','cycles'].includes(provider))throw Error('Choose cycles, mitsuba or cycles-host.');
         project.filmScene.renderer=provider;markProject();redraw();return;
       }
       if(key==='film-haze'){

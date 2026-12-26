@@ -265,7 +265,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
     const complexion=field('Skin palette',brief.design.complexion,['warm','deep']);
     const wardrobe=field('Blouse palette',brief.design.wardrobe,['indigo','terracotta']);
     const focal=field('Lens (65–90 mm)',brief.focal);
-    const renderer=field('Renderer',brief.renderer==='cycles-host'?'Optional hosted Cycles':'Standalone Cycles',['Standalone Cycles','Optional hosted Cycles']);
+    const renderer=field('Renderer',['cycles-host','cycles-core'].includes(brief.renderer)?'Native Cycles core':'Standalone Cycles',['Standalone Cycles','Native Cycles core']);
     renderer.setAttribute('aria-label','Renderer');
     const accent=field('Pronunciation',brief.voice.accent,['trinidadEnglish','trinidadElder']);
     const emotion=field('Delivery',brief.voice.emotion,['neutral','warm','quiet']);
@@ -317,7 +317,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
         const portraitBrief={fictional:true,name:name.value.trim(),context:context.value.trim(),
           ...(brief.unit?.text===text.value.trim()?{unit:brief.unit}:{}),
           ...(proportions?.value==='Artistry'?{artistry:brief.artistry}:{}),
-          text:text.value.trim(),focal:Number(focal.value),renderer:renderer.value==='Optional hosted Cycles'?'cycles-host':'cycles',
+          text:text.value.trim(),focal:Number(focal.value),renderer:renderer.value==='Native Cycles core'?'cycles-core':'cycles',
           design:{face:face.value,age:Number(age.value),complexion:complexion.value,hair:hair.value,wardrobe:wardrobe.value},
           voice:{accent:accent.value,emotion:emotion.value,pace:Number(pace.value),f0Hz:Number(pitch.value)}};
         for(const {group,key,input,label} of controls){
@@ -946,7 +946,7 @@ export function installObjectBrowser({send,produceEpisode,desktopRender,canEncod
         }),outputs,out);
       side.append(pane);
       if(capability){
-        pane.append(el('p',capability==='nevaeh.createHuman'?'4K vertical still and 1080p 24 fps speaking scene. Uses the saved portrait brief, local directed voice and hosted Cycles. Check progress in Execution history.':'Full HD · 24 fps. CPU rendering can take hours. Use [[ANIMATION 6]] and [[SAMPLES 4]] on separate screenplay lines for a faster motion test. Reopen this revision’s Execution history to check the job.'));
+        pane.append(el('p',capability==='nevaeh.createHuman'?'4K vertical still and 1080p 24 fps speaking scene. Uses the saved portrait brief, local directed voice and native Cycles. Check progress in Execution history.':'Full HD · 24 fps. CPU rendering can take hours. Use [[ANIMATION 6]] and [[SAMPLES 4]] on separate screenplay lines for a faster motion test. Reopen this revision’s Execution history to check the job.'));
         pane.scrollIntoView({block:'nearest'});
       }
     }

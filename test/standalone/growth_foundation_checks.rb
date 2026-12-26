@@ -31,6 +31,16 @@ end
 module LightekDesign::StudioHelper; end
 module DymondDash; module TemplateSchemaHelper; end; end
 require ROOT.join("app/services/gatekeeper/hosting/workspace_plans")
+%w[20261127160000_add_commerce_discounts 20261127161000_bind_storefront_orders_to_buyers].each do |file|
+  require ROOT.join("db/migrate/#{file}")
+end
+AddCommerceDiscounts.new.migrate(:up)
+BindStorefrontOrdersToBuyers.new.migrate(:up)
+LightekCommerce::Order.reset_column_information
+require ROOT.join("app/models/lightek_commerce/discount")
+%w[buyer_fees buyer_price discounts gift_cards gift_checkout shipping_promotion].each do |file|
+  require ROOT.join("app/services/lightek_commerce/#{file}")
+end
 require ROOT.join("app/controllers/commerce_controller")
 [ GrowthLinksController, Dashboard::GrowthController, WebsiteTemplateInquiriesController, SalesInquiriesController, CommerceController ].each do |controller|
   controller.prepend_view_path ROOT.join("app/views")

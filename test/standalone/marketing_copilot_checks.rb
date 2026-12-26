@@ -9,7 +9,16 @@ ActiveRecord::Schema.define do
   add_column :dymond_site_pages, :position, :integer
   add_column :dymond_site_sections, :position, :integer
   add_column :dymond_site_sections, :kind, :string
-  create_table(:studio_assets) { |t| t.integer :owner_id; t.integer :site_id; t.string :name; t.string :kind; t.string :status; t.string :request_key }
+  create_table(:studio_assets) do |t|
+    t.integer :owner_id
+    t.integer :site_id
+    t.string :name
+    t.string :kind
+    t.string :status
+    t.string :request_key
+    t.string :animation_role
+    t.string :dimension_mode
+  end
 end
 DymondSite::Page.reset_column_information
 DymondSite::Section.reset_column_information

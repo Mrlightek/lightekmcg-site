@@ -160,6 +160,10 @@ Rails.application.routes.append do
   post "/commerce/cart/add", to: "commerce#add", as: :commerce_cart_add
   delete "/commerce/cart/remove", to: "commerce#remove", as: :commerce_cart_remove
   post "/commerce/checkout", to: "commerce#checkout", as: :commerce_checkout
+  get "/commerce/account", to: "commerce#account", as: :commerce_account
+  post "/commerce/cart/discount", to: "commerce#apply_discount", as: :commerce_cart_discount
+  post "/commerce/gift-cards/balance", to: "commerce#gift_card_balance", as: :commerce_gift_card_balance
+  post "/commerce/gift-cards", to: "commerce#buy_gift_card", as: :commerce_buy_gift_card
   post "/commerce/shipping/quotes", to: "commerce#index", as: :commerce_shipping_quotes
 end
 module Dashboard

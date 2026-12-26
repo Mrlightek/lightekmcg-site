@@ -144,7 +144,9 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('heading',{name:'Pilot Scene',exact:true,level:1}).waitFor();
   await page.locator('.studio-work-tabs').getByRole('button',{name:'Audio',exact:true}).click();
   assert.equal(await page.locator('[data-frame-field="x"]').inputValue(),'24');
-  await page.goto(`http://127.0.0.1:${server.address().port}/lightek/index.html#/studio/1/library`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/lightek/index.html#/studio/1`);
+  await page.reload();
+  await page.getByRole('button',{name:'Media Library',exact:true}).click();
   await page.getByRole('heading',{name:'Media Library',exact:true,level:1}).waitFor();
   await page.getByRole('button',{name:/^Camera take/}).waitFor();
   application={name:'Dymondcutz',short_name:'Dymond',status:'published',theme_color:'#dd7722',background_color:'#161121',start_surface:'home',administration:{super_admin:false,can_manage:true}};

@@ -49,14 +49,15 @@ def bounded_cpu_command(args):
     return [sys.executable, "-c", limit, *args]
 
 
-def run_bounded(args, *, cwd, env, timeout, stdout, stderr, lease=None):
+def run_bounded(args, *, cwd, env, timeout, stdout, stderr, lease=None, native_guarded=False):
     """Run the existing CPU wrapper and measure *this* child's peak RSS.
 
     Inherit the production lock until the native process exits, even if the
     Studio parent dies. Timeout kills the process group before releasing it.
     """
     fds = () if lease is None else (lease.fileno(),)
-    with subprocess.Popen(bounded_cpu_command(args), cwd=cwd, env=env,
+    command = args if native_guarded else bounded_cpu_command(args)
+    with subprocess.Popen(command, cwd=cwd, env=env,
                           stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
                           start_new_session=True, pass_fds=fds) as child:
         deadline = time.monotonic() + timeout
@@ -160,7 +161,10 @@ def _native_limit(runtime):
         cli = runtime / "sd-cli"
         if config.get("cpuGuard") != native_guard_fingerprint() or digest(cli) != config["engine"]:
             raise ValueError("Native guard missing or changed")
-        result = subprocess.run(bounded_cpu_command([str(cli), "--lightek-cpu-limit-proof"]),
+        # Darwin can reject a limit below the Python launcher's existing
+        # address-space use. The pinned native entry point must set and prove
+        # the cap in its own process, before any model allocation.
+        result = subprocess.run([str(cli), "--lightek-cpu-limit-proof"],
                                 capture_output=True, timeout=15,
                                 env={"PATH": "/usr/bin:/bin"}, check=False)
         try:
@@ -408,7 +412,8 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
             # Recipe leases use the existing 2400-second TTL; do not outlive it.
             timeout = 1800 if recipe else generation_timeout()
             # Fail closed on hosts that do not demonstrate an enforceable cap.
-            verify_cpu_limit(runtime if provider == "sd15" else None)
+            limit = verify_cpu_limit(runtime if provider == "sd15" else None)
+            native_guarded = provider == "sd15" and limit.get("method") == "native-entry-v1"
             offset = Path(_diagnostics).stat().st_size if _diagnostics is not None and Path(_diagnostics).exists() else 0
             try:
                 with (Path(_diagnostics).open("ab") if _diagnostics else nullcontext(subprocess.DEVNULL)) as log:
@@ -422,6 +427,7 @@ def generate(req, root=None, *, recipe=False, _cinematic_probe=False, _diagnosti
                             "OMP_NUM_THREADS": str(threads),
                         },
                         lease=lease if lease is not None else _production_lease,
+                        native_guarded=native_guarded,
                         stdout=log,
                         stderr=log,
                         timeout=timeout,

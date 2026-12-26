@@ -3,6 +3,7 @@
 # private Dashboard authentication shell are boundary fixtures.
 require_relative "lifecycle_quote_checks"
 require "ostruct"
+require "stripe"
 require ROOT.join("db/migrate/20261028173000_create_lightek_marketing_campaigns")
 CreateLightekMarketingCampaigns.new.migrate(:up)
 ActiveRecord::Base.connection.add_column :lightek_marketing_campaigns, :media_url, :string

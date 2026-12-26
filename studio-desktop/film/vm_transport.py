@@ -163,18 +163,19 @@ verify_runtime_inputs(**q)
             raise ValueError('Invalid stage delivery request')
         # The stage worker and its same-revision web modules run on the guest.
         stage_contracts=req['stageContracts']
+        stage_root=Path('/opt/lightek/studio-stage/studio-desktop')
         paths=['film/stage_preview.py','film/stage_preview.mjs','film/lmmi_delivery.py','film/lmmi_review.py']
-        paths.extend(str(p.relative_to(root)) for p in sorted((root/'web').glob('*.mjs')))
+        paths.extend(str(p.relative_to(stage_root)) for p in sorted((stage_root/'web').glob('*.mjs')))
         if spec['mode']=='clip':paths.append('../public/lightek/studio-music-core.js')
         if set(stage_contracts)!=set(paths):raise ValueError('Stage contract set mismatch')
         for name in paths:
-            if hashlib.sha256((root/name).read_bytes()).hexdigest()!=stage_contracts[name]:
+            if hashlib.sha256((stage_root/name).read_bytes()).hexdigest()!=stage_contracts[name]:
                 raise ValueError('Guest stage contract mismatch: '+name)
         job_folder=d/'output';job_folder.mkdir()
         (job_folder/'input.json').write_text(json.dumps(req['input']))
         (job_folder/'job.json').write_text(json.dumps(dict(provider='stage',**spec)))
         env['LIBGL_ALWAYS_SOFTWARE']='1'
-        cmd=[py,str(root/'film/stage_preview.py'),str(job_folder)]
+        cmd=[py,str(stage_root/'film/stage_preview.py'),str(job_folder)]
     elif op=='render':
         spec=req['render']
         allowed=((896,504,64,'still'),(480,270,16,'clip'),(640,360,32,'clip'))

@@ -58,7 +58,7 @@ function makeMedia(){
     await page.locator('[data-editor-restore]').setInputFiles(path.join(proof,'photo-backup.json'));await page.waitForFunction(()=>document.querySelector('[data-editor-ready="true"]')&&window.LightekEditors?.photo?.AppConfig.layers.length>=2);
     if(!process.env.STUDIO_EDITOR_SKIP_SCREENSHOTS)await page.screenshot({path:path.join(proof,'photo-desktop.png'),fullPage:true});
     await Promise.all([
-      page.waitForURL(url=>url.pathname.includes('/workspace/')&&url.searchParams.has('edit_asset')),
+      page.waitForURL(url=>url.pathname.includes('/workspace/')&&url.searchParams.get('advanced')==='0'&&url.searchParams.has('edit_asset')),
       page.getByRole('button',{name:'Continue to video',exact:true}).click()
     ]);
     await rpc({ingest:true});

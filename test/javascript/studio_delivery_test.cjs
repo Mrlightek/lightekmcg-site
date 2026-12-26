@@ -29,7 +29,12 @@ const root=path.resolve(__dirname,'../..'),out=process.env.STUDIO_DELIVERY_PREVI
   return route.fulfill({body:html,contentType:'text/html'});
  });
  await page.goto('http://localhost:18449/dashboard/studio-broadcasting/workspace/1?site_id=2#/studio/1/edit');await page.locator('.ew-asset').waitFor();
- await page.evaluate(()=>{location.hash='#/studio';});await page.locator('[aria-label="Production format"]').selectOption('portrait');await page.getByRole('textbox',{name:'Project name'}).fill('Launch campaign');await page.locator('[data-vw-form=new] button').click();await page.locator('.ew-asset').waitFor();assert(requests.some(r=>r.capability.endsWith('project.create')&&r.payload.name==='Launch campaign'&&r.payload.format==='portrait'));
+ await page.evaluate(()=>{location.hash='#/studio';});
+ const newProject=page.locator('[data-vw-form=new]');
+ await newProject.getByText('Project name and format',{exact:true}).click();
+ await newProject.getByLabel('Production format').selectOption('portrait');
+ await newProject.getByRole('textbox',{name:'Project name'}).fill('Launch campaign');
+ await newProject.locator('button').click();await page.locator('.ew-asset').waitFor();assert(requests.some(r=>r.capability.endsWith('project.create')&&r.payload.name==='Launch campaign'&&r.payload.format==='portrait'));
  await page.locator('.ew-asset').click();await page.locator('[data-ew=insert]').first().click();
  await page.locator('[data-ew=inspector][data-tab=titles]').click();await page.locator('[data-ew=title]').click();await page.locator('[data-title-field=text]').fill('New season. Same Lightek.');await page.locator('[data-title-field=text]').dispatchEvent('change');
  await page.locator('[data-production-mode=deliver]').click();await page.locator('[data-delivery=refresh]').waitFor();
@@ -42,7 +47,20 @@ const root=path.resolve(__dirname,'../..'),out=process.env.STUDIO_DELIVERY_PREVI
  await page.locator('.delivery-quote [data-delivery=checkout]').click();await page.getByText('Invalid checkout URL').waitFor();assert(page.url().startsWith('http://localhost:18449/'));
  await page.locator('[data-delivery-setting=format]').selectOption('square');assert.equal(await page.evaluate(()=>LightekStudioTimeline.dirty()),true,'edits after save remain unsaved');assert.equal(await page.evaluate(()=>studioSceneRecord(1).scene.settings.timeline.height),1920,'local edits do not mutate the saved baseline');await page.getByText('Your edit changed after this quote.',{exact:false}).waitFor();assert.equal(await page.locator('.delivery-quote [data-delivery=checkout]').count(),0);
  await page.locator('.delivery-advanced summary').click();await page.locator('[data-delivery=quote-shot]').click();await page.getByText('Scene video · quote #22').waitFor();
- await page.locator('[data-a=studioArtifactPublish]').click();await page.locator('dialog [name=title]').fill('Campaign launch');await page.locator('dialog button[type=submit],dialog button:not([type])').first().click();await page.waitForFunction(()=>!document.querySelector('dialog'));assert.equal(requests.filter(r=>r.capability.endsWith('artifact.publish')).at(-1).payload.artifact_id,99);
+ await page.locator('[data-a=studioArtifactPublish]').click();
+ const publication=page.getByRole('dialog');
+ await publication.locator('[name=title]').fill('Campaign launch');
+ const review=publication.getByRole('checkbox',{name:/I reviewed this export/});
+ const queuePublication=publication.getByRole('button',{name:'Queue publication'});
+ await queuePublication.click();
+ assert.equal(await review.evaluate(input=>input.validity.valueMissing),true,'publication requires explicit review');
+ assert.equal(requests.filter(r=>r.capability.endsWith('artifact.publish')).length,0);
+ await review.check();
+ await queuePublication.click();
+ await page.waitForFunction(()=>!document.querySelector('dialog'));
+ const publishedArtifact=requests.filter(r=>r.capability.endsWith('artifact.publish')).at(-1).payload;
+ assert.equal(publishedArtifact.artifact_id,99);
+ assert.equal(publishedArtifact.reviewed,true);
  await page.getByText('Release #31').waitFor();assert.equal(await page.locator('.delivery-release a').getAttribute('href'),'https://client.example/lightek/index.html#/post/55');
  for(const width of [1440,1024,390]){await page.setViewportSize({width,height:1000});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'delivery fits '+width);await page.screenshot({path:path.join(out,'delivery-'+width+'.png'),fullPage:true});}
  invalidCheckout=false;await page.locator('[data-delivery=checkout][data-operation="15"]').click();await page.waitForURL('https://checkout.stripe.com/test');assert.deepEqual(errors,[]);

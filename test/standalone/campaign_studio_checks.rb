@@ -68,15 +68,29 @@ class CampaignStudioChecks < StudioProductionTest
     assert_raises(ActiveRecord::RecordNotFound) { open_studio(@bob) }
     assert_equal before, StudioProject.count
   end
-  def test_marketer_can_see_campaign_but_cannot_author_studio_and_designer_has_separate_editable_project
+  def test_campaign_production_requires_both_sales_and_studio_access
     @bob.update!(role: "admin")
     membership = LightekAgency::SiteMembership.create!(site: @site, user: @bob, granted_by: @alice, role: "marketer")
+    before = StudioProject.count
+    assert LightekSales::Access.sites_for(@bob).exists?(id: @site.id)
     assert_raises(LightekPwa::Policy::Denied) { open_studio(@bob) }
+    assert_equal before, StudioProject.count
+
+    # A designer may edit Studio scenes, but designer-only membership grants
+    # no campaign access under docs/sales/campaign-content-review.md.
     membership.update!(role: "designer")
+    assert Studio::Broadcasting::Access.authorize!(@bob, @site)
+    refute LightekSales::Access.sites_for(@bob).exists?(id: @site.id)
+    assert_raises(ActiveRecord::RecordNotFound) { open_studio(@bob) }
+    assert_equal before, StudioProject.count
+
+    membership.update!(role: "manager")
     owner_scene = open_studio
     collaborator_scene = open_studio(@bob)
     refute_equal owner_scene.id, collaborator_scene.id
     assert_equal @bob.id, collaborator_scene.studio_project.owner_id
+    assert_equal @site.id, collaborator_scene.studio_project.site_id
+    assert_equal collaborator_scene.id, open_studio(@bob).id
   end
   def test_non_social_campaign_starts_landscape
     @campaign.update!(channel: "email")

@@ -1,4 +1,4 @@
-const CACHE = "lightek-shell-v141-studio-overdub"
+const CACHE = "lightek-shell-v142-studio-asset-browser"
 
 const PRODUCTS = [
   "studio.html", "intelligence.html", "university.html", "workspace.html", "design-system.html",

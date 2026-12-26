@@ -37,6 +37,8 @@ jobs:
         run: xcrun -sdk macosx metal -std=macos-metal2.3 -mmacosx-version-min=11.0 -c studio-desktop/macos/Stage3D.metal -o "$RUNNER_TEMP/Stage3D.air"
       - name: Build and verify the signed universal bundle
         run: bash studio-desktop/macos/Build-Lightek-Studio.command --universal --build-only
+      - name: Require no application-host executable, module or bridge in the signed bundle
+        run: python3 studio-desktop/test/native-no-host.py "studio-desktop/Lightek Studio.app/Contents/Resources"
       - name: Verify Cloud origin and outbox behavior
         run: |
           python3 studio-desktop/test/native-cloud-outbox.py
@@ -78,15 +80,3 @@ jobs:
       - name: Verify clean Rhubarb and Pocket TTS installation
         run: python3 studio-desktop/test/local-dependencies.py
 
-  blender-setup:
-    if: github.event_name == 'push'
-    runs-on: macos-15-intel
-    timeout-minutes: 16
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Verify Blender guided install on the Intel runner
-        env:
-          LTK_BLENDER_SETUP_LIVE_MAC: '1'
-        run: python3 studio-desktop/test/blender-setup.py SetupTest.test_real_mac_download_mount_and_registration

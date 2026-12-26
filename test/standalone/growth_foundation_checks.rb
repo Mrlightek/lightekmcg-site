@@ -39,7 +39,7 @@ AddCommerceDiscounts.new.migrate(:up)
 BindStorefrontOrdersToBuyers.new.migrate(:up)
 LightekCommerce::Order.reset_column_information
 require ROOT.join("app/models/lightek_commerce/discount")
-%w[buyer_fees buyer_price discounts gift_cards gift_checkout shipping_promotion].each do |file|
+%w[buyer_fees buyer_price discounts gift_cards gift_checkout shipping_promotion store_appearance].each do |file|
   require ROOT.join("app/services/lightek_commerce/#{file}")
 end
 require ROOT.join("app/controllers/commerce_controller")

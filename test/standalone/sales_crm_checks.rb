@@ -43,7 +43,12 @@ ActiveRecord::Schema.define do
   create_table(:active_storage_blobs) { |t| t.string :key, null: false; t.string :filename, null: false; t.string :content_type; t.text :metadata; t.string :service_name, null: false; t.bigint :byte_size, null: false; t.string :checksum; t.datetime :created_at, null: false }
   create_table(:active_storage_attachments) { |t| t.string :name, null: false; t.string :record_type, null: false; t.bigint :record_id, null: false; t.bigint :blob_id, null: false; t.datetime :created_at, null: false }
   create_table(:users, force: :cascade) { |t| t.string :email_address; t.string :role }
-  create_table(:dymond_site_sites, force: :cascade) { |t| t.string :name; t.string :host; t.references :tenant, polymorphic: true }
+  create_table(:dymond_site_sites, force: :cascade) do |t|
+    t.string :name
+    t.string :host
+    t.references :tenant, polymorphic: true
+    t.json :manifest, default: {}, null: false
+  end
   create_table(:lightek_marketing_contacts, force: :cascade) do |t|
     t.references :site; t.string :email; t.datetime :subscribed_at; t.datetime :unsubscribed_at; t.timestamps
   end

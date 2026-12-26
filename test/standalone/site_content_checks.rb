@@ -106,6 +106,11 @@ end
 %w[domain account template message customer_suspension sending_policy send_reservation].each do |name|
   require Rails.root.join("app/models/lightek_mail/#{name}")
 end
+# Match the production account columns used by the real mailbox access query.
+ActiveRecord::Schema.define do
+  add_column :lightek_mail_accounts, :brand_member, :boolean, null: false, default: false unless column_exists?(:lightek_mail_accounts, :brand_member)
+  add_column :lightek_mail_accounts, :installation_peer_id, :bigint unless column_exists?(:lightek_mail_accounts, :installation_peer_id)
+end
 require Rails.root.join("app/services/lightek_mail/access")
 module DymondDash
   module TemplateSchemaHelper
@@ -125,6 +130,12 @@ end
 %w[buyer_fees gift_cards discounts shipping_promotion].each do |file|
   require Rails.root.join("app/services/lightek_commerce/#{file}")
 end
+# Load each real exception type from the storefront controller's rescue clauses.
+require "stripe"
+%w[stripe_checkout gift_checkout].each do |file|
+  require Rails.root.join("app/services/lightek_commerce/#{file}")
+end
+require Rails.root.join("app/services/lightek_reservations/federation/client")
 require Rails.root.join("app/controllers/commerce_controller")
 require Rails.root.join("app/controllers/dashboard/blog_controller")
 require Rails.root.join("app/controllers/lightek_blog_controller")

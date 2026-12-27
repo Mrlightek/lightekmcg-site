@@ -170,13 +170,13 @@ module NevaehOs
           raise ArgumentError, "This deal already has an issued or accepted quote. Use its checkout instead."
         end
         resource = resources(site).find(values.fetch("resource_id"))
-        raise ArgumentError, "Service price changed; refresh and review" unless resource.price_cents.to_s == values.fetch("expected_price_cents").to_s
         customer = User.find_by(email_address: lead.email)
         raise ArgumentError, "The customer must have an active Lightek account" unless customer && LightekPeople::LifecycleAccess.active?(customer)
         hex = Digest::SHA256.hexdigest("lightek-business-booking:#{action_id}")[0, 32]
         checkout_key = [hex[0, 8], hex[8, 4], hex[12, 4], hex[16, 4], hex[20, 12]].join("-")
         booking = LightekReservations::Booking.reserve!(customer: customer, resource: resource,
-          starts_at: values.fetch("starts_at"), checkout_key: checkout_key, quantity: 1)
+          starts_at: values.fetch("starts_at"), checkout_key: checkout_key, quantity: 1,
+          expected_price_cents: values.fetch("expected_price_cents"))
         booking_receipt(booking).merge("lead_id"=>lead.id, "opportunity_id"=>lead.opportunity_id)
       end
     end

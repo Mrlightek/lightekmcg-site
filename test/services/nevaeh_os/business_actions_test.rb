@@ -1,7 +1,9 @@
 require "test_helper"
 
 # Runs actual domain service transactions in a disposable Rails test DB.
-# Provider event below is a synthetic authenticated-boundary fixture, not a charge.
+# Provider events are signed with a throwaway test secret and verified by Stripe
+# before passing through the existing Dymond Bank dispatcher. No network charge.
+require "openssl"
 class NevaehBusinessActionsTest < ActiveSupport::TestCase
   self.fixture_table_names = []
   include ActiveJob::TestHelper
@@ -23,7 +25,16 @@ class NevaehBusinessActionsTest < ActiveSupport::TestCase
   def call(key, values = nil, action_id: SecureRandom.random_number(1_000_000_000), **fields)
     values ||= fields
     command = NevaehOs::PlatformActions.command(key, values.stringify_keys)
-    NevaehOs::PlatformActions.perform!(actor: @actor, command: command, action_id: action_id)
+    return NevaehOs::PlatformActions.perform!(actor: @actor, command: command, action_id: action_id) unless @dispatch_workflow
+
+    @request_keys ||= {}
+    request_key = @request_keys[action_id] ||= "business-#{SecureRandom.uuid}"
+    action = NevaehOs::Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
+    assert DymondDispatch::WorkItem.exists?(subject_type: "NevaehOsAction", subject_id: action.id, kind: NevaehOs::Dispatch::CAPABILITY)
+    NevaehOs::Worker.perform("execute", { "action_id"=>action.id })
+    receipt = NevaehOs::Receipts.for(action.reload)
+    assert_equal "completed", receipt.fetch(:status)
+    receipt.fetch(:result)
   end
 
   def converted_lead
@@ -35,17 +46,26 @@ class NevaehBusinessActionsTest < ActiveSupport::TestCase
   end
 
   def booking_values(deal)
+    day = Date.current + 3
+    slots = call("business.booking.slots", site_id: @site.id, resource_id: @resource.id, date: day.iso8601).fetch("slots")
+    assert slots.any?, "Published service must have an available slot"
     { site_id: @site.id, lead_id: deal.fetch("lead_id"), opportunity_id: deal.fetch("opportunity_id"), resource_id: @resource.id,
-      starts_at: 3.days.from_now.iso8601, expected_price_cents: @product.price_cents, confirmed: true }
+      starts_at: slots.first, expected_price_cents: @product.price_cents, confirmed: true }
   end
 
   test "CRM to booking to processor settlement and completed service on one order" do
+    @dispatch_workflow = true
     deal = converted_lead
     snapshot = call("business.workspace", site_id: @site.id)
     assert snapshot.fetch("customers").any? { |c| c.fetch("email") == @buyer.email_address }
     values = booking_values(deal)
     action_id = 123456789
     booked = call("business.booking.create", values, action_id: action_id)
+    canonical_action = NevaehOsAction.find_by!(user: @actor, request_key: @request_keys.fetch(action_id))
+    assert_no_difference("LightekCommerce::Order.count") do
+      canonical_replay = NevaehOs::PlatformActions.perform!(actor: @actor, command: canonical_action.command, action_id: canonical_action.id)
+      assert_equal booked.fetch("reservation_id"), canonical_replay.fetch("reservation_id")
+    end
     replay = call("business.booking.create", values, action_id: action_id)
     assert_equal booked.fetch("reservation_id"), replay.fetch("reservation_id")
     assert_equal booked.fetch("order_id"), replay.fetch("order_id")
@@ -57,15 +77,39 @@ class NevaehBusinessActionsTest < ActiveSupport::TestCase
     order = LightekCommerce::Order.find(booked.fetch("order_id"))
     order.update!(payment_reference: "cs_test_business_#{order.id}")
     subtotal = order.subtotal_cents + order.buyer_fee_cents
-    session = Stripe::StripeObject.construct_from({
-      id: order.payment_reference, currency: "usd", mode: "payment", payment_status: "paid", status: "complete",
+    session = {
+      id: order.payment_reference, object: "checkout.session", livemode: false, currency: "usd", mode: "payment", payment_status: "paid", status: "complete",
       metadata: { lightek_commerce_order_id: order.id.to_s, lightek_site_id: @site.id.to_s, lightek_host_key: order.payment_namespace },
       amount_subtotal: subtotal, amount_total: subtotal, total_details: { amount_tax: 0, amount_shipping: 0 }
-    })
-    event = Struct.new(:type, :data).new("checkout.session.completed", Struct.new(:object).new(session))
-    # Shared callback dispatch after signature verification; no Stripe network call.
+    }
+    secret = SecureRandom.hex(32)
+    payload = { id: "evt_test_business_#{order.id}", object: "event", livemode: false,
+      type: "checkout.session.completed", data: { object: session } }.to_json
+    signature = stripe_signature(payload, secret)
+    assert_raises(Stripe::SignatureVerificationError) do
+      Stripe::Webhook.construct_event(payload, stripe_signature(payload, "wrong-secret"), secret)
+    end
+    assert_equal "pending_payment", order.reload.status
+
+    wrong_total = session.merge(amount_total: subtotal + 1)
+    wrong_payload = { id: "evt_test_business_wrong_#{order.id}", object: "event", livemode: false,
+      type: "checkout.session.completed", data: { object: wrong_total } }.to_json
+    wrong_event = Stripe::Webhook.construct_event(wrong_payload, stripe_signature(wrong_payload, secret), secret)
+    assert_raises(LightekCommerce::StripeEvents::Rejected) do
+      DymondBank::StripeWebhookService.process!(wrong_event)
+    end
+    assert_equal "pending_payment", order.reload.status
+    assert_equal "held", LightekReservations::Reservation.find(booked.fetch("reservation_id")).status
+
+    event = Stripe::Webhook.construct_event(payload, signature, secret)
     DymondBank::StripeWebhookService.process!(event)
-    DymondBank::StripeWebhookService.process!(event)
+    paid_at = order.reload.paid_at
+    assert paid_at
+    assert_equal subtotal, order.total_cents
+    assert_no_difference("LightekCommerce::Order.count") do
+      DymondBank::StripeWebhookService.process!(Stripe::Webhook.construct_event(payload, signature, secret))
+    end
+    assert_equal paid_at, order.reload.paid_at
     paid = call("business.booking.status", site_id: @site.id, reservation_id: booked.fetch("reservation_id"))
     assert paid.fetch("payment_verified")
     assert_equal "confirmed", paid.fetch("reservation_status")
@@ -74,7 +118,45 @@ class NevaehBusinessActionsTest < ActiveSupport::TestCase
     assert_equal "completed", done.fetch("reservation_status")
     assert_equal "fulfilled", done.fetch("order_status")
     assert_equal order.id, done.fetch("order_id")
+    assert_equal done.fetch("reference"), order.reload.fulfillment_reference
+    assert_equal paid_at, order.paid_at
+    assert_equal subtotal, done.fetch("total_cents")
     assert_equal "fulfilled", call("business.order.status", site_id: @site.id, order_id: order.id).fetch("order_status")
+  end
+
+  def stripe_signature(payload, secret)
+    timestamp = Time.current.to_i
+    digest = OpenSSL::HMAC.hexdigest("SHA256", secret, "#{timestamp}.#{payload}")
+    "t=#{timestamp},v1=#{digest}"
+  end
+
+  test "saved Nevaeh dispatch and worker persist a real receipt and replay the same request" do
+    command = NevaehOs::PlatformActions.command("business.lead.create", {
+      "site_id"=>@site.id, "name"=>"Queued buyer", "company"=>"Queued business", "email"=>@buyer.email_address })
+    request_key = "business-#{SecureRandom.uuid}"
+    action = NevaehOs::Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
+    assert action.persisted?
+    work_item = DymondDispatch::WorkItem.find_by!(subject_type: "NevaehOsAction", subject_id: action.id, kind: NevaehOs::Dispatch::CAPABILITY)
+    assert work_item.persisted?
+    assert_difference("LightekSales::Lead.count", 1) do
+      NevaehOs::Worker.perform("execute", { "action_id"=>action.id })
+    end
+    receipt = NevaehOs::Receipts.for(action.reload)
+    assert_equal "completed", receipt.fetch(:status)
+    assert_equal @site.id, LightekSales::Lead.find(receipt.fetch(:result).fetch("lead_id")).site_id
+    assert_no_difference("LightekSales::Lead.count") do
+      replay = NevaehOs::Dispatch.submit!(actor: @actor, command: command, request_key: request_key)
+      assert_equal action.id, replay.id
+      assert_equal receipt.fetch(:result), NevaehOs::Worker.perform("execute", { "action_id"=>replay.id })
+    end
+  end
+
+  test "changed service price cannot create a booking order" do
+    values = booking_values(converted_lead)
+    @product.update!(price_cents: @product.price_cents + 100)
+    assert_no_difference("LightekCommerce::Order.count") do
+      assert_raises(LightekReservations::Booking::Invalid) { call("business.booking.create", values) }
+    end
   end
 
   test "foreign site and unknown action rejected" do

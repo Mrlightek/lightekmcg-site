@@ -1,10 +1,10 @@
 require "test_helper"
 
 # Runs actual domain service transactions in a disposable Rails test DB.
-# Provider events are signed with a throwaway test secret and verified by Stripe
-# before passing through the existing Dymond Bank dispatcher. No network charge.
+# Provider events are signed with a throwaway secret and posted to the actual
+# Dymond Bank engine callback. No network charge or real Vault access.
 require "openssl"
-class NevaehBusinessActionsTest < ActiveSupport::TestCase
+class NevaehBusinessActionsTest < ActionDispatch::IntegrationTest
   self.fixture_table_names = []
   include ActiveJob::TestHelper
   setup do
@@ -85,31 +85,34 @@ class NevaehBusinessActionsTest < ActiveSupport::TestCase
     secret = SecureRandom.hex(32)
     payload = { id: "evt_test_business_#{order.id}", object: "event", livemode: false,
       type: "checkout.session.completed", data: { object: session } }.to_json
-    signature = stripe_signature(payload, secret)
-    assert_raises(Stripe::SignatureVerificationError) do
-      Stripe::Webhook.construct_event(payload, stripe_signature(payload, "wrong-secret"), secret)
-    end
-    assert_equal "pending_payment", order.reload.status
+    # Exercise the canonical mounted Dymond Bank route, not the legacy
+    # Commerce endpoint. Only the credential provider is substituted.
+    DymondBank::StripeCredentials.stub(:webhook_secret, secret) do
+      post_stripe(payload, stripe_signature(payload, "wrong-secret"))
+      assert_response :unauthorized
+      assert_equal "pending_payment", order.reload.status
 
-    wrong_total = session.merge(amount_total: subtotal + 1)
-    wrong_payload = { id: "evt_test_business_wrong_#{order.id}", object: "event", livemode: false,
-      type: "checkout.session.completed", data: { object: wrong_total } }.to_json
-    wrong_event = Stripe::Webhook.construct_event(wrong_payload, stripe_signature(wrong_payload, secret), secret)
-    assert_raises(LightekCommerce::StripeEvents::Rejected) do
-      DymondBank::StripeWebhookService.process!(wrong_event)
-    end
-    assert_equal "pending_payment", order.reload.status
-    assert_equal "held", LightekReservations::Reservation.find(booked.fetch("reservation_id")).status
+      wrong_total = session.merge(amount_total: subtotal + 1)
+      wrong_payload = { id: "evt_test_business_wrong_#{order.id}", object: "event", livemode: false,
+        type: "checkout.session.completed", data: { object: wrong_total } }.to_json
+      post_stripe(wrong_payload, stripe_signature(wrong_payload, secret))
+      assert_response :unprocessable_entity
+      assert_equal "pending_payment", order.reload.status
+      assert_equal "held", LightekReservations::Reservation.find(booked.fetch("reservation_id")).status
 
-    event = Stripe::Webhook.construct_event(payload, signature, secret)
-    DymondBank::StripeWebhookService.process!(event)
+      post_stripe(payload, stripe_signature(payload, secret))
+      assert_response :ok
+      assert_equal true, JSON.parse(response.body).fetch("received")
+      paid_at = order.reload.paid_at
+      assert paid_at
+      assert_equal subtotal, order.total_cents
+      assert_no_difference("LightekCommerce::Order.count") do
+        post_stripe(payload, stripe_signature(payload, secret))
+        assert_response :ok
+      end
+      assert_equal paid_at, order.reload.paid_at
+    end
     paid_at = order.reload.paid_at
-    assert paid_at
-    assert_equal subtotal, order.total_cents
-    assert_no_difference("LightekCommerce::Order.count") do
-      DymondBank::StripeWebhookService.process!(Stripe::Webhook.construct_event(payload, signature, secret))
-    end
-    assert_equal paid_at, order.reload.paid_at
     paid = call("business.booking.status", site_id: @site.id, reservation_id: booked.fetch("reservation_id"))
     assert paid.fetch("payment_verified")
     assert_equal "confirmed", paid.fetch("reservation_status")
@@ -122,6 +125,11 @@ class NevaehBusinessActionsTest < ActiveSupport::TestCase
     assert_equal paid_at, order.paid_at
     assert_equal subtotal, done.fetch("total_cents")
     assert_equal "fulfilled", call("business.order.status", site_id: @site.id, order_id: order.id).fetch("order_status")
+  end
+
+  def post_stripe(payload, signature)
+    post "/billing/webhooks/stripe", params: payload,
+      headers: { "CONTENT_TYPE"=>"application/json", "Stripe-Signature"=>signature }
   end
 
   def stripe_signature(payload, secret)

@@ -1064,6 +1064,8 @@ get "manifest"       => "rails/pwa#manifest",       as: :pwa_manifest
   get "/api/nevaeh/knowledge/:client_key/contributions/:digest", to: "api/nevaeh_knowledge#receipt"
   get "/api/nevaeh/knowledge/:client_key/sync", to: "api/nevaeh_knowledge#sync"
   post "/api/nevaeh/knowledge/:client_key/solve", to: "api/nevaeh_knowledge#solve"
+  get "/api/nevaeh/business/session", to: "api/nevaeh/business#handshake"
+  post "/api/nevaeh/business/execute", to: "api/nevaeh/business#execute"
   post "/api/nevaeh/execute",
        to: "api/nevaeh#execute"
 end

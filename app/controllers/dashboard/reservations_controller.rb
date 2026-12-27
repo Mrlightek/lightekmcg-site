@@ -105,14 +105,7 @@ class Dashboard::ReservationsController < Dashboard::SettingsHomeController
     if params[:status] == "canceled"
       LightekReservations::Booking.cancel!(reservation: reservation, actor: current_user)
     else
-      reservation.with_lock do
-        valid = { "confirmed" => [ "checked_in" ], "checked_in" => [ "completed" ] }
-        raise ArgumentError, "Invalid reservation transition" unless valid.fetch(reservation.status, []).include?(params[:status])
-        raise ArgumentError, "Server activation is confirmed by the provisioning pipeline" if reservation.server?
-        raise ArgumentError, "Payment must be verified before check-in" unless reservation.access_ready?
-        reservation.update!(status: params[:status])
-        LightekReservations::Settlement.complete_appointment!(reservation) if reservation.status == "completed"
-      end
+      LightekReservations::Booking.transition!(reservation: reservation, actor: current_user, status: params[:status])
     end
     redirect_to dashboard_reservations_path(site_id: @site.id), notice: "Reservation updated."
   end

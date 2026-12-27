@@ -81,6 +81,21 @@ module LightekReservations
       end
       reservation
     end
+    # Shared operator transition, used by Dashboard and native business. No
+    # payment is created or marked paid here; the existing order is authoritative.
+    def transition!(reservation:, actor:, status:)
+      reservation.with_lock do
+        raise Invalid, "Reservation is not yours" unless LightekSettings::WebsiteIdentity.sites_for(actor).exists?(id: reservation.resource.site_id)
+        valid = { "confirmed" => [ "checked_in" ], "checked_in" => [ "completed" ] }
+        raise Invalid, "Invalid reservation transition" unless valid.fetch(reservation.status, []).include?(status)
+        raise Invalid, "Server activation is confirmed by the provisioning pipeline" if reservation.server?
+        raise Invalid, "Payment must be verified before check-in" unless reservation.access_ready?
+        reservation.update!(status: status)
+        Settlement.complete_appointment!(reservation) if status == "completed"
+      end
+      reservation
+    end
+
     def reschedule!(reservation:, actor:, starts_at:)
       resource = reservation.resource
       resource.with_lock do

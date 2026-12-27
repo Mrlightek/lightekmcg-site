@@ -9,6 +9,7 @@ class NevaehBusinessActionsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
   setup do
     raise "Test database required" unless Rails.env.test?
+    @password = SecureRandom.hex(24)
     @actor = user("merchant")
     @buyer = user("buyer")
     @other = user("foreign")
@@ -19,7 +20,7 @@ class NevaehBusinessActionsTest < ActionDispatch::IntegrationTest
   end
 
   def user(label)
-    User.create!(email_address: "#{label}-#{SecureRandom.hex(5)}@example.test", first_name: "Test", last_name: "Business", role: "client", password: SecureRandom.hex(24))
+    User.create!(email_address: "#{label}-#{SecureRandom.hex(5)}@example.test", first_name: "Test", last_name: "Business", role: "client", password: @password)
   end
 
   def call(key, values = nil, action_id: SecureRandom.random_number(1_000_000_000), **fields)
@@ -157,6 +158,46 @@ class NevaehBusinessActionsTest < ActionDispatch::IntegrationTest
       assert_equal action.id, replay.id
       assert_equal receipt.fetch(:result), NevaehOs::Worker.perform("execute", { "action_id"=>replay.id })
     end
+  end
+
+  test "native session requires authentication and CSRF and authorizes receipts" do
+    controller = Api::Nevaeh::BusinessController
+    previous = controller.allow_forgery_protection
+    controller.allow_forgery_protection = true
+    https!
+    get "/api/nevaeh/business/session", headers: { "ACCEPT"=>"application/json" }
+    assert_response :redirect
+    sign_in_website_user(@actor, @password)
+    get "/api/nevaeh/business/session", headers: { "ACCEPT"=>"application/json" }
+    assert_response :ok
+    handshake = JSON.parse(response.body)
+    assert_equal @actor.id, handshake.fetch("actor_id")
+    assert_equal true, handshake.fetch("authenticated")
+    csrf = handshake.fetch("csrf_token")
+    assert csrf.present?
+    request_key = "business-#{SecureRandom.uuid}"
+    request = { request_key: request_key, capability: "business.sites", payload: {} }
+    assert_no_difference("NevaehOsAction.count") do
+      post "/api/nevaeh/business/execute", params: request, as: :json
+      assert_response :forbidden
+    end
+    headers = { "X-CSRF-Token"=>csrf }
+    post "/api/nevaeh/business/execute", params: request, headers: headers, as: :json
+    assert_response :accepted
+    submitted = JSON.parse(response.body)
+    action = NevaehOsAction.find(submitted.fetch("action_id"))
+    assert_equal @actor.id, action.user_id
+    NevaehOs::Worker.perform("execute", { "action_id"=>action.id })
+    post "/api/nevaeh/business/execute", params: { request_key: request_key, capability: "business.receipt" }, headers: headers, as: :json
+    assert_response :ok
+    receipt = JSON.parse(response.body)
+    assert_equal "completed", receipt.fetch("status")
+    assert_equal request_key, receipt.fetch("request_key")
+    sites = receipt.fetch("result").fetch("sites").map { |row| row.fetch("id") }
+    assert_includes sites, @site.id
+    refute_includes sites, @foreign.id
+  ensure
+    controller.allow_forgery_protection = previous
   end
 
   test "changed service price cannot create a booking order" do

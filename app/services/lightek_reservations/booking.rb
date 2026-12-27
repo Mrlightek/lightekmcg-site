@@ -5,7 +5,7 @@ module LightekReservations
   module Booking
     class Invalid < StandardError; end
     module_function
-    def reserve!(customer:, resource:, starts_at:, checkout_key:, quantity: 1, notes: nil)
+    def reserve!(customer:, resource:, starts_at:, checkout_key:, quantity: 1, notes: nil, expected_price_cents: nil)
       raise Invalid, "Invalid checkout key" unless checkout_key.to_s.match?(/\A[0-9a-f-]{36}\z/i)
       quantity = Integer(quantity)
       resource.with_lock do
@@ -15,6 +15,9 @@ module LightekReservations
           return existing
         end
         resource.product&.lock!
+        if !expected_price_cents.nil? && resource.price_cents.to_s != expected_price_cents.to_s
+          raise Invalid, "Service price changed; refresh and review"
+        end
         resource.valid? || raise(Invalid, resource.errors.full_messages.to_sentence)
         start = Availability.parse(starts_at, resource)
         finish = resource.server? ? (resource.billing_interval == "annual" ? start + 1.year : start + 1.month) : start + resource.duration_minutes.minutes

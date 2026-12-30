@@ -183,6 +183,9 @@ module Api
       post=access.posts.where(kind: "live").find(params[:post_id])
       operation=StudioLiveOperation.find(post.metadata["live_operation_id"])
       raise ActiveRecord::RecordNotFound unless operation.metadata["owner_id"].to_s==post.user_id.to_s && operation.metadata["post_id"].to_s==post.id.to_s
+      unless ::Studio::Live::Sessions.playback_allowed?(operation, @site, post.user, current_user)
+        raise LightekPwa::Policy::Denied, "An active creator subscription is required." unless allowed
+      end
       [ post, operation ]
     end
 

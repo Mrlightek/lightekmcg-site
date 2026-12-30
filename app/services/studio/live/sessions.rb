@@ -21,7 +21,7 @@ module Studio
         post=access.posts.find(operation.metadata.fetch("post_id"))
         access.participate!(post.community) if post.community
       end
-      def self.create!(user:, destination:, title:, site: nil, community_slug: nil, audience: "everyone")
+      def self.create!(user:, destination:, title:, site: nil, community_slug: nil, audience: "everyone", supporters_only: false)
         ::Gatekeeper::StudioLivePolicy.authorize!(user: user)
         LightekPwa::Policy.new(user: user, site: site).authorize!("watch") if %w[lightek simulcast].include?(destination) && site
         raise ArgumentError, "Choose a supported destination." unless %w[test tiktok restream lightek simulcast channel_input].include?(destination)
@@ -35,6 +35,13 @@ module Studio
         end
         raise Encoder::Failure, "FFmpeg is not installed on the application server." unless Encoder.available?
         raise ArgumentError, "A configured site is required for Lightek broadcasts." if %w[lightek simulcast].include?(destination) && !site
+        if supporters_only
+          raise ArgumentError, "Supporter streams require Lightek only." unless destination == "lightek"
+          unless user.profile && LightekPwa::CreatorSupport.enabled?(site) &&
+              LightekPwa::CreatorOffer.exists?(site: site, creator: user, enabled: true)
+            raise ArgumentError, "Enable a creator subscription offer first."
+          end
+        end
         title = title.to_s.strip
         raise ArgumentError, "Enter a broadcast title of 1–120 characters." unless title.length.between?(1, 120)
         user.with_lock do
@@ -45,7 +52,7 @@ module Studio
           raise Busy, "The broadcaster is at capacity. Try again after another session ends." if scope.where(status: %w[draft connecting live]).count >= 2
           project = StudioProject.create!(owner: user, site: site, name: title, description: "Lightek browser broadcast")
           operation=StudioLiveOperation.create!(studio_project: project, platform: %w[test lightek simulcast channel_input].include?(destination) ? "lightek_streaming" : "tiktok", status: "draft", credential_ref: %w[test lightek channel_input].include?(destination) ? nil : Destination.slug(user, provider: provider),
-            metadata: { "broadcaster" => "browser_v1", "owner_id" => user.id, "destination" => destination, "title" => title })
+            metadata: { "broadcaster" => "browser_v1", "owner_id" => user.id, "destination" => destination, "title" => title, "supporters_only" => supporters_only })
           if %w[lightek simulcast].include?(destination)
             access=LightekCommunity::Access.new(user: user, site_id: site&.id)
             community=community_slug.present? ? access.community!(community_slug) : nil
@@ -53,11 +60,18 @@ module Studio
             LightekCommunity::Audience.authorize!(audience, profile: user.profile, super_admin: access.super_admin?)
             LightekCommunity::Audience.compatible!(community, audience)
             post=Post.create!(user: user, site: site, community: community, kind: "live", distribution: "lightek_streaming", title: title, audience: audience,
-              visibility: community&.visibility=="private" ? "community" : "public", request_key: "live-#{operation.id}", metadata: { "live_operation_id"=>operation.id })
+              visibility: community&.visibility=="private" ? "community" : "public", request_key: "live-#{operation.id}", metadata: { "live_operation_id"=>operation.id, "supporters_only"=>supporters_only })
             operation.update!(metadata: operation.metadata.merge("post_id"=>post.id))
           end
           operation
         end
+      end
+      def self.playback_allowed?(operation, site, creator, viewer)
+        return true unless operation.metadata["supporters_only"]
+        return false unless viewer && creator
+        return true if viewer.id == creator.id
+        LightekPwa::CreatorPayment.where(site: site, creator: creator, supporter: viewer,
+          kind: "subscription").includes(order: :commerce_subscription).any?(&:active_subscription?)
       end
       def self.ticket(operation, user)
         Rails.application.message_verifier("studio_live").generate({ "operation_id" => operation.id, "user_id" => user.id }, purpose: "browser_broadcast", expires_in: 2.minutes)

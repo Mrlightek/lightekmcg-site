@@ -33,6 +33,7 @@ function boot(){
   if(productionSetup?.busy())return 'Wait for the production setup to finish loading.';
   return '';
  }
+ root.addEventListener("studio:native-stop",()=>controls());
  function controls(){q('[data-start]').disabled=active||!!startBlocker();q('[data-stop]').disabled=!active||stopping;q('[data-title]').disabled=active;q('[data-destination]').disabled=active;}
  function micUI(){q('[data-mic]').setAttribute('aria-pressed',String(!muted));q('[data-mic]').textContent=muted?'Enable microphone':'Mute microphone';q('[data-mic-status]').textContent=holding?'Muted during holding screen':muted?'Microphone off':'Microphone on';if(gain)gain.gain.value=muted||holding?0:1;libraryMix();}
  function hold(value,playBreak=false){if(value&&holding)return;holdingBreak?.stop();if(value){comments?.clear();effects?.clear();}holding=value;q('[data-hold]').setAttribute('aria-pressed',String(value));q('[data-hold]').textContent=value?'Resume program':'Holding screen';micUI();if(value&&playBreak&&audio&&mixer)holdingBreak?.start(audio,mixer);}
@@ -54,6 +55,9 @@ function boot(){
    if(!holding&&pictureReady)graphics?.draw(ctx, Boolean(comments?.selected));
    if(!holding&&pictureReady)comments?.draw(ctx,q('[data-presentation=accent]')?.value);
    if(!holding&&pictureReady)broadcastLook?.drawFrame(ctx);
+   if(!holding&&pictureReady&&root.dataset.credit){
+    ctx.save();ctx.fillStyle='#101522';ctx.fillRect(24,20,640,46);ctx.fillStyle='white';ctx.font='24px sans-serif';ctx.fillText(root.dataset.credit,38,52,610);ctx.restore();
+   }
    if(analyser){const bins=new Uint8Array(analyser.fftSize);analyser.getByteTimeDomainData(bins);const level=Math.sqrt(bins.reduce((sum,v)=>sum+((v-128)/128)**2,0)/bins.length);q('[data-meter]').value=muted||holding?0:Math.min(1,level*4);}
   }
   paint();paintTimer=setInterval(paint,1000/24);program=canvas.captureStream(24);mixer.stream.getAudioTracks().forEach(track=>program.addTrack(track));preview.srcObject=program;await preview.play();q('[data-placeholder]').hidden=true;await audio.resume();
@@ -105,7 +109,7 @@ function boot(){
   const entry=pending;
   try{const bytes=new Uint8Array(await entry.blob.arrayBuffer());if(!active||pending!==entry)return;let raw='';for(let i=0;i<bytes.length;i+=32768)raw+=String.fromCharCode(...bytes.subarray(i,i+32768));send('chunk',{sequence:entry.sequence,live_chunk:btoa(raw)});entry.timer=setTimeout(()=>{if(active&&pending===entry)fail('The server did not acknowledge capture within 10 seconds. Check the broadcaster service log before starting another test.');},10000);}catch(e){fail(e.message);}
  }
- function finish(text){effects?.clear();holdingBreak?.stop();comments?.clear();graphics?.clear();active=false;stopping=false;clearTimeout(connectTimer);clearTimeout(pending?.timer);clearInterval(clockTimer);if(recorder?.state!=='inactive')recorder?.stop();queue=[];pending=null;queuedBytes=0;ws?.close();badge.textContent='Preview only';badge.dataset.active='false';status.textContent=text;controls();}
+ function finish(text){root.dispatchEvent(new CustomEvent('studio:ended'));effects?.clear();holdingBreak?.stop();comments?.clear();graphics?.clear();active=false;stopping=false;clearTimeout(connectTimer);clearTimeout(pending?.timer);clearInterval(clockTimer);if(recorder?.state!=='inactive')recorder?.stop();queue=[];pending=null;queuedBytes=0;ws?.close();badge.textContent='Preview only';badge.dataset.active='false';status.textContent=text;controls();}
  function fail(text){message(text);finish('Session stopped. Preview stays local.');}
  function startRecorder(){
   if(!active||stopping)return;
@@ -119,11 +123,12 @@ function boot(){
  async function start(){const blocked=startBlocker();if(blocked)return message(blocked);
   if(active)return;if(missingSource())return message(missingSource());
   const destination=q('[data-destination]').value;
+  if(q('[data-paid]')?.checked && destination!=='lightek')return message('Subscriber access requires Lightek only.');
   if(!['test','channel_input'].includes(destination)&&!window.confirm(destination==='simulcast'?'Go live on Lightek and send this program to every enabled Restream channel?':destination==='lightek'?'Go live on Lightek for the selected community and audience?':destination==='restream'?'Send this preview and microphone to Restream? All enabled channels in your Restream stream may go live. Confirm TikTok is connected and check the selected channels first.':'Start sending this preview and microphone to your configured TikTok destination?'))return;
   active=true;stopping=false;queue=[];pending=null;sequence=0;queuedBytes=0;q('[data-download]').hidden=true;message('');controls();status.textContent='Connecting to the Lightek broadcaster…';
   try{
-   await ensureProgram();if(!active)return;const response=await fetch(root.dataset.createUrl,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]')?.content||''},body:JSON.stringify({title:q('[data-title]').value,destination,community_slug:q('[data-community]')?.value||'',audience:q('[data-audience]')?.value||'everyone'})});
-   const session=await response.json();if(!active)return;if(!response.ok)throw Error(session.error||'Could not create the live session.');root.dispatchEvent(new CustomEvent('lightek:broadcast-session',{detail:{id:session.id}}));
+   await ensureProgram();if(!active)return;const response=await fetch(root.dataset.createUrl,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]')?.content||''},body:JSON.stringify({supporters_only:!!q('[data-paid]')?.checked,title:q('[data-title]').value,destination,community_slug:q('[data-community]')?.value||'',audience:q('[data-audience]')?.value||'everyone'})});
+   const session=await response.json();if(!active)return;if(!response.ok)throw Error(session.error||'Could not create the live session.');root.dispatchEvent(new CustomEvent('lightek:broadcast-session',{detail:{id:session.id,post:session.post_id}}));
    identifier=JSON.stringify({channel:'StudioBroadcastChannel',ticket:session.ticket});const url=new URL(session.cable_path,location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';transportPhase='opening';ws=new WebSocket(url,['actioncable-v1-json','actioncable-unsupported']);
    connectTimer=setTimeout(()=>fail('Broadcast timed out during '+transportPhase+'. Check the browser WebSocket console and server log.'),20000);
    ws.addEventListener('open',()=>{transportPhase='socket open';status.textContent='Socket open. Waiting for server welcome…';});

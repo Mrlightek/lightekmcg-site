@@ -63,7 +63,7 @@ module Studio
           access = LightekCommunity::Access.new(user: user, site_id: operation.studio_project.site_id)
           post = access.posts.find(operation.metadata.fetch("post_id"))
           comments = access.posts.where(parent_id: post.id).includes(:user).order(id: :desc).limit(50).to_a.reverse.map do |reply|
-            { id: reply.id, name: display_name(reply.user), text: reply.content.to_s.first(2000) }
+            { id: reply.id, participant: reply.user_id && OpenSSL::HMAC.hexdigest("SHA256", Rails.application.secret_key_base, "poll/#{operation.id}/#{reply.user_id}"), name: display_name(reply.user), text: reply.content.to_s.first(2000) }
           end
         end
         { viewers: viewers.limit(100).map { |v| { name: display_name(v.user) } }, viewer_count: viewers.count,

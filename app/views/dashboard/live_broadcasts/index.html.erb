@@ -15,12 +15,14 @@
 <%= javascript_include_tag "/lightek/vendor/gsap/gsap.min.js", defer: true %>
 <%= javascript_include_tag "/lightek/live/effects-motion.js?v=2", defer: true %>
 <%= javascript_include_tag "/lightek/live/effects.js?v=3", defer: true %>
-<%= javascript_include_tag "/lightek/live/studio.js?v=19", defer: true %>
+<%= javascript_include_tag "/lightek/live/studio.js?v=20", defer: true %>
 <%= javascript_include_tag '/lightek/vendor/livekit-2.23.0.umd.js', defer: true %>
-<%= javascript_include_tag '/lightek/live/audience.js?v=3', defer: true %>
+<%= javascript_include_tag '/lightek/live/audience.js?v=4', defer: true %>
 <%= stylesheet_link_tag "/lightek/live/control-room.css?v=3" %>
 <%= javascript_include_tag "/lightek/live/control-room.js?v=1", defer: true %>
 <%= javascript_include_tag "/lightek/live/host-cues.js?v=2", defer: true if @host_package %>
+<%= javascript_include_tag "/lightek/live/desk.js?v=1", defer: true %>
+<%= javascript_include_tag "/lightek/live/native.js?v=1", defer: true %>
 <main class="ll-studio ll-control-room" data-tour-page="live" data-live-studio data-encoder="<%= @encoder_ready ? 'ready' : 'missing' %>" data-create-url="<%= dashboard_live_sessions_path(site_id: @site.id) %>">
   <%= render "shared/production_navigation", site: @site, section: "Live Studio" %>
 
@@ -113,6 +115,19 @@
       <section class="ll-room-tool" id="live-destinations" data-live-tool aria-label="Broadcast settings">
         <div class="ll-room-fields">
       <label>Session title<input type="text" value="<%= @host_package&.fetch('title') || 'Building Lightek · Live' %>" maxlength="120" data-title></label>
+      <details open data-live-business data-creator="<%= current_user.profile&.id %>">
+        <summary>Supporters, sponsors and clips</summary>
+        <label><input type="checkbox" data-paid> Subscribers only · Lightek playback only</label>
+        <p>Requires an enabled monthly creator offer. Keep your post public to accept gifts. Playback access is checked separately.</p>
+        <a href="/lightek/#/support/<%= current_user.profile&.id %>" target="_blank" rel="noopener">Creator earnings and offer</a>
+        <a href="/dashboard/live/advertising" target="_blank" rel="noopener">Sponsor campaigns and payouts</a>
+        <a data-support hidden target="_blank" rel="noopener">Viewer gift and subscription link</a>
+        <button type="button" data-copy-support disabled>Copy viewer link</button>
+        <p data-receipts></p>
+        <label>Sponsor credit<input maxlength="65" data-sponsor placeholder="Presented by…"></label>
+        <button type="button" data-sponsor-toggle>Show credit on program</button>
+        <p>Native Studio capture uses the sponsor and clip controls on your Mac.</p>
+      </details>
       <label>Destination<select data-destination><option value="lightek" <%= "selected" if @host_destination == "lightek" %>>Lightek · community or My Space</option><option value="test" <%= "selected" if @host_destination == "test" %>>Private test recording · 2 minutes max</option><option value="simulcast" <%= "selected" if @restream_ready && @host_destination == "simulcast" %> <%= "disabled" unless @restream_ready %>>Lightek / OTT + Restream</option><option value="restream" <%= "selected" if @restream_ready && @host_destination == "restream" %> <%= "disabled" unless @restream_ready %>>Restream · TikTok & connected channels<%= " · connection needed" unless @restream_ready %></option><option value="tiktok" <%= "selected" if @tiktok_ready && @host_destination == "tiktok" %> <%= "disabled" unless @tiktok_ready %>>TikTok LIVE<%= " · connection needed" unless @tiktok_ready %></option><% if @playout_channels.present? %><option value="channel_input" <%= "selected" if params[:contribution] == "1" %>>Private channel contribution</option><% end %></select></label>
       <div class="ll-community-fields" data-live-community-fields><label>Community<select data-community><option value="">My Space</option><% @communities.each do |community| %><option value="<%= community.slug %>" <%= "selected" if params[:community_slug]==community.slug %>><%= community.name %></option><% end %></select></label><label>Audience<select data-audience><option value="everyone">Everyone allowed in this space</option><option value="women">Women only</option><option value="men">Men only</option></select></label></div>
         </div>
@@ -153,6 +168,13 @@
       </section>
 
       <section class="ll-room-tool" id="live-audience-tools" data-live-tool aria-label="Audience">
+  <section><h3>Requests and voting</h3>
+    <p>Ask viewers to comment !request followed by their idea. Use !vote 1 or !vote 2. Latest vote per observed participant counts. Social handles are advisory.</p>
+    <input data-option-one maxlength="65" placeholder="Choice 1"><input data-option-two maxlength="65" placeholder="Choice 2">
+    <button type="button" data-poll>Open poll</button><button type="button" data-reset-poll>Reset</button>
+    <p data-result aria-live="polite"></p><ol data-requests></ol>
+    <button type="button" data-save-requests>Download requests and results</button>
+  </section>
   <%= render 'dashboard/live_broadcasts/audience_desk' %>
       </section>
     </section>

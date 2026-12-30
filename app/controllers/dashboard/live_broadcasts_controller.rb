@@ -99,8 +99,9 @@ class Dashboard::LiveBroadcastsController < Dashboard::SettingsHomeController
   def create
     site = live_site
     raise ActiveRecord::RecordNotFound unless site
-    operation = Studio::Live::Sessions.create!(user: current_user, title: params[:title], destination: params[:destination], site: site, community_slug: params[:community_slug], audience: params.fetch(:audience, "everyone"))
-    render json: { id: operation.id, ticket: Studio::Live::Sessions.ticket(operation, current_user), cable_path: "/cable" }, status: :created
+    operation = Studio::Live::Sessions.create!(user: current_user, title: params[:title], destination: params[:destination], site: site, community_slug: params[:community_slug], audience: params.fetch(:audience, "everyone"),
+      supporters_only: ActiveModel::Type::Boolean.new.cast(params[:supporters_only]) || false)
+    render json: { id: operation.id, post_id: operation.metadata["post_id"], ticket: Studio::Live::Sessions.ticket(operation, current_user), cable_path: "/cable" }, status: :created
   end
   def destination
     provider = params[:provider].presence || "tiktok"

@@ -6,6 +6,7 @@ require_relative "room_actions"
 require_relative "agenda_actions"
 require_relative "executive_case_actions"
 require_relative "it_actions"
+require_relative "business_actions"
 
 module NevaehOs
   # Explicit OS bindings. These commands run through the saved-action worker
@@ -60,7 +61,7 @@ module NevaehOs
                                            "scheduled_at"=>40, "time_zone"=>100 }.freeze,
       "marketing.publication.status" => { "site_id"=>:id, "slot_id"=>:id }.freeze,
       "marketing.publication.cancel" => { "site_id"=>:id, "slot_id"=>:id, "lock_version"=>:version }.freeze
-    }.merge(MailActions::INPUTS, HostingActions::INPUTS, RoomActions::INPUTS, AgendaActions::INPUTS, ExecutiveCaseActions::INPUTS, ItActions::INPUTS).freeze
+    }.merge(MailActions::INPUTS, HostingActions::INPUTS, RoomActions::INPUTS, AgendaActions::INPUTS, ExecutiveCaseActions::INPUTS, ItActions::INPUTS, BusinessActions::INPUTS).freeze
 
     module_function
 
@@ -110,6 +111,7 @@ module NevaehOs
     def authorize!(actor, command)
       key, values = command.values_at("intent", "payload")
       validate!(key, values)
+      return BusinessActions.authorize!(actor, key, values) if BusinessActions::INPUTS.key?(key)
       return ItActions.authorize!(actor, key, values) if ItActions::INPUTS.key?(key)
       return MailActions.authorize!(actor, key, values) if MailActions::INPUTS.key?(key)
       return HostingActions.authorize!(actor, key, values) if HostingActions::INPUTS.key?(key)
@@ -208,6 +210,7 @@ module NevaehOs
     def perform!(actor:, command:, action_id:)
       key, values = command.values_at("intent", "payload")
       target = authorize!(actor, command)
+      return BusinessActions.perform!(actor, key, values, action_id: action_id) if BusinessActions::INPUTS.key?(key)
       return ItActions.perform!(actor, key, target, values) if ItActions::INPUTS.key?(key)
       return MailActions.perform!(key, target, values, action_id: action_id) if MailActions::INPUTS.key?(key)
       return HostingActions.perform!(key, target, values, actor: actor) if HostingActions::INPUTS.key?(key)

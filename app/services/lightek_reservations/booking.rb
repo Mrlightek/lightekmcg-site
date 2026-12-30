@@ -5,7 +5,7 @@ module LightekReservations
   module Booking
     class Invalid < StandardError; end
     module_function
-    def reserve!(customer:, resource:, starts_at:, checkout_key:, quantity: 1, notes: nil)
+    def reserve!(customer:, resource:, starts_at:, checkout_key:, quantity: 1, notes: nil, expected_price_cents: nil)
       raise Invalid, "Invalid checkout key" unless checkout_key.to_s.match?(/\A[0-9a-f-]{36}\z/i)
       quantity = Integer(quantity)
       resource.with_lock do
@@ -15,6 +15,9 @@ module LightekReservations
           return existing
         end
         resource.product&.lock!
+        if !expected_price_cents.nil? && resource.price_cents.to_s != expected_price_cents.to_s
+          raise Invalid, "Service price changed; refresh and review"
+        end
         resource.valid? || raise(Invalid, resource.errors.full_messages.to_sentence)
         start = Availability.parse(starts_at, resource)
         finish = resource.server? ? (resource.billing_interval == "annual" ? start + 1.year : start + 1.month) : start + resource.duration_minutes.minutes
@@ -81,6 +84,21 @@ module LightekReservations
       end
       reservation
     end
+    # Shared operator transition, used by Dashboard and native business. No
+    # payment is created or marked paid here; the existing order is authoritative.
+    def transition!(reservation:, actor:, status:)
+      reservation.with_lock do
+        raise Invalid, "Reservation is not yours" unless LightekSettings::WebsiteIdentity.sites_for(actor).exists?(id: reservation.resource.site_id)
+        valid = { "confirmed" => [ "checked_in" ], "checked_in" => [ "completed" ] }
+        raise Invalid, "Invalid reservation transition" unless valid.fetch(reservation.status, []).include?(status)
+        raise Invalid, "Server activation is confirmed by the provisioning pipeline" if reservation.server?
+        raise Invalid, "Payment must be verified before check-in" unless reservation.access_ready?
+        reservation.update!(status: status)
+        Settlement.complete_appointment!(reservation) if status == "completed"
+      end
+      reservation
+    end
+
     def reschedule!(reservation:, actor:, starts_at:)
       resource = reservation.resource
       resource.with_lock do

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lightek Studio Video Feed</title>
+  <link rel="stylesheet" href="/lightek/studio-feed.css">
+  <script src="/lightek/studio-feed.js" defer></script>
+</head>
+<body>
+  <header>
+    <span><%= @tab == "following" ? "From creators you follow" : "Discover videos" %></span>
+    <% if @signed_in %>
+      <%= button_to "Sign out", session_path, method: :delete, form: { class: "account" } %>
+    <% else %>
+      <%= link_to "Sign in", new_session_path(return_to: "/api/lightek/studio-feed?tab=#{@tab}") %>
+    <% end %>
+  </header>
+  <main>
+    <% if @cards.empty? %>
+      <section class="empty">
+        <div class="mark" aria-hidden="true">▷</div>
+        <h1><%= @tab == "following" ? "Your following feed is empty" : "No videos yet" %></h1>
+        <p><%= @tab == "following" ? "Follow creators from their Lightek profiles to see their videos here." : "Published Lightek videos will appear here. Your own private exports stay in Studio." %></p>
+        <% if @tab == "following" %><a href="/api/lightek/studio-feed?tab=discover">Discover videos</a><% end %>
+      </section>
+    <% else %>
+      <% @cards.each do |card| %>
+        <article class="video-card" data-post-id="<%= card[:id] %>">
+          <video controls playsinline muted preload="none" aria-label="<%= card[:title] %>">
+            <source src="<%= card[:url] %>" type="<%= card[:content_type] %>">
+          </video>
+          <div class="caption">
+            <h1><%= card[:title] %></h1>
+            <% if card[:profile_id] %>
+              <a href="/lightek/index.html#/space/<%= card[:profile_id] %>"><%= card[:author] %> · View creator</a>
+            <% else %><span><%= card[:author] %></span><% end %>
+          </div>
+        </article>
+      <% end %>
+      <% if @next_before %>
+        <footer><a href="/api/lightek/studio-feed?tab=<%= @tab %>&amp;before=<%= @next_before %>">More videos</a></footer>
+      <% end %>
+    <% end %>
+  </main>
+</body>
+</html>

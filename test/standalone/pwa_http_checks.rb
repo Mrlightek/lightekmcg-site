@@ -46,6 +46,7 @@ class ApplicationController < ActionController::Base
 end
 require File.join(ROOT, "app/controllers/concerns/studio_blob_streaming")
 require File.join(ROOT, "app/controllers/api/lightek_pwa_controller")
+require File.join(ROOT, "app/controllers/api/studio_social_feed_controller")
 require File.join(ROOT, "app/services/nevaeh_orchestration/native_contracts")
 require File.join(ROOT, "app/services/nevaeh_os/conversation")
 require File.join(ROOT, "app/services/studio/workers/activity")
@@ -72,6 +73,8 @@ Rails.application.routes.append do
   get "/api/lightek/pwa/posts/:post_id/media/:attachment_id", to: "api/lightek_pwa#media"
   get "/api/lightek/pwa/communities/:slug/cover", to: "api/lightek_pwa#cover"
   get "/api/lightek/pwa", to: "api/lightek_pwa#show"
+  get "/api/lightek/studio-feed", to: "api/studio_social_feed#index"
+  get "/api/lightek/studio-feed/posts/:post_id/media/:attachment_id", to: "api/studio_social_feed#media"
   post "/api/lightek/pwa/uploads", to: "api/lightek_pwa#upload"
   post "/api/nevaeh/execute", to: "api/nevaeh#execute"
   get "/api/nevaeh/executions/:id", to: "api/nevaeh#execution"
@@ -91,6 +94,49 @@ class PwaHttpIntegrationTest < LightekCommunityIntegrationTest
   end
   def headers(user = @alice) = { "X-Pwa-Test-User" => user.id.to_s, "Accept" => "application/json" }
   def body(session) = JSON.parse(session.response.body)
+
+  def test_studio_video_feed_respects_follow_visibility_and_stream_ranges
+    publish # text-only posts are not videos
+    make_video = ->(visibility, user = @alice) do
+      blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("0123456789"), filename: "clip.mp4",
+        content_type: "video/mp4", identify: false, metadata: { "lightek_user_id" => user.id, "lightek_site_id" => @site.id })
+      publish(user, kind: "video", visibility: visibility, media_ids: [blob.signed_id])
+    end
+    public_video = make_video.call("public")
+    followers_video = make_video.call("followers")
+    make_video.call("private")
+    make_video.call("public", @carol)
+    client = session_for
+    path = "/api/lightek/studio-feed"
+    client.get path, headers: { "Accept" => "application/json" }
+    assert_equal 200, client.response.status
+    assert_includes body(client)["posts"].map { |p| p["id"] }, public_video[:id]
+    assert_equal 2, body(client)["posts"].length
+    client.get path, params: { tab: "following" }, headers: { "Accept" => "application/json" }
+    assert_equal 401, client.response.status
+    client.get path, params: { tab: "following" }, headers: headers(@bob)
+    assert_equal 200, client.response.status
+    assert_empty body(client)["posts"]
+    edge = LightekSocial::Follow.create!(follower_profile_id: @bob.profile.id, followed_profile_id: @alice.profile.id)
+    client.get path, params: { tab: "following" }, headers: headers(@bob)
+    assert_equal [followers_video[:id], public_video[:id]], body(client)["posts"].map { |p| p["id"] }
+    url = body(client)["posts"].first.fetch("url")
+    client.get url, headers: headers(@bob).merge("Range" => "bytes=2-5")
+    assert_equal 206, client.response.status
+    assert_equal "2345", client.response.body
+    edge.destroy!
+    client.get url, headers: headers(@bob)
+    assert_equal 404, client.response.status
+    LightekSocial::Follow.create!(follower_profile_id: @bob.profile.id, followed_profile_id: @alice.profile.id)
+    LightekSocial::Block.create!(blocker_profile_id: @bob.profile.id, blocked_profile_id: @alice.profile.id)
+    client.get path, params: { tab: "following" }, headers: headers(@bob)
+    assert_empty body(client)["posts"]
+    client.get url, headers: headers(@bob)
+    assert_equal 404, client.response.status
+    client.host! "client.test"
+    client.get path, headers: headers(@bob)
+    assert_empty body(client)["posts"]
+  end
 
   def test_api_feed_is_public_but_writes_require_authentication
     post = publish

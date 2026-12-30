@@ -207,6 +207,8 @@ Rails.application.routes.draw do
   post "/dashboard/pwa/revenue/disable", to: "dashboard/pwa_revenue#disable", as: :disable_dashboard_pwa_revenue
   post "/dashboard/pwa/revenue/enable", to: "dashboard/pwa_revenue#enable", as: :enable_dashboard_pwa_revenue
   post "/dashboard/pwa/revenue/youtube", to: "dashboard/pwa_revenue#import", as: :import_dashboard_pwa_revenue
+  get "/api/lightek/studio-feed", to: "api/studio_social_feed#index"
+  get "/api/lightek/studio-feed/posts/:post_id/media/:attachment_id", to: "api/studio_social_feed#media"
   get "/api/lightek/pwa/manifest", to: "api/lightek_pwa#manifest"
   get "/my/installations/packages/:product_id", to: "installations#full_package", as: :full_package_installations
   post "/my/installations/packages/:product_id", to: "installations#purchase_full_package"

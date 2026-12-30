@@ -21,7 +21,7 @@ module Studio
         post=access.posts.find(operation.metadata.fetch("post_id"))
         access.participate!(post.community) if post.community
       end
-      def self.create!(user:, destination:, title:, site: nil, community_slug: nil, audience: "everyone", supporters_only: false)
+      def self.create!(user:, destination:, title:, site: nil, community_slug: nil, audience: "everyone", supporters_only: false, ticket_cents: nil)
         ::Gatekeeper::StudioLivePolicy.authorize!(user: user)
         LightekPwa::Policy.new(user: user, site: site).authorize!("watch") if %w[lightek simulcast].include?(destination) && site
         raise ArgumentError, "Choose a supported destination." unless %w[test tiktok restream lightek simulcast channel_input].include?(destination)
@@ -35,7 +35,18 @@ module Studio
         end
         raise Encoder::Failure, "FFmpeg is not installed on the application server." unless Encoder.available?
         raise ArgumentError, "A configured site is required for Lightek broadcasts." if %w[lightek simulcast].include?(destination) && !site
-        if supporters_only
+        if ticket_cents.present?
+          unless destination == "lightek" && !supporters_only && community_slug.blank? && audience == "everyone"
+            raise ArgumentError, "For tickets choose Lightek, My Space, everyone and turn off subscription access."
+          end
+          unless ticket_cents.to_s.match?(/\A[0-9]{3,6}\z/) && (100..100_000).cover?(ticket_cents.to_i)
+            raise ArgumentError, "Enter a ticket price between $1 and $1,000."
+          end
+          ticket_cents = ticket_cents.to_i
+        else
+          ticket_cents = nil
+        end
+        if supporters_only || ticket_cents
           raise ArgumentError, "Supporter streams require Lightek only." unless destination == "lightek"
           unless user.profile && LightekPwa::CreatorSupport.enabled?(site) &&
               LightekPwa::CreatorOffer.exists?(site: site, creator: user, enabled: true)
@@ -52,7 +63,7 @@ module Studio
           raise Busy, "The broadcaster is at capacity. Try again after another session ends." if scope.where(status: %w[draft connecting live]).count >= 2
           project = StudioProject.create!(owner: user, site: site, name: title, description: "Lightek browser broadcast")
           operation=StudioLiveOperation.create!(studio_project: project, platform: %w[test lightek simulcast channel_input].include?(destination) ? "lightek_streaming" : "tiktok", status: "draft", credential_ref: %w[test lightek channel_input].include?(destination) ? nil : Destination.slug(user, provider: provider),
-            metadata: { "broadcaster" => "browser_v1", "owner_id" => user.id, "destination" => destination, "title" => title, "supporters_only" => supporters_only })
+            metadata: { "broadcaster" => "browser_v1", "owner_id" => user.id, "destination" => destination, "title" => title, "supporters_only" => supporters_only, "ticket_cents" => ticket_cents })
           if %w[lightek simulcast].include?(destination)
             access=LightekCommunity::Access.new(user: user, site_id: site&.id)
             community=community_slug.present? ? access.community!(community_slug) : nil
@@ -60,13 +71,22 @@ module Studio
             LightekCommunity::Audience.authorize!(audience, profile: user.profile, super_admin: access.super_admin?)
             LightekCommunity::Audience.compatible!(community, audience)
             post=Post.create!(user: user, site: site, community: community, kind: "live", distribution: "lightek_streaming", title: title, audience: audience,
-              visibility: community&.visibility=="private" ? "community" : "public", request_key: "live-#{operation.id}", metadata: { "live_operation_id"=>operation.id, "supporters_only"=>supporters_only })
+              visibility: community&.visibility=="private" ? "community" : "public", request_key: "live-#{operation.id}", metadata: { "live_operation_id"=>operation.id, "supporters_only"=>supporters_only, "ticket_cents"=>ticket_cents })
             operation.update!(metadata: operation.metadata.merge("post_id"=>post.id))
           end
           operation
         end
       end
       def self.playback_allowed?(operation, site, creator, viewer)
+        if operation.metadata["ticket_cents"]
+          return false unless viewer && creator
+          return true if viewer.id == creator.id
+          return false unless operation.status == "live" && operation.metadata["post_id"].present?
+          return LightekPwa::CreatorPayment.where(site: site, creator: creator, supporter: viewer,
+            post_id: operation.metadata["post_id"], kind: "ticket").includes(:order).any? do |payment|
+              payment.valid_ticket?(operation.metadata["ticket_cents"])
+            end
+        end
         return true unless operation.metadata["supporters_only"]
         return false unless viewer && creator
         return true if viewer.id == creator.id

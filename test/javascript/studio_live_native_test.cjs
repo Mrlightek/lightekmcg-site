@@ -25,6 +25,7 @@ vm.runInNewContext(fs.readFileSync(path.join(dir,'native.js'),'utf8'),{
 });
 (async()=>{
  const r=window.studioRelay;
+ assert.equal(r.ticketVersion,1);
  const start=r.start('lightek','demo',true);
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(body.supporters_only,true);
@@ -37,5 +38,9 @@ vm.runInNewContext(fs.readFileSync(path.join(dir,'native.js'),'utf8'),{
  socket.receive({message:{event:'ack',sequence:0}});assert.equal(await first,true);
  const second=r.chunk('Yg==');socket.receive({message:{event:'ack',sequence:4}});
  assert.equal(await second,false);assert.equal(socket.readyState,3);
+ const paid=r.start("lightek","Ticketed",false,2499);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(body.ticket_cents,2499);assert.equal(body.supporters_only,false);
+ socket.receive({type:"reject_subscription"});assert.equal(await paid,false);
  console.log('Poll, requests, relay handshake, backpressure and acknowledgement mismatch passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});

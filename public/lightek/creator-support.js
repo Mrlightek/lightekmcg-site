@@ -33,6 +33,11 @@
     ${result==='processing'?'<p role="status">Checking payment receipts. Your return from checkout does not confirm payment.</p>':result==='canceled'?'<p>Checkout canceled. You can review support options below.</p>':''}
     ${state.error?`<p role="alert">${esc(state.error)}</p>`:''}
     <button class="btn sm" data-a="supportRefresh">Refresh status</button>
+    ${data?.ticket?`<section class="pwa-post"><h2>${esc(data.ticket.title)}</h2>
+      <p>One live event · ${money(data.ticket.cents)} plus fees. No replay or renewal.</p>
+      ${!data.ticket.live?'Ticket sales closed':data.ticket.admitted?`<video controls playsinline style="width:100%" src="/api/lightek/pwa/live/${Number(state.post)}/index.m3u8"></video>`:
+        me()?'<button class="btn p" data-a="supportQuote" data-kind="ticket">Review event ticket</button>':''}
+      </section>`:''}
     ${data?.subscription_id?`<section class="pwa-post"><p>Monthly support: ${esc(data.subscription_status)}${data.cancel_at_period_end?' · Renewal canceled':''}.</p>${!data.cancel_at_period_end?'<button class="btn" data-a="supportCancel">Cancel monthly renewal</button>':''}</section>`:''}
     ${!data?'<p role="status">Loading…</p>':!me()?`<p><a href="${esc(signInHref(location.hash))}">Sign in</a> to support this creator.</p>`:mine?`
       <section class="pwa-post"><h2>Support settings</h2><p>Free and paid creators keep 100% of subscription, tip and gift principal. Supporters review fees before paying. Gifts display the supporter’s profile name publicly.</p>

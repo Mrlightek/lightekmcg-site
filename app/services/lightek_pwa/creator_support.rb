@@ -18,7 +18,18 @@ module LightekPwa
       raise Unavailable, "Creator support is not open yet" unless enabled?(site)
       Policy.new(user: creator, site: site).authorize!
       offer = CreatorOffer.find_by!(site: site, creator: creator, enabled: true)
-      raise Unavailable, "Choose a tip, gift or monthly subscription" unless %w[tip gift subscription].include?(kind)
+      raise Unavailable, "Choose a ticket, tip, gift or monthly subscription" unless %w[tip gift ticket subscription].include?(kind)
+      if kind == "ticket"
+        post = Post.find_by!(id: post_id, site: site, user: creator, kind: "live", visibility: "public",
+          audience: "everyone", moderation_state: "published", parent_id: nil)
+        event = StudioLiveOperation.find_by(id: post.metadata["live_operation_id"], status: "live")
+        unless event && event.studio_project.owner == creator && event.studio_project.site_id == site.id &&
+            event.metadata["post_id"].to_s == post.id.to_s && event.metadata["destination"] == "lightek" &&
+            event.metadata["ticket_cents"] && (!post.expires_at || post.expires_at.future?)
+          raise Unavailable, "Ticket sales are closed for this event."
+        end
+        principal_cents = event.metadata.fetch("ticket_cents")
+      end
       principal = kind == "subscription" ? offer.monthly_cents : Integer(principal_cents)
       raise Unavailable, "Choose an amount from $1 to $1,000" unless (100..100_000).cover?(principal)
       post = post_id.present? ? Post.find_by!(id: post_id, site: site, user: creator, visibility: "public", audience: "everyone", moderation_state: "published", parent_id: nil) : nil
@@ -40,6 +51,15 @@ module LightekPwa
       Policy.new(user: supporter, site: site).authorize!
       payment = nil
       supporter.with_lock do
+        if kind == "ticket"
+          price = quote(site: site, creator: creator, kind: kind, principal_cents: principal_cents, post_id: post_id)
+          raise Unavailable, "Review the event price again." unless price[:principal_cents] == Integer(principal_cents)
+          prior = CreatorPayment.where(site: site, supporter: supporter, creator: creator, post_id: post_id, kind: kind).includes(:order)
+          raise Unavailable, "You already purchased this ticket." if prior.any? { |p| p.order.paid_at? }
+          if prior.any? { |p| p.order.status == "pending_payment" && p.request_key != request_key }
+            raise Unavailable, "Resume your existing checkout from payments."
+          end
+        end
         payment = CreatorPayment.find_by(site: site, supporter: supporter, request_key: request_key)
         if payment
           raise Unavailable, "This payment key belongs to a different request" unless payment.creator_id == creator.id && payment.kind == kind && payment.post_id == post_id.presence&.to_i &&
@@ -53,6 +73,7 @@ module LightekPwa
           end
           interval = kind == "subscription" ? "month" : "one_time"
           slug = "creator-#{creator.id}-#{kind}-#{quoted[:principal_cents]}-#{quoted[:fee_cents]}"
+          slug += "-event-#{quoted[:post_id]}" if kind == "ticket"
           # Not a discoverable storefront product; checkout owns its immutable snapshot.
           product = LightekCommerce::Product.find_or_create_by!(site: site, slug: slug) do |p|
             p.assign_attributes(name: "#{kind == 'subscription' ? 'Monthly creator support' : kind.titleize} (creator receives $#{format('%.2f', quoted[:principal_cents] / 100.0)}; support fees included)",

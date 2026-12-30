@@ -123,11 +123,15 @@ function boot(){
  async function start(){const blocked=startBlocker();if(blocked)return message(blocked);
   if(active)return;if(missingSource())return message(missingSource());
   const destination=q('[data-destination]').value;
+  const price=q('[data-ticket]');
+  if(price && !price.checkValidity())return message('Check the event ticket price.');
+  const ticket=price?.value?Math.round(100*Number(price.value)):null;
+  if(ticket && (destination!=='lightek'||q('[data-paid]').checked))return message('Tickets require Lightek without subscriptions.');
   if(q('[data-paid]')?.checked && destination!=='lightek')return message('Subscriber access requires Lightek only.');
   if(!['test','channel_input'].includes(destination)&&!window.confirm(destination==='simulcast'?'Go live on Lightek and send this program to every enabled Restream channel?':destination==='lightek'?'Go live on Lightek for the selected community and audience?':destination==='restream'?'Send this preview and microphone to Restream? All enabled channels in your Restream stream may go live. Confirm TikTok is connected and check the selected channels first.':'Start sending this preview and microphone to your configured TikTok destination?'))return;
   active=true;stopping=false;queue=[];pending=null;sequence=0;queuedBytes=0;q('[data-download]').hidden=true;message('');controls();status.textContent='Connecting to the Lightek broadcaster…';
   try{
-   await ensureProgram();if(!active)return;const response=await fetch(root.dataset.createUrl,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]')?.content||''},body:JSON.stringify({supporters_only:!!q('[data-paid]')?.checked,title:q('[data-title]').value,destination,community_slug:q('[data-community]')?.value||'',audience:q('[data-audience]')?.value||'everyone'})});
+   await ensureProgram();if(!active)return;const response=await fetch(root.dataset.createUrl,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]')?.content||''},body:JSON.stringify({ticket_cents:ticket,supporters_only:!!q('[data-paid]')?.checked,title:q('[data-title]').value,destination,community_slug:q('[data-community]')?.value||'',audience:q('[data-audience]')?.value||'everyone'})});
    const session=await response.json();if(!active)return;if(!response.ok)throw Error(session.error||'Could not create the live session.');root.dispatchEvent(new CustomEvent('lightek:broadcast-session',{detail:{id:session.id,post:session.post_id}}));
    identifier=JSON.stringify({channel:'StudioBroadcastChannel',ticket:session.ticket});const url=new URL(session.cable_path,location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';transportPhase='opening';ws=new WebSocket(url,['actioncable-v1-json','actioncable-unsupported']);
    connectTimer=setTimeout(()=>fail('Broadcast timed out during '+transportPhase+'. Check the browser WebSocket console and server log.'),20000);

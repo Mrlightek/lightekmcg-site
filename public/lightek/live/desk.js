@@ -63,7 +63,7 @@
    if(poll.snapshot().requests.length||poll.snapshot().choices.some(x=>x.count)){poll=pollState();draw();}
    const post=e.detail.post,id=q('live-business').dataset.creator;
    if(!post||!id)return;
-   const link=q('support');link.href='/lightek/#/support/'+id+'/'+post;
+   const link=q('support');link.href='/lightek/index.html#/support/'+id+'/'+post;
    link.hidden=false;q('copy-support').disabled=false;
    async function receipts(){
     const token=session;

@@ -15,14 +15,14 @@
 <%= javascript_include_tag "/lightek/vendor/gsap/gsap.min.js", defer: true %>
 <%= javascript_include_tag "/lightek/live/effects-motion.js?v=2", defer: true %>
 <%= javascript_include_tag "/lightek/live/effects.js?v=3", defer: true %>
-<%= javascript_include_tag "/lightek/live/studio.js?v=20", defer: true %>
+<%= javascript_include_tag "/lightek/live/studio.js?v=21", defer: true %>
 <%= javascript_include_tag '/lightek/vendor/livekit-2.23.0.umd.js', defer: true %>
 <%= javascript_include_tag '/lightek/live/audience.js?v=4', defer: true %>
 <%= stylesheet_link_tag "/lightek/live/control-room.css?v=3" %>
 <%= javascript_include_tag "/lightek/live/control-room.js?v=1", defer: true %>
 <%= javascript_include_tag "/lightek/live/host-cues.js?v=2", defer: true if @host_package %>
-<%= javascript_include_tag "/lightek/live/desk.js?v=1", defer: true %>
-<%= javascript_include_tag "/lightek/live/native.js?v=1", defer: true %>
+<%= javascript_include_tag "/lightek/live/desk.js?v=2", defer: true %>
+<%= javascript_include_tag "/lightek/live/native.js?v=2", defer: true %>
 <main class="ll-studio ll-control-room" data-tour-page="live" data-live-studio data-encoder="<%= @encoder_ready ? 'ready' : 'missing' %>" data-create-url="<%= dashboard_live_sessions_path(site_id: @site.id) %>">
   <%= render "shared/production_navigation", site: @site, section: "Live Studio" %>
 
@@ -117,11 +117,13 @@
       <label>Session title<input type="text" value="<%= @host_package&.fetch('title') || 'Building Lightek · Live' %>" maxlength="120" data-title></label>
       <details open data-live-business data-creator="<%= current_user.profile&.id %>">
         <summary>Supporters, sponsors and clips</summary>
+        <label>One-time ticket in USD (optional, live only)<input type="number" min="1" max="1000" step="0.01" data-ticket></label>
+        <p>Use Lightek → My Space → Everyone. Leave subscriptions off. Share the viewer link once live.</p>
         <label><input type="checkbox" data-paid> Subscribers only · Lightek playback only</label>
         <p>Requires an enabled monthly creator offer. Keep your post public to accept gifts. Playback access is checked separately.</p>
         <a href="/lightek/#/support/<%= current_user.profile&.id %>" target="_blank" rel="noopener">Creator earnings and offer</a>
         <a href="/dashboard/live/advertising" target="_blank" rel="noopener">Sponsor campaigns and payouts</a>
-        <a data-support hidden target="_blank" rel="noopener">Viewer gift and subscription link</a>
+        <a data-support hidden target="_blank" rel="noopener">Viewer ticket, gift and subscription link</a>
         <button type="button" data-copy-support disabled>Copy viewer link</button>
         <p data-receipts></p>
         <label>Sponsor credit<input maxlength="65" data-sponsor placeholder="Presented by…"></label>

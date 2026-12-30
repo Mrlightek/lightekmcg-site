@@ -24,7 +24,8 @@
   });
  }
  window.studioRelay={
-  async start(destination,title,paid){
+  ticketVersion:1,
+  async start(destination,title,paid,ticket=null){
    if(active||socket||!['test','lightek','restream','simulcast','tiktok'].includes(destination))return false;
    const token=++epoch;
    active=true;field('start').disabled=true;
@@ -32,7 +33,7 @@
    try{
     const result=await fetch(root.dataset.createUrl,{method:'POST',credentials:'same-origin',
      headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content},
-     body:JSON.stringify({destination,title,supporters_only:paid,community_slug:field('community').value,audience:field('audience').value})});
+     body:JSON.stringify({destination,title,supporters_only:paid,ticket_cents:ticket,community_slug:field('community').value,audience:field('audience').value})});
     if(!active||token!==epoch)return false;
     const s=await result.json();
     if(!active||token!==epoch)return false;

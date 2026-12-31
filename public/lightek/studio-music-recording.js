@@ -40,7 +40,7 @@
       const stopBacking=()=>{const callback=this.overdubStopped;this.overdubStopped=null;callback?.();};
       try{
         await Tone.start();if(token!==this.token)return false;
-        const context=Tone.getContext().rawContext;if(!context.audioWorklet)throw Error('This audio engine cannot record an overdub. Use standalone capture.');
+        const toneContext=Tone.getContext(),context=toneContext.rawContext;if(!context.audioWorklet)throw Error('This audio engine cannot record an overdub. Use standalone capture.');
         this.context=context;this.sharedContext=true;
         const stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:{ideal:2}}});
         if(token!==this.token){stream.getTracks().forEach(track=>track.stop());return false;}this.stream=stream;
@@ -55,7 +55,7 @@
             this.take={sceneId,blob,url:URL.createObjectURL(blob),name:'Overdub take',extension:'wav',elapsed:frames/rate,requestKey:crypto.randomUUID(),signedId:null,assetId:null,wavFile:null,placed:false,alignment:{tempo,sampleRate:rate,startFrame:info.startFrame,firstFrame,frames,windowFrames,...(punchStartBeat===null?{}:{punchStartBeat,windowStartFrame})}};this.elapsed=frames/rate;this.state='ready';
           }else{this.state='idle';this.error ||= 'No audio frames were received. Try recording again.';}stopBacking();this.notify();
         };
-        this.finishOverdub=finish;const node=this.worklet=new AudioWorkletNode(context,'lightek-take-recorder',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{startFrame:punchStartBeat===null?0:windowStartFrame,stopFrame:windowStartFrame+windowFrames,maxFrames}});
+        this.finishOverdub=finish;const node=this.worklet=toneContext.createAudioWorkletNode('lightek-take-recorder',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{startFrame:punchStartBeat===null?0:windowStartFrame,stopFrame:windowStartFrame+windowFrames,maxFrames}});
         node.port.onmessage=event=>{if(finished||token!==this.token)return;const data=event.data;if(data.type==='pcm'){
           const left=new Float32Array(data.channels[0]),right=new Float32Array(data.channels[1]);if(!Number.isInteger(data.frame)||!left.length||left.length!==right.length||left.length>2048||frames+left.length>maxFrames||firstFrame!==null&&data.frame!==firstFrame+frames){this.error='Input continuity was lost. Kept the delivered audio; review it before saving.';finish();return;}
           firstFrame ??= data.frame;chunks.push([left,right]);frames+=left.length;this.elapsed=frames/rate;

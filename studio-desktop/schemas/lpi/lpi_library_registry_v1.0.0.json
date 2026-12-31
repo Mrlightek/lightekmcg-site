@@ -204,9 +204,7 @@
    "limitations": [
     "result depends on config version"
    ],
-   "alternatives": [
-    "ACES config via Blender OCIO"
-   ],
+   "alternatives": [],
    "fallback": "sRGB-only SDR, report ACES/HDR as blocked",
    "installation": "studio-desktop/film/engine_registry.json component 'color' (installer code not supplied)",
    "verification": "Run probe 'color' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
@@ -321,9 +319,7 @@
    "limitations": [
     "does not render or encode"
    ],
-   "alternatives": [
-    "Blender VSE (dymond_studio)"
-   ],
+   "alternatives": [],
    "fallback": "LMMI Edit/Sequence records",
    "installation": "studio-desktop/film/engine_registry.json component 'timeline' (installer code not supplied)",
    "verification": "Run probe 'timeline' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
@@ -496,9 +492,7 @@
    "limitations": [
     "soft body limited"
    ],
-   "alternatives": [
-    "Blender physics"
-   ],
+   "alternatives": [],
    "fallback": "keyframed motion",
    "installation": "studio-desktop/film/engine_registry.json component 'physics' (installer code not supplied)",
    "verification": "Run probe 'physics' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
@@ -554,10 +548,8 @@
    "limitations": [
     "no landmark fitting by itself"
    ],
-   "alternatives": [
-    "Blender bmesh"
-   ],
-   "fallback": "Blender bmesh",
+   "alternatives": [],
+   "fallback": "No application-host fallback.",
    "installation": "studio-desktop/film/engine_registry.json component 'topology' (installer code not supplied)",
    "verification": "Run probe 'topology' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
    "integration": "registered in film engine registry; operation exposure not evidenced",
@@ -611,10 +603,8 @@
    "limitations": [
     "GPU backends not assumed"
    ],
-   "alternatives": [
-    "Blender subdivision modifier"
-   ],
-   "fallback": "Blender modifier",
+   "alternatives": [],
+   "fallback": "No application-host fallback.",
    "installation": "studio-desktop/film/engine_registry.json component 'geometry' (installer code not supplied)",
    "verification": "Run probe 'subdivision' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
    "integration": "registered in film engine registry; operation exposure not evidenced",
@@ -669,10 +659,8 @@
    "limitations": [
     "no authoring or retarget UI"
    ],
-   "alternatives": [
-    "Blender armature"
-   ],
-   "fallback": "Blender armature evaluation",
+   "alternatives": [],
+   "fallback": "No application-host fallback.",
    "installation": "studio-desktop/film/engine_registry.json component 'geometry' (installer code not supplied)",
    "verification": "Run probe 'blend' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
    "integration": "registered in film engine registry; operation exposure not evidenced",
@@ -727,9 +715,7 @@
    "limitations": [
     "installed version decides license; does not simulate fluids by itself"
    ],
-   "alternatives": [
-    "Blender Mantaflow cache"
-   ],
+   "alternatives": [],
    "fallback": "2D sprite elements",
    "installation": "studio-desktop/film/engine_registry.json component 'volumes' (installer code not supplied)",
    "verification": "Run probe 'volume' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
@@ -749,13 +735,13 @@
    "schema_version": "1.0.0",
    "name": "Cycles",
    "registeredEngine": true,
-   "component": "host",
+   "component": "renderer",
    "kind": "renderer",
    "version": null,
    "latestObserved": null,
-   "license": "Apache-2.0 (Blender host application is GPL)",
+   "license": "Apache-2.0",
    "licenseBasis": "general knowledge; verify against the installed artifact's license file",
-   "purpose": "Production path tracing inside Blender",
+   "purpose": "Production path tracing through native Cycles C++ Session API",
    "operations": [
     "render",
     "AOVs",
@@ -763,7 +749,7 @@
     "adaptive sampling"
    ],
    "inputs": [
-    "Blender scene"
+    "Validated LOM scene XML"
    ],
    "outputs": [
     "frames",
@@ -780,7 +766,7 @@
    "hardware": "CPU path assumed for baseline; GPU paths not assumed",
    "memory": "scene dependent",
    "dependencies": [
-    "Blender.app"
+    "Native Cycles Session adapter"
    ],
    "compatibility": "Target profile Darwin x86_64, macOS>=11.0, Python 3.12 (engine_registry). Runtime compatibility unverified.",
    "limitations": [
@@ -790,8 +776,8 @@
     "Mitsuba"
    ],
    "fallback": "lower sample preview, never a silent master",
-   "installation": "studio-desktop/film/engine_registry.json component 'host' (installer code not supplied)",
-   "verification": "Run probe 'host' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
+   "installation": "Existing Cycles SDK build: ltk-cycles-core executable",
+   "verification": "Run independent core render probe and decode two EXR results on target.",
    "integration": "registered in film engine registry; operation exposure not evidenced",
    "status": {
     "presence": "existing",
@@ -842,10 +828,8 @@
    "limitations": [
     "same algorithm as Cycles; Intel Big Sur build unverified"
    ],
-   "alternatives": [
-    "Cycles in Blender"
-   ],
-   "fallback": "Cycles in Blender host",
+   "alternatives": [],
+   "fallback": "No application-host fallback.",
    "installation": "studio-desktop/film/engine_registry.json component 'renderer' (installer code not supplied)",
    "verification": "Run probe 'standalone' on target; record lpi.Evidence with platform, arch, OS, component version, time, output hash.",
    "integration": "registered in film engine registry; operation exposure not evidenced",
@@ -886,63 +870,6 @@
    ],
    "idealUses": [
     "Video/audio encode, decode, mux, loudness measurement"
-   ],
-   "inappropriateUses": [
-    "any operation not listed; identity or quality judgments without review"
-   ],
-   "quality": "unknown",
-   "performance": "unknown",
-   "hardware": "unknown",
-   "memory": "unknown",
-   "dependencies": [],
-   "compatibility": "unverified on Big Sur 11 x86_64",
-   "limitations": [
-    "not probed"
-   ],
-   "alternatives": [],
-   "fallback": "report the requirement as blocked",
-   "installation": "owned by existing Studio install; not part of this handoff",
-   "verification": "Add a probe, then record lpi.Evidence per platform.",
-   "integration": "reported or referenced; not evidenced in handoff",
-   "status": {
-    "presence": "existing",
-    "implementation": "reported_implemented",
-    "verification": "unverified",
-    "maturity": "unknown",
-    "evidence": [
-     "lpi.report.owner_statement"
-    ]
-   }
-  },
-  {
-   "id": "lpi.lib.blender",
-   "type": "lpi.Library",
-   "revision": 1,
-   "schema_version": "1.0.0",
-   "name": "Blender",
-   "registeredEngine": false,
-   "component": null,
-   "kind": "application",
-   "version": null,
-   "latestObserved": null,
-   "license": "GPL-2.0-or-later",
-   "licenseBasis": "general knowledge; verify before adoption",
-   "purpose": "Modeling, rigging, VSE, tracking, fluid host",
-   "operations": [
-    "model",
-    "rig",
-    "sequence edit",
-    "track",
-    "mantaflow"
-   ],
-   "inputs": [
-    "typed LPI ports"
-   ],
-   "outputs": [
-    "typed LPI artifacts"
-   ],
-   "idealUses": [
-    "Modeling, rigging, VSE, tracking, fluid host"
    ],
    "inappropriateUses": [
     "any operation not listed; identity or quality judgments without review"
@@ -1275,7 +1202,6 @@
     "adoption requires owner decision"
    ],
    "alternatives": [
-    "Blender tracking",
     "OpenImageIO diff"
    ],
    "fallback": "report the requirement as blocked",
@@ -1330,7 +1256,6 @@
     "adoption requires owner decision"
    ],
    "alternatives": [
-    "Blender text",
     "WKWebView text"
    ],
    "fallback": "report the requirement as blocked",
@@ -1495,9 +1420,7 @@
     "not probed",
     "adoption requires owner decision"
    ],
-   "alternatives": [
-    "Blender UV unwrap"
-   ],
+   "alternatives": [],
    "fallback": "report the requirement as blocked",
    "installation": "unknown; define an engines/registry.json package with a pinned hash",
    "verification": "Add a probe, then record lpi.Evidence per platform.",

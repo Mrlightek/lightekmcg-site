@@ -182,7 +182,18 @@
         if(action==='builtin')Object.assign(payload,{key:form.dataset.key,object_id:form.elements.object_id?.value,title:form.elements.title?.value,subtitle:form.elements.subtitle?.value});
         const result=await call(action==='camera-create'?'blender.camera.create':action==='builtin'?'library.apply':action==='place'?'asset.place':'asset.use',payload);
         if(result.object_id||result.object_ids?.length)ST.selectedObjectId=result.object_id||result.object_ids[0];
-        sceneId=null;await A.studioLoad(true);await loadAssets(true);if(action==='camera-create')ST.workspaceMode='visual';else if(action==='use'||(result.asset_ids?.length&&!result.object_ids?.length))ST.workspaceMode='timeline';else ST.workspaceMode='3d';location.hash='#/studio/'+result.scene_id+(window.LightekStudioProduction?'/'+({visual:'camera',timeline:'edit','3d':'stage'}[ST.workspaceMode]||'stage'):'');LightekStudioApp.applied?.(result,{key:form.dataset.key,mode:ST.workspaceMode});render(1);toast('Library item ready in your production');
+        sceneId=null;
+        await A.studioLoad(true);
+        await loadAssets(true);
+        if(action==='camera-create')ST.workspaceMode='visual';
+        else if(action==='use'||(result.asset_ids?.length&&!result.object_ids?.length))ST.workspaceMode='timeline';
+        else ST.workspaceMode='3d';
+        const destination = {visual:'camera',timeline:'edit','3d':'stage'}[ST.workspaceMode];
+        const suffix = window.LightekStudioProduction || destination==='stage' ? '/'+destination : '';
+        location.hash='#/studio/'+result.scene_id+suffix;
+        LightekStudioApp.applied?.(result,{key:form.dataset.key,mode:ST.workspaceMode});
+        render(1);
+        toast('Library item ready in your production');
       }
     }).catch(error=>{if(notice)notice.textContent=error.message;toast(error.message);}).finally(()=>{delete form.dataset.busy;if(submit)submit.disabled=false;});
   });

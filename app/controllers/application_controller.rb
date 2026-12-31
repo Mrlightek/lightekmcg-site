@@ -1,5 +1,6 @@
 class ApplicationController < ActionController::Base
   include LightekExperiments::ControllerMethods
+  include ManagedFileStreaming
 
   skip_authorization_check
   # allow_browser versions: :modern
@@ -41,12 +42,6 @@ class ApplicationController < ActionController::Base
   rescue_from ActionController::ParameterMissing, with: :handle_parameter_missing
 
     private
-
-  def send_managed_file(root, file, **options)
-    resolved = ManagedStorage.download(root, file)
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    send_file resolved, **options
-  end
 
   def handle_parameter_missing(exception)
     render json: {

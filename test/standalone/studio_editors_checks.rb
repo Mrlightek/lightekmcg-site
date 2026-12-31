@@ -1,5 +1,6 @@
 require_relative "campaign_studio_checks"
 require File.join(ROOT, "app/jobs/studio_editor_export_job")
+require File.join(ROOT, "app/services/studio/ai/generation")
 require File.join(ROOT, "app/services/lightek_pwa/media_ownership")
 require "base64"
 def Rails.root = Pathname(ROOT)

@@ -29,10 +29,16 @@ execFileSync('ffmpeg',['-v','error','-y','-i',path.join(out,mediaName),'-frames:
  await page.locator('[data-ew=inspector][data-tab=transform]').click();await page.screenshot({path:path.join(out,'editor-desktop.png')});
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(out,'editor-phone.png'),fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
  await page.setViewportSize({width:1600,height:1000});
- await page.locator('[data-production-mode=ai]').click();await page.locator('[data-ai-form] button[type=button][data-ai=refresh]').waitFor();
+ // Still-image recipes are available in Workflows, not Generate video.
+ await page.locator('[data-production-mode=workflows]').click();
+ const workerRefresh=page.locator('.ai-worker-status button[type=button][data-ai=refresh]');
+ await workerRefresh.waitFor();
+ const recipe=page.locator('[data-ai-form] select[name=recipe]');
+ await recipe.locator('option[value=image]').waitFor({state:'attached'});
+ assert.equal(await recipe.inputValue(),'image');
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390,'AI Studio fits a phone');await page.setViewportSize({width:1600,height:1000});
  await page.locator('[data-ai-form] textarea[name=prompt]').fill('A character in a recording studio');
- await page.locator('[data-ai=refresh]').click();assert.equal(await page.locator('[name=prompt]').inputValue(),'A character in a recording studio','worker refresh preserves prompt draft');
+ await workerRefresh.click();assert.equal(await page.locator('[data-ai-form] textarea[name=prompt]').inputValue(),'A character in a recording studio','worker refresh preserves prompt draft');
  await page.locator('[data-ai-form] button:not([type=button])').click();await page.locator('[data-ai=use]').waitFor();
  assert(requests.some(r=>r.capability==='studio.workspace.ai.generate'&&r.payload.prompt==='A character in a recording studio'));
  await page.locator('[data-ai=use]').click();await page.waitForFunction(()=>location.hash.endsWith('/edit'));
@@ -51,6 +57,13 @@ execFileSync('ffmpeg',['-v','error','-y','-i',path.join(out,mediaName),'-frames:
  await page.locator('[data-ew=insert]').first().waitFor({state:'visible'});
  await page.waitForFunction(()=>!document.querySelector('[data-ew=insert]').disabled,{},{timeout:12000});
  assert.equal(registrations,2);const imports=requests.filter(r=>r.capability.endsWith('asset.import'));assert.equal(imports[0].payload.request_key,imports[1].payload.request_key);assert(polls>=3,'preparation refreshes into ready state');
+ // The first prepared import automatically starts the empty edit.
+ await page.waitForFunction(()=>LightekStudioTimeline.get().clips.length===1&&!LightekStudioTimeline.dirty());
+ const automatic=await page.evaluate(()=>LightekStudioTimeline.get().clips[0]);
+ assert.deepEqual([automatic.asset_id,automatic.in,automatic.out],[7,0,3],'the first import inserts the full source');
+ await page.locator('.ew-clip').first().focus();
+ await page.keyboard.press('Delete');
+ assert.equal(await page.evaluate(()=>LightekStudioTimeline.get().clips.length),0,'clear the auto-inserted clip before testing marked insertion');
  await page.locator('.ew-asset').click();
  await page.locator('.ew-source video').evaluate(async el=>{await new Promise(resolve=>{if(el.readyState>=2)return resolve();el.addEventListener('loadeddata',resolve,{once:true});});await new Promise(resolve=>{el.addEventListener('seeked',resolve,{once:true});el.currentTime=.5;});});
  await page.locator('[data-ew=mark-in]').click();

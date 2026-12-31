@@ -106,6 +106,11 @@ end
 %w[domain account template message customer_suspension sending_policy send_reservation].each do |name|
   require Rails.root.join("app/models/lightek_mail/#{name}")
 end
+# Match the production account columns used by the real mailbox access query.
+ActiveRecord::Schema.define do
+  add_column :lightek_mail_accounts, :brand_member, :boolean, null: false, default: false unless column_exists?(:lightek_mail_accounts, :brand_member)
+  add_column :lightek_mail_accounts, :installation_peer_id, :bigint unless column_exists?(:lightek_mail_accounts, :installation_peer_id)
+end
 require Rails.root.join("app/services/lightek_mail/access")
 module DymondDash
   module TemplateSchemaHelper
@@ -117,6 +122,20 @@ class ApplicationController
   helper_method :current_user
 end
 module Dashboard;end
+# Bind the standalone storefront to the same services and persisted catalog tables.
+%w[20261127160000_add_commerce_discounts 20261127181000_create_commerce_collections].each do |name|
+  migrate_session_fixture(name)
+end
+%w[discount collection].each { |file| require Rails.root.join("app/models/lightek_commerce/#{file}") }
+%w[buyer_fees gift_cards discounts shipping_promotion].each do |file|
+  require Rails.root.join("app/services/lightek_commerce/#{file}")
+end
+# Load each real exception type from the storefront controller's rescue clauses.
+require "stripe"
+%w[stripe_checkout gift_checkout].each do |file|
+  require Rails.root.join("app/services/lightek_commerce/#{file}")
+end
+require Rails.root.join("app/services/lightek_reservations/federation/client")
 require Rails.root.join("app/controllers/commerce_controller")
 require Rails.root.join("app/controllers/dashboard/blog_controller")
 require Rails.root.join("app/controllers/lightek_blog_controller")
@@ -141,6 +160,10 @@ Rails.application.routes.append do
   post "/commerce/cart/add", to: "commerce#add", as: :commerce_cart_add
   delete "/commerce/cart/remove", to: "commerce#remove", as: :commerce_cart_remove
   post "/commerce/checkout", to: "commerce#checkout", as: :commerce_checkout
+  get "/commerce/account", to: "commerce#account", as: :commerce_account
+  post "/commerce/cart/discount", to: "commerce#apply_discount", as: :commerce_cart_discount
+  post "/commerce/gift-cards/balance", to: "commerce#gift_card_balance", as: :commerce_gift_card_balance
+  post "/commerce/gift-cards", to: "commerce#buy_gift_card", as: :commerce_buy_gift_card
   post "/commerce/shipping/quotes", to: "commerce#index", as: :commerce_shipping_quotes
 end
 module Dashboard
@@ -152,6 +175,9 @@ module Dashboard
   end
 end
 class User
+  # This isolated website fixture starts with no feature entitlement grants.
+  def can_access_feature?(slug) = feature_entitlements.active.exists?(feature_slug: slug)
+
   def feature_entitlements
     Object.new.tap do |scope|
       def scope.active = self

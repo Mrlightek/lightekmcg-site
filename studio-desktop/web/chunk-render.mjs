@@ -7,7 +7,7 @@ import {boardShotId,boardSpans,boundBlock} from './storyboard.mjs';
 import {dialogueWindow,freezePicture,pictureAt,pictureTrack,timelineCapacity} from './timeline-edit.mjs';
 
 export const videoBackends=[
-  ['headless_blender','Headless Blender'],['pluggable_ai_video','Pluggable AI video']
+  ['headless_blender','Archived legacy chunk (read only)'],['pluggable_ai_video','Pluggable AI video']
 ];
 export const isVideoBackend=key=>videoBackends.some(([value])=>value===key);
 const safeId=value=>typeof value==='string'&&/^[A-Za-z0-9-]{1,64}$/.test(value);

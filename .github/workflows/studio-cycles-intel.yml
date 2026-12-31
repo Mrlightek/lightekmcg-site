@@ -1,5 +1,12 @@
 name: Studio standalone Cycles Intel compatibility
 on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'studio-desktop/film/install-cycles.sh'
+      - 'studio-desktop/film/install_intel.py'
+      - 'studio-desktop/film/cpp/cycles/**'
+      - '.github/workflows/studio-cycles-intel.yml'
   push:
     branches: [develop]
     paths:
@@ -49,28 +56,36 @@ jobs:
           test -x "$binary"
           test "$(lipo -archs "$binary")" = x86_64
           "$binary" --version
-          shasum -a 256 "$binary" > "$RUNNER_TEMP/intel-cycles-evidence/binary-sha256.txt"
+          core="$RUNNER_TEMP/intel-native/runtime/cycles/ltk-cycles-core"
+          test -x "$core"
+          test "$(lipo -archs "$core")" = x86_64
+          "$core" --version
+          shasum -a 256 "$binary" "$core" > "$RUNNER_TEMP/intel-cycles-evidence/binary-sha256.txt"
+          otool -L "$core" > "$RUNNER_TEMP/intel-cycles-evidence/core-linked-libraries.txt"
+          vtool -show-build "$core" > "$RUNNER_TEMP/intel-cycles-evidence/core-build-target.txt"
           otool -L "$binary" > "$RUNNER_TEMP/intel-cycles-evidence/linked-libraries.txt"
           vtool -show-build "$binary" > "$RUNNER_TEMP/intel-cycles-evidence/build-target.txt"
           python - <<'PY'
           import os,re
           from pathlib import Path
-          s=(Path(os.environ['RUNNER_TEMP'])/'intel-cycles-evidence'/'build-target.txt').read_text()
+          root=Path(os.environ['RUNNER_TEMP'])/'intel-cycles-evidence'
+          s=(root/'build-target.txt').read_text()+'\n'+(root/'core-build-target.txt').read_text()
           targets=re.findall(r'\bminos\s+(\d+)\.(\d+)',s)
           assert targets and all((int(a),int(b))<=(11,0) for a,b in targets),s
           PY
       - name: Execute native EXR radiance probe on Intel
         run: |
           export LIGHTEK_CYCLES_BINARY="$RUNNER_TEMP/intel-native/runtime/cycles/cycles"
+          export LIGHTEK_CYCLES_CORE="$RUNNER_TEMP/intel-native/runtime/cycles/ltk-cycles-core"
           python - <<'PY'
           import json,os,platform
           from pathlib import Path
           from film.verify_runtime import verify
           root=Path(os.environ['RUNNER_TEMP'])
-          result=verify(str(root/'intel-native/runtime/bin/python'),('Cycles Standalone',))
+          result=verify(str(root/'intel-native/runtime/bin/python'),('Cycles','Cycles Standalone'))
           (root/'intel-cycles-evidence'/'verification.json').write_text(json.dumps(dict(platform=platform.platform(),engines=result,
               qualification='Intel macOS runner, not the physical Big Sur Mac'),indent=2))
-          assert result['Cycles Standalone']['verified'],result
+          assert all(result[n]['verified'] for n in ('Cycles','Cycles Standalone')),result
           PY
       - uses: actions/upload-artifact@v4
         if: always()

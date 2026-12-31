@@ -170,7 +170,7 @@ def write_scene(payload,poses,frame,path):
             mesh(root,'atmosphere',verts,idx,smooth=False)
     ET.ElementTree(root).write(path,encoding='utf-8',xml_declaration=True)
 
-def render(payload,out):
+def render(payload,out,*,core=False):
     import OpenImageIO as oiio
     from film.native_worker import denoiser
     from film import native_worker
@@ -197,7 +197,12 @@ def render(payload,out):
             with log.open('ab') as f:
                 offset=f.tell()
                 try:
-                    run=subprocess.run([binary(),'--background','--device','CPU','--threads',str(min(6,os.cpu_count() or 1)),'--width',str(payload['width']),'--height',str(payload['height']),'--samples',str(payload['spp']),'--output',str(exr.resolve()),str(xml.resolve())],stdout=f,stderr=f,timeout=timeout)
+                    if core:
+                        from film.cycles_runtime import core_binary
+                        command=[core_binary(),str(xml.resolve()),str(exr.resolve()),str(payload['width']),str(payload['height']),str(payload['spp']),str(min(6,os.cpu_count() or 1))]
+                    else:
+                        command=[binary(),'--background','--device','CPU','--threads',str(min(6,os.cpu_count() or 1)),'--width',str(payload['width']),'--height',str(payload['height']),'--samples',str(payload['spp']),'--output',str(exr.resolve()),str(xml.resolve())]
+                    run=subprocess.run(command,stdout=f,stderr=f,timeout=timeout)
                 except subprocess.TimeoutExpired as exc:
                     raise RuntimeError('Standalone Cycles frame timed out; see cycles-engine.log.') from exc
             with log.open('rb') as f:

@@ -200,39 +200,6 @@ def scene_exchange(root):
     return ".".join(map(str, Usd.GetVersion())), file.read_bytes()
 
 
-def model(root):
-    from film.cycles_runtime import host
-
-    code = """
-import bpy
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.mesh.primitive_cube_add()
-cube=bpy.context.object
-bpy.ops.object.armature_add()
-rig=bpy.context.object
-cube.modifiers.new('Armature','ARMATURE').object=rig
-if len(cube.data.vertices)!=8 or len(rig.data.bones)!=1: raise ValueError('Model check failed')
-print('LPI_MODEL',bpy.app.version_string,len(cube.data.uv_layers))
-"""
-    result = subprocess.check_output(
-        [
-            host(),
-            "-b",
-            "--factory-startup",
-            "--disable-autoexec",
-            "--python-exit-code",
-            "1",
-            "--python-expr",
-            code,
-        ],
-        cwd=root,
-        text=True,
-        timeout=45,
-    )
-    line = next(line for line in result.splitlines() if line.startswith("LPI_MODEL "))
-    return line.split()[1], line.encode()
-
-
 def compiled(root, flag, lib):
     source = HERE.with_name("lpi_native_probe.cpp")
     exe = root / "exercise"
@@ -283,43 +250,23 @@ def lip_sync(root):
 
 
 def exchange_cache(root):
-    from film.cycles_runtime import host
-
-    code = """
-import bpy
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.mesh.primitive_cube_add()
-cube=bpy.context.object
-cube.keyframe_insert(data_path="location",frame=1)
-cube.location.x=2
-cube.keyframe_insert(data_path="location",frame=2)
-import os
-path=os.path.abspath("model.abc")
-bpy.ops.wm.alembic_export(filepath=path,start=1,end=2,as_background_job=False)
-bpy.ops.wm.read_factory_settings(use_empty=True)
-bpy.ops.wm.alembic_import(filepath=path,as_background_job=False)
-mesh=next(o for o in bpy.context.scene.objects if o.type=="MESH")
-if len(mesh.data.vertices)!=8:raise ValueError("Alembic mismatch")
-print("LPI_ABC",bpy.app.version_string)
-"""
-    interpreter = os.environ.get("LIGHTEK_ALEMBIC_PYTHON")
-    command = (
-        [interpreter, "-c", code]
-        if interpreter
-        else [
-            host(),
-            "-b",
-            "--factory-startup",
-            "--disable-autoexec",
-            "--python-exit-code",
-            "1",
-            "--python-expr",
-            code,
-        ]
-    )
-    text = subprocess.check_output(command, cwd=root, text=True, timeout=45)
-    version = next(line for line in text.splitlines() if line.startswith("LPI_ABC "))
-    return "Blender Alembic adapter " + version.split()[1], (root / "model.abc").read_bytes()
+    # Only the native Alembic SDK is eligible; no application-host fallback.
+    from alembic import Abc, AbcGeom
+    import imath
+    path=str(root/"model.abc")
+    archive=Abc.OArchive(path)
+    mesh=AbcGeom.OPolyMesh(archive.getTop(),"Marker")
+    points=imath.V3fArray(3)
+    for i,value in enumerate(((0,0,0),(1,0,0),(0,1,0))):points[i]=imath.V3f(*value)
+    indices=imath.IntArray(3)
+    for i in range(3):indices[i]=i
+    counts=imath.IntArray(1);counts[0]=3
+    mesh.getSchema().set(AbcGeom.OPolyMeshSchemaSample(points,indices,counts))
+    del mesh,archive
+    archive=Abc.IArchive(path)
+    restored=AbcGeom.IPolyMesh(archive.getTop(),"Marker").getSchema().getValue()
+    require(len(restored.getPositions())==3 and list(restored.getFaceIndices())==[0,1,2])
+    return "Alembic native geometry round-trip",Path(path).read_bytes()
 
 
 PROBES = {
@@ -330,7 +277,6 @@ PROBES = {
     "Alembic": exchange_cache,
     "FreeType": raster_glyph,
     "HarfBuzz": text_shape,
-    "Blender": model,
     "Skia": draw,
     "OpenUSD": scene_exchange,
     "FFmpeg": media,

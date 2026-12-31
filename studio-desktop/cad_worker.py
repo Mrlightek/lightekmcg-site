@@ -17,7 +17,7 @@ from validate_shot_pipeline import Invalid, load, project_path, require, validat
 
 
 class WorkerUnavailable(ValueError):
-    """A registered worker is offline or lacks the optional Blender executable."""
+    """A registered worker is offline or lacks a native render provider."""
 
 
 @dataclass(frozen=True)
@@ -91,19 +91,6 @@ def atomic_json(target, value):
         temporary.unlink(missing_ok=True)
 
 
-def blender_binary(explicit=None):
-    if explicit:
-        path = Path(explicit).expanduser().resolve()
-        return str(path) if path.is_file() and os.access(path, os.X_OK) else None
-    found = shutil.which("blender")
-    if found:
-        return found
-    default = Path("/Applications/Blender.app/Contents/MacOS/Blender")
-    if sys.platform == "darwin" and default.is_file() and os.access(default, os.X_OK):
-        return str(default)
-    return None
-
-
 class CadChunkAdapter:
     def __init__(self, project_root, shot, manifest):
         self.root = Path(project_root).resolve()
@@ -143,18 +130,7 @@ class CadChunkAdapter:
         cancellation = cancelled if cancelled is not None else Event()
 
         def local_run(work):
-            binary = blender_binary(blender)
-            if not binary:
-                raise WorkerUnavailable(f"Blender is unavailable. The CAD scene is ready at {work.artifact}.")
-            script = Path(__file__).resolve().with_name("cad_blender.py")
-            command = [binary, "-b", "--factory-startup", "--threads", str(work.render_threads), "--python-exit-code", "2",
-                       "--python", str(script), "--", str(self.root), work.artifact, work.action,
-                       work.continuity_hash, work.scene_hash, work.frame_states or "-", str(work.render_threads)]
-            try:
-                run_process(command, self.root, cancellation, on_line or (lambda line: None), timeout=900)
-            except FileNotFoundError as exc:
-                raise WorkerUnavailable(f"Blender is unavailable. The CAD scene is ready at {work.artifact}.") from exc
-            return work.artifact
+            raise WorkerUnavailable(f"Legacy CAD render provider retired. The editable scene is ready at {work.artifact}; use the native Film workflow.")
 
         return dispatch(request, self.manifest["routing"], local_run, discover=discover)
 
@@ -167,14 +143,13 @@ def main():
     parser.add_argument("--chunk", required=True)
     parser.add_argument("--quality", choices=("draft", "final"))
     parser.add_argument("--action", choices=("export", "build", "render"), default="export")
-    parser.add_argument("--blender")
     args = parser.parse_args()
     try:
         adapter = CadChunkAdapter(args.project_root, load(args.shot), load(args.manifest))
         if args.action == "export":
             result = adapter.export(args.chunk, args.quality)
         else:
-            result = adapter.execute(args.chunk, action=args.action, quality=args.quality, blender=args.blender,
+            result = adapter.execute(args.chunk, action=args.action, quality=args.quality, 
                                      on_line=lambda line: print(line, file=sys.stderr, flush=True))
         print(result)
     except (ValueError, OSError, RuntimeError) as exc:

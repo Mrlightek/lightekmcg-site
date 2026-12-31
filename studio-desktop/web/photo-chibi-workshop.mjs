@@ -1,7 +1,9 @@
 import {blankPhotoChibiGuide,validatePhotoChibiGuide,photoChibiRegions,photoChibiRegionLabels,compilePhotoChibi} from './photo-chibi.mjs';
 import {newGlamRecipe} from './glam-character.mjs';
 import {portraitFile,detectPortraitLandmarks} from './characters.mjs';
-import {compilePhotoIllustration,draftIllustrationGuide} from './photo-illustration.mjs';
+import {draftIllustrationGuide} from './photo-illustration.mjs';
+import {prepareLocalPhotoIllustration} from './nevaeh.mjs';
+import {newComponents,outfits} from './character-components.mjs';
 import {decodeLayer} from './chibi-layered.mjs';
 import {drawChibi,chibiArtSources} from './chibi-rig.mjs';
 const marks={leftPupil:'Viewer-left pupil',rightPupil:'Viewer-right pupil',chin:'Bottom of chin',crown:'Top of hair'};
@@ -23,7 +25,7 @@ export function openPhotoChibiWorkshop({install,openArtwork,openTemplate}){
  <label>Eye exaggeration<input data-eye type="range" min="1" max="1.65" step=".01" value="1.27"></label>
  <label>Head scale<input data-head type="range" min=".85" max="1.2" step=".01" value="1"></label>
  <label>Photo brightness<input data-bright type="range" min=".85" max="1.5" step=".01" value="1.18"></label>
- <label>Dress silhouette<select data-wardrobe><option value="one-shoulder">One-shoulder sequined dress</option><option value="sleeveless">Sleeveless sequined dress</option></select></label>
+ <label>Painted outfit<select data-outfit><option value="">Classic dress</option>${Object.entries(outfits).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></label><label>Trousers color<input data-bottom type="color" value="#333c4d"></label><label>Dress silhouette<select data-wardrobe><option value="one-shoulder">One-shoulder sequined dress</option><option value="sleeveless">Sleeveless sequined dress</option></select></label>
  <label><input data-photo-colors type="checkbox" checked> Estimate wardrobe colors from source photo</label><label>Dress color<input data-dress type="color" value="#201c23"></label><label>Accent color<input data-accent type="color" value="#d5b078"></label>
  <label>Open reviewed guide<input data-guide type="file" accept=".json,application/json"></label><button data-save>Save reviewed guide</button>
  <button data-build class="accent">Create layered photo chibi</button><p data-status role="status"></p>
@@ -53,14 +55,15 @@ export function openPhotoChibiWorkshop({install,openArtwork,openTemplate}){
  q('[data-clear]').onclick=()=>{if(busy)return;const [kind,k]=selector.value.split(':');if(kind==='m')guide[k]=null;else guide.regions[k]=[];invalidate();redraw();};
  q('[data-next]').onclick=()=>{if(!busy)next();};
  for(const [sel,k] of [['eye','eyeScale'],['head','headScale'],['bright','brightness']])q('[data-'+sel+']').oninput=()=>{guide[k]=+q('[data-'+sel+']').value;invalidate();};
- q('[data-wardrobe]').onchange=()=>{recipe.wardrobe=q('[data-wardrobe]').value;invalidate();};q('[data-photo-colors]').onchange=invalidate;q('[data-dress]').oninput=()=>{q('[data-photo-colors]').checked=false;recipe.palette.garment=q('[data-dress]').value;invalidate();};q('[data-accent]').oninput=()=>{q('[data-photo-colors]').checked=false;recipe.palette.accent=q('[data-accent]').value;invalidate();};
+ q('[data-outfit]').onchange=()=>{const outfit=q('[data-outfit]').value;if(outfit){recipe.components={...newComponents(),outfit,bottomColor:q('[data-bottom]').value};}else delete recipe.components;invalidate();};q('[data-bottom]').oninput=()=>{if(recipe.components)recipe.components.bottomColor=q('[data-bottom]').value;invalidate();};q('[data-wardrobe]').onchange=()=>{recipe.wardrobe=q('[data-wardrobe]').value;invalidate();};q('[data-photo-colors]').onchange=invalidate;q('[data-dress]').oninput=()=>{q('[data-photo-colors]').checked=false;recipe.palette.garment=q('[data-dress]').value;invalidate();};q('[data-accent]').oninput=()=>{q('[data-photo-colors]').checked=false;recipe.palette.accent=q('[data-accent]').value;invalidate();};
  q('[data-guide]').onchange=()=>run(async()=>{const f=q('[data-guide]').files[0];if(!f)return;if(f.size>120000)throw Error('Guide exceeds size limit.');guide=validatePhotoChibiGuide(JSON.parse(await f.text()));draft=false;q('[data-review]').hidden=true;sync();invalidate();redraw();status('Reviewed guide loaded. Check its placement against this specific photograph.');});
  q('[data-save]').onclick=()=>run(async()=>save(validatePhotoChibiGuide(guide),'photo-chibi-guide.json'));
  function draw(){if(!result||!images)return;const g=preview.getContext('2d');g.clearRect(0,0,preview.width,preview.height);drawChibi(g,result.rig,images,preview.width,preview.height,+q('[data-time]').value);}
- q('[data-build]').onclick=()=>run(async()=>{if(!frame)throw Error('Choose a photograph first.');const input=JSON.parse(JSON.stringify(validatePhotoChibiGuide(guide))),style=JSON.parse(JSON.stringify(recipe));invalidate();if(draft)throw Error('Review the estimated face and hair outlines, then select Accept reviewed outlines.');const illustrate=q('[data-renderer]').value==='illustration';status(illustrate?'Painting independent photo-measured layers locally…':'Compiling independent photo-derived and painted layers locally…');await new Promise(requestAnimationFrame);const built=await (illustrate?compilePhotoIllustration:compilePhotoChibi)(frame,input,style,{sampleWardrobe:q('[data-photo-colors]').checked}),decoded=new Map();for(const art of chibiArtSources(built.rig))if(!decoded.has(art))decoded.set(art,await decodeLayer(art));result=built;images=decoded;q('[data-time]').disabled=false;q('[data-time]').value=0;q('[data-install]').disabled=false;draw();status(built.receipt.parts+' editable parts · '+built.receipt.expressionVariants+' expression variants. Review the motion before installing.');});
+ q('[data-build]').onclick=()=>run(async()=>{if(!frame)throw Error('Choose a photograph first.');const input=JSON.parse(JSON.stringify(validatePhotoChibiGuide(guide))),style=JSON.parse(JSON.stringify(recipe));invalidate();if(draft)throw Error('Review the estimated face and hair outlines, then select Accept reviewed outlines.');const illustrate=q('[data-renderer]').value==='illustration';status(illustrate?'Painting independent photo-measured layers locally…':'Compiling independent photo-derived and painted layers locally…');await new Promise(requestAnimationFrame);const options={sampleWardrobe:q('[data-photo-colors]').checked};if(!illustrate&&style.components)throw Error('Modular outfits require Painted illustration mode.');const built=illustrate?await prepareLocalPhotoIllustration({frame,guide:input,recipe:style,options}):await compilePhotoChibi(frame,input,style,options),decoded=new Map();for(const art of chibiArtSources(built.rig))if(!decoded.has(art))decoded.set(art,await decodeLayer(art));result=built;images=decoded;q('[data-time]').disabled=false;q('[data-time]').value=0;q('[data-install]').disabled=false;draw();status(built.receipt.parts+' editable parts · '+built.receipt.expressionVariants+' expression variants. Review the motion before installing.');});
  q('[data-time]').oninput=draw;q('[data-install]').onclick=()=>run(async()=>{if(!result)return;await install(result,q('[data-name]').value.trim()||'Photo chibi');root.remove();closed=true;});q('[data-close]').onclick=()=>{if(!busy){closed=true;root.remove();}};
  q('[data-template]').onclick=()=>{if(!busy&&openTemplate){closed=true;root.remove();openTemplate();}};
  q('[data-template]').hidden=!openTemplate;
  q('[data-art]').onclick=()=>{if(!busy){closed=true;root.remove();openArtwork();}};
  redraw();sync();
 }
+

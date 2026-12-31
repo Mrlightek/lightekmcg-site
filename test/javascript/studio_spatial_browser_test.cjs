@@ -29,6 +29,9 @@ async function run({denied=false,noWebgl=false}={}){
   return route.fulfill({status:404,body:''});
  });
  await page.goto('https://spatial.test/lightek/index.html#/studio/1');
+ await page.getByRole('link',{name:'Animation & characters',exact:true}).click();
+ await page.getByRole('button',{name:'Advanced tools',exact:true}).click();
+ await page.locator('.studio-start-guide').waitFor();
  await page.locator('.studio-work-tabs [data-mode=spatial]').click();await page.locator('[data-spatial-root]').waitFor();
  if(noWebgl){await page.getByText(/Spatial \/ 4D requires WebGL/).waitFor();assert(await page.locator('[data-webcam-start]').isDisabled());assert.equal(uploads,0);assert.deepEqual(errors,[]);return;}
  await page.locator('[data-spatial-canvas] canvas').waitFor();assert.equal(uploads,0);

@@ -32,7 +32,25 @@ class Nevaeh
     Struct.new(:work_item).new(item)
   end
 end
+# The standalone Rails root is intentionally temporary. Link only the checked-in
+# native source dependencies required by the actual capability registry.
+FileUtils.ln_s(File.join(ROOT, "vendor"), Rails.root.join("vendor"))
+FileUtils.mkdir_p(Rails.root.join("app/services"))
+FileUtils.ln_s(File.join(ROOT, "app/services/nevaeh_knowledge"), Rails.root.join("app/services/nevaeh_knowledge"))
+%w[
+  app/services/nevaeh_os/studio_analysis
+  app/services/nevaeh_os/brain_operations
+  app/services/nevaeh_os/brain
+  app/services/nevaeh_os/participation_goal
+  app/services/nevaeh_os/reasoning
+  app/services/studio/compute/cloud_ingest_lifecycle
+  app/services/studio/compute/cloud_ingest
+  app/services/studio/voice_profiles
+  app/services/managed_storage
+  app/controllers/concerns/managed_file_streaming
+].each { |file| require File.join(ROOT, file) }
 class ApplicationController < ActionController::Base
+  include ManagedFileStreaming
   before_action :require_authentication
   def self.allow_unauthenticated_access(**options) = skip_before_action(:require_authentication, **options)
   def current_user = User.find_by(id: request.headers["X-Pwa-Test-User"])
@@ -78,7 +96,8 @@ Rails.application.routes.append do
   get "/test/csrf", to: "pwa_test_csrf#show"
 end
 Rails.application.reload_routes!
-Rails.application.env_config["action_dispatch.show_exceptions"] = :none if ENV["PWA_HTTP_DEBUG"]
+# Preserve mapped HTTP responses, but surface unexpected exceptions in the isolated test harness.
+Rails.application.env_config["action_dispatch.show_exceptions"] = ENV["PWA_HTTP_DEBUG"] ? :none : :rescuable
 
 require File.join(ROOT, "app/services/studio/assets/upload")
 class PwaHttpIntegrationTest < LightekCommunityIntegrationTest

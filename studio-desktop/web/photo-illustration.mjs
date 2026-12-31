@@ -236,6 +236,7 @@ export async function compilePhotoIllustration(frame,guide,recipe=newGlamRecipe(
  const tracks=rig.animations.performance.tracks;for(const [n,t] of Object.entries(tracks))if(t.rotate)t.rotate=t.rotate.map(([at,v])=>[at,v*.55]);
  tracks.mouth.shape=[[0,0],[1,1],[1.45,3],[2,5],[2.45,0],[3,0]];
  rig.meta.photoIllustration={method:'photo-measured independent layered illustration',sourceSize:[frame.width,frame.height],measurements:measured,sourcePixelsCopied:0,concealedSurfaces:'painted inferred anatomy, wardrobe, scalp and hair; hidden appearance not measured'};
+ if(r.components)rig.meta.photoIllustration.components=r.components;
  delete rig.meta.glamRecipe;rig.meta.tool='LS Native Photo Illustration';
  validateChibiRig(rig);const images=new Map();for(const art of chibiArtSources(rig))if(!images.has(art))images.set(art,await decodeLayer(art));const c=canvas();drawChibi(c.getContext('2d'),rig,images,W,H,0,{rest:true});
  return {rig,art:c.toDataURL('image/png'),receipt:{schema:'photo-illustration/1',parts:rig.parts.length,bones:rig.bones.length,expressionVariants:rig.parts.reduce((s,p)=>s+Object.keys(p.variants??{}).length,0),sourcePixelsCopied:0,sourceDerived:photoChibiRegions.length,concealedSurfaces:rig.meta.photoIllustration.concealedSurfaces}};
@@ -261,3 +262,4 @@ export function draftIllustrationGuide(landmarks,{width,height}){
  eye_l:pair[0].lid,eye_r:pair[1].lid,brow_l:eyebrow(pair[0].lid),brow_r:eyebrow(pair[1].lid),nose:landmarks.nose,mouth:landmarks.outerLips};
  return validatePhotoChibiGuide({format:'lightek.photo-chibi',version:1,leftPupil:L,rightPupil:R,chin,crown,eyeScale:1.27,headScale:1,brightness:1.18,regions});
 }
+

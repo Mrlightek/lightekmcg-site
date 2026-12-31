@@ -6,11 +6,13 @@ import {createHash} from 'node:crypto';
 const require=createRequire(import.meta.url),{createCanvas,Image,Path2D}=require('@napi-rs/canvas');
 globalThis.document={createElement:()=>createCanvas(1,1)};globalThis.Image=Image;globalThis.Path2D=Path2D;
 const {validatePhotoChibiGuide,photoChibiRegions}=await import('../web/photo-chibi.mjs');
-const {compilePhotoIllustration,measurePhotoIllustration,draftIllustrationGuide}=await import('../web/photo-illustration.mjs');
+const {measurePhotoIllustration,draftIllustrationGuide}=await import('../web/photo-illustration.mjs');
+const {prepareLocalPhotoIllustration}=await import('../web/nevaeh.mjs');
 const {newGlamRecipe}=await import('../web/glam-character.mjs');
+const {newComponents}=await import('../web/character-components.mjs');
 const {drawChibi,chibiArtSources,chibiMatrices,validateChibiRig,setChibiKey}=await import('../web/chibi-rig.mjs');
 const {defaultRig,blankProject,readProject,validateActor}=await import('../web/project.mjs');
-const [out,photo,guideFile]=process.argv.slice(2);if(!out)throw Error('Choose evidence directory.');mkdirSync(out,{recursive:true});
+const [out,photo,guideFile,recipeFile]=process.argv.slice(2);if(!out)throw Error('Choose evidence directory.');mkdirSync(out,{recursive:true});
 const png=a=>Buffer.from(a.split(',')[1],'base64'),digest=b=>createHash('sha256').update(b).digest('hex'),save=(n,a)=>writeFileSync(join(out,n),png(a));
 async function image(src){const im=new Image();im.src=src;await im.decode();return im;}
 const fixture=createCanvas(600,800),fg=fixture.getContext('2d');fg.fillStyle='#30415f';fg.fillRect(0,0,600,800);
@@ -31,7 +33,19 @@ if(!photo){
  const recolored=fg.getImageData(0,0,600,800);for(let i=0;i<recolored.data.length;i+=4)if(recolored.data[i]>160&&recolored.data[i+1]>90&&recolored.data[i+2]>70){recolored.data[i]=Math.max(0,recolored.data[i]-35);recolored.data[i+1]=Math.max(0,recolored.data[i+1]-19);}
  assert.notEqual(measurePhotoIllustration(recolored,guide).palette.skin,measurements.palette.skin);
 }
-const result=await compilePhotoIllustration(frame,guide,newGlamRecipe());validateChibiRig(result.rig);
+// The public fixture exercises modular wardrobe and persistence, not just
+// the default 32-part photo dress. No private reference is needed by CI.
+if(!photo){
+ const modular=newGlamRecipe();modular.components={...newComponents(),outfit:'street',bottomColor:'#eee8df'};
+ const candidate=await prepareLocalPhotoIllustration({frame,guide,recipe:modular,options:{sampleWardrobe:false}});
+ const restored=JSON.parse(JSON.stringify(candidate.rig));validateChibiRig(restored);
+ assert.ok(restored.parts.length>32&&restored.parts.length<=48);
+ assert.equal(restored.meta.photoIllustration.components.outfit,'street');
+ assert.equal(restored.meta.glamRecipe,undefined,'do not regenerate the measured face as a generic glamour recipe');
+ assert.throws(()=>validateChibiRig({...restored,meta:{...restored.meta,photoIllustration:{...restored.meta.photoIllustration,components:{outfit:'street'}}}}),/Invalid character component/);
+}
+const recipe=recipeFile?JSON.parse(readFileSync(recipeFile)):newGlamRecipe();
+const result=await prepareLocalPhotoIllustration({frame,guide,recipe,options:{sampleWardrobe:!recipeFile}});validateChibiRig(result.rig);
 assert.ok(result.rig.parts.length>=30);assert.equal(result.receipt.sourceDerived,10);assert.equal(result.receipt.sourcePixelsCopied,0);assert.equal(result.receipt.expressionVariants,16);
 for(const n of photoChibiRegions)assert.ok(result.rig.parts.find(v=>v.name===n)?.art);
 assert.equal(new Set(result.rig.parts.filter(p=>photoChibiRegions.includes(p.name)).map(p=>p.x+':'+p.y+':'+digest(png(p.art)))).size,photoChibiRegions.length);
@@ -54,3 +68,4 @@ const stageCanvas=createCanvas(1920,1080),stageHashes=new Set();for(const [i,t] 
 assert.equal(stageHashes.size,4,'four distinct stage frames must render');
 const receipt={...result.receipt,stageResolution:[1920,1080],stageFrames:stageHashes.size,technical:'pass',artistic:'pending human approval',localEdit:true,actualPosePixels:true,actualBlinkPixels:true,embeddedProjectReopened:true};
 writeFileSync(join(out,'receipt.json'),JSON.stringify(receipt,null,2));console.log(JSON.stringify(receipt));
+

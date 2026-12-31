@@ -70,5 +70,6 @@ jobs:
         run: |
           python test/media-authoring-outcome.py
           python test/lpi-ui.py
+          python test/character-generation-ui.py
           python test/lpi-encoders.py
           python test/lpi-review-outcome.py

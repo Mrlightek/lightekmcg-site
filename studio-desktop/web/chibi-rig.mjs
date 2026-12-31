@@ -1,6 +1,7 @@
 import {validIK,sampleIK,solveIK,angleDelta} from './chibi-ik.mjs';
 import {mouthShapes} from './performance-library.mjs';
 import {validateHumanGraph} from './human-character-graph.mjs';
+import {validateComponents} from './character-components.mjs';
 import {validateGlamRecipe} from './glam-schema.mjs';
 // Studio implementation of the supplied ChibiRig 1.0 canvas transform contract.
 const finite=(v,min,max)=>Number.isFinite(v)&&v>=min&&v<=max;
@@ -11,7 +12,7 @@ const neutral=()=>({rotate:0,translate:[0,0],scale:[1,1],shape:0,gaze:0,morph:0}
 export function validateChibiRig(r){
   // Fully modular wardrobe needs more independently articulated panels.
   // Keep the existing aggregate raster budget and limit legacy imports to 32.
-  const layerLimit=r?.mode==='authored'&&(r.meta?.glamRecipe?.components||r.meta?.illustratedBaseline?.family)?48:32;
+  const layerLimit=r?.mode==='authored'&&(r.meta?.glamRecipe?.components||r.meta?.photoIllustration?.components||r.meta?.illustratedBaseline?.family)?48:32;
   if(!r||r.format!=='chibirig'||r.version!==1||!['image','authored'].includes(r.mode)||
     !Number.isInteger(r.canvas?.w)||!finite(r.canvas.w,64,1700)||!Number.isInteger(r.canvas?.h)||!finite(r.canvas.h,64,1700)||
     !Array.isArray(r.bones)||!r.bones.length||r.bones.length>layerLimit||!Array.isArray(r.parts)||!r.parts.length||r.parts.length>layerLimit)
@@ -79,6 +80,7 @@ export function validateChibiRig(r){
   if(!Array.isArray(r.clips)||r.clips.length>128||r.clips.some(c=>!Object.prototype.hasOwnProperty.call(r.animations??{},c.name)||!finite(c.start,0,600)||!finite(c.duration,.01,600)||(c.blend!==undefined&&(!c.blend||!['replace','add'].includes(c.blend.mode)||!finite(c.blend.weight,0,1)||!finite(c.blend.in,0,600)||!finite(c.blend.out,0,600)))))throw Error('Invalid animation clips.');
   if(r.meta?.characterComposition!==undefined)validateHumanGraph(r.meta.characterComposition,true);
   if(r.meta?.glamRecipe!==undefined)validateGlamRecipe(r.meta.glamRecipe);
+  if(r.meta?.photoIllustration?.components!==undefined)validateComponents(r.meta.photoIllustration.components);
   return r;
 }
 
@@ -264,3 +266,4 @@ export function installMotion(r,doc){
  }
  (next.animations??={})[doc.name]=anim;return validateChibiRig(next);
 }
+

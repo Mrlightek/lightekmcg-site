@@ -6,6 +6,17 @@ const point=p=>Array.isArray(p)&&p.length===2&&p.every(v=>Number.isFinite(v)&&v>
 const make=(w,h)=>{const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;return canvas.getContext('2d',{willReadFrequently:true});};
 export const wishedFaceRoles=['brow_R','brow_L','eye_R','eye_L','iris_R','iris_L','lash_R','lash_L','nose','upper_lip','lower_lip'];
 const needsFill=new Set([...wishedFaceRoles,'earring_R','earring_L','necklace','bracelet_R','bracelet_L','rings_R','rings_L']);
+// Explicit target surfaces, not a claim that unobserved anatomy was recovered.
+// A patch is attached to the surface behind a moving part, not to the moving
+// part's own transform. Only reviewed guide overlaps can be filled.
+const occlusionTargets={
+ hair_back:['head','torso','garment_bodice'],hair_front:['head','torso','garment_bodice'],
+ hair_curl:['head','torso','garment_bodice'],
+ head:['torso'],upper_arm_R:['torso','garment_bodice'],upper_arm_L:['torso','garment_bodice'],
+ forearm_R:['upper_arm_R'],forearm_L:['upper_arm_L'],hand_R:['forearm_R'],hand_L:['forearm_L'],
+ thigh_R:['hips'],thigh_L:['hips'],shin_R:['thigh_R'],shin_L:['thigh_L'],
+ foot_R:['shin_R'],foot_L:['shin_L'],shoe_R:['foot_R'],shoe_L:['foot_L']
+};
 const backOrder=['hair_back','thigh_R','shin_R','foot_R','thigh_L','shin_L','foot_L','shoe_R','shoe_L','hips','garment_skirt','upper_arm_R','forearm_R','hand_R','torso','garment_bodice','upper_arm_L','sleeve_upper_L','forearm_L','sleeve_lower_L','hand_L','sleeve_upper_R','sleeve_lower_R','head','hair_front','hair_curl','ear_R','ear_L','necklace','brow_R','brow_L','eye_R','eye_L','iris_R','iris_L','lash_R','lash_L','nose','upper_lip','lower_lip','earring_R','earring_L','bracelet_R','bracelet_L','rings_R','rings_L'];
 export function validWishGuide(guide){
  return guide?.schema==='character-wish-guide/1'&&['measured-benchmark','silhouette-proposal','artist-adjusted'].includes(guide.source)&&
@@ -19,7 +30,8 @@ export function validWishRig(actor) {
   Object.keys(bodyArtworkRoles).every(k=>actor.layers?.[k]?.joint)&&
   Array.isArray(g.missingViews)&&g.missingViews.includes('occluded surfaces')&&
   Object.entries(actor.layers??{}).every(([k,v])=>v.joint&&(!cutoutParents[k]||actor.layers[cutoutParents[k]]))&&
-  g.approval==='pending';
+  (g.overlapUnderpaint===undefined||Array.isArray(g.overlapUnderpaint)&&g.overlapUnderpaint.every(p=>p&&typeof p.role==='string'&&typeof p.target==='string'&&Number.isInteger(p.pixels)&&p.pixels>0&&actor.layers?.[p.role]?.occlusionPatches?.some(v=>v.target===p.target)))&&
+  Object.values(actor.layers??{}).every(v=>(v.occlusionPatches??[]).every(p=>actor.layers[p.target]))&&g.approval==='pending';
 }
 function extent(image){
  const {width:w,height:h,data}=image;let minX=w,minY=h,maxX=0,maxY=0,count=0;
@@ -34,7 +46,17 @@ export async function inspectWishSource(url){
  const ctx=make(w,h);ctx.drawImage(im,0,0);
  const source=ctx.getImageData(0,0,w,h),box=extent(source);
  const exact=await benchmarkMatch(url);
- return {source,box,guide:exact?benchmarkGuide():proposedGuide(box),benchmark:exact};
+ if(exact)return {source,box,guide:benchmarkGuide(),benchmark:true};
+ const guide=proposedGuide(box);
+ // A generic silhouette does not establish that hair covers a shoulder.
+ // Give the proposed arm ownership priority; preserve user-edited and
+ // measured guide ordering by applying this only to a new automatic guide.
+ const hairRoles=new Set(['hair_front','hair_curl']);
+ const hairs=guide.regions.filter(r=>hairRoles.has(r.role));
+ const regions=guide.regions.filter(r=>!hairRoles.has(r.role));
+ const arm=regions.findIndex(r=>r.role==='upper_arm_R');
+ regions.splice(arm,0,...hairs);
+ return {source,box,guide:{...guide,regions},benchmark:false};
 }
 function polygon(ctx,r,w,h){
  ctx.clearRect(0,0,w,h);ctx.beginPath();
@@ -56,11 +78,11 @@ function inferredColor(data,owners,w,h,x,y,parent){
  }
  return total?[r/total,g/total,b/total,255]:null;
 }
-function smoothPatch(layer,data,owners,parent,w,h,group){
+function smoothPatch(layer,data,owners,parent,w,h,group,allowed=null){
  const d=layer.data,active=[];
  let x0=w,y0=h,x1=0,y1=0;
  for(let i=0;i<owners.length;i++){
-  if(!group[owners[i]]||!data[i*4+3])continue;
+  if(!group[owners[i]]||!data[i*4+3]||(allowed&&!allowed[i]))continue;
   const x=i%w,y=(i-x)/w,C=inferredColor(data,owners,w,h,x,y,parent);
   if(!C)continue;
   d.set(C,i*4);active.push(i);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
@@ -110,7 +132,7 @@ export async function separateWishArtwork(url,base,guide=null){
  const byRole=new Map(guide.regions.map(r=>[r.role,r]));
  const descendant=(child,parent)=>{for(let r=child;r;r=cutoutParents[r])if(r===parent)return true;return false;};
  const layerImage=out.createImageData(w,h),pixels=new Uint32Array(data.buffer),dest=new Uint32Array(layerImage.data.buffer);
- const layers={},visible=[],inferred=[];
+ const layers={},visible=[],inferred=[],overlapUnderpaint=[];
  function allocate(id){
   if(layers[id])return;
   const parent=cutoutParents[id];if(parent)allocate(parent);
@@ -129,17 +151,72 @@ export async function separateWishArtwork(url,base,guide=null){
    const restored=smoothPatch(layerImage,data,owners,ids.get(parent),w,h,group);
    if(restored){out.putImageData(layerImage,0,0);layer.underpaint=out.canvas.toDataURL('image/png');inferred.push(id);}
   }
+  // The old detail underpaint remains unchanged. New overlaps are bounded by
+  // the target's authored region and a narrow radius at body joints. Use
+  // actual neighbouring target pixels; if none exist, record no patch.
+  if(count&&region&&occlusionTargets[id]){
+   const patches=[];
+   // The torso guide overlaps the jacket guide. The more specific garment
+   // region wins; do not sample bare skin into areas of opaque clothing.
+   const garmentRegion=byRole.get('garment_bodice');
+   let garmentMask=null;
+   if(garmentRegion&&occlusionTargets[id].includes('garment_bodice')){
+    polygon(mask,garmentRegion,w,h);
+    garmentMask=mask.getImageData(0,0,w,h).data;
+   }
+   for(const target of occlusionTargets[id]){
+    const targetRegion=byRole.get(target);
+    if(!targetRegion||!counts[target])continue;
+    polygon(mask,targetRegion,w,h);const a=mask.getImageData(0,0,w,h).data;
+    const allowed=new Uint8Array(w*h),radius=Math.max(12,Math.min(w,h)*.07);
+    const [px,py]=region.pivot.map((v,j)=>v*(j?h:w));
+    for(let i=0;i<allowed.length;i++){
+     if(a[i*4+3]<128||owners[i]!==k||(target==='torso'&&garmentMask?.[i*4+3]>=128))continue;
+     if(!id.startsWith('hair')&&Math.hypot(i%w-px,Math.floor(i/w)-py)>radius)continue;
+     allowed[i]=1;
+    }
+    dest.fill(0);
+    const restored=smoothPatch(layerImage,data,owners,ids.get(target),w,h,roles.map((r,i)=>i===k),allowed);
+    if(!restored)continue;
+    out.putImageData(layerImage,0,0);
+    patches.push({target,art:out.canvas.toDataURL('image/png')});
+    overlapUnderpaint.push({role:id,target,pixels:restored});
+   }
+   if(patches.length)layer.occlusionPatches=patches;
+   // For an articulated seam, carry a small overlapping cap of actual
+   // adjacent texture along with the moving child. Caps only render when the
+   // joint changes, preserving an exact rest-pose reconstruction.
+   if(!id.startsWith('hair')&&!id.startsWith('shoe')&&id!=='head'){
+    const parents=new Set(occlusionTargets[id].map(t=>ids.get(t)));
+    const [px,py]=region.pivot.map((v,j)=>v*(j?h:w)),radius=Math.max(8,Math.min(w,h)*.035);
+    let n=0;dest.fill(0);
+    const x0=Math.max(0,Math.floor(px-radius)),x1=Math.min(w-1,Math.ceil(px+radius));
+    const y0=Math.max(0,Math.floor(py-radius)),y1=Math.min(h-1,Math.ceil(py+radius));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+     const i=y*w+x;if(!parents.has(owners[i])||!data[i*4+3]||Math.hypot(x-px,y-py)>radius)continue;
+     dest[i]=pixels[i];n++;
+    }
+    if(n){out.putImageData(layerImage,0,0);layer.jointOverlap=out.canvas.toDataURL('image/png');}
+   }
+  }
   layers[id]=layer;
  }
  for(const id of roles)if(counts[id]||own(bodyArtworkRoles,id))allocate(id);
  const required=wishedFaceRoles.filter(k=>!visible.includes(k));
- const bodyMissing=Object.keys(bodyArtworkRoles).filter(k=>!visible.includes(k)&&!visible.some(v=>cutoutParents[v]===k));
+ // A downstream joint is not evidence of its parent surface: a visible
+ // forearm cannot make an empty upper-arm layer complete. Only a directly
+ // attached covering plate that represents the same articulated surface
+ // may satisfy the visible-plate check. Hidden anatomy is still unobserved.
+ const coverings={hips:'garment_skirt',torso:'garment_bodice',upper_arm_R:'sleeve_upper_R',
+  upper_arm_L:'sleeve_upper_L',forearm_R:'sleeve_lower_R',forearm_L:'sleeve_lower_L',
+  foot_R:'shoe_R',foot_L:'shoe_L'};
+ const bodyMissing=Object.keys(bodyArtworkRoles).filter(k=>!visible.includes(k)&&!visible.includes(coverings[k]));
  const head=byRole.get('head'),upper=byRole.get('upper_lip'),lower=byRole.get('lower_lip');
  const mouth=upper&&lower?[(upper.pivot[0]+lower.pivot[0])/2,(upper.pivot[1]+lower.pivot[1])/2]:[.5,.37];
  let width=upper?Math.max(...upper.polygon.map(p=>p[0]))-Math.min(...upper.polygon.map(p=>p[0])):.1;
  const actor={...base,art:original,layers,illustrated:true,layerMode:'flat',mouth,mouthWidth:clamp(width,.03,.35),
   modelGuide:{schema:'character-wish-rig/1',sourceSize:[w,h],guide,benchmark:benchmark?wishBenchmark.sourceSHA256:null,
-   underpaintMethod:'harmonic-v2',visible,controlOnly:Object.keys(layers).filter(k=>layers[k].controlOnly),inferredUnderpaint:inferred,
+   underpaintMethod:'harmonic-v2',visible,controlOnly:Object.keys(layers).filter(k=>layers[k].controlOnly),inferredUnderpaint:inferred,overlapUnderpaint,
    missingFace:required,missingBody:bodyMissing,missingViews:['profile','back','occluded surfaces'],approval:'pending'}};
  if(!validWishRig(actor))throw Error('Character contains an invalid joint or guide.');
  return actor;
@@ -283,6 +360,11 @@ export function drawWishArtwork(ctx,actor,images,w,h,t,face={},speech=[0,1],pan=
   const patch=images.get(layer.underpaint),blink=clamp(face.blink||0);
   const isLip=role==='upper_lip'||role==='lower_lip',isEye=/^eye_/.test(role),isEyeChild=/^(iris|lash)_/.test(role);
   const activated=(isLip&&movingMouth(speech))||changed(actor,layer,role,face,speech,t);
+  if(activated)for(const fill of layer.occlusionPatches??[]){
+   const texture=images.get(fill.art);if(!texture)continue;
+   ctx.save();transform(ctx,actor,fill.target,w,h,t,face,speech);
+   ctx.drawImage(texture,0,0,w,h);ctx.restore();
+  }
   if(patch&&(role!=='lower_lip'||!movingMouth(speech))&&!(isEyeChild&&blink>.03)&&activated){
    ctx.save();if(cutoutParents[role])transform(ctx,actor,cutoutParents[role],w,h,t,face,speech);
    ctx.drawImage(patch,0,0,w,h);ctx.restore();
@@ -299,6 +381,7 @@ export function drawWishArtwork(ctx,actor,images,w,h,t,face={},speech=[0,1],pan=
   if(!layer.opacity)continue;
   ctx.save();ctx.globalAlpha*=layer.opacity*((isEye||isEyeChild)&&blink>.67?1-clamp((blink-.67)/.26):1);transform(ctx,actor,role,w,h,t,face,speech);
   if(actor.layerMode==='depth')ctx.translate(pan*layer.depth,0);
+  const cap=activated?images.get(layer.jointOverlap):null;if(cap)ctx.drawImage(cap,0,0,w,h);
   let drawn=img;
   const mask=images.get(layer.mask);
   if(mask){
@@ -310,7 +393,7 @@ export function drawWishArtwork(ctx,actor,images,w,h,t,face={},speech=[0,1],pan=
  }
 }
 export function wishArtSources(actor){
- return Object.values(actor.layers??{}).flatMap(l=>[l.art,l.mask,l.underpaint].filter(Boolean));
+ return Object.values(actor.layers??{}).flatMap(l=>[l.art,l.mask,l.underpaint,l.jointOverlap,...(l.occlusionPatches??[]).map(p=>p.art)].filter(Boolean));
 }
 export async function decodeWishArtwork(actor){
  const images=new Map();

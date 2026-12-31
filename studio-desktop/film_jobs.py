@@ -263,7 +263,7 @@ def _action(engine,request):
         return {"project":saved["project"],"document":doc}
     if name=="filmBindStage":
         import film_binding
-        doc=film_binding.bind_stage(doc,request.get("shot"))
+        doc=film_binding.bind_stage(doc,request.get("shot"),request.get("profile"),request.get("renderer"))
         saved=engine.action({"action":"commit","project":project["id"],"revision":project["revision"],"document":doc})
         return {"project":saved["project"],"document":doc}
     if name!="filmStart" or request.get("provider")!="stage":
@@ -328,3 +328,4 @@ def _action(engine,request):
             raise
         return {**meta,"status":"rendering"}
     raise ValueError("Unknown film operation.")
+

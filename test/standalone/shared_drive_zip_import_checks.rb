@@ -133,7 +133,8 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
     assert_response :success
     assert_includes response.body, "Preview import"
 
-    run = preview(project)
+    archive = project
+    run = preview(archive)
     assert_equal "preview", run.state
     assert_equal 1, @drive.entries.count
     get dashboard_shared_drive_import_path(@drive, run, **employer), headers: as(@editor)
@@ -176,7 +177,8 @@ class SharedDriveZipImportChecks < ActionDispatch::IntegrationTest
     assert_response :not_found
 
     before = @drive.entries.count
-    repeated = preview(project)
+    # Replay the same bytes, including the timestamps inside the Office ZIPs.
+    repeated = preview(archive)
     assert repeated.items.all? { |item| item.fetch("status") == "duplicate" }
     start(repeated)
     assert_equal "complete", repeated.state

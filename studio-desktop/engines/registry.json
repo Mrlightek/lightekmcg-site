@@ -76,12 +76,11 @@
       ]
     },
     "cad": {
-      "version": "1.0.0",
+      "version": "1.1.0",
       "requires": {
         "shot-contracts": 1
       },
       "files": [
-        "cad_blender.py",
         "cad_scene.py",
         "cad_worker.py",
         "web/cad-scene.mjs"
@@ -113,22 +112,6 @@
         "png_sequence.py",
         "sequence_worker.py",
         "smoke-render-local.sh"
-      ]
-    },
-    "blender-bridge": {
-      "version": "1.2.0",
-      "requires": {
-        "cad": 1,
-        "lightek-intelligence": 1,
-        "shot-contracts": 1
-      },
-      "files": [
-        "blender_bridge.py",
-        "blender_bridge_actions.py",
-        "blender_bridge_detector.py",
-        "blender_bridge_worker.py",
-        "schemas/blender-bridge-job.v1.schema.json",
-        "schemas/blender-bridge-result.v1.schema.json"
       ]
     }
   }

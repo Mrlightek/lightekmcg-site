@@ -47,6 +47,10 @@ export function validArtwork(layers,validImage) {
   return layers&&typeof layers==='object'&&!Array.isArray(layers)&&Object.entries(layers).every(([role,layer])=>
     Object.prototype.hasOwnProperty.call(artworkRoles,role)&&layer&&validImage(layer.art)&&
     range(layer.x,-.5,.5)&&range(layer.y,-.5,.5)&&range(layer.opacity,0,1)&&range(layer.depth,-100,100)&&
+    (layer.jointOverlap===undefined||validImage(layer.jointOverlap))&&
+    (layer.occlusionPatches===undefined||Array.isArray(layer.occlusionPatches)&&layer.occlusionPatches.length<=3&&
+     new Set(layer.occlusionPatches.map(p=>p?.target)).size===layer.occlusionPatches.length&&
+     layer.occlusionPatches.every(p=>p&&p.target!==role&&Object.prototype.hasOwnProperty.call(artworkRoles,p.target)&&validImage(p.art)))&&
     (layer.mask===undefined||validImage(layer.mask))&&(layer.underpaint===undefined||validImage(layer.underpaint))&&
     (layer.controlOnly===undefined||typeof layer.controlOnly==='boolean')&&
     (layer.scaleX===undefined||range(layer.scaleX,.05,4))&&(layer.scaleY===undefined||range(layer.scaleY,.05,4))&&

@@ -11,6 +11,12 @@
       "344f8507f0a05aeb",
       "607fee525d568516",
       "e99a68ff4b0cdd58"
+    ],
+    "2f1682322594e4a6": [
+      "6de239eebc3fad59",
+      "344f8507f0a05aeb",
+      "607fee525d568516",
+      "e99a68ff4b0cdd58"
     ]
   },
   "components": {
@@ -92,24 +98,17 @@
         "openvdb"
       ]
     },
-    "host": {
-      "adapter": "host",
-      "requires": [
-        "images"
-      ],
-      "artifacts": [
-        "Blender.app"
-      ]
-    },
     "renderer": {
       "adapter": "standalone",
       "requires": [
+        "images",
         "exr"
       ],
       "sources": [
         "cycles-intel.lock",
         "install-cycles.sh",
-        "cpp/cycles/openvdb-xml.patch"
+        "cpp/cycles/openvdb-xml.patch",
+        "cpp/cycles/ltk_cycles_core.cpp"
       ],
       "artifacts": [
         "cycles"
@@ -178,8 +177,8 @@
       "provider": "openvdb_runtime"
     },
     "Cycles": {
-      "component": "host",
-      "probe": "host",
+      "component": "renderer",
+      "probe": "core",
       "provider": "cycles_runtime"
     },
     "Cycles Standalone": {

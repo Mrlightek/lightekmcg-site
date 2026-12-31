@@ -71,7 +71,8 @@ def film_targets():
                  filmGrade=dict(exposure=0),filmEnvironment=dict(asset="sky",strength=1,rotation=0))
     doc = dict(format="lightek.studio",filmScene=scene,shots=[dict(id="main",focal=35)],duration=3)
     failures = dict(topology="OBJ", subdivision="OBJ", blend="Bind", volume="atmosphere",
-                    host="Bind", standalone="Bind")
+                    core="Bind", standalone="Bind")
+    assert set(failures) <= set(direction.TASKS), "Stale failed-probe contract"
     for probe in direction.TASKS:
         if probe in failures:
             blocked(lambda: direction.resolve_source(doc,probe),failures[probe])

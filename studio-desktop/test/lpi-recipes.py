@@ -20,8 +20,8 @@ def source():
 def example(recipe, portrait):
     ops = {s["capability"][8:] for s in recipe["stages"]}
     d = fixture()
-    # The integration fixture opts into the optional hosted provider; normal recipes default to standalone.
-    d["filmScene"]["renderer"] = "cycles-host"
+    # The integration fixture opts into the native Session API provider; normal recipes default to standalone.
+    d["filmScene"]["renderer"] = "cycles-core"
     d.update(scoreNotes=[57, 62, 65, 69], bpm=92)
     d["shots"][0]["start"] = 0
     d["artistrySource"] = (ROOT / "examples/Granny-Artistry.ltkcharacter").read_text()

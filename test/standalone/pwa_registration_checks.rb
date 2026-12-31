@@ -23,7 +23,7 @@ end
 class ApplicationController
   def self.allow_unauthenticated_access(**); end
   def self.skip_authorization_check; end
-  def complete_primary_authentication_for(user)
+  def complete_primary_authentication_for(user, redirect_status: :see_other)
     render json: { id: user.id, role: user.role }
   end
 end

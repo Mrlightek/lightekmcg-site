@@ -23,7 +23,10 @@ module ManagedStorage
 
   def write_new(root, name, &block)
     path = child(root, name)
-    File.open(path, File::WRONLY | File::CREAT | File::EXCL | File::NOFOLLOW, 0o600, &block)
+    File.open(path, File::WRONLY | File::CREAT | File::EXCL | File::NOFOLLOW, 0o600) do |io|
+      io.binmode
+      block.call(io)
+    end
     path
   end
 

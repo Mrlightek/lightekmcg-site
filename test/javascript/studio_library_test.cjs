@@ -62,7 +62,7 @@ window.addEventListener('hashchange',()=>render());
   await page.locator('[data-media-form="camera-create"] button').click();await page.waitForFunction(()=>requests.some(item=>item.capability.endsWith('blender.camera.create')));assert.equal(await page.evaluate(()=>requests.find(item=>item.capability.endsWith('blender.camera.create')).payload.preset),'orthographic');
   await page.evaluate(()=>{location.hash='#/studio/library';render();});
   await page.locator('[data-key="mat_worn_brass"] [data-library-scene]').selectOption('2');assert.equal(await page.locator('[data-key="mat_worn_brass"] [data-library-object] option').textContent(),'Guest');
-  await page.locator('[data-key="mat_worn_brass"] button').click();await page.waitForFunction(()=>location.hash==='#/studio/2');
+  await page.locator('[data-key="mat_worn_brass"] button').click();await page.waitForURL('**/#/studio/2/stage');
   let request=await page.evaluate(()=>requests.find(item=>item.capability.endsWith('library.apply')));assert.equal(request.payload.object_id,'2');assert.equal(request.payload.scene_id,2);assert.equal(request.payload.key,'mat_worn_brass');
   await page.evaluate(()=>{location.hash='#/studio/library';render();});
   await page.locator('[data-a="studioLibraryTab"][data-tab=media]').click();

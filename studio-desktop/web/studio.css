@@ -191,3 +191,14 @@ footer{min-height:40px;display:flex;align-items:center;gap:10px;padding:6px 16px
 
 .monitor.portrait-delivery {width:min(100%, 34vh);max-height:none}
 .monitor.portrait-delivery #viewport {max-height:61vh;width:auto;max-width:100%;margin:auto}
+
+/* Native film provider controls live within the existing Production bin. */
+.film-provider summary{cursor:pointer;font-weight:600;padding:6px 0}
+.film-provider summary span{display:block;font-size:.78em;font-weight:400;opacity:.8}
+.film-provider form,.film-provider label{display:grid;gap:5px}
+.film-provider form{gap:9px;margin-bottom:10px}
+.film-provider input{width:100%;min-width:0;box-sizing:border-box}
+.film-provider p{font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+.film-provider ul{padding:0;list-style:none;display:grid;gap:8px}
+.film-provider li{display:grid;gap:3px;overflow-wrap:anywhere;font-size:.78rem}
+.film-provider .failure{color:#ef9d9d}

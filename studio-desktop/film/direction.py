@@ -25,11 +25,11 @@ TASKS = {
     "subdivision": ("subdivide", "Refine a set object's OBJ into a separate mesh."),
     "blend": ("blendPose", "Evaluate a character's authored clip blend at the shot midpoint."),
     "volume": ("buildVolume", "Build and read back the authored atmosphere field."),
-    "host": ("hostedFrame", "Render a bound character stage with the configured local host."),
+    "core": ("hostedFrame", "Render a bound character stage with the native Cycles Session API."),
     "standalone": ("standaloneFrame", "Render a bound character stage with standalone Cycles."),
 }
 TARGETS = {"image_io","exr","color","denoise","physics","topology","subdivision","blend"}
-PROVIDERS = {"lighting":"mitsuba","host":"cycles-host","standalone":"cycles"}
+PROVIDERS = {"lighting":"mitsuba","core":"cycles-core","standalone":"cycles"}
 LOOKS = {"intimate": (1.22, -.25, [1,.83,.67]), "establishing": (.76,.2,[.8,.9,1])}
 
 
@@ -62,7 +62,7 @@ def resolve_source(doc, probe, target="auto"):
     if probe == "volume":
         req(scene.get("stageBinding") and scene.get("filmAtmosphere", {}).get("field"),
             "Author a bound atmosphere field first.")
-    if probe in ("host", "standalone"):
+    if probe in ("core", "standalone"):
         req(scene.get("stageBinding"), "Bind the character stage first.")
     req(probe in TASKS or probe == "direct", "Unknown film operation.")
     return target
@@ -140,6 +140,13 @@ def register(capability, definitions):
         state=result(ctx,job)
         req(state['status'] in ('completed','failed','interrupted') and state['task'].get('portrait'),
             "Choose a completed or interrupted portrait.")
+        if state.get("executionTarget")=="cloud-os-utm":
+            from film import vm_transport
+            config=vm_transport.job_config(state)
+            checkpoint=vm_transport.call(config,"portraitCheckpoint",job=vm_transport.job_pin(state))["result"]
+            req(checkpoint["mode"] in ("resumePrepared","refine"),"Invalid VM checkpoint.")
+            return film_jobs.direct(ctx["engine"],ctx["row"],dict(job=checkpoint["job"]),
+                dict(mode="clip",portrait=True,lpi=state["task"].get("lpi",False),**{checkpoint["mode"]:True}))
         directory=film_jobs.folder_for(ctx["engine"],dict(job=job))
         req((directory/'portrait.ltkstudio').is_file() and (directory/'mix.wav').is_file(),
             "This earlier portrait must first construct its editable actor and recorded mix.")
@@ -339,3 +346,4 @@ if __name__=="__main__":
     pending=folder/"receipt.pending"
     pending.write_text(json.dumps(result,allow_nan=False))
     pending.replace(folder/("production.ready" if production else "receipt.json"))
+

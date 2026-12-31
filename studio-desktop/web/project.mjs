@@ -313,7 +313,7 @@ export function readProject(p) {
   if(p.storyboard!==undefined)validateStoryboard(p.storyboard,ids,fps);
   const planning=p.planning;
   if(planning!==undefined&&(!planning||typeof planning.script!=='string'||planning.script.length>screenplayLimit
-      ||(planning.renderer!==undefined&&!['cycles','cycles-host'].includes(planning.renderer))
+      ||(planning.renderer!==undefined&&!['cycles','cycles-core','cycles-host'].includes(planning.renderer))
       ||typeof planning.notes!=='string'||planning.notes.length>notesLimit
       ||!planning.casting||typeof planning.casting!=='object'||Array.isArray(planning.casting)
       ||Object.entries(planning.casting).some(([speaker,actor])=>!text(speaker,160)||!ids.has(actor)))) {

@@ -1,6 +1,4 @@
-"""Optional local Cycles hosted renderer. Scene authoring/evaluation remains LOM.
-This is deliberately not advertised as the standalone Cycles binary.
-"""
+"""Native Cycles CPU rendering from canonical LOM state, via Session API or standalone CLI."""
 import math,os,json,sys,subprocess,time,base64,re
 from pathlib import Path
 import numpy as np
@@ -26,31 +24,34 @@ def linear_pigment(source, path):
     return str(path.resolve())
 
 
-def host():
-    path=os.environ.get('LIGHTEK_CYCLES_HOST')
-    if not path or not Path(path).is_file():raise RuntimeError('Optional Cycles host not configured. Set LIGHTEK_CYCLES_HOST to a trusted local Blender executable. Native Mitsuba remains available.')
-    return path
+def core_binary():
+    path=Path(os.environ.get('LIGHTEK_CYCLES_CORE',str(Path.home()/'.lightek-studio/film-runtime/cycles/ltk-cycles-core'))).expanduser()
+    if not path.is_file() or not os.access(path,os.X_OK):
+        raise RuntimeError('Native Cycles Session adapter missing. Run the existing film runtime installer.')
+    return str(path.resolve())
+
 
 def inventory():
     try:
-        path=host()
-        result=subprocess.run([path,'--version'],capture_output=True,text=True,timeout=10)
-        if result.returncode or not result.stdout.startswith("Blender "):raise RuntimeError("Cycles host probe failed.")
-        return {'status':'available','version':result.stdout.splitlines()[0],'provider':'optional hosted Cycles; not standalone'}
-    except (OSError,RuntimeError,subprocess.TimeoutExpired) as e:return {'status':'unavailable','reason':str(e)}
+        path=core_binary()
+        result=subprocess.run([path,'--version'],capture_output=True,text=True,timeout=10,check=True)
+        if result.stdout.strip()!='Lightek native Cycles session adapter 1':raise RuntimeError('Invalid native Cycles core adapter')
+        return {'status':'available','version':result.stdout.strip(),'provider':'native Cycles C++ Session API'}
+    except (OSError,RuntimeError,subprocess.SubprocessError) as e:return {'status':'unavailable','reason':str(e)}
+
 
 def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None):
     if step not in (1,2,3,4,6) or (step!=1 and (publish or mode!='clip')):
         raise ValueError('Held frames require an episode clip.')
-    standalone=doc.get("filmScene",{}).get("renderer")=="cycles"
+    core=doc.get("filmScene",{}).get("renderer") in ("cycles-host","cycles-core")
     from film import cycles_standalone
     import film_binding,film.native_worker as common
     from film.openvdb_runtime import run as vdb
     import opentimelineio as otio
-    start=time.monotonic();binary=cycles_standalone.binary() if standalone else host();s=validate(doc['filmScene'],doc['shots'],doc['duration']);film_binding.validate(doc)
-    req(s.get('stageBinding'),'Hosted Cycles currently requires a bound 3D stage.')
-    req(all(o['kind']=='character' for o in doc['stage3d']['objects']),'Hosted Cycles currently supports rigged stage characters and film set geometry.')
-    req(all(o['shape'] in ('cube','rectangle','billboard') and not o.get('filmMotion') for o in s['filmObjects']),'Hosted Cycles currently supports static film-set cubes and planes.')
+    start=time.monotonic();binary=core_binary() if core else cycles_standalone.binary();s=validate(doc['filmScene'],doc['shots'],doc['duration']);film_binding.validate(doc)
+    req(s.get('stageBinding'),'Native Cycles currently requires a bound 3D stage.')
+    req(all(o['kind']=='character' for o in doc['stage3d']['objects']),'Native Cycles currently supports rigged stage characters and film set geometry.')
+    req(all(o['shape'] in ('cube','rectangle','billboard') and not o.get('filmMotion') for o in s['filmObjects']),'Native Cycles currently supports static film-set cubes and planes.')
     out.mkdir(parents=True,exist_ok=True);assets={}
     ext={'image/png':'.png','image/jpeg':'.jpg','application/x-radiance':'.hdr','audio/mpeg':'.mp3','model/obj':'.obj'}
     for a in s['filmAssets']:
@@ -61,7 +62,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
     s=dict(s,filmMaterials=list(compiled.values()))
     linear_cache = {}
     for material in s['filmMaterials']:
-        if standalone and 'openPBR' in material and 'texture' in material:
+        if 'openPBR' in material and 'texture' in material:
             key = material['texture']
             if key not in linear_cache:
                 linear_cache[key] = linear_pigment(assets[key], out / (key + '-linear.exr'))
@@ -70,9 +71,8 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
             if source in material:material[target]=assets[material[source]]
     bound=film_binding.material_bindings(s,doc["stage3d"]["objects"])
     frames=math.ceil(round(doc['duration']*24)/step) if mode=='clip' else 1
-    payload={'portrait':'portraitBrief' in doc,'linearPass':(not publish and width>=1920) or ('portraitBrief' in doc and not standalone),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
+    payload={'portrait':'portraitBrief' in doc,'linearPass':(not publish and width>=1920),'width':width,'height':height,'spp':spp,'frames':frames,'duration':doc['duration'],'mode':mode,'scene':{k:v for k,v in s.items() if k!='filmAssets'},'assets':assets,'shot':next(sh for sh in doc['shots'] if sh['id']==s['shot']),'parts':[]}
     def optical(material,mat,ident):
-        if not standalone:return
         if material.get('optics') in ('cornea/1','enamel/1'):
             mat['optics']=material['optics']
             if material.get('photoLens') is True:mat['photoLens']=True
@@ -121,7 +121,7 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                 mat.update(export_maps(m,o,out,f'rig-{oi}-{j}'))
                 mat.update(physical_surface(m))
                 if mat.get('image'):mat['color']=[1,1,1]
-                if standalone and m.get('photoPigment') is True and mat.get('image'):
+                if m.get('photoPigment') is True and mat.get('image'):
                     mat.update(image=linear_pigment(mat['image'],out/f'rig-{oi}-{j}-pigment.exr'),linear=True,photoPigment=True)
                 if m.get('skinLayers')=='epidermis-dermis/1' and mat.get('image') and not mat['metalness']:
                     mat.update(layeredSkin=True,subsurface=.09)
@@ -132,11 +132,6 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
                     mat['skin']=controls['SkinMaterial']
                 if mat['name'].startswith('Eye ·') and 'Eye' in controls:
                     mat['eye']=controls['Eye']
-                if (not standalone and p.get('name')=='Temple curls' and 0<len(p['points'])<=128*44 and len(p['points'])%44==0 and
-                        'HairGroom' in controls and 'HairMaterial' in controls):
-                    hair=controls['HairMaterial']
-                    mat.update(color=[.033+.41*hair['grey_fraction']]*3,roughness=hair['roughness'],metalness=0)
-                    grooms[ident]=(controls['HairGroom'],hair)
                 payload['parts'].append(render_part(o,j,p,ident,mat,uv))
             dyn.append((o,cl,slot))
         # Per-frame positions are evaluated by the exact native rig and cloth worker.
@@ -172,63 +167,17 @@ def render(doc,out,width,height,spp,mode,*,publish=True,step=1,resume_from=None)
         from film.portrait_finish import restore_frames
         payload['restored']=restore_frames(resume_from,out,payload,arrays)
     (out/'cycles-scene.json').write_text(json.dumps(payload))
-    # Host executable and script paths are trusted installation paths, not project payload.
-    denoiser=None
-    if standalone:denoiser=cycles_standalone.render(payload,out)
-    else:
-        result=subprocess.run([binary,'-b','--factory-startup','-t',str(min(6,os.cpu_count() or 1)),'--python-exit-code','1','--python',str(Path(__file__).with_name('cycles_host.py')),'--',str(out.resolve())],timeout=3500)
-        if result.returncode:raise RuntimeError(f'Optional hosted Cycles render failed (exit {result.returncode}); inspect the worker log.')
-        if payload['linearPass']:
-            import OpenImageIO as oiio
-            from film.character_materials import write
-            # Manual re-renders should use the same finishing math as the director.
-            detail=None
-            if publish and payload['portrait'] and len(dyn)==1 and 'Eye' in controls and 'SkinMaterial' in controls:
-                from film.portrait_finish import Detail
-                actor=dyn[0][0]
-                if any(part.get('name')=='Face, ears and neck' for part in actor['rig']['parts']):
-                    detail=Detail(doc)
-            dn=common.denoiser(np)
-            req(dn,'OIDN is required for the HD master.')
-            try:
-                for i in range(frames):
-                    raw=out/('linear-%04d.exr'%i)
-                    a=oiio.ImageBuf(str(raw)).get_pixels(oiio.FLOAT)[:,:,:3]
-                    req(a.shape==(height,width,3) and np.isfinite(a).all(),'Invalid hosted linear frame.')
-                    a=np.maximum(0,dn[0](a))*2**s['filmGrade']['exposure']
-                    a=a/(1+a)
-                    rgb=np.where(a<.0031308,12.92*a,1.055*a**(1/2.4)-.055)
-                    image=out/('frame-%04d.png'%i)
-                    pixels=np.uint8(np.clip(rgb*255+.5,0,255))
-                    if detail:
-                        pixels=detail.finish(pixels,arrays['rig-0-'+str(detail.slot)][i],
-                            i/max(1,frames-1),[arrays['rig-0-'+str(k)][i] for k,_ in detail.eyes])
-                    write(oiio,image,pixels)
-                    if i==frames//2:
-                        import shutil
-                        shutil.copyfile(image,out/'preview.png')
-                    raw.unlink()
-            finally:
-                dn[1]()
-            denoiser='OIDN'
+    denoiser=cycles_standalone.render(payload,out,core=core)
     if not (out/'preview.png').is_file():raise RuntimeError('Cycles renderer produced no preview.')
     if mode=='clip' and step==1 and (publish or not payload['portrait']):common.encode_clip(out,doc['duration'],assets[s['score']] if 'score' in s else None)
     timeline=otio.schema.Timeline(name=doc['title']);track=otio.schema.Track(name='Picture',kind=otio.schema.TrackKind.Video)
     clip=otio.schema.Clip(name=payload['shot']['name'],source_range=otio.opentime.TimeRange(otio.opentime.RationalTime(0,24),otio.opentime.RationalTime(frames,24//step)))
     clip.media_reference=otio.schema.ExternalReference(target_url='master.mp4' if mode=='clip' else 'preview.png');track.append(clip);timeline.tracks.append(track);otio.adapters.write_to_file(timeline,str(out/'timeline.otio'))
-    receipt={'renderer':'Cycles standalone CPU' if standalone else 'Cycles CPU via optional local Blender host','provider':cycles_standalone.inventory() if standalone else inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
+    receipt={'renderer':'Cycles native C++ Session API CPU' if core else 'Cycles standalone CPU','provider':inventory() if core else cycles_standalone.inventory(),'width':width,'height':height,'fps':24//step,'frames':frames,'samples':spp,'seconds':round(time.monotonic()-start,2),'skinnedCharacters':len(dyn),'clothBodies':len(cloths),'clothSolvers':[type(c).__name__ for c in cloths],'openvdb':volume,'engines':common.inventory() if publish else {},'stageBinding':True}
     receipt['materials']=common.material_receipt(compiled,mx)
     receipt['denoiser']=denoiser
     if any('hairRender' in part for part in payload['parts']):
-        if standalone:
-            receipt['hairProvider']={'hairProvider':'standalone-anisotropic-mesh'}
-        else:
-            info=json.loads((out/'hair-provider.json').read_text())
-            expected=sum(part['hairRender']['plan']['count'] for part in payload['parts'] if 'hairRender' in part)
-            req(info.get('hairProvider') in ('cycles-native-curves','anisotropic-mesh-fallback'),'Invalid hosted hair provider receipt.')
-            if info['hairProvider']=='cycles-native-curves':req(info.get('curveCount')==expected,'Hosted hair curve count mismatch.')
-            receipt['hairProvider']=info
-            if info.get('denoiser'):receipt['denoiser']=info['denoiser']
+        receipt['hairProvider']={'hairProvider':'standalone-anisotropic-mesh'}
     if resume_from is not None:
         restored=payload['restored']
         receipt['restoredFrames']=sorted(int(k) for k in restored if k.isdecimal()) if isinstance(restored,dict) else restored

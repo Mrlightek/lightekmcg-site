@@ -134,7 +134,7 @@ class NativeBlenderTest < StudioLibraryTest
   end
   def test_official_demo_catalog_can_be_queued_without_accepting_arbitrary_download_urls
     data=action("assets_list")
-    assert_equal 14, data[:blender_demos].length
+    assert_equal %w[animal_fur chocolate_donut classroom cozy_kitchen cube_diorama ellie_v2 flower_scattering gaku human_base_meshes jiggly_pudding pebble_scattering rain_v3 repeat_flower sample_uv_surface snow_v4 tree_leaves_grass], data[:blender_demos].map { |demo| demo.fetch("key") }.sort
     assert_equal 7, data[:camera_presets].length
     data[:blender_demos].each { |demo| assert_includes Studio::NativeBlender::DemoImport::HOSTS, URI.parse(demo["url"]).host;assert demo["author"].present?;assert demo["license"].present? }
     first=action("blender_demo_import", demo_key: "pebble_scattering")

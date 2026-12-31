@@ -179,7 +179,7 @@ def main():
             for directory in ("web", "schemas", "engines"):
                 for source in sorted((ROOT / directory).rglob("*")):
                     relative = source.relative_to(ROOT).as_posix()
-                    if source.is_file() and relative not in owned:
+                    if source.is_file() and relative not in owned and relative not in {"web/blender-setup.mjs", "web/character-tools.mjs"}:
                         destination = args.destination / relative
                         destination.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(source, destination)

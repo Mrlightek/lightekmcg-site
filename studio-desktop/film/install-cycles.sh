@@ -35,6 +35,17 @@ for f in Path(sys.argv[1]).rglob("*"):
             f.write_bytes(updated)
 PYTHON
 fi
+# Link a native Session API adapter from the same pinned Cycles SDK, not a second renderer.
+cp "$HERE/cpp/cycles/ltk_cycles_core.cpp" "$src/src/app/ltk_cycles_core.cpp"
+if ! grep -q 'add_executable(ltk-cycles-core ' "$src/src/app/CMakeLists.txt"; then
+  cat >> "$src/src/app/CMakeLists.txt" <<'CMAKE'
+if(WITH_CYCLES_STANDALONE)
+  add_executable(ltk-cycles-core ltk_cycles_core.cpp cycles_xml.cpp oiio_output_driver.cpp)
+  target_link_libraries(ltk-cycles-core PRIVATE ${LIB})
+  install(TARGETS ltk-cycles-core DESTINATION ${CMAKE_INSTALL_PREFIX})
+endif()
+CMAKE
+fi
 cmake -S "$src" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DWITH_LIBS_PRECOMPILED=OFF -DWITH_CYCLES_ALEMBIC=OFF -DWITH_CYCLES_OSL=OFF \
   -DWITH_CYCLES_OPENIMAGEDENOISE=OFF -DWITH_CYCLES_OPENSUBDIV=OFF -DWITH_CYCLES_USD=OFF \
@@ -45,6 +56,7 @@ cmake -S "$src" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREF
 cmake --build "$ROOT/build" --parallel "${LIGHTEK_CYCLES_BUILD_JOBS:-3}"
 cmake --install "$ROOT/build"
 "$PREFIX/cycles" --version
+"$PREFIX/ltk-cycles-core" --version
 # Keep copyright/license and source correspondence alongside the installed renderer.
 cp "$src/LICENSE" "$PREFIX/LICENSE.cycles"
 cp "$HERE/cpp/cycles/openvdb-xml.patch" "$PREFIX/lightek-openvdb-xml.patch"

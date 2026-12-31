@@ -48,6 +48,14 @@ module LightekPwa
   end
 end
 %w[nevaeh_os_action nevaeh_os_agent nevaeh_agent_worker nevaeh_agent_run nevaeh_capability].each { |file| require ROOT.join("app/models/#{file}") }
+def Rails.root = ROOT
+%w[gatekeeper/cloud_fleet gatekeeper/cloud_actions gatekeeper/cloud_placement
+   nevaeh_os/studio_analysis nevaeh_os/brain_operations nevaeh_os/brain
+   nevaeh_os/brain_language nevaeh_os/brain_evidence nevaeh_os/brain_scenario
+   nevaeh_os/brain_mission nevaeh_os/brain_conversation nevaeh_os/announcement_rewrite
+   nevaeh_os/studio_delivery nevaeh_os/commitment_advice].each do |file|
+  require ROOT.join("app/services/#{file}")
+end
 %w[command agents executor dispatch worker receipts agent_workforce page_context workforce conversation guide].each { |file| require ROOT.join("app/services/nevaeh_os/#{file}") }
 # Exercise current documentation binding, UUID reservation and report journal,
 # rather than substituting the pre-workforce scheduler interface.
@@ -58,7 +66,6 @@ ReserveNevaehTaskUuids.new.migrate(:up)
 NevaehAgentRun.reset_column_information
 %w[nevaeh_worker_report nevaeh_worker_report_review].each { |file| require ROOT.join("app/models/#{file}") }
 %w[page_workers documentation_workers report_schema report_journal worker_reports].each { |file| require ROOT.join("app/services/nevaeh_os/#{file}") }
-def Rails.root = ROOT
 GROWTH_TEST_REPORT_ROOT = Dir.mktmpdir("growth-worker-reports-")
 NevaehOs::ReportJournal.define_singleton_method(:root) { Pathname.new(GROWTH_TEST_REPORT_ROOT) }
 at_exit { FileUtils.rm_rf(GROWTH_TEST_REPORT_ROOT) }

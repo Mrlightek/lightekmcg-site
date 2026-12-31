@@ -1,14 +1,9 @@
 {
   "engines": {
-    "blender-bridge": {
-      "archive": "blender-bridge-1.2.0.zip",
-      "sha256": "79525e37c99d93897c05943c01fc4b7781673427e14fbf8c4ff3be6c06fcff0d",
-      "version": "1.2.0"
-    },
     "cad": {
-      "archive": "cad-1.0.0.zip",
-      "sha256": "e08dc93589879b4a31bee0a3f8983b98183f6f584b5f3db4d7f903f265c7af80",
-      "version": "1.0.0"
+      "archive": "cad-1.1.0.zip",
+      "sha256": "478a2f2982a830f7abf36e652359ceb5eb203fc7aaa783a38215e8e08c6cc672",
+      "version": "1.1.0"
     },
     "frame-evaluator": {
       "archive": "frame-evaluator-1.0.0.zip",

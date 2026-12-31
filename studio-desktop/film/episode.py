@@ -38,7 +38,7 @@ def plan(ctx,production3D=False):
     if production3D:
         from film.lpi_inputs import review_renderer
         selected=source.get('planning',{}).get('renderer',review_renderer(source))
-        if selected not in ('cycles','cycles-host'):
+        if selected not in ('cycles','cycles-core','cycles-host'):
             raise ValueError('Choose a valid episode renderer.')
         compiled['renderer']=selected
     return dict(project=row['id'],revision=row['revision'],commit=row['head'],

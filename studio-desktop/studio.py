@@ -23,11 +23,8 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 import venture_incubator
 import local_setup
-from blender_bridge_detector import detect as detect_blender_bridge
-from character_tools import author as author_character
 import chibirig_bridge
 import music_label_library
-from blender_setup import BlenderSetup, SetupError
 from chunk_queue import ChunkQueue
 from intelligence_service import IntelligenceService
 from lightek_intelligence.store import default_workflow_path
@@ -49,7 +46,6 @@ REVIEW = os.environ.get("LIGHTEK_GRANNY_REVIEW") if sys.platform == "darwin" els
 TOKEN = secrets.token_urlsafe(24)
 JOBS = None
 CHUNKS = None
-BLENDER_SETUP = None
 INTELLIGENCE = None
 QUEUE_LOCK = Lock()
 QUEUE_JOB_CAP = 12
@@ -184,7 +180,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
         elif path == "/api/status":
             from film.lii import generation_timeout
             self.send_json({"grannyReview": bool(REVIEW), "token": TOKEN, "lom": True, "lomProcedures": True, "ffmpeg": bool(executable("ffmpeg")),
-                            "blender": bool(self.blender()), "rhubarb": bool(rhubarb_executable()),
+                            "blender": False, "rhubarb": bool(rhubarb_executable()),
                             "customVoice": custom_worker() is not None,
                             "nativeUSDZ": bool(usdz_reader()),
                             "poseCapture": sys.platform == "darwin" and bool(executable("osascript")) and bool(executable("ffprobe")),
@@ -194,15 +190,6 @@ class StudioHandler(SimpleHTTPRequestHandler):
             self.send_json({"error": "Unknown Studio GET operation."}, 404)
         else:
             super().do_GET()
-
-    @staticmethod
-    def blender():
-        return BLENDER_SETUP.binary(StudioHandler.discover_blender) if BLENDER_SETUP else StudioHandler.discover_blender()
-
-    @staticmethod
-    def discover_blender():
-        mac = Path("/Applications/Blender.app/Contents/MacOS/Blender")
-        return executable("blender") or (str(mac) if mac.is_file() else None)
 
     def body(self, limit):
         size = int(self.headers.get("Content-Length", "0"))
@@ -240,13 +227,8 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 else:
                     local_setup.install(request["tool"], custom_worker_file().is_file())
                 self.send_json({"started": True}, 202)
-            elif path == ["", "api", "blender-setup"] and BLENDER_SETUP:
-                try:
-                    self.send_json(BLENDER_SETUP.start(json.loads(self.body(16384))))
-                except SetupError as error:
-                    self.send_json({"error": str(error)}, 400)
-                except (ValueError, OSError):
-                    self.send_json({"error": "setup_failed"}, 400)
+            elif path == ["", "api", "blender-setup"]:
+                self.send_json({"error": "Application-host setup retired. Use the native film runtime."}, 410)
             elif path == ["", "api", "character", "chibirig"]:
                 request = json.loads(self.body(12_100_000))
                 if not isinstance(request, dict): raise ValueError("Invalid character request.")
@@ -257,13 +239,7 @@ class StudioHandler(SimpleHTTPRequestHandler):
                 request=json.loads(self.body(16_100_000))
                 self.send_json(lom_character_library.import_original(lom.Engine(),request))
             elif path == ["", "api", "character", "author"]:
-                binary = self.blender()
-                if not binary:
-                    raise ValueError("Link Blender in Blender & Add-on Setup before baking a 3D character.")
-                addon = BLENDER_SETUP.paths()[1] if BLENDER_SETUP else None
-                ready = detect_blender_bridge(ROOT, binary, str(addon) if addon else None)
-                with INTELLIGENCE.production() if INTELLIGENCE else nullcontext():
-                    self.send_json(author_character(json.loads(self.body(74_000_000)), ready))
+                self.send_json({"error": "Legacy host authoring retired. Use the native character workspace."}, 410)
             elif path == ["", "api", "runtime"]:
                 from film.runtime_bridge import act
                 self.send_json(act(json.loads(self.body(16384))))
@@ -705,16 +681,7 @@ try {
             self.send_data(result.stdout, "application/json")
 
     def import_blend(self):
-        blender = self.blender()
-        if not blender:
-            raise ValueError("Install Blender to import legacy .blend files.")
-        with tempfile.TemporaryDirectory() as directory:
-            file = Path(directory) / "source.blend"
-            file.write_bytes(self.body(100_000_000))
-            output = file.with_suffix(".json")
-            run([blender, "-b", "--disable-autoexec", str(file), "--python-exit-code", "1",
-                 "--python", str(ROOT / "blend_import.py"), "--", str(output)], timeout=120)
-            self.send_data(output.read_bytes(), "application/json")
+        self.send_json({"error": "Legacy .blend scene conversion is no longer supported. Import an existing GLB or native Studio project instead."}, 410)
 
     def render(self, job, action):
         if action == "cancel":
@@ -866,7 +833,7 @@ try {
 
 
 def main():
-    global JOBS, CHUNKS, INTELLIGENCE, BLENDER_SETUP
+    global JOBS, CHUNKS, INTELLIGENCE
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", default=0, type=int)
     parser.add_argument("--no-browser", action="store_true")
@@ -875,11 +842,10 @@ def main():
     with tempfile.TemporaryDirectory(prefix="lightek-studio-") as JOBS:
         with ThreadingHTTPServer(("127.0.0.1", options.port), StudioHandler) as server:
             chunks = os.environ.get("LIGHTEK_CHUNK_DIR") or (queue_directory().parent / "Rendered Chunks")
-            BLENDER_SETUP = BlenderSetup(queue_directory().parent / "Tools" / "Blender")
             workflow = options.workflow_store or default_workflow_path()
-            INTELLIGENCE = IntelligenceService(workflow, lambda: CHUNKS.dispatch("busy", {})["busy"], lambda: CHUNKS.blender())
-            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, StudioHandler.discover_blender,
-                                workflow=INTELLIGENCE.render_config, blender_setup=BLENDER_SETUP)
+            INTELLIGENCE = IntelligenceService(workflow, lambda: CHUNKS.dispatch("busy", {})["busy"], lambda: None)
+            CHUNKS = ChunkQueue(chunks, atomic_bytes, executable, None,
+                                workflow=INTELLIGENCE.render_config)
             try:
                 INTELLIGENCE.start()
             except (ValueError, OSError, sqlite3.Error):
@@ -912,7 +878,6 @@ def main():
             finally:
                 stop_shelf.set()
                 INTELLIGENCE.close()
-                BLENDER_SETUP.shutdown()
                 CHUNKS.shutdown()
 
 

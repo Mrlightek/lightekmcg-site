@@ -1059,7 +1059,7 @@ class Engine:
         if action=="photoTemplateLibrary":
             import lom_photo_templates
             return lom_photo_templates.action(self,request)
-        if action in ("filmPhotoTemplateIntake","filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
+        if action in ("filmVmStatus","filmVmConfigure","filmPhotoTemplateIntake","filmInventory","filmPreset","filmAssetCatalog","filmBuildHuman","filmBindStage","filmContactBake","filmSetLibrary","filmStart","filmJob","filmCancel","filmArtifact","filmInspectAnatomy","filmSubdivideAnatomy","filmBlendPose","filmBakePhysics","filmAddMaterial"):
             import film_jobs
             return film_jobs.action(self,request)
         if action in ("planProductionStyle","planCharacterStyle","planProduction","previewProgram","applyProgram","previewGraph","applyGraph","readGraph","previewRebase","applyRebase"):

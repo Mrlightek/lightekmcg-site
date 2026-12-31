@@ -40,8 +40,8 @@ with tempfile.TemporaryDirectory() as tmp:
         print("PASS", op, r["engine"], flush=True)
     if "--uhd" in sys.argv:
         doc = fixture()
-        doc["filmScene"]["renderer"] = "cycles-host"
+        doc["filmScene"]["renderer"] = "cycles-core"
         p = engine.action(dict(action="import", document=doc))["project"]
         r = complete(p, "Nevaeh.lpi.uhdReview()")
         assert r["frames"] == 24 and "master.mp4" in r["artifacts"] and not r["finalApproved"]
-        print("PASS 24 hosted Cycles UHD frames and encoded video", flush=True)
+        print("PASS 24 native Cycles core UHD frames and encoded video", flush=True)

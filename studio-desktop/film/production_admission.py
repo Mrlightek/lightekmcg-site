@@ -24,10 +24,10 @@ def portrait_frames(take):
 def portrait_scratch(frames,renderer,preview=False):
     # PNG worst-case allowance (4 B/pixel), two simultaneous HD sequences
     # (raw + resolved), archived EXR, pose arrays, maps and editable documents.
-    # Hosted renderer also stages the entire sequence of float linear plates.
+    # Retain conservative plate admission for the direct Session provider.
     if preview:
         return 512*MIB
-    plates=frames*HD*(16 if renderer=='cycles-host' else 0)
+    plates=frames*HD*(16 if renderer in ("cycles-host","cycles-core") else 0)
     pose_and_assets=512*MIB+frames*2*MIB
     return 256*MIB+PORTRAIT*28+HD*(frames*8+40)+plates+pose_and_assets
 
@@ -38,10 +38,13 @@ def episode_scratch(prepared,renderer):
     poses=sum(math.ceil(frames/step) for frames,step in prepared)
     peak=max((math.ceil(frames/step) for frames,step in prepared),default=1)
     return (512*MIB+len(prepared)*128*MIB+poses*(HD*4+4*MIB)
-            +HD*(32+(16*peak if renderer=='cycles-host' else 0)))
+            +HD*(32+(16*peak if renderer in ("cycles-host","cycles-core") else 0)))
 
 
 def admit(folder,required,memory_mib=2048):
+    from film import vm_transport
+    config=vm_transport.configuration()
+    if config is not None:return vm_transport.call(config,"admit",required=int(required),memory=memory_mib)["result"]
     from lom_lpi import hardware
     hw=hardware(Path(folder))
     free=shutil.disk_usage(folder).free
@@ -55,8 +58,8 @@ def admit(folder,required,memory_mib=2048):
 
 def verify_episode_runtime(renderer):
     """Exercise the exact selected CPU renderer plus independent episode producers."""
-    if renderer not in ('cycles','cycles-host'):
-        raise ValueError('Choose native or explicitly hosted Cycles.')
+    if renderer not in ('cycles','cycles-core','cycles-host'):
+        raise ValueError('Choose native Cycles core or standalone.')
     from film import native_worker, native_ops
     from film.episode_cast import surface
     from film.human_author import verify_sources
@@ -81,6 +84,13 @@ def verify_episode_runtime(renderer):
 def check_episode_runtime(renderer):
     """Same interpreter and lease the production worker will use."""
     import film_jobs
+    from film import vm_transport
+    config=vm_transport.configuration()
+    if config is not None:
+        result=vm_transport.call(config,"episodeCheck",renderer=renderer)["result"]
+        if result!={"verified":True,"renderer":renderer}:
+            raise ValueError("Cloud OS episode runtime admission failed.")
+        return
     from film.managed import acquire_runtime
     with acquire_runtime():
         try:
@@ -90,3 +100,4 @@ def check_episode_runtime(renderer):
         except (OSError,subprocess.SubprocessError) as exc:
             detail=getattr(exc,'stderr',None) or str(exc)
             raise ValueError('Repair episode runtime: '+(detail.strip().splitlines() or [type(exc).__name__])[-1]) from exc
+

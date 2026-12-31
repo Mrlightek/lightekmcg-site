@@ -9,16 +9,19 @@ ActiveRecord::Schema.define do
   add_column :dymond_site_pages, :position, :integer
   add_column :dymond_site_sections, :position, :integer
   add_column :dymond_site_sections, :kind, :string
-  create_table(:studio_assets) { |t| t.integer :owner_id; t.integer :site_id; t.string :name; t.string :kind; t.string :status; t.string :request_key }
-  create_table(:active_storage_blobs) { |t| t.string :key, null: false; t.string :filename, null: false; t.string :content_type; t.text :metadata; t.string :service_name, null: false; t.bigint :byte_size, null: false; t.string :checksum; t.datetime :created_at, null: false }
-  create_table(:active_storage_attachments) { |t| t.string :name, null: false; t.string :record_type, null: false; t.bigint :record_id, null: false; t.bigint :blob_id, null: false; t.datetime :created_at, null: false }
+  create_table(:studio_assets) do |t|
+    t.integer :owner_id
+    t.integer :site_id
+    t.string :name
+    t.string :kind
+    t.string :status
+    t.string :request_key
+    t.string :animation_role
+    t.string :dimension_mode
+  end
 end
 DymondSite::Page.reset_column_information
 DymondSite::Section.reset_column_information
-FEATURE_TEST_STORAGE = Dir.mktmpdir("feature-video-storage-")
-SalesHarness.config.active_storage.service = "test"
-SalesHarness.config.active_storage.service_configurations = { "test"=>{ "service"=>"Disk", "root"=>FEATURE_TEST_STORAGE } }
-at_exit { FileUtils.rm_rf(FEATURE_TEST_STORAGE) }
 require ROOT.join("db/migrate/20261116140000_add_marketing_copilot")
 AddMarketingCopilot.new.migrate(:up)
 require ROOT.join("db/migrate/20261122131000_add_demo_cta_experiments")

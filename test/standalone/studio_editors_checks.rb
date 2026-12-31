@@ -100,6 +100,14 @@ class StudioEditorsChecks < CampaignStudioChecks
     @client.get destination, headers: headers.merge("Accept" => "text/html")
     assert_equal 200, @client.response.status
     assert_includes @client.response.body, "lightek-photo-editor"
+    # The photo transfer is handled by the unified timeline, not the legacy workspace.
+    transfer = Nokogiri::HTML(@client.response.body).at_css("[data-editor-edit-url]")
+    assert transfer, "Photo editor must expose a video handoff"
+    transfer_url = transfer["data-editor-edit-url"]
+    assert_equal "0", URI.decode_www_form(URI.parse(transfer_url).query).to_h.fetch("advanced")
+    @client.get transfer_url, headers: headers.merge("Accept" => "text/html")
+    assert_equal 200, @client.response.status
+    assert_includes @client.response.body, "data-unified-studio"
     @client.get "/dashboard/studio/editors/video/#{@scene.id}?site_id=#{@other_site.id}", headers: headers
     assert_equal 404, @client.response.status
     @client.post "/dashboard/studio/editors/video/?site_id=#{@site.id}", headers: headers, params: { name: "CSRF", request_key: SecureRandom.uuid }

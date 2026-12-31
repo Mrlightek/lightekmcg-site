@@ -40,7 +40,23 @@
     <div class="bin-section"><h3>Cast</h3><div id="cast"></div></div>
     <div class="bin-section"><h3>Set &amp; props</h3><button data-tab="Set">▧ <span id="set-label">Waiting-room chair</span></button></div>
     <div class="bin-section"><h3>Cameras</h3><div id="shot-list"></div></div>
-    <div class="bin-foot"><button id="import" class="focus-hidden">Import .blend</button></div>
+    <details id="film-provider" class="bin-section film-provider">
+      <summary>Film runtime <span id="film-provider-type"></span></summary>
+      <p id="film-provider-status" role="status" aria-live="polite">Open to inspect the selected provider.</p>
+      <form id="film-provider-form">
+        <label>Local forwarded port<input id="film-provider-port" type="number" min="1024" max="65535" value="2222" required></label>
+        <label>Studio revision in guest<input id="film-provider-revision" type="text" pattern="[0-9a-f]{40}" required autocomplete="off" spellcheck="false"></label>
+        <label><input id="film-provider-auto-repair" type="checkbox"> Gatekeeper verified-checkpoint auto-repair</label>
+        <label>Dedicated SSH key path<input id="film-provider-key" type="text" required autocomplete="off" spellcheck="false"></label>
+        <label>Verified known-hosts file path<input id="film-provider-hosts" type="text" required autocomplete="off" spellcheck="false"></label>
+        <p>Verify the guest SSH fingerprint from its UTM console first. Enter file paths, never key contents.</p>
+        <button id="film-provider-save" type="submit">Connect Cloud OS</button>
+      </form>
+      <button id="film-provider-local" type="button">Use local runtime</button>
+      <button id="film-provider-test" type="button">Check inventory</button>
+      <button id="film-provider-verify" type="button">Verify all 14 engines</button>
+      <ul id="film-provider-engines" aria-label="Engine results"></ul>
+    </details>
   </aside>
   <section class="stage">
     <div id="creative-screen-head"><h2 id="creative-stage-title">Stage</h2><span id="creative-preview-state">Current scene</span></div>
@@ -187,39 +203,6 @@
     <button id="dependency-close" type="button">Done</button>
   </div>
 </section>
-<section id="blender-setup" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="blender-setup-title" hidden>
-  <div class="dependency-card">
-    <h2 id="blender-setup-title">Blender &amp; Add-on Setup</h2>
-    <p id="blender-setup-mode"></p>
-    <div id="blender-setup-options">
-      <article>
-        <h3>Auto-Detect Existing Blender</h3>
-        <p>Check standard locations, or choose Blender.app and an optional add-on folder.</p>
-        <button type="button" data-blender-action="detect">Auto-Detect</button>
-        <button type="button" data-blender-picker="bundle">Choose Blender.app…</button>
-        <button type="button" data-blender-picker="addon">Choose Add-on Folder…</button>
-        <button type="button" data-blender-action="link" hidden>Verify and Link</button>
-        <p id="blender-setup-selection" hidden></p>
-      </article>
-      <article>
-        <h3>Guided Install</h3>
-        <p>Download Blender <span id="blender-setup-release"></span> from Blender.org and install the bundled Studio add-on in this app’s local Tools folder.</p>
-        <button type="button" data-blender-action="install">Download and Install</button>
-      </article>
-      <article>
-        <h3>Standalone Mode</h3>
-        <p>Use the native GIMP → CAD → JS → PNG pipeline with the local-mac worker.</p>
-        <button type="button" data-blender-action="standalone">Use Standalone Mode</button>
-      </article>
-    </div>
-    <p id="blender-setup-progress" role="status" aria-live="polite"></p>
-    <progress id="blender-setup-percent" max="100" aria-label="Blender download progress" hidden></progress>
-    <div class="actions">
-      <button id="blender-setup-cancel" type="button" data-blender-action="cancel" hidden>Cancel Setup</button>
-      <button id="blender-setup-close" type="button">Done</button>
-    </div>
-  </div>
-</section>
 <section id="studio-resource-library" class="portrait-prep" role="dialog" aria-modal="true" aria-labelledby="studio-resource-heading" hidden>
   <div class="portrait-prep-card">
     <h2 id="studio-resource-heading">Saved resources</h2>
@@ -287,9 +270,9 @@
 <input id="vault-master-file" type="file" accept="audio/*,.mp3,.wav,.m4a" hidden>
 <input id="sequence-scenes-file" type="file" accept=".ltkstudio,application/json" multiple hidden>
 <input id="screenplay-file" type="file" accept=".fountain,.txt,text/plain" hidden>
-<input id="blend-file" type="file" accept=".blend" hidden>
 <script src="studio-music-core.js"></script>
 <script type="module" src="launcher-identity.mjs"></script>
 <script type="module" src="studio.mjs"></script>
+<script type="module" src="film-provider.mjs"></script>
 </body>
 </html>

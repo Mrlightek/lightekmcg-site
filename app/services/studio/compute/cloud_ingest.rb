@@ -84,17 +84,17 @@ module Studio
         authorize!(asset, attempt, phase: "execute")
         CpuProfile.with_slot do
           pin = image
-          actual = MediaProcess.run!(["docker", "image", "inspect", "--format", "{{.Id}}", pin], timeout: 10).strip
+          actual = MediaProcess.run!([ "docker", "image", "inspect", "--format", "{{.Id}}", pin ], timeout: 10).strip
           raise Blocked, "WORKER_UNVERIFIED" unless actual == pin
-          MediaProcess.run!(["python3", Rails.root.join("lib/scripts/studio_cloud_admission.py").to_s,
-            MediaProcess.temp_root, asset.file.blob.byte_size.to_s], timeout: 10)
+          MediaProcess.run!([ "python3", Rails.root.join("lib/scripts/studio_cloud_admission.py").to_s,
+            MediaProcess.temp_root, asset.file.blob.byte_size.to_s ], timeout: 10)
           MediaProcess.temporary_directory("cloud-probe-") do |root|
-            result = MediaProcess.run!(["python3", Rails.root.join("lib/scripts/studio_cloud_media_probe.py").to_s,
-              root, "--docker-image", pin], timeout: 130)
+            result = MediaProcess.run!([ "python3", Rails.root.join("lib/scripts/studio_cloud_media_probe.py").to_s,
+              root, "--docker-image", pin ], timeout: 130)
             receipt = JSON.parse(result)
             artifact = File.join(root, "probe.mp4")
             raise Blocked, "WORKER_RECEIPT_INVALID" unless receipt["container_image"] == pin &&
-              receipt.values_at("width", "height", "frames") == [128, 160, 12] &&
+              receipt.values_at("width", "height", "frames") == [ 128, 160, 12 ] &&
               bounds_verified?(receipt["bounds"]) &&
               File.size(artifact) == receipt["bytes"] && receipt["bytes"].positive? &&
               Digest::SHA256.file(artifact).hexdigest == receipt["sha256"] &&
@@ -107,7 +107,7 @@ module Studio
       def self.bounds_verified?(bounds)
         return false unless bounds.is_a?(Hash)
         memory, swap, quota, period, pids = bounds.values_at("memory_bytes", "swap_bytes", "cpu_quota", "cpu_period", "pids")
-        [memory, swap, quota, period, pids].all? { |value| value.is_a?(Integer) } &&
+        [ memory, swap, quota, period, pids ].all? { |value| value.is_a?(Integer) } &&
           memory.between?(1, 2 * 1024**3) && swap.zero? && quota.positive? && quota <= period && pids.between?(1, 128)
       end
 

@@ -218,6 +218,40 @@ class LightekCommunityIntegrationTest < Minitest::Test
     LightekCommunity::ReadModel.new(user: user, site_id: @site.id).call(view, params.stringify_keys)
   end
 
+  def test_dymond_mine_installs_every_room_once_and_uses_site_and_audience_policy
+    mine = LightekCommunity::DymondMine
+    2.times { mine.install!(site: @site, owner: @alice.profile) }
+    @carol.update!(role: "super_admin")
+    groups = read(@carol, "communities").fetch(:dymond_mine)
+    assert_equal ["The People", "Life", "Dymond Café", "Skillz", "Media", "Left Overs", "Book Clubs"], groups.pluck(:name)
+    assert_equal 23, groups.flat_map { |group| group.fetch(:rooms) }.size
+    assert_equal 23, Community.where(site: @site).count
+    assert_empty read(@bob, "communities").fetch(:communities)
+    public_rooms = read(@bob, "communities").fetch(:dymond_mine).flat_map { |group| group.fetch(:rooms) }
+    refute_includes public_rooms.pluck(:name), "Barber Shop"
+    refute_includes public_rooms.pluck(:name), "Nail Salon"
+    club = mine.slug(@site.id, "crystal-shells")
+    assert_equal 2, read(@bob, "community", slug: club).fetch(:posts).size
+    foreign = LightekCommunity::ReadModel.new(user: @carol, site_id: @other_site.id)
+    assert_empty foreign.call("communities").fetch(:dymond_mine)
+  end
+
+  def test_dymond_mine_replies_resume_in_order_without_skipping_a_page
+    mine = LightekCommunity::DymondMine
+    mine.install!(site: @site, owner: @alice.profile)
+    room = Community.find_by!(site: @site, slug: mine.slug(@site.id, "411"))
+    thread = Post.create!(user: @alice, site: @site, community: room, title: "Hello", content: "Welcome in")
+    ids = 34.times.map do |i|
+      Post.create!(user: @alice, site: @site, community: room, parent: thread, content: "Reply #{i}").id
+    end
+    data = read(@bob, "post", id: thread.id, after: ids.first)
+    assert data.fetch(:dymond_thread)
+    assert_equal ids[1, 30], data.fetch(:posts).pluck(:id)
+    tail = read(@bob, "post", id: thread.id, after: data.fetch(:next_after))
+    assert_equal ids.last(3), tail.fetch(:posts).pluck(:id)
+    assert_nil tail.fetch(:next_after)
+  end
+
   def test_community_creation_joins_owner_and_persists_section_order
     slug = community
     data = read(@alice, "community", slug: slug)

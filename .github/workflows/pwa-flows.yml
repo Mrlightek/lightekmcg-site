@@ -94,6 +94,7 @@ jobs:
         env:
           BUNDLE_GEMFILE: test/standalone/Gemfile
         run: |
+          bundle exec ruby test/standalone/community_checks.rb -n /test_dymond_mine/
           bundle exec ruby test/standalone/pwa_http_checks.rb
           bundle exec ruby test/standalone/pwa_launch_setup_checks.rb
           bundle exec ruby test/standalone/shared_bank_webhook_checks.rb
@@ -134,6 +135,7 @@ jobs:
         env:
           NODE_PATH: /tmp/lightek-pwa-browser/node_modules
         run: |
+          node test/javascript/dymond-mine-browser.cjs
           node test/javascript/community-browser.cjs
           node test/javascript/pwa-admin-browser.cjs
 

@@ -13,7 +13,8 @@
   const empty = text => `<p class="pwa-empty">${esc(text)}</p>`;
   const profileLink = p => p ? `<a class="by" href="#/space/${Number(p.id)}">${profileAvatar(p, 30)} ${esc(p.name)} <small>${esc(p.display_handle)}</small></a>` : '';
   const keyFor = (view, args) => `${view}:${JSON.stringify(args)}`;
-  const argsFor = (view, id) => view === 'community' ? { slug: id } : view === 'profile' || view === 'post' ? { id } : view === 'explore' ? { query } : {};
+  const after = () => route()[2] === 'after' && /^\d+$/.test(route()[3]) ? route()[3] : null;
+  const argsFor = (view, id) => view === 'community' ? { slug: id } : view === 'post' ? { id, ...(after() ? { after: after() } : {}) } : view === 'profile' ? { id } : view === 'explore' ? { query } : {};
   function state(view, id) { return cache.get(keyFor(view, argsFor(view, id))); }
   async function read(view, args = {}, options = {}) {
     const response = await fetch(`/api/lightek/pwa?${new URLSearchParams({ view, ...args })}`, { credentials: 'same-origin', headers: { Accept: 'application/json' }, ...options });
@@ -43,6 +44,34 @@
   }
   function communityCard(c) {
     return `<a class="pwa-community" href="#/community/${esc(c.slug)}"><span class="eb">${esc(c.visibility)} community</span><h3>${esc(c.name)}</h3><p>${esc(c.description || 'A network within the network.')}</p><small>${Number(c.member_count)} members${c.joined ? ' · Joined' : ''}</small></a>`;
+  }
+  const readingKey = () => meProfile()?.id ? `lightek:dymond-mine:reading:${meProfile().id}` : null;
+  function readingHistory(key = readingKey()) {
+    if (!key) return [];
+    try {
+      const history = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(history) ? history.filter(entry => Number.isSafeInteger(entry?.id) && Number.isSafeInteger(entry.cursor)) : [];
+    } catch { return []; }
+  }
+  function rememberThread(key, post, cursor = 0) {
+    const history = readingHistory(key);
+    const previous = history.find(entry => entry.id === post.id);
+    const current = { id: post.id, room: post.community.slug, cursor: Math.max(cursor, previous?.cursor || 0) };
+    try { localStorage.setItem(key, JSON.stringify([current, ...history.filter(entry => entry.id !== post.id)].slice(0, 100))); }
+    catch { /* Reading remains available when the browser blocks storage. */ }
+  }
+  const threadHref = entry => `#/post/${entry.id}/after/${entry.cursor}`;
+  function roomDirectory(groups) {
+    const rooms = groups.flatMap(group => group.rooms);
+    if (!rooms.length) return '';
+    const history = readingHistory().find(entry => rooms.some(room => room.slug === entry.room));
+    const previousRoom = rooms.find(room => room.slug === history?.room);
+    return `<section class="sec" aria-labelledby="dymond-mine-heading"><header class="ah"><h2 id="dymond-mine-heading">Dymond Mine</h2>${previousRoom ? `<a class="btn p" href="${threadHref(history)}">Continue reading<span class="dymond-return-room"> · ${esc(previousRoom.name)}</span></a>` : ''}</header>
+      ${groups.map(group => `<section class="pwa-dymond-group"><h3>${esc(group.name)}</h3><ul>${group.rooms.map(room => `<li><a href="#/community/${esc(room.slug)}"><strong>${esc(room.name)}</strong><span>${esc(room.description)}</span></a></li>`).join('')}</ul></section>`).join('')}</section>`;
+  }
+  function roomTopics(topics) {
+    const history = new Map(readingHistory().map(entry => [entry.id, entry]));
+    return topics.length ? `<ul class="pwa-dymond-topics">${topics.map(topic => `<li><a href="${history.has(topic.id) ? threadHref(history.get(topic.id)) : `#/post/${Number(topic.id)}`}"><strong>${esc(topic.title || String(topic.content || '').slice(0, 100) || 'Conversation')}</strong><span>${Number(topic.reply_count)} replies</span></a></li>`).join('')}</ul>` : empty('No discussions yet.');
   }
   function mediaMarkup(p) {
     if(p.metadata?.remote_content?.fetch_url)return `<section data-remote-content="${esc(p.metadata.remote_content.fetch_url)}"><p role="status">Loading from the creator's instance…</p></section>`;
@@ -138,7 +167,12 @@
   // Susu already has a complete Rails creation flow. Keep the same backend
   // workflow reachable while the PWA manages quotes and contributions.
   A.susuCreate = () => location.assign('/susu_groups/new');
-  R.communities = () => page('Communities', 'Networks within the network.', status('communities') || `<section data-pwa-module="your-communities"><h2>Your communities</h2><div class="g3">${state('communities').data.communities.filter(c => c.joined).map(communityCard).join('') || empty('Join a community to find it here.')}</div></section><section data-pwa-module="discover-communities"><h2>Discover</h2><div class="g3">${state('communities').data.communities.filter(c => !c.joined).map(communityCard).join('') || empty('No other communities yet.')}</div></section>`, `<a class="btn p sm" href="#/create/community">Create community</a>`);
+  R.communities = () => {
+    const pending = status('communities');
+    const data = state('communities')?.data;
+    return page('Communities', 'Networks within the network.', pending || roomDirectory(data.dymond_mine || []) +
+      `<section data-pwa-module="your-communities"><h2>Your communities</h2><div class="g3">${data.communities.filter(c => c.joined).map(communityCard).join('') || empty('Join a community to find it here.')}</div></section><section data-pwa-module="discover-communities"><h2>Discover</h2><div class="g3">${data.communities.filter(c => !c.joined).map(communityCard).join('') || empty('No other communities yet.')}</div></section>`, `<a class="btn p sm" href="#/create/community">Create community</a>`);
+  };
   AF.communities = () => load('communities');
   R.community = slug => {
     const pending = status('community', slug);
@@ -147,7 +181,7 @@
     const content = {
       featured: () => posts({ posts: data.posts.filter(p => ['video', 'photo', 'article', 'audio'].includes(p.kind)) }),
       live: () => posts({posts:data.posts.filter(p=>p.kind==='live')}),
-      conversations: () => posts({ posts: data.posts.filter(p => !['clip', 'event', 'playlist'].includes(p.kind)) }),
+      conversations: () => c.dymond_room ? roomTopics(data.posts) : posts({ posts: data.posts.filter(p => !['clip', 'event', 'playlist'].includes(p.kind)) }),
       clips: () => posts({ posts: data.posts.filter(p => ['clip', 'story'].includes(p.kind)) }),
       events: () => posts({ posts: data.posts.filter(p => p.kind === 'event') }),
       members: () => `<div class="pwa-members">${data.members.map(member => `<div>${profileLink(member)}<small>${esc(member.role || 'member')}</small>${c.can_manage && member.id !== c.owner?.id ? `${button(member.role === 'admin' ? 'Make member' : 'Make admin', 'pwaMemberRole', `data-slug="${esc(slug)}" data-profile="${member.id}" data-role="${member.role === 'admin' ? 'member' : 'admin'}"`)} ${button('Remove member', 'pwaMemberRole', `data-slug="${esc(slug)}" data-profile="${member.id}" data-role="remove"`)}` : ''}</div>`).join('')}</div>${c.can_manage ? `<form data-pwa-form="invite" data-slug="${esc(slug)}"><label class="fld"><span>Find a person to add</span><input type="search" name="query" placeholder="Name or handle" required maxlength="200"></label><button class="btn sm">Find people</button><div data-invite-results></div></form>` : ''}`,
@@ -158,11 +192,60 @@
       (c.cover_url?.startsWith('/api/lightek/pwa/communities/') ? `<img class="pwa-community-cover" src="${esc(c.cover_url)}" alt="">` : '') +
       (c.can_manage ? `<details class="pwa-post"><summary>Community settings</summary><form data-pwa-form="settings" data-slug="${esc(slug)}"><label class="fld"><span>Name</span><input name="name" value="${esc(c.name)}" required maxlength="120"></label><label class="fld"><span>About</span><textarea name="description" maxlength="10000">${esc(c.description)}</textarea></label><label class="fld"><span>Visibility</span><select name="visibility"><option value="public" ${c.visibility === 'public' ? 'selected' : ''}>Public</option><option value="private" ${c.visibility === 'private' ? 'selected' : ''}>Private · members only</option></select></label>${audienceSelect(c.audience)}<label class="fld"><span>Community cover · image, up to 10 MB</span><input type="file" name="cover" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="fld"><span>Section order (comma separated)</span><input name="sections" value="${esc(c.sections.join(', '))}"></label><button class="btn p" ${busy ? 'disabled' : ''}>Save settings</button></form></details>` : '') +
       c.sections.map(section => `<section class="sec"><header class="ah"><h2>${esc(section.charAt(0).toUpperCase() + section.slice(1))}</h2></header>${content[section]?.() || ''}</section>`).join('') + (data.next_before ? button('Load more posts', 'pwaMore', `data-before="${data.next_before}"`) : ''),
-      `${button(c.joined ? 'Leave community' : 'Join community', 'pwaMembership', `data-slug="${esc(slug)}" data-joined="${c.joined}"`)} ${c.joined ? `${button('Community chat', 'pwaCommunityChat', `data-slug="${esc(slug)}"`)} <a class="btn p sm" href="#/create/post?community=${encodeURIComponent(slug)}">Post to community</a>` : ''}`);
+      `${c.dymond_room ? '<a class="btn sm" href="#/communities">All rooms</a>' : ''} ${button(c.joined ? 'Leave community' : 'Join community', 'pwaMembership', `data-slug="${esc(slug)}" data-joined="${c.joined}"`)} ${c.joined ? `${button('Community chat', 'pwaCommunityChat', `data-slug="${esc(slug)}"`)} <a class="btn p sm" href="#/create/post?community=${encodeURIComponent(slug)}">${c.dymond_room ? 'Start a discussion' : 'Post to community'}</a>` : ''}`);
   };
   AF.community = slug => load('community', slug);
-  R.post = id => page('Conversation', 'Talk around the media.', status('post', id) || postCard(state('post', id).data.post, true) + posts(state('post', id).data));
-  AF.post = id => load('post', id);
+  R.post = id => {
+    const pending = status('post', id);
+    if (pending) return page('Conversation', '', pending, '<a class="btn sm" href="#/communities">Communities</a>');
+    const data = state('post', id).data;
+    if (!data.dymond_thread) return page('Conversation', 'Talk around the media.', postCard(data.post, true) + posts(data));
+    const resumed = after() !== null;
+    const replyList = data.posts.map(reply => `<div class="pwa-dymond-reply">${postCard(reply)}<span data-dymond-read="${Number(reply.id)}" aria-hidden="true"></span></div>`).join('');
+    const label = resumed && Number(after()) > 0 ? (replyList ? 'First unread reply' : 'You’re caught up') : 'Replies';
+    return page(data.post.title || 'Discussion', data.post.community.name, postCard(data.post, true) +
+      `<section class="sec" aria-labelledby="dymond-replies" data-dymond-replies>
+        <h2 id="dymond-replies" tabindex="-1">${label}</h2><div class="pwa-feed">${replyList || empty(resumed && Number(after()) > 0 ? 'There are no new replies.' : 'No replies yet.')}</div>
+        ${resumed ? `<a class="btn sm" href="#/post/${Number(id)}">Read from the beginning</a>` : ''}
+        ${data.next_after ? button('Load more replies', 'pwaMore', `data-after="${Number(data.next_after)}"`) : ''}
+      </section>`, `<a class="btn sm" href="#/community/${esc(data.post.community.slug)}">Back to room</a>`);
+  };
+  let replyObserver, focusedResume;
+  addEventListener('hashchange', event => {
+    replyObserver?.disconnect();
+    focusedResume = null;
+    const [view, id, mode, cursor] = new URL(event.oldURL).hash.slice(2).split('/');
+    if (view === 'post') {
+      const key = keyFor(view, mode === 'after' ? { id, after: cursor } : { id });
+      if (cache.get(key)?.data?.dymond_thread || mode === 'after') cache.delete(key);
+    }
+  }, true);
+  AF.post = id => {
+    load('post', id);
+    const data = state('post', id)?.data;
+    if (!data?.dymond_thread) return;
+    const section = app.querySelector('[data-dymond-replies]');
+    const key = readingKey();
+    if (key) {
+      rememberThread(key, data.post);
+      replyObserver?.disconnect();
+      const observer = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting || !entry.target.isConnected || readingKey() !== key) continue;
+          rememberThread(key, data.post, Number(entry.target.dataset.dymondRead));
+          observer.unobserve(entry.target);
+        }
+      });
+      section.querySelectorAll('[data-dymond-read]').forEach(marker => observer.observe(marker));
+      replyObserver = observer;
+    }
+    if (Number(after()) > 0 && focusedResume !== location.hash) {
+      focusedResume = location.hash;
+      requestAnimationFrame(() => {
+        if (section.isConnected) section.querySelector('h2').focus();
+      });
+    }
+  };
   R.explore = () => page('Explore', 'Find people, communities and stories.', `<form data-pwa-form="search"><label class="fld"><span>Search Lightek</span><input name="query" value="${esc(query)}" placeholder="People, communities, programs…" maxlength="200"></label><button class="btn">Search</button></form>` + (status('explore') || `<section data-pwa-module="people"><h2>People</h2><div class="pwa-members">${state('explore').data.people.map(profileLink).join('') || empty('No matching people.')}</div></section><section data-pwa-module="communities"><h2>Communities</h2><div class="g3">${state('explore').data.communities.map(communityCard).join('')}</div></section><section data-pwa-module="programs"><h2>Stories & media</h2>${posts(state('explore').data)}</section>`));
   AF.explore = () => load('explore');
 
@@ -209,7 +292,8 @@
       if (community) draft.slug = community;
     }
     if (draft.kind === 'community' && !['public', 'private'].includes(draft.visibility)) draft.visibility = 'public';
-    const communities = state('communities')?.data?.communities.filter(c => c.joined) || [];
+    const directory = state('communities')?.data;
+    const communities = [...(directory?.communities || []), ...(directory?.dymond_mine || []).flatMap(group => group.rooms)].filter(c => c.joined);
     const choices = [['post', 'Post'], ['article', 'Article'], ['photo', 'Photo'], ['story', 'Story · 24 hours'], ['video', 'Video'], ['clip', 'Clip'], ['audio', 'Audio'], ['event', 'Event'], ['playlist', 'Playlist'], ['series', 'Series'], ['community', 'Community']];
     return page('Create', 'Make something for your people.', `<div class="pwa-post-actions">${choices.map(([value, label]) => `<button class="btn sm ${draft.kind === value ? 'p' : ''}" data-a="pwaKind" data-kind="${value}">${label}</button>`).join('')}<a class="btn sm" href="#/studio">Studio</a><a class="btn sm" href="/dashboard/live">Live broadcast</a></div><form data-pwa-form="create" class="pwa-editor"><label class="fld"><span>${draft.kind === 'community' ? 'Community name' : 'Title'}</span><input name="title" value="${esc(draft.title)}" maxlength="${draft.kind === 'community' ? 120 : 160}" ${draft.kind === 'community' ? 'required' : ''}></label><label class="fld"><span>${draft.kind === 'community' ? 'About' : 'Tell the story'}</span><textarea name="content" maxlength="50000" rows="7">${esc(draft.content)}</textarea></label>
       ${['photo', 'story', 'video', 'clip', 'audio'].includes(draft.kind) ? `<label class="fld"><span>Media · up to 8 files, 250 MB each</span><input type="file" name="media" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/mp4,audio/wav,audio/ogg"></label><p>${draft.files.map(f => esc(f.name)).join(', ')}</p>` : ''}
@@ -267,10 +351,13 @@
   });
   A.pwaMore = b => run(async () => {
     const [view, id] = currentView(), entry = state(view, id);
-    const data = await read(view, { ...argsFor(view, id), before: b.dataset.before });
+    const cursor = b.dataset.after ? { after: b.dataset.after } : { before: b.dataset.before };
+    const data = await read(view, { ...argsFor(view, id), ...cursor });
+    if (state(view, id) !== entry) return;
     const existing = new Set(entry.data.posts.map(p => p.id));
     entry.data.posts.push(...data.posts.filter(p => !existing.has(p.id)));
     entry.data.next_before = data.next_before;
+    entry.data.next_after = data.next_after;
     render(1);
   });
   app.addEventListener('input', e => {

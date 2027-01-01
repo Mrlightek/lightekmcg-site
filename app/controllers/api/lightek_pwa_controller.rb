@@ -21,7 +21,7 @@ module Api
 
     def show
       render json: LightekCommunity::ReadModel.new(user: current_user, site_id: @site.id)
-        .call(params.fetch(:view, "feed"), params.permit(:slug, :id, :before, :query).to_h)
+        .call(params.fetch(:view, "feed"), params.permit(:slug, :id, :before, :after, :query).to_h)
     rescue LightekCommunity::AccessDenied => error
       render json: { error: error.message }, status: :forbidden
     rescue ArgumentError, KeyError => error

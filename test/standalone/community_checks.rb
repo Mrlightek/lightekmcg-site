@@ -252,6 +252,23 @@ class LightekCommunityIntegrationTest < Minitest::Test
     assert_nil tail.fetch(:next_after)
   end
 
+  def test_dymond_mine_staging_activation_requires_the_bound_release_host
+    mine = LightekCommunity::DymondMine
+    host = "batch-d-dymond-mine.staging.lightek.test"
+    @site.update!(host: host)
+    @alice.update!(email_address: "staging-dymond-mine@example.test")
+    config = { "domain" => host, "owner_email" => @alice.email_address }
+    environment = { "LIGHTEK_RELEASE_ASSURANCE_TARGET" => "1", "LIGHTEK_DEPLOYED_SITE_HOST" => host }
+    assert_raises(ArgumentError) { mine.install_staging!(config, environment: {}) }
+    assert_raises(ArgumentError) do
+      mine.install_staging!(config, environment: environment.merge("LIGHTEK_DEPLOYED_SITE_HOST" => @other_site.host))
+    end
+    assert_empty Community.all
+    assert_equal 23, mine.install_staging!(config, environment: environment)
+    assert_equal 23, mine.install_staging!(config, environment: environment)
+    assert_empty Community.where(site: @other_site)
+  end
+
   def test_community_creation_joins_owner_and_persists_section_order
     slug = community
     data = read(@alice, "community", slug: slug)

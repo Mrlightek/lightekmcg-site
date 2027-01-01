@@ -39,6 +39,27 @@ module LightekCommunity
       end
     end
 
+    def self.install_staging!(configuration, environment: ENV)
+      host = configuration.fetch("domain")
+      email = configuration.fetch("owner_email")
+      unless environment["LIGHTEK_RELEASE_ASSURANCE_TARGET"] == "1" &&
+          environment["LIGHTEK_DEPLOYED_SITE_HOST"] == host &&
+          host.match?(/\Abatch-d-[a-z0-9-]+\.staging\.(?:[a-z0-9-]+\.)+[a-z]{2,}\z/) &&
+          email.match?(/\Astaging-[a-z0-9-]+@example\.test\z/)
+        raise ArgumentError, "Dymond Mine staging activation requires the bound Release Assurance host and synthetic owner"
+      end
+
+      site = DymondSite::Site.find_by!(host: host)
+      owner = User.find_by!(email_address: email).profile
+      raise ArgumentError, "Dymond Mine staging owner needs a profile" unless owner
+
+      install!(site: site, owner: owner)
+      installed = Community.where(site: site, slug: slugs(site.id)).count
+      raise "Dymond Mine staging activation is incomplete" unless installed == rooms.size
+
+      installed
+    end
+
     def self.install!(site:, owner:)
       site.with_lock do
         rooms.each do |key, name, description, audience|

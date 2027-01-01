@@ -180,6 +180,9 @@ run_app bundle exec rails runner "LightekPwa::MemberRuntime.prepare!"
 install -d -m 0755 /run/lightek
 install -o "$APP_USER" -g "$APP_USER" -m 0600 "$STAGE/settings.json" /run/lightek/bootstrap.json
 run_app bundle exec rails runner script/lightek_website_bootstrap.rb
+if grep -Fxq 'LIGHTEK_RELEASE_ASSURANCE_TARGET="1"' "$ENV_FILE"; then
+ run_app bundle exec rails runner 'puts "Dymond Mine rooms installed: #{LightekCommunity::DymondMine.install_staging!(JSON.parse(File.read("/run/lightek/bootstrap.json")))}"'
+fi
 rm -f /run/lightek/bootstrap.json
 run_app bundle exec rails assets:precompile
 run_app bundle exec rails zeitwerk:check

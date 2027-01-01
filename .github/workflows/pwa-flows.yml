@@ -65,6 +65,33 @@ on:
       - '.github/workflows/pwa-flows.yml'
   workflow_dispatch:
 jobs:
+  dymond-mine-communities:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3.6'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install rooms and test site and audience isolation
+        env:
+          BUNDLE_GEMFILE: test/standalone/Gemfile
+        run: |
+          bundle install
+          bundle exec ruby test/standalone/community_checks.rb -n /test_dymond_mine/
+          bash -n script/lightek/native_website_remote.sh
+      - name: Verify one-tap return in mobile Chromium
+        env:
+          NODE_PATH: /tmp/lightek-dymond-browser/node_modules
+        run: |
+          npm install --prefix /tmp/lightek-dymond-browser playwright@1.62.1
+          /tmp/lightek-dymond-browser/node_modules/.bin/playwright install --with-deps chromium
+          node test/javascript/dymond-mine-browser.cjs
+
   client-and-database:
     runs-on: ubuntu-24.04
     permissions:

@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "dymond_mine"
+
 module LightekCommunity
   class ReadModel
     def initialize(user: nil, site_id: nil)
@@ -14,7 +16,9 @@ module LightekCommunity
       when "communities"
         records = @access.communities.order(:name, :id)
         records = search(records, %w[name description], params["query"])
-        { communities: records.limit(50).map { |c| @presenter.community(c) } }
+        room_slugs = DymondMine.slugs(@access.site_id)
+        { communities: records.where.not(slug: room_slugs).limit(50).map { |c| @presenter.community(c) },
+          dymond_mine: DymondMine.directory(records.where(slug: room_slugs), @access.site_id, @presenter) }
       when "community"
         community = @access.community!(params.fetch("slug"))
         records = @access.posts.where(community: community, parent_id: nil)
@@ -22,7 +26,12 @@ module LightekCommunity
           members: community.memberships.includes(:profile).where.not(profile_id: @access.blocked_profile_ids).order(:id).limit(50).map { |m| @presenter.profile(m.profile).merge(role: m.role) } }
       when "post"
         post = @access.posts.find(params.fetch("id"))
-        { post: @presenter.post(post), **feed(@access.posts.where(parent_id: post.id), params) }
+        replies = @access.posts.where(parent_id: post.id)
+        if post.parent_id.nil? && DymondMine.room?(post.community)
+          { post: @presenter.post(post), dymond_thread: true, **thread_page(replies, params) }
+        else
+          { post: @presenter.post(post), **feed(replies, params) }
+        end
       when "profile"
         profile = Profile.where.not(id: @access.blocked_profile_ids).find(params.fetch("id"))
         { profile: @presenter.profile(profile),
@@ -61,6 +70,13 @@ module LightekCommunity
     end
 
     private
+
+    def thread_page(records, params)
+      after = Integer(params.fetch("after", "0"))
+      rows = records.where("posts.id > ?", after).order(id: :asc)
+        .includes(:community, user: :profile, media_attachments: :blob).limit(31).to_a
+      { posts: rows.first(30).map { |post| @presenter.post(post) }, next_after: rows.length > 30 ? rows[29].id : nil }
+    end
 
     def feed(records, params)
       records = records.where("posts.id < ?", Integer(params["before"])) if params["before"].present?

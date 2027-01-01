@@ -1,0 +1,60 @@
+[
+  {
+    "name": "The People",
+    "rooms": [
+      ["411", "411", "Introduce yourself."],
+      ["visuals", "Visuals", "Share photos and talk about what you see."],
+      ["how-ya-like-me-now", "How ya like me now?", "Ask the community for a critique."],
+      ["announcements", "Announcements", "Birthdays, get-togethers, and other news from members."]
+    ]
+  },
+  {
+    "name": "Life",
+    "rooms": [
+      ["sex", "Sex", "Talk about sex, intimacy, and relationships."],
+      ["bitch-about-it", "Bitch about it", "A place to vent about what’s on your mind."],
+      ["deep-discussions", "Deep Discussions", "Debates, difficult questions, and issues worth talking through."],
+      ["on-the-couch", "On the couch", "Talk through life and relationship problems with other members."]
+    ]
+  },
+  {
+    "name": "Dymond Café",
+    "rooms": [
+      ["barber-shop", "Barber Shop", "A room for the fellas to talk and hang out.", "men"],
+      ["best-of-both-worlds", "Best of both worlds", "Ask each other questions and talk through different perspectives."],
+      ["nail-salon", "Nail Salon", "A room for the ladies to catch up, swap stories, and share photos.", "women"]
+    ]
+  },
+  {
+    "name": "Skillz",
+    "rooms": [
+      ["poetry", "Poetry", "Share poems and talk about writing."],
+      ["graphics", "Graphics", "Show your graphics, trade techniques, and give feedback."],
+      ["ftp", "FTP", "Exchange files and resources you have permission to share."]
+    ]
+  },
+  {
+    "name": "Media",
+    "rooms": [
+      ["this-just-in", "This Just in....", "Talk about world news and current events."],
+      ["tv-and-movies", "TV & Movies", "Talk about what you’re watching."],
+      ["music", "Music", "Talk about what you’re listening to and what you’re making."],
+      ["the-net", "The Net", "Websites, games, and whatever’s happening online."]
+    ]
+  },
+  {
+    "name": "Left Overs",
+    "rooms": [
+      ["suggestions", "Suggestions", "Tell the team how Dymond Mine could work better for you."],
+      ["help", "Help!", "Get help from the board and its members."],
+      ["quizzes", "Quizzes", "Post a quiz or take one someone else shared."],
+      ["etc", "Etc.", "Start a conversation that doesn’t fit in another room."]
+    ]
+  },
+  {
+    "name": "Book Clubs",
+    "rooms": [
+      ["crystal-shells", "Crystal Shells Book Club", "Read Crystal Shells together and discuss each episode."]
+    ]
+  }
+]

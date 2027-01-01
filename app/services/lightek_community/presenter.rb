@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "dymond_mine"
+
 module LightekCommunity
   class Presenter
     def initialize(access)
@@ -17,6 +19,7 @@ module LightekCommunity
         cover_url: record.cover.attached? ? "/api/lightek/pwa/communities/#{record.slug}/cover" : nil,
         audience: record.audience, visibility: record.visibility, sections: record.sections, owner: profile(record.owner_profile),
         member_count: record.memberships.count, joined: !!record.member?(@access.profile),
+        dymond_room: !!DymondMine.room?(record),
         can_manage: !!(@access.super_admin? || record.manager?(@access.profile)) }
     end
 

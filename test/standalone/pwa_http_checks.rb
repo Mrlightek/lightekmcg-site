@@ -92,6 +92,24 @@ class PwaHttpIntegrationTest < LightekCommunityIntegrationTest
   def headers(user = @alice) = { "X-Pwa-Test-User" => user.id.to_s, "Accept" => "application/json" }
   def body(session) = JSON.parse(session.response.body)
 
+  def test_dymond_mine_http_return_delivers_first_visible_unread_reply
+    mine = LightekCommunity::DymondMine
+    mine.install!(site: @site, owner: @alice.profile)
+    slug = mine.slug(@site.id, "411")
+    thread = publish(slug: slug, title: "Welcome to 411")
+    first = publish(parent_id: thread.fetch(:id), content: "Already read")
+    hidden = publish(parent_id: thread.fetch(:id), content: "Hidden reply")
+    Post.find(hidden.fetch(:id)).update!(moderation_state: "hidden")
+    unread = publish(parent_id: thread.fetch(:id), content: "First visible unread reply")
+
+    client = session_for(@bob)
+    client.get "/api/lightek/pwa", params: { view: "post", id: thread.fetch(:id), after: first.fetch(:id) }, headers: headers(@bob)
+
+    assert_equal 200, client.response.status, client.response.body
+    assert body(client).fetch("dymond_thread")
+    assert_equal [ unread.fetch(:id) ], body(client).fetch("posts").pluck("id")
+  end
+
   def test_api_feed_is_public_but_writes_require_authentication
     post = publish
     client = session_for

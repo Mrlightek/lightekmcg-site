@@ -1004,7 +1004,6 @@ post "/dashboard/live/production", to: "dashboard/live_broadcasts#save_productio
 post "/dashboard/live/prepare", to: "dashboard/live_broadcasts#prepare_show", as: :dashboard_live_prepare
 get "/dashboard/live/:id/audience", to: "dashboard/live_broadcasts#audience", constraints: { id: /[0-9]+/ }
 post "/dashboard/live/audience-connection", to: "dashboard/live_broadcasts#audience_connection"
-post "/dashboard/live/audience-settings", to: "dashboard/live_broadcasts#audience_settings", as: :dashboard_live_audience_settings
 get "/dashboard/live", to: "dashboard/live_broadcasts#index", as: :dashboard_live
 post "/dashboard/live/sessions", to: "dashboard/live_broadcasts#create", as: :dashboard_live_sessions
 post "/dashboard/live/destination", to: "dashboard/live_broadcasts#destination", as: :dashboard_live_destination

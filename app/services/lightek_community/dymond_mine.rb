@@ -6,10 +6,14 @@ module LightekCommunity
   module DymondMine
     CATALOG = JSON.parse(File.read(File.expand_path("../../../config/dymond_mine.json", __dir__)), freeze: true)
     BOOK_CLUB_TOPICS = {
-      "spoiler-free" => ["Episode 1 · The Familiar Stranger (spoiler-free)",
-        "What drew you into Crystal Shells? Share first impressions here and save plot reveals for the full discussion."],
-      "full-discussion" => ["Episode 1 · The Familiar Stranger (full discussion)",
-        "Spoilers for Episode 1 are welcome here. Which moment stayed with you, and what do you think it sets up?"]
+      "spoiler-free" => [
+        "Episode 1 · The Familiar Stranger (spoiler-free)",
+        "What drew you into Crystal Shells? Share first impressions here and save plot reveals for the full discussion."
+      ],
+      "full-discussion" => [
+        "Episode 1 · The Familiar Stranger (full discussion)",
+        "Spoilers for Episode 1 are welcome here. Which moment stayed with you, and what do you think it sets up?"
+      ]
     }.freeze
 
     def self.rooms
